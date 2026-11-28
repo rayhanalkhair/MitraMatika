@@ -1,10 +1,12 @@
 import type { AiTask, RouteEntry } from "./types";
 
 // generate_questions/solve_independent's Groq models are confirmed by the
-// accepted P0-18 benchmark (ADR-0009). The Gemini fallback entries still use
-// a placeholder model name -- picking a real one needs a live rate-limit
-// check that needs an authenticated Google account session (see ADR-0009's
-// "Candidates to evaluate", still open).
+// accepted P0-18 benchmark (ADR-0009). There is NO Gemini fallback route: its model was never
+// picked (that needs a live rate-limit check with an authenticated Google account, ADR-0009's
+// "Candidates to evaluate", still open), and a route to an unpicked model either throws
+// "Unknown provider" when no Google key is set or calls a model name that does not exist when one
+// is. With Groq's budget used up the gateway now answers with a quota error and the job waits.
+// Add the route back together with a real model.
 // Only zero-retention providers may receive C1 (drafts) and C2 (materials).
 const GENERATE_ROUTES: RouteEntry[] = [
   {
@@ -12,7 +14,6 @@ const GENERATE_ROUTES: RouteEntry[] = [
     model: "openai/gpt-oss-120b",
     allowedDataClasses: ["C0", "C1", "C2"],
   },
-  { provider: "gemini", model: "gemini-flash", allowedDataClasses: ["C0"] },
 ];
 
 // Solving a teacher's problem (typed text or a photo's confirmed extraction) is teacher-provided
@@ -52,7 +53,6 @@ export const defaultRouting: Record<AiTask, RouteEntry[]> = {
   ],
   parse_request: [
     { provider: "groq", model: "openai/gpt-oss-20b", allowedDataClasses: ["C0", "C1"] },
-    { provider: "gemini", model: "gemini-flash", allowedDataClasses: ["C0"] },
   ],
   // Sections and metadata proposed from a material's extracted text (C2).
   propose_structure: [

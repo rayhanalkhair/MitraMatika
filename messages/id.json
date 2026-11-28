@@ -966,7 +966,7 @@
     "aiGroqMaterials": "Materi pembelajaran: saat Anda memakai materi untuk membuat soal, menyusun struktur, atau membaca halaman dengan AI, teks dan gambar halaman dari materi itu dikirim ke Groq. Ini kelas data C2 (bahan milik guru): hanya Groq yang boleh menerimanya dan tidak ada penyedia lain sebagai cadangan. Kami meminta Groq untuk tidak menyimpan data ini (zero data retention).",
     "aiSolver": "Selesaikan soal: teks soal dan foto soal yang Anda kirim dikirim ke Groq, juga sebagai kelas data C2, untuk dibaca, diselesaikan, dan diperiksa silang.",
     "aiLimits": "Batas harian per akun, dihitung menurut hari di Jakarta: 30 soal dibuat, 30 soal diselesaikan, 20 halaman materi dibaca dengan AI, dan 10 usulan struktur materi. Batas ini menghitung permintaan, bukan ukuran data.",
-    "aiGemini": "Gemini dari Google hanya dipakai sebagai cadangan, dan hanya menerima data kurikulum yang memang publik.",
+    "aiGemini": "Gemini dari Google saat ini tidak dipakai. Jika kelak ditambahkan sebagai cadangan, Gemini hanya akan menerima data kurikulum yang memang publik.",
     "emailService": "Resend mengirim email konfirmasi dan email untuk membuat kata sandi baru, jadi Resend menerima alamat email Anda. Resend juga mengirim email kepada pemilik MitraMatika setiap kali ada akun baru yang emailnya sudah terverifikasi dan menunggu persetujuan; email itu memuat nama Anda, alamat email Anda, dan nama sekolah Anda jika Anda mengisinya.",
     "studentsTitle": "Tanpa data siswa",
     "students": "MitraMatika tidak mengumpulkan data siswa. Jangan menulis nama atau data pribadi siswa di dalam aplikasi; data seperti itu tidak boleh dikirim ke layanan AI mana pun.",
