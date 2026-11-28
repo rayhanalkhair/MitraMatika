@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   assertContentLength,
   assertSafeDownloadName,
+  assertSignedGetOptions,
   assertSafeKey,
   assertSafePrefix,
   clampSeconds,
@@ -84,11 +85,13 @@ export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore
     // eslint-disable-next-line @typescript-eslint/require-await
     async signedGetUrl(key, seconds, options) {
       assertSafeKey(key);
+      assertSignedGetOptions(options);
       const name = options?.downloadName;
       if (name !== undefined) assertSafeDownloadName(name);
       return url(key, {
         expires: String(clampSeconds(seconds)),
         ...(name === undefined ? {} : { download: name }),
+        ...(options?.inline ? { inline: options.inline.contentType } : {}),
       });
     },
     // eslint-disable-next-line @typescript-eslint/require-await

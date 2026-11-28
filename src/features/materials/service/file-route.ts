@@ -14,6 +14,7 @@ import { safeErrorSummary } from "@/lib/db/error-summary";
 import { materials } from "@/lib/db/schema";
 import { logger } from "@/lib/logger";
 import type { ObjectStore } from "@/lib/storage/types";
+import { viewerGetOptions } from "@/lib/storage/viewer-options";
 import { isOwnMaterialKey, type MaterialDb } from "./upload";
 
 export const FILE_URL_SECONDS = 300;
@@ -74,7 +75,11 @@ export async function handleMaterialFileRequest(
         },
       });
     }
-    const url = await store.signedGetUrl(row.objectKey, FILE_URL_SECONDS);
+    const url = await store.signedGetUrl(
+      row.objectKey,
+      FILE_URL_SECONDS,
+      viewerGetOptions(row.mime),
+    );
     return new Response(null, {
       status: 302,
       headers: { Location: url, ...NO_STORE, "Referrer-Policy": "no-referrer" },

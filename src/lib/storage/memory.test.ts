@@ -55,6 +55,17 @@ describe("createMemoryStore", () => {
     ).rejects.toThrow();
   });
 
+  it("carries the inline type of a viewer GET URL and refuses a type that is not a PDF or an image", async () => {
+    const store = createMemoryStore();
+    const url = await store.signedGetUrl("k/1", 60, {
+      inline: { contentType: "image/png" },
+    });
+    expect(new URL(url).searchParams.get("inline")).toBe("image/png");
+    await expect(
+      store.signedGetUrl("k/1", 60, { inline: { contentType: "text/html" } }),
+    ).rejects.toThrow();
+  });
+
   it("rejects unsafe keys", async () => {
     const store = createMemoryStore();
     await expect(store.put("../x", bytes("1"), "text/plain")).rejects.toThrow();

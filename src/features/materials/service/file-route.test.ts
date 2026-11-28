@@ -90,6 +90,9 @@ describe("GET /api/materials/[id]/file", () => {
     expect(location.pathname).toBe(`/${key}`);
     expect(location.searchParams.get("expires")).toBe("300");
     expect(response.headers.get("cache-control")).toBe("no-store");
+    // The viewer file is shown inline as the type we stored, never as what the object claims.
+    expect(location.searchParams.get("inline")).toBe("image/png");
+    expect(location.searchParams.get("download")).toBeNull();
   });
 
   it("answers 404 for another teacher's material, a trashed one and a malformed id", async () => {

@@ -86,6 +86,8 @@ describe("GET /api/solve/[id]/photo", () => {
     const location = new URL(response.headers.get("location") ?? "");
     expect(location.pathname).toBe(`/${key}`);
     expect(location.searchParams.get("expires")).toBe("300");
+    // Shown inline as the type we stored for this photo, never as what the object claims.
+    expect(location.searchParams.get("inline")).toBe("image/jpeg");
   });
 
   it("answers 404 for another teacher's session, a trashed one, an unfinished upload, a deleted photo or a bad id", async () => {

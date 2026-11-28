@@ -13,6 +13,7 @@ import { safeErrorSummary } from "@/lib/db/error-summary";
 import { solverSessions } from "@/lib/db/schema";
 import { logger } from "@/lib/logger";
 import type { ObjectStore } from "@/lib/storage/types";
+import { viewerGetOptions } from "@/lib/storage/viewer-options";
 import { mimeOfExt, parseSessionKey } from "./keys";
 import type { SolverDb } from "./quota";
 
@@ -76,7 +77,11 @@ export async function handleSolverPhotoRequest(
         },
       });
     }
-    const url = await store.signedGetUrl(row.inputKey, PHOTO_URL_SECONDS);
+    const url = await store.signedGetUrl(
+      row.inputKey,
+      PHOTO_URL_SECONDS,
+      viewerGetOptions(mimeOfExt(key.ext)),
+    );
     return new Response(null, {
       status: 302,
       headers: { Location: url, ...NO_STORE, "Referrer-Policy": "no-referrer" },
