@@ -24,6 +24,7 @@ import {
   releaseNotice,
   sanitizeLine,
   defangLinks,
+  digestLockGranted,
   entryFields,
 } from "./admin-notice";
 import {
@@ -123,19 +124,33 @@ describe("sanitizeLine", () => {
 
 describe("defangLinks (sign-up text must not become a clickable link in the admin mail)", () => {
   const hasLink = (text: string) =>
-    /https?:\/\//iu.test(text) ||
+    /[a-z][a-z0-9+.-]*:\/\//iu.test(text) ||
     /\bwww\./iu.test(text) ||
-    /\b[\p{L}\p{N}-]+\.(com|net|org|id|io|app|dev|xyz)\b/iu.test(text);
+    /[\p{L}\p{N}-]+\.(com|net|org|id|io|app|dev|xyz|co|ai|us|uk|de|ly|to|shop|tech|club|page|zip|store|live|fun|vip|pro|cloud|news|work|click|space|win|icu|gg|sh|so|in)\b/iu.test(
+      text,
+    ) ||
+    /\b\d{1,3}(?:\.\d{1,3}){3}\b/u.test(text) ||
+    /[。．｡]/u.test(text);
 
   it("breaks schemes, www and hostnames in free text", () => {
     for (const text of [
       "Budi http://evil.example/x",
       "https://evil.id/login",
+      "HTTP://EVIL.ID",
       "www.evil.id",
       "evil.id/login",
       "daftar di evil.com sekarang",
       "SMP evil.sch.id",
       "mailto:a@b.com",
+      "bit.ly/x",
+      "evil.co",
+      "evil.ai",
+      "klik evil.shop sekarang",
+      "1.2.3.4",
+      "192.168.0.1/admin",
+      "evil。com",
+      "evil．com",
+      "S.Pd.id",
     ]) {
       const out = defangLinks(text);
       expect(hasLink(out), `${text} -> ${out}`).toBe(false);
@@ -175,6 +190,26 @@ describe("defangLinks (sign-up text must not become a clickable link in the admi
     expect(fields.email).toBe("guru@sman1.sch.id");
     expect(hasLink(fields.name)).toBe(false);
     expect(hasLink(fields.school)).toBe(false);
+  });
+});
+
+describe("digestLockGranted (the two result shapes of the database drivers)", () => {
+  it("reads postgres-js, which returns the rows as an array", () => {
+    expect(digestLockGranted([{ got: true }])).toBe(true);
+    expect(digestLockGranted([{ got: false }])).toBe(false);
+    expect(digestLockGranted([])).toBe(false);
+  });
+
+  it("reads PGlite, which returns an object with rows", () => {
+    expect(digestLockGranted({ rows: [{ got: true }] })).toBe(true);
+    expect(digestLockGranted({ rows: [{ got: false }] })).toBe(false);
+    expect(digestLockGranted({ rows: [] })).toBe(false);
+  });
+
+  it("treats anything else as not granted, so an unexpected answer never runs a second digest", () => {
+    for (const odd of [undefined, null, {}, "t", 1, [{ got: "true" }], { rows: null }]) {
+      expect(digestLockGranted(odd), JSON.stringify(odd)).toBe(false);
+    }
   });
 });
 

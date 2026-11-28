@@ -74,7 +74,37 @@ const LINK_ENDINGS = new Set([
   "cn",
   "tk",
   "ws",
+  "co",
+  "ai",
+  "us",
+  "uk",
+  "de",
+  "in",
+  "to",
+  "sh",
+  "so",
+  "gg",
+  "shop",
+  "tech",
+  "club",
+  "page",
+  "zip",
+  "store",
+  "live",
+  "fun",
+  "vip",
+  "pro",
+  "cloud",
+  "news",
+  "work",
+  "click",
+  "space",
+  "win",
+  "icu",
 ]);
+
+// 1.2.3.4: an address with no name, which mail clients also link.
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/u;
 
 /**
  * Free text from a sign-up (a name, a school) goes into the admin's plain-text mail, and a mail
@@ -84,13 +114,19 @@ const LINK_ENDINGS = new Set([
  * address: the admin copies that into the approval list.
  */
 export function defangLinks(text: string): string {
-  return text
-    .replace(/([a-z][a-z0-9+.-]*):\/\//giu, "$1:[//]")
-    .replace(/\bwww\./giu, "www[.]")
-    .replace(/[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+/gu, (token) => {
-      const ending = token.slice(token.lastIndexOf(".") + 1).toLowerCase();
-      return LINK_ENDINGS.has(ending) ? token.replaceAll(".", "[.]") : token;
-    });
+  return (
+    text
+      // Ideographic and fullwidth dots are read as a dot by some mail clients and browsers.
+      .replace(/[。．｡]/gu, ".")
+      .replace(/([a-z][a-z0-9+.-]*):\/\//giu, "$1:[//]")
+      .replace(/\bwww\./giu, "www[.]")
+      .replace(/[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+/gu, (token) => {
+        const ending = token.slice(token.lastIndexOf(".") + 1).toLowerCase();
+        return LINK_ENDINGS.has(ending) || IPV4.test(token)
+          ? token.replaceAll(".", "[.]")
+          : token;
+      })
+  );
 }
 
 const freeText = (text: string, max: number) =>
@@ -244,10 +280,27 @@ async function tryAdvisoryDigestLock(
   const result: unknown = await tx.execute(
     sql`select pg_try_advisory_xact_lock(hashtextextended(${"admin_digest"}, 0)) as got`,
   );
+  return digestLockGranted(result);
+}
+
+/**
+ * Whether the answer to the try-lock query says "granted". postgres-js returns the rows as an
+ * array, PGlite as `{ rows }`; anything else counts as NOT granted, so an answer nobody expected
+ * can never start a second digest.
+ */
+export function digestLockGranted(result: unknown): boolean {
   const rows = Array.isArray(result)
-    ? (result as { got?: unknown }[])
-    : ((result as { rows?: { got?: unknown }[] }).rows ?? []);
-  return rows[0]?.got === true;
+    ? result
+    : result !== null && typeof result === "object"
+      ? (result as { rows?: unknown }).rows
+      : undefined;
+  if (!Array.isArray(rows) || rows.length === 0) return false;
+  const first: unknown = rows[0];
+  return (
+    first !== null &&
+    typeof first === "object" &&
+    (first as { got?: unknown }).got === true
+  );
 }
 
 export interface AdminNotifier {
@@ -343,7 +396,7 @@ export function createAdminNotifier<
 
   // The digest marks its accounts only AFTER a successful send, inside one transaction that holds
   // an advisory lock: a send that fails or a task that dies leaves the accounts unmarked for the
-  // next run, and two digests cannot both send (the second waits, then finds nothing). A single
+  // next run, and two digests cannot both send (the second skips at once and the next run picks up what is left). A single
   // notice (above) claims BEFORE it sends, which is what keeps it to one email per account; the
   // price is that a task killed between the claim and the send loses that one notice and the
   // digest cannot recover it (it only sees unmarked accounts).
