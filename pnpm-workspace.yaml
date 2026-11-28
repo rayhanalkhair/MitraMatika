@@ -7,6 +7,13 @@ allowBuilds:
 # the browser only. The test suite's own @napi-rs/canvas (devDependency) is unaffected.
 ignoredOptionalDependencies:
   - "@napi-rs/canvas"
+# Advisories found by `pnpm audit --prod`, both reached only through a transitive dependency:
+# fast-uri < 3.1.9 (three advisories, through ajv) and uuid < 11.1.1 (through resend > svix; the app
+# only sends mail with resend and does not use svix's webhook helpers). Scoped to the parent so
+# nothing else is forced to a new major.
+overrides:
+  "ajv>fast-uri": "^3.1.9"
+  "svix>uuid": "^11.1.1"
 minimumReleaseAgeExclude:
   - "@better-auth/core@1.7.25"
   - "@better-auth/drizzle-adapter@1.7.25"
