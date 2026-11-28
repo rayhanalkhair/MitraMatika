@@ -16,6 +16,12 @@ export interface StatusDeps {
    * at most once per job per KICK_INTERVAL_MS on this server instance.
    */
   kick?: () => void;
+  /**
+   * Claims the right to start the runner for this teacher across all server instances (one start
+   * per teacher per interval). Asked after this instance's own per-job throttle. A claim that
+   * throws counts as refused: no kick, the poll still answers.
+   */
+  claimKick?: (userId: string) => Promise<boolean>;
   /** The clock, in milliseconds. Tests inject one. */
   now?: () => number;
 }
@@ -41,13 +47,17 @@ export function resetKickThrottle(): void {
 // Why a GET may start work: it only advances work that is ALREADY due, it needs the owner's
 // authenticated session (SameSite=Lax cookies are not sent on cross-site subresource requests),
 // and the runner is lease guarded, so a repeated or forged poll cannot do more than the daily
-// run would. This app has a single teacher: revisit if a second tenant ever appears.
+// run would. Two layers keep one teacher from starting many runners: this instance's memory
+// throttle per job (cheap, first) and a claim in the database per teacher (across instances,
+// kick-claim.ts), because several teachers and several instances now exist.
 // A failed kick never fails the poll: the next poll or the daily run still picks the job up.
-function kickRunner(
+async function kickRunner(
   kick: (() => void) | undefined,
+  claimKick: ((userId: string) => Promise<boolean>) | undefined,
+  userId: string,
   jobId: string,
   now: () => number,
-): void {
+): Promise<void> {
   if (!kick) return;
   const at = now();
   for (const [id, when] of lastKick) {
@@ -56,6 +66,18 @@ function kickRunner(
   const last = lastKick.get(jobId);
   if (last !== undefined && at - last < KICK_INTERVAL_MS) return;
   lastKick.set(jobId, at);
+  if (claimKick) {
+    try {
+      if (!(await claimKick(userId))) return;
+    } catch (error) {
+      // Fail closed: without the claim no runner is started; the poll still answers.
+      logger.error(
+        { module: "jobs", errorName: error instanceof Error ? error.name : "unknown" },
+        "jobs: could not claim the runner slot from a status poll",
+      );
+      return;
+    }
+  }
   try {
     kick();
   } catch (error) {
@@ -84,7 +106,15 @@ export async function handleStatusRequest(
     const read = await deps.readJob(authorization.data.userId, id);
     if (!read) return notFound();
     const { job, due } = "job" in read ? read : { job: read, due: false };
-    if (due) kickRunner(deps.kick, job.id, deps.now ?? Date.now);
+    if (due) {
+      await kickRunner(
+        deps.kick,
+        deps.claimKick,
+        authorization.data.userId,
+        job.id,
+        deps.now ?? Date.now,
+      );
+    }
     return Response.json(job, { headers: NO_STORE });
   } catch (error) {
     logger.error({ module: "jobs", err: error }, "jobs: status read failed");

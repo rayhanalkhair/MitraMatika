@@ -28,6 +28,7 @@ export { decideProxy, protect } from "./service/protect";
 export { RESEND_COOLDOWN_SECONDS } from "./schema/auth-forms";
 export { forgetPendingEmailOn, readPendingEmail } from "./service/pending-email";
 export { handleStatusRequest } from "./service/status-route";
+export { claimKickSlot } from "./service/kick-claim";
 export { formText } from "./schema/auth-forms";
 export { parseChangePasswordForm, parseProfileForm } from "./schema/account-forms";
 export type {
