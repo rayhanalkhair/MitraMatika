@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const RESULT = { steps: [], jobs: null, budgetMs: 200_000 };
-const { afterMock, runTickMock, recordRunMock } = vi.hoisted(() => ({
+const { afterMock, runTickMock, recordRunMock, leaseState } = vi.hoisted(() => ({
+  // The lease is its own unit (run-lease.test.ts); here it is a switch: held or free.
+  leaseState: { held: false },
   afterMock: vi.fn<(task: () => Promise<void>) => void>(),
   runTickMock: vi.fn<(input: { housekeeping: { name: string }[] }) => Promise<unknown>>(
     () => Promise.resolve({ steps: [], jobs: null, budgetMs: 200_000 }),
@@ -18,6 +20,13 @@ vi.mock("next/server", () => ({
 vi.mock("@/lib/jobs/tick", () => ({ runTick: runTickMock }));
 vi.mock("@/lib/jobs/run-record", () => ({ recordRun: recordRunMock }));
 vi.mock("@/lib/db/runtime", () => ({ getDb: () => "db" }));
+vi.mock("@/lib/jobs/run-lease", () => ({
+  withRunLease: async (_db: unknown, task: () => Promise<void>) => {
+    if (leaseState.held) return { ran: false };
+    await task();
+    return { ran: true };
+  },
+}));
 
 import { GET, HEAD, maxDuration, POST } from "./route";
 import { logger } from "@/lib/logger";
@@ -33,6 +42,7 @@ beforeEach(() => {
   afterMock.mockReset();
   runTickMock.mockClear();
   recordRunMock.mockClear();
+  leaseState.held = false;
 });
 
 afterEach(() => {
@@ -58,6 +68,21 @@ describe("/api/jobs/run", () => {
     expect(info).toHaveBeenCalledWith(
       { module: "jobs", trigger: "cron" },
       "jobs: run started",
+    );
+  });
+
+  it("skips the housekeeping and the record when another run holds the lease", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    const info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+    leaseState.held = true;
+    const response = await POST(call("POST", `Bearer ${SECRET}`));
+    expect(response.status).toBe(202);
+    await afterMock.mock.calls[0][0]();
+    expect(runTickMock).not.toHaveBeenCalled();
+    expect(recordRunMock).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledWith(
+      { module: "jobs", trigger: "manual" },
+      "jobs: run skipped, another run holds the lease",
     );
   });
 

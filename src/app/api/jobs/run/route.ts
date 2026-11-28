@@ -14,6 +14,7 @@ import { getDb } from "@/lib/db/runtime";
 import { readCronSecret } from "@/lib/jobs/auth";
 import { runDefaultJobs } from "@/lib/jobs/default";
 import { recordRun } from "@/lib/jobs/run-record";
+import { withRunLease } from "@/lib/jobs/run-lease";
 import { handleRunRequest, type RunTrigger } from "@/lib/jobs/run-route";
 import { runTick } from "@/lib/jobs/tick";
 import { logger } from "@/lib/logger";
@@ -69,25 +70,35 @@ function handle(request: Request, trigger: RunTrigger): Promise<Response> {
       // app-wide storage cap (one total query and one email). No step starts after 120 s (HOUSEKEEPING_CUTOFF_MS);
       // none throws. The run's record (audit_log `jobs_run`) is written last, in the same task.
       async (runTrigger) => {
-        logger.info({ module: "jobs", trigger: runTrigger }, "jobs: run started");
-        const result = await runTick({
-          startedAt,
-          housekeeping: [
-            { name: "settleRegenerations", run: () => settleStrandedRegenerations() },
-            { name: "pruneAccounts", run: () => pruneUnverifiedAccounts() },
-            { name: "sendAdminNotices", run: () => sendPendingDigest() },
-            // The capped steps get the time left before the cutoff as their budget ceiling.
-            { name: "backfillSearchText", run: (left) => backfillBankSearchText(left) },
-            { name: "purgeTrash", run: (left) => purgeTrash(new Date(), left) },
-            { name: "purgeExports", run: (left) => purgeExports(new Date(), left) },
-            { name: "sweepMaterials", run: (left) => sweepMaterials(new Date(), left) },
-            { name: "sweepSolver", run: (left) => sweepSolver(new Date(), left) },
-            // Last, so the total it reads already lacks what the sweeps just freed.
-            { name: "checkStorageAlerts", run: () => checkStorageAlerts() },
-          ],
-          runJobs: runDefaultJobs,
+        // One run at a time across server instances: a manual run during the cron, or a retry,
+        // would otherwise run the whole housekeeping twice in parallel.
+        const leased = await withRunLease(getDb(), async () => {
+          logger.info({ module: "jobs", trigger: runTrigger }, "jobs: run started");
+          const result = await runTick({
+            startedAt,
+            housekeeping: [
+              { name: "settleRegenerations", run: () => settleStrandedRegenerations() },
+              { name: "pruneAccounts", run: () => pruneUnverifiedAccounts() },
+              { name: "sendAdminNotices", run: () => sendPendingDigest() },
+              // The capped steps get the time left before the cutoff as their budget ceiling.
+              { name: "backfillSearchText", run: (left) => backfillBankSearchText(left) },
+              { name: "purgeTrash", run: (left) => purgeTrash(new Date(), left) },
+              { name: "purgeExports", run: (left) => purgeExports(new Date(), left) },
+              { name: "sweepMaterials", run: (left) => sweepMaterials(new Date(), left) },
+              { name: "sweepSolver", run: (left) => sweepSolver(new Date(), left) },
+              // Last, so the total it reads already lacks what the sweeps just freed.
+              { name: "checkStorageAlerts", run: () => checkStorageAlerts() },
+            ],
+            runJobs: runDefaultJobs,
+          });
+          await recordRun(getDb(), { at: new Date(), trigger: runTrigger, result });
         });
-        await recordRun(getDb(), { at: new Date(), trigger: runTrigger, result });
+        if (!leased.ran) {
+          logger.info(
+            { module: "jobs", trigger: runTrigger },
+            "jobs: run skipped, another run holds the lease",
+          );
+        }
       },
       trigger,
     ),
