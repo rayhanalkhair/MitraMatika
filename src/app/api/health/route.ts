@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkDbConnection } from "@/lib/db/client";
+import { cachedDbCheck } from "@/lib/db/health-cache";
 import { requireDatabaseUrl } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -19,7 +20,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   let ok: boolean;
   try {
-    const result = await checkDbConnection(requireDatabaseUrl());
+    // One check per 10 s answers every request (this route is public): see health-cache.ts.
+    const result = await cachedDbCheck(() => checkDbConnection(requireDatabaseUrl()));
     ok = result.ok;
     if (result.ok) {
       logger.info(
