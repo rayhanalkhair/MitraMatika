@@ -14,15 +14,6 @@ ignoredOptionalDependencies:
 overrides:
   "ajv>fast-uri": "^3.1.9"
   "svix>uuid": "^11.1.1"
-minimumReleaseAgeExclude:
-  - "@better-auth/core@1.7.25"
-  - "@better-auth/drizzle-adapter@1.7.25"
-  - "@better-auth/kysely-adapter@1.7.25"
-  - "@better-auth/memory-adapter@1.7.25"
-  - "@better-auth/mongo-adapter@1.7.25"
-  - "@better-auth/prisma-adapter@1.7.25"
-  - "@better-auth/telemetry@1.7.25"
-  - better-auth@1.7.25
 auditConfig:
   ignoreGhsas:
     # picomatch ReDoS, no patched release exists. Reached only through
