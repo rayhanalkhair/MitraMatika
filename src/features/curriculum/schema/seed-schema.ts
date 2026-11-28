@@ -7,7 +7,9 @@ export const seedSchema = z.object({
     code: z.string().min(1),
     title: z.string().min(1),
     sourceTitle: z.string().min(1),
-    sourceUrl: z.url(),
+    // https only: the address is rendered as a link on the topic picker, so a `javascript:` or
+    // `data:` value must never get through.
+    sourceUrl: z.url({ protocol: /^https$/ }),
     decreeRef: z.string().min(1).optional(),
     publishedOn: isoDate,
     retrievedOn: isoDate,
