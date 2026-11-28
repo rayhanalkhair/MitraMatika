@@ -48,6 +48,54 @@ export function sanitizeLine(text: string, max: number): string {
   return Array.from(cleaned).slice(0, max).join("");
 }
 
+// Final labels that make a dotted token look like a web address. A short list on purpose: Indonesian
+// titles written without a space ("S.Pd", "M.Pd", "Drs.H.Ahmad", "Jl.Merdeka") must stay readable.
+const LINK_ENDINGS = new Set([
+  "id",
+  "com",
+  "net",
+  "org",
+  "io",
+  "app",
+  "dev",
+  "xyz",
+  "info",
+  "biz",
+  "me",
+  "site",
+  "online",
+  "link",
+  "ly",
+  "gl",
+  "top",
+  "cc",
+  "tv",
+  "ru",
+  "cn",
+  "tk",
+  "ws",
+]);
+
+/**
+ * Free text from a sign-up (a name, a school) goes into the admin's plain-text mail, and a mail
+ * client turns a web address in it into a link the admin may click. This breaks a scheme
+ * ("https:[//]"), "www[.]" and any dotted token that ends like a web address ("evil[.]id") and
+ * leaves everything else, including titles such as "S.Pd", as typed. Never use it on the email
+ * address: the admin copies that into the approval list.
+ */
+export function defangLinks(text: string): string {
+  return text
+    .replace(/([a-z][a-z0-9+.-]*):\/\//giu, "$1:[//]")
+    .replace(/\bwww\./giu, "www[.]")
+    .replace(/[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+/gu, (token) => {
+      const ending = token.slice(token.lastIndexOf(".") + 1).toLowerCase();
+      return LINK_ENDINGS.has(ending) ? token.replaceAll(".", "[.]") : token;
+    });
+}
+
+const freeText = (text: string, max: number) =>
+  sanitizeLine(defangLinks(sanitizeLine(text, 1000)), max);
+
 export interface ClaimedNotice {
   userId: string;
   email: string;
@@ -163,10 +211,10 @@ interface Listed {
   createdAt: Date;
 }
 
-const entryFields = (entry: Listed) => ({
+export const entryFields = (entry: Listed) => ({
   email: sanitizeLine(entry.email, EMAIL_MAX_SHOWN),
-  name: sanitizeLine(entry.name, NAME_MAX) || "-",
-  school: sanitizeLine(entry.schoolName ?? "", SCHOOL_MAX) || "-",
+  name: freeText(entry.name, NAME_MAX) || "-",
+  school: freeText(entry.schoolName ?? "", SCHOOL_MAX) || "-",
   time: jakartaTime(entry.createdAt),
 });
 

@@ -23,6 +23,8 @@ import {
   DIGEST_MAX_ACCOUNTS,
   releaseNotice,
   sanitizeLine,
+  defangLinks,
+  entryFields,
 } from "./admin-notice";
 import {
   AUTH_EMAILS_PER_DAY,
@@ -116,6 +118,63 @@ describe("sanitizeLine", () => {
     expect(sanitizeLine("x​z‮y", 80)).toBe("x z y");
     expect(sanitizeLine("a".repeat(200), 80)).toHaveLength(80);
     expect(sanitizeLine("😀".repeat(10), 3)).toBe("😀😀😀");
+  });
+});
+
+describe("defangLinks (sign-up text must not become a clickable link in the admin mail)", () => {
+  const hasLink = (text: string) =>
+    /https?:\/\//iu.test(text) ||
+    /\bwww\./iu.test(text) ||
+    /\b[\p{L}\p{N}-]+\.(com|net|org|id|io|app|dev|xyz)\b/iu.test(text);
+
+  it("breaks schemes, www and hostnames in free text", () => {
+    for (const text of [
+      "Budi http://evil.example/x",
+      "https://evil.id/login",
+      "www.evil.id",
+      "evil.id/login",
+      "daftar di evil.com sekarang",
+      "SMP evil.sch.id",
+      "mailto:a@b.com",
+    ]) {
+      const out = defangLinks(text);
+      expect(hasLink(out), `${text} -> ${out}`).toBe(false);
+      expect(out.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("leaves real names, titles and school names untouched", () => {
+    for (const text of [
+      "SMP N 1 Bandung",
+      "SMA Negeri 3 Jakarta",
+      "Ir. Budi Santoso",
+      "Budi,S.Pd",
+      "Siti M.Pd",
+      "Dra. H. Ani, M.Pd.",
+      "S.Kom",
+      "Drs.H.Ahmad",
+      "Jl.Merdeka No. 5",
+      "MTs Al-Hidayah",
+      "Dr. Ir. H. Joko W., M.Sc.",
+      "St. Maria 2",
+      "SMK 1 (Teknik) Surabaya",
+      "Pak Tono S.Pd.I",
+      "TK Pertiwi",
+    ]) {
+      expect(defangLinks(text), text).toBe(text);
+    }
+  });
+
+  it("never changes the email field of an entry, only the free text", () => {
+    const fields = entryFields({
+      email: "guru@sman1.sch.id",
+      name: "Budi http://evil.example/x",
+      schoolName: "evil.id",
+      createdAt: new Date("2026-11-22T00:00:00Z"),
+    });
+    expect(fields.email).toBe("guru@sman1.sch.id");
+    expect(hasLink(fields.name)).toBe(false);
+    expect(hasLink(fields.school)).toBe(false);
   });
 });
 
