@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { and, eq, gt, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import { verification } from "@/lib/db/schema";
@@ -21,9 +21,19 @@ import { ipLimitSubject } from "./client-ip";
 // normalised address (with the IP for a pair budget) keyed by a per-label key derived from the
 // auth secret: the plain address and IP are never stored or logged, a leaked table cannot be used
 // to test guessed addresses, and the rows of two labels cannot be linked. The index on
-// `identifier` serves the lookups. Two simultaneous requests can both pass the check (accepted;
-// no unique index). Pair rows cannot be found again from the address alone, so account deletion
+// `identifier` serves the lookups. A request records its rows first and counts after, in arrival
+// order, so two simultaneous requests cannot both pass (no unique index needed); a request that
+// loses deletes its own rows. Pair rows cannot be found again from the address alone, so account deletion
 // leaves them to expire within the hour (they hold no address or user id).
+// Arrival order inside one millisecond. The request's time has only millisecond resolution here,
+// and a random id must not decide which of two requests came first, so each request adds a few
+// microseconds from a counter of this process to its rows' created_at (the column keeps
+// microseconds). Requests from different server instances in the very same millisecond are
+// separated by the id: still exactly one winner.
+let arrivalCounter = 0;
+const arrivalStamp = (at: Date) =>
+  sql`${at.toISOString()}::timestamp + ${++arrivalCounter % 1000} * interval '1 microsecond'`;
+
 export const SEND_COOLDOWN_SECONDS = 60;
 export const SEND_WINDOW_SECONDS = 3600;
 export const SEND_DAY_SECONDS = 24 * 3600;
@@ -147,47 +157,69 @@ export function createSendLimiter<
     identifier: identifierFor(secret, budget.label),
   }));
 
-  const live = (identifier: string, at: Date) =>
+  // The live rows of one identifier in ARRIVAL order (created_at, then id). A request holds a slot
+  // when its own row is among the first `max` of them.
+  const arrivals = (identifier: string, at: Date) =>
     db
-      .select({ expiresAt: verification.expiresAt })
+      .select({ id: verification.id })
       .from(verification)
-      .where(
-        and(eq(verification.identifier, identifier), gt(verification.expiresAt, at)),
-      );
+      .where(and(eq(verification.identifier, identifier), gt(verification.expiresAt, at)))
+      .orderBy(asc(verification.createdAt), asc(verification.id));
 
   return {
     async allow(email, ip) {
       const address = normalise(email);
       const at = now();
       const cooldown = cooldownIdentifier(address);
-      if ((await live(cooldown, at)).length > 0) return false;
       const keyed = budgets.map((budget) => ({
         ...budget,
         id: budget.identifier(budget.perPair ? pairSubject(address, ip) : address),
       }));
-      for (const budget of keyed) {
-        if ((await live(budget.id, at)).length >= budget.max) return false;
-      }
-      await db.insert(verification).values([
-        {
-          identifier: cooldown,
-          value: "1",
-          expiresAt: new Date(at.getTime() + SEND_COOLDOWN_SECONDS * 1000),
-        },
-        ...keyed.map((budget) => ({
-          identifier: budget.id,
-          value: "1",
-          expiresAt: new Date(at.getTime() + budget.windowSeconds * 1000),
-        })),
-      ]);
+      const identifiers = [cooldown, ...keyed.map((b) => b.id)];
       await db
         .delete(verification)
         .where(
           and(
-            inArray(verification.identifier, [cooldown, ...keyed.map((b) => b.id)]),
+            inArray(verification.identifier, identifiers),
             lte(verification.expiresAt, at),
           ),
         );
+      // Record first, count after: two requests at the same moment cannot both pass, because each
+      // one's row is in the table before it looks, and arrival order (then id) names exactly one
+      // winner per slot. A request that loses deletes its own rows, so a refusal uses no budget.
+      const arrival = arrivalStamp(at);
+      const written = await db
+        .insert(verification)
+        .values([
+          {
+            identifier: cooldown,
+            value: "1",
+            expiresAt: new Date(at.getTime() + SEND_COOLDOWN_SECONDS * 1000),
+            createdAt: arrival,
+          },
+          ...keyed.map((budget) => ({
+            identifier: budget.id,
+            value: "1",
+            expiresAt: new Date(at.getTime() + budget.windowSeconds * 1000),
+            createdAt: arrival,
+          })),
+        ])
+        .returning({ id: verification.id, identifier: verification.identifier });
+      const mine = new Map(written.map((row) => [row.identifier, row.id]));
+      const slots = [
+        { identifier: cooldown, max: 1 },
+        ...keyed.map((budget) => ({ identifier: budget.id, max: budget.max })),
+      ];
+      for (const slot of slots) {
+        const order = await arrivals(slot.identifier, at);
+        const position = order.findIndex((row) => row.id === mine.get(slot.identifier));
+        if (position === -1 || position >= slot.max) {
+          await db
+            .delete(verification)
+            .where(inArray(verification.id, [...mine.values()]));
+          return false;
+        }
+      }
       return true;
     },
   };
