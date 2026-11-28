@@ -47,6 +47,18 @@ describe("claimKickSlot (one runner start per teacher per interval, across serve
   );
 
   it(
+    "lets exactly one of several simultaneous polls win, so nobody loses together with the others",
+    async () => {
+      const results = await Promise.all(
+        Array.from({ length: 6 }, () => claimKickSlot(t.db, A, START)),
+      );
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect(await liveRows()).toHaveLength(1);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
     "keeps teachers apart: one teacher cannot use up another's slot",
     async () => {
       expect(await claimKickSlot(t.db, A, START)).toBe(true);

@@ -25,6 +25,7 @@ import {
   createPasswordAttemptLimiter,
   passwordAttemptIdentifier,
 } from "./password-change";
+import { claimKickSlot, kickIdentifier } from "./kick-claim";
 import { createSendLimiter, sendLimitIdentifiers } from "./send-limit";
 import { createSignInFailureLimiter, signInFailureIdentifier } from "./sign-in-limit";
 
@@ -144,6 +145,9 @@ async function seedUnlinkedRows(t: TestDatabase) {
   await createSendLimiter(t.db, SECRET, "accountExists").allow(EMAIL_A);
   await createSendLimiter(t.db, SECRET, "reset").allow(EMAIL_B);
   await createSignInFailureLimiter(t.db, SECRET).begin(EMAIL_A);
+  // The runner-start slot of each teacher (it names the internal user id).
+  await claimKickSlot(t.db, USER_A);
+  await claimKickSlot(t.db, USER_B);
 }
 
 describe("account deletion (PGlite, real migrations)", () => {
@@ -252,6 +256,9 @@ describe("account deletion (PGlite, real migrations)", () => {
       expect(
         identifiers.filter((id) => sendLimitIdentifiers(SECRET, EMAIL_B).includes(id)),
       ).toHaveLength(2);
+      // A's runner-start slot names her internal id and goes with her; B's stays.
+      expect(identifiers).not.toContain(kickIdentifier(USER_A));
+      expect(identifiers).toContain(kickIdentifier(USER_B));
 
       // A's earlier audit rows survive, unlinked (S12).
       const [earlier] = await t.db

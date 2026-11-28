@@ -73,14 +73,14 @@ describe("/api/jobs/run", () => {
 
   it("skips the housekeeping and the record when another run holds the lease", async () => {
     vi.stubEnv("CRON_SECRET", SECRET);
-    const info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     leaseState.held = true;
     const response = await POST(call("POST", `Bearer ${SECRET}`));
     expect(response.status).toBe(202);
     await afterMock.mock.calls[0][0]();
     expect(runTickMock).not.toHaveBeenCalled();
     expect(recordRunMock).not.toHaveBeenCalled();
-    expect(info).toHaveBeenCalledWith(
+    expect(warn).toHaveBeenCalledWith(
       { module: "jobs", trigger: "manual" },
       "jobs: run skipped, another run holds the lease",
     );

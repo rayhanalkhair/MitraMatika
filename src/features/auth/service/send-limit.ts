@@ -1,8 +1,9 @@
 import { createHmac } from "node:crypto";
-import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import { verification } from "@/lib/db/schema";
+import { arrivalStamp } from "@/lib/db/slot-claim";
 import { ipLimitSubject } from "./client-ip";
 
 // Per address: at most 1 account email of each kind per minute (so a reset is not held back by a
@@ -30,9 +31,6 @@ import { ipLimitSubject } from "./client-ip";
 // microseconds from a counter of this process to its rows' created_at (the column keeps
 // microseconds). Requests from different server instances in the very same millisecond are
 // separated by the id: still exactly one winner.
-let arrivalCounter = 0;
-const arrivalStamp = (at: Date) =>
-  sql`${at.toISOString()}::timestamp + ${++arrivalCounter % 1000} * interval '1 microsecond'`;
 
 export const SEND_COOLDOWN_SECONDS = 60;
 export const SEND_WINDOW_SECONDS = 3600;

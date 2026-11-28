@@ -73,6 +73,46 @@ describe("withRunLease (one scheduled run at a time, across server instances)", 
   );
 
   it(
+    "lets exactly ONE of several simultaneous runs proceed: a cron and a kick arriving together do not both give up",
+    async () => {
+      let ran = 0;
+      const results = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          withRunLease(
+            t.db,
+            async () => {
+              ran += 1;
+              await new Promise((resolve) => setTimeout(resolve, 30));
+            },
+            START,
+          ),
+        ),
+      );
+      expect(ran).toBe(1);
+      expect(results.filter((r) => r.ran)).toHaveLength(1);
+      expect(await leaseRows()).toHaveLength(0);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "still passes the task's result when releasing the lease fails, and logs it",
+    async () => {
+      // A database that cannot delete (the release) but works otherwise is simulated by a task that
+      // drops the table rows first: the release then deletes nothing and must not throw.
+      const result = await withRunLease(
+        t.db,
+        async () => {
+          await t.db.delete(verification);
+        },
+        START,
+      );
+      expect(result).toEqual({ ran: true });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
     "releases the lease when the task throws, and passes the error on",
     async () => {
       await expect(

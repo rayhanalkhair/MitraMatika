@@ -94,7 +94,7 @@ function handle(request: Request, trigger: RunTrigger): Promise<Response> {
           await recordRun(getDb(), { at: new Date(), trigger: runTrigger, result });
         });
         if (!leased.ran) {
-          logger.info(
+          logger.warn(
             { module: "jobs", trigger: runTrigger },
             "jobs: run skipped, another run holds the lease",
           );
