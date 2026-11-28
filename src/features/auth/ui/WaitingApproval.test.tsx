@@ -23,10 +23,36 @@ describe("WaitingApproval", () => {
     expect(screen.getByText(/Admin sudah diberi tahu/)).toBeTruthy();
   });
 
-  it("offers a reload link to /home, sign out, the delete slot and the privacy notice", () => {
+  it("says nothing about a check until one was made, then reports it with the time", () => {
+    renderWithIntl(<WaitingApproval email="baru@example.test" deleteAccount={slot} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    cleanup();
+    renderWithIntl(
+      <WaitingApproval
+        email="baru@example.test"
+        deleteAccount={slot}
+        checkedAt="10.45"
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toBe(
+      "Masih menunggu persetujuan. Dicek pukul 10.45.",
+    );
+  });
+
+  it("reports the check in English too", () => {
+    renderWithIntl(
+      <WaitingApproval email="new@example.test" deleteAccount={slot} checkedAt="10:45" />,
+      { locale: "en" },
+    );
+    expect(screen.getByRole("status").textContent).toBe(
+      "Still waiting for approval. Checked at 10:45.",
+    );
+  });
+
+  it("offers a recheck link back to this page, sign out, the delete slot and the privacy notice", () => {
     renderWithIntl(<WaitingApproval email="baru@example.test" deleteAccount={slot} />);
     expect(screen.getByRole("link", { name: "Cek lagi" }).getAttribute("href")).toBe(
-      "/home",
+      "/waiting-approval?checked=1",
     );
     expect(screen.getByRole("button", { name: "Keluar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Hapus akun" })).toBeTruthy();

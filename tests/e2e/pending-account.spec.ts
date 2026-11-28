@@ -31,9 +31,15 @@ test.describe("pending account", () => {
     await expect(page.getByText(/Admin sudah diberi tahu/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Cek lagi" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Hapus akun" })).toBeVisible();
-    // Checking again while still pending stays on the waiting page.
+    // Checking again while still pending stays on the waiting page and says it checked.
+    await expect(page.getByRole("status")).toHaveCount(0);
     await page.getByRole("link", { name: "Cek lagi" }).click();
-    await expect(page).toHaveURL(/\/waiting-approval$/, { timeout: NAVIGATION_TIMEOUT });
+    await expect(page).toHaveURL(/\/waiting-approval\?checked=1$/, {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(page.getByRole("status")).toContainText(
+      /^Masih menunggu persetujuan\. Dicek pukul \d{2}\.\d{2}\.$/,
+    );
   });
 
   test("API routes answer 401 and write nothing", async ({ request }) => {

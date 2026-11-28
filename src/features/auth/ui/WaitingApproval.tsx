@@ -17,9 +17,12 @@ const secondaryClass =
 export function WaitingApproval({
   email,
   deleteAccount,
+  checkedAt,
 }: {
   email: string;
   deleteAccount: ReactNode;
+  /** The time of a check the teacher just asked for ("Cek lagi"), already formatted; unset before. */
+  checkedAt?: string;
 }) {
   const t = useTranslations("approval");
   return (
@@ -34,10 +37,17 @@ export function WaitingApproval({
     >
       <p className="text-sm font-medium break-all">{t("account", { email })}</p>
       <p className="text-sm text-muted-foreground">{t("adminNotified")}</p>
+      {checkedAt ? (
+        <p role="status" className="text-sm font-medium">
+          {t("stillWaiting", { time: checkedAt })}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-3">
         {/* A plain anchor on purpose: a client-side Link can keep the router cache on this page
-            after the approval, and the check must ask the server again. */}
-        <a href="/home" className={submitClass}>
+            after the approval, and the check must ask the server again. It returns to this page:
+            an approved account is sent on to /home by the page, one still waiting gets the note
+            above, so a check is never silent. */}
+        <a href="/waiting-approval?checked=1" className={submitClass}>
           {t("recheck")}
         </a>
         <form action={signOutAction}>

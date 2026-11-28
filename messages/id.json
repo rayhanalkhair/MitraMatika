@@ -704,6 +704,7 @@
     "body": "Akun Anda sudah dibuat, email sudah terverifikasi, dan menunggu persetujuan admin.",
     "adminNotified": "Admin sudah diberi tahu saat email Anda terverifikasi. Anda bisa menutup halaman ini; setelah disetujui, masuk lagi atau muat ulang halaman ini.",
     "recheck": "Cek lagi",
+    "stillWaiting": "Masih menunggu persetujuan. Dicek pukul {time}.",
     "signOut": "Keluar",
     "privacy": "Pemberitahuan privasi"
   },
