@@ -376,6 +376,32 @@ describe("solve_problem", () => {
     expect(await database.db.select().from(aiCalls)).toHaveLength(2);
   });
 
+  it("books and settles every attempt on its own, repair call included, so retries count against the budget (SPEND-3)", async () => {
+    const id = await seedSession(db(), { ownerId: USER_A });
+    // Each attempt: the answer is invalid, the gateway repairs once, the repair is invalid too.
+    const fake = gatewayOf(["{}", "{}", "{}", "{}"]);
+    const handler = createSolveProblemHandler({ db: db(), ...fake, now: () => NOW });
+    const job = await solveJob(USER_A, id, 0, 3);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(handler(contextFor(job))).rejects.toMatchObject({
+        code: "solve_invalid_output",
+      });
+    }
+    expect(fake.provider.calls).toHaveLength(4);
+    const rows = await database.db.select().from(aiCalls).orderBy(aiCalls.createdAt);
+    // One row per attempt, none left as a bare reservation, and each carries the tokens of BOTH
+    // of its calls (the fake provider reports 100 in and 50 out per call).
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        outcome: "error",
+        errorCode: "invalid_output",
+        inputTokens: 200,
+        outputTokens: 100,
+      });
+    }
+  });
+
   it("marks the session failed when the last attempt fails", async () => {
     const id = await seedSession(db(), { ownerId: USER_A });
     const fake = gatewayOf(["{}", "{}"]);
