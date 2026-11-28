@@ -9,6 +9,7 @@ import "server-only";
 // Nothing is cached, and the file can never run as a page of this origin.
 import { and, eq, isNull } from "drizzle-orm";
 import type { ActionAuthorization } from "@/features/auth";
+import { runAsUser } from "@/lib/db/client";
 import { safeErrorSummary } from "@/lib/db/error-summary";
 import { materials } from "@/lib/db/schema";
 import { logger } from "@/lib/logger";
@@ -38,18 +39,22 @@ export async function handleMaterialFileRequest(
   if (!UUID.test(id)) return status(404);
   const ownerId = authorization.data.userId;
   try {
+    // The lookup runs as the teacher (row-level security is a second layer behind the explicit
+    // owner filter); the signing below needs no database.
     const row = (
-      await deps.db
-        .select({ objectKey: materials.objectKey, mime: materials.mime })
-        .from(materials)
-        .where(
-          and(
-            eq(materials.id, id.toLowerCase()),
-            eq(materials.ownerId, ownerId),
-            isNull(materials.deletedAt),
-          ),
-        )
-        .limit(1)
+      await runAsUser(deps.db, ownerId, (tx) =>
+        tx
+          .select({ objectKey: materials.objectKey, mime: materials.mime })
+          .from(materials)
+          .where(
+            and(
+              eq(materials.id, id.toLowerCase()),
+              eq(materials.ownerId, ownerId),
+              isNull(materials.deletedAt),
+            ),
+          )
+          .limit(1),
+      )
     ).at(0);
     if (!row || !isOwnMaterialKey(ownerId, row.objectKey)) return status(404);
     const store = deps.store();

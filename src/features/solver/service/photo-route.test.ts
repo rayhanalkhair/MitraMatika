@@ -11,6 +11,7 @@ import {
 import { createMemoryStore, type MemoryStore } from "@/lib/storage/memory";
 import { makePhoto, seedSession } from "../test-support";
 import { photoKey, photoStagingKey } from "./keys";
+import { watchTransactions } from "@/test/watch-transactions";
 import { handleSolverPhotoRequest, type SolverPhotoDeps } from "./photo-route";
 
 let database: TestDatabase;
@@ -117,5 +118,16 @@ describe("GET /api/solve/[id]/photo", () => {
       authorize: () => Promise.resolve({ ok: false as const, error: "unauthenticated" }),
     });
     expect(response.status).toBe(401);
+  });
+});
+
+describe("the lookup runs as the teacher (row-level security)", () => {
+  it("reads the session row inside a transaction as the authenticated role, naming the teacher", async () => {
+    const { id } = await seedPhoto();
+    const watch = watchTransactions(database.db);
+    const response = await handleSolverPhotoRequest(id, deps(USER_A, true));
+    watch.restore();
+    expect(response.status).toBe(200);
+    expect(watch.ranAsTeacher()).toBe(true);
   });
 });
