@@ -71,9 +71,15 @@ function cookieSaysSignedIn(
   }
 }
 
+/**
+ * The proxy's decision for one request. `forwardedHeaders`, when given, are the REQUEST headers the
+ * page will see (proxy.ts adds the CSP nonce this way): Next.js only forwards changed request
+ * headers when they are passed to NextResponse.next.
+ */
 export function protect(
   request: NextRequest,
   hasSession: (request: NextRequest) => boolean = hasSessionCookie,
+  forwardedHeaders?: Headers,
 ): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   let decision: ProxyDecision;
@@ -85,5 +91,8 @@ export function protect(
   } else {
     decision = { action: "redirect", to: "/sign-in" };
   }
-  return Promise.resolve(applyDecision(request, NextResponse.next(), decision));
+  const next = forwardedHeaders
+    ? NextResponse.next({ request: { headers: forwardedHeaders } })
+    : NextResponse.next();
+  return Promise.resolve(applyDecision(request, next, decision));
 }

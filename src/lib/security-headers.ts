@@ -1,5 +1,6 @@
-// Response headers every page and API route gets (security review F6). No Content-Security-Policy
-// in this round: the file routes (materials, solver photos, logos) send their own, stricter one.
+// Response headers every page and API route gets (security review F6). The page Content-Security-
+// Policy is NOT here: it needs a nonce per request, so proxy.ts sets it (Report-Only for now, see
+// lib/csp.ts). The file routes (materials, solver photos, logos) send their own, stricter one.
 // Read by next.config.ts (`headers()`), pinned by security-headers.test.ts.
 
 export interface HeaderRule {

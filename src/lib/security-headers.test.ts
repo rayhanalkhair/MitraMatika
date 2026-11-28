@@ -19,7 +19,7 @@ describe("security headers", () => {
       "X-Frame-Options": "SAMEORIGIN",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     });
-    // No CSP in this round.
+    // No CSP here: the page policy is set per request by proxy.ts (it needs a nonce).
     expect(JSON.stringify(rules)).not.toContain("Content-Security-Policy");
   });
 
