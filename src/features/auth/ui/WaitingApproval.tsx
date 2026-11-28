@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { linkClass, submitClass } from "@/components/forms/field-styles";
 import { signOutAction } from "../actions/actions";
 import { AuthCard } from "./AuthCard";
+import { CheckedNote } from "./CheckedNote";
 
 const secondaryClass =
   "inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-border bg-card px-6 font-heading text-base font-semibold transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
@@ -38,9 +39,7 @@ export function WaitingApproval({
       <p className="text-sm font-medium break-all">{t("account", { email })}</p>
       <p className="text-sm text-muted-foreground">{t("adminNotified")}</p>
       {checkedAt ? (
-        <p role="status" className="text-sm font-medium">
-          {t("stillWaiting", { time: checkedAt })}
-        </p>
+        <CheckedNote>{t("stillWaiting", { time: checkedAt })}</CheckedNote>
       ) : null}
       <div className="flex flex-col gap-3">
         {/* A plain anchor on purpose: a client-side Link can keep the router cache on this page
