@@ -589,6 +589,29 @@ describe("digest", () => {
   );
 
   it(
+    "skips at once when another digest holds the lock: nothing is sent, nothing is marked",
+    async () => {
+      const users = [];
+      for (let i = 0; i < 3; i += 1) users.push(await newUser());
+      const fake = createFakeEmailSender();
+      const held = createAdminNotifier({
+        db: t.db,
+        getSender: () => fake.send,
+        now: () => NOW,
+        tryDigestLock: () => Promise.resolve(false),
+      });
+      expect(await held.digest()).toEqual({});
+      expect(fake.messages).toEqual([]);
+      for (const u of users) expect((await notifiedAt(u.id)) ?? null).toBeNull();
+      // The same accounts are sent by the next run that does get the lock.
+      const free = notifier();
+      await free.digest();
+      expect(free.fake.messages).toHaveLength(1);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
     "sends nothing when nobody is waiting, and skips unverified and approved accounts",
     async () => {
       const n0 = notifier();

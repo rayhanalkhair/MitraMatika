@@ -228,6 +228,26 @@ export interface AdminNoticeDeps<
   isApproved?: (email: string) => boolean;
   /** The admin address; ADMIN_EMAIL (read at call time) by default. The only source. */
   getAdminEmail?: () => string | undefined;
+  /**
+   * Tries to take the digest lock for the rest of the transaction; false means another digest
+   * holds it. The real one is `pg_try_advisory_xact_lock`; a test injects a fake because PGlite is
+   * one session, where a second transaction would simply re-enter the same lock.
+   */
+  tryDigestLock?: (
+    tx: Parameters<Parameters<Db<PgQueryResultHKT, AnyRelations>["transaction"]>[0]>[0],
+  ) => Promise<boolean>;
+}
+
+async function tryAdvisoryDigestLock(
+  tx: Parameters<Parameters<Db<PgQueryResultHKT, AnyRelations>["transaction"]>[0]>[0],
+): Promise<boolean> {
+  const result: unknown = await tx.execute(
+    sql`select pg_try_advisory_xact_lock(hashtextextended(${"admin_digest"}, 0)) as got`,
+  );
+  const rows = Array.isArray(result)
+    ? (result as { got?: unknown }[])
+    : ((result as { rows?: { got?: unknown }[] }).rows ?? []);
+  return rows[0]?.got === true;
 }
 
 export interface AdminNotifier {
@@ -245,6 +265,7 @@ export function createAdminNotifier<
   const now = deps.now ?? (() => new Date());
   const isApproved = deps.isApproved ?? isApprovedEmail;
   const getSender = deps.getSender ?? getEmailSender;
+  const tryDigestLock = deps.tryDigestLock ?? tryAdvisoryDigestLock;
   const adminEmail =
     deps.getAdminEmail ??
     (() => {
@@ -338,9 +359,9 @@ export function createAdminNotifier<
         return report;
       }
       await db.transaction(async (tx) => {
-        await tx.execute(
-          sql`select pg_advisory_xact_lock(hashtextextended(${"admin_digest"}, 0))`,
-        );
+        // Another digest is running: skip instead of waiting with a connection held. What it does
+        // not cover is picked up by the next run.
+        if (!(await tryDigestLock(tx))) return;
         // The NEWEST first: a flood of old sign-ups cannot hide a new one, and the body states
         // the total, so the admin always sees how many more are waiting.
         const candidates = await tx
