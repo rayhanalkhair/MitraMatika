@@ -140,8 +140,11 @@ test.describe("App shell", () => {
       els.map((el) => (el as HTMLAnchorElement).getAttribute("href")),
     );
 
+    // Tab until every nav link was focused. The budget is generous because the number of
+    // focusable items before the bottom nav grows with the teacher's data (drafts on Beranda).
     const reached = new Set<string>();
-    for (let i = 0; i < expectedHrefs.length + 5; i += 1) {
+    const wanted = expectedHrefs.filter((href): href is string => href !== null);
+    for (let i = 0; i < 200 && !wanted.every((href) => reached.has(href)); i += 1) {
       await page.keyboard.press("Tab");
       const href = await page.evaluate(
         () =>
