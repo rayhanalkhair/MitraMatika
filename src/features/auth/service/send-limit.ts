@@ -1,9 +1,9 @@
 import { createHmac } from "node:crypto";
-import { and, asc, eq, gt, inArray, lte } from "drizzle-orm";
+import { and, count, eq, gt, inArray, lte } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import { verification } from "@/lib/db/schema";
-import { arrivalStamp } from "@/lib/db/slot-claim";
+import { lockIdentifier } from "@/lib/db/slot-claim";
 import { ipLimitSubject } from "./client-ip";
 
 // Per address: at most 1 account email of each kind per minute (so a reset is not held back by a
@@ -22,15 +22,10 @@ import { ipLimitSubject } from "./client-ip";
 // normalised address (with the IP for a pair budget) keyed by a per-label key derived from the
 // auth secret: the plain address and IP are never stored or logged, a leaked table cannot be used
 // to test guessed addresses, and the rows of two labels cannot be linked. The index on
-// `identifier` serves the lookups. A request records its rows first and counts after, in arrival
-// order, so two simultaneous requests cannot both pass (no unique index needed); a request that
-// loses deletes its own rows. Pair rows cannot be found again from the address alone, so account deletion
-// leaves them to expire within the hour (they hold no address or user id).
-// Arrival order inside one millisecond. The request's time has only millisecond resolution here,
-// and a random id must not decide which of two requests came first, so each request adds a few
-// microseconds from a counter of this process to its rows' created_at (the column keeps
-// microseconds). Requests from different server instances in the very same millisecond are
-// separated by the id: still exactly one winner.
+// `identifier` serves the lookups. A request counts under an advisory lock on its cooldown
+// identifier and writes only when it passes, so two simultaneous requests cannot both pass and a
+// refused one writes nothing. Pair rows cannot be found again from the address alone, so account
+// deletion leaves them to expire within the hour (they hold no address or user id).
 
 export const SEND_COOLDOWN_SECONDS = 60;
 export const SEND_WINDOW_SECONDS = 3600;
@@ -155,15 +150,6 @@ export function createSendLimiter<
     identifier: identifierFor(secret, budget.label),
   }));
 
-  // The live rows of one identifier in ARRIVAL order (created_at, then id). A request holds a slot
-  // when its own row is among the first `max` of them.
-  const arrivals = (identifier: string, at: Date) =>
-    db
-      .select({ id: verification.id })
-      .from(verification)
-      .where(and(eq(verification.identifier, identifier), gt(verification.expiresAt, at)))
-      .orderBy(asc(verification.createdAt), asc(verification.id));
-
   return {
     async allow(email, ip) {
       const address = normalise(email);
@@ -174,51 +160,49 @@ export function createSendLimiter<
         id: budget.identifier(budget.perPair ? pairSubject(address, ip) : address),
       }));
       const identifiers = [cooldown, ...keyed.map((b) => b.id)];
-      await db
-        .delete(verification)
-        .where(
-          and(
-            inArray(verification.identifier, identifiers),
-            lte(verification.expiresAt, at),
-          ),
-        );
-      // Record first, count after: two requests at the same moment cannot both pass, because each
-      // one's row is in the table before it looks, and arrival order (then id) names exactly one
-      // winner per slot. A request that loses deletes its own rows, so a refusal uses no budget.
-      const arrival = arrivalStamp(at);
-      const written = await db
-        .insert(verification)
-        .values([
+      // Lock, count, then write only on a pass: every row of this (address, kind) is written under
+      // the cooldown identifier's lock, so two simultaneous requests cannot both pass, and a refused
+      // request writes nothing, so it can never crowd out a real one.
+      return db.transaction(async (tx) => {
+        await lockIdentifier(tx, cooldown);
+        await tx
+          .delete(verification)
+          .where(
+            and(
+              inArray(verification.identifier, identifiers),
+              lte(verification.expiresAt, at),
+            ),
+          );
+        const slots = [
+          { identifier: cooldown, max: 1 },
+          ...keyed.map((budget) => ({ identifier: budget.id, max: budget.max })),
+        ];
+        for (const slot of slots) {
+          const [{ live }] = await tx
+            .select({ live: count() })
+            .from(verification)
+            .where(
+              and(
+                eq(verification.identifier, slot.identifier),
+                gt(verification.expiresAt, at),
+              ),
+            );
+          if (live >= slot.max) return false;
+        }
+        await tx.insert(verification).values([
           {
             identifier: cooldown,
             value: "1",
             expiresAt: new Date(at.getTime() + SEND_COOLDOWN_SECONDS * 1000),
-            createdAt: arrival,
           },
           ...keyed.map((budget) => ({
             identifier: budget.id,
             value: "1",
             expiresAt: new Date(at.getTime() + budget.windowSeconds * 1000),
-            createdAt: arrival,
           })),
-        ])
-        .returning({ id: verification.id, identifier: verification.identifier });
-      const mine = new Map(written.map((row) => [row.identifier, row.id]));
-      const slots = [
-        { identifier: cooldown, max: 1 },
-        ...keyed.map((budget) => ({ identifier: budget.id, max: budget.max })),
-      ];
-      for (const slot of slots) {
-        const order = await arrivals(slot.identifier, at);
-        const position = order.findIndex((row) => row.id === mine.get(slot.identifier));
-        if (position === -1 || position >= slot.max) {
-          await db
-            .delete(verification)
-            .where(inArray(verification.id, [...mine.values()]));
-          return false;
-        }
-      }
-      return true;
+        ]);
+        return true;
+      });
     },
   };
 }

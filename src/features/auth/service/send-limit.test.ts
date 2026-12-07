@@ -184,18 +184,19 @@ describe("createSendLimiter", () => {
   );
 
   it(
-    "gives the slot to the request that arrived first: a row recorded AFTER it never blocks it",
+    "a live cooldown row blocks whatever its timestamp: only recorded sends are in the table",
     async () => {
       const { t, allow, clock } = await harness();
       const [verifyCooldown] = sendLimitIdentifiers(SECRET, TEACHER);
-      // A rival request recorded its cooldown one second after this one would (it arrived later).
+      // A refused request writes nothing, so a live row is always a send that went out.
       await t.db.insert(verification).values({
         identifier: verifyCooldown,
         value: "1",
         expiresAt: new Date(clock().getTime() + 60_000),
         createdAt: new Date(clock().getTime() + 1_000),
       });
-      expect(await allow()).toBe(true);
+      expect(await allow()).toBe(false);
+      expect(await t.db.select().from(verification)).toHaveLength(1);
     },
     DB_TEST_TIMEOUT,
   );
