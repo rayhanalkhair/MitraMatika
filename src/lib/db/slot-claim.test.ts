@@ -71,6 +71,8 @@ describe("claimSlot (one holder per identifier, decided by arrival order)", () =
       expect([a.won, b.won]).toEqual([true, true]);
       const loser = await claimSlot(t.db, "slot:a", later(1), 60);
       expect(loser.won).toBe(false);
+      // A loser writes nothing, even before its release.
+      expect(await rows("slot:a")).toHaveLength(1);
       await loser.release();
       expect(await rows("slot:a")).toHaveLength(1);
       expect(
