@@ -94,10 +94,14 @@ function handle(request: Request, trigger: RunTrigger): Promise<Response> {
           await recordRun(getDb(), { at: new Date(), trigger: runTrigger, result });
         });
         if (!leased.ran) {
+          // Only the housekeeping is single-run. The runner is leased per job, so it still runs:
+          // a job that came due after the other run claimed its batch must not wait for the next
+          // day's run.
           logger.warn(
             { module: "jobs", trigger: runTrigger },
-            "jobs: run skipped, another run holds the lease",
+            "jobs: housekeeping skipped, another run holds the lease; running due jobs only",
           );
+          await runTick({ startedAt, housekeeping: [], runJobs: runDefaultJobs });
         }
       },
       trigger,
