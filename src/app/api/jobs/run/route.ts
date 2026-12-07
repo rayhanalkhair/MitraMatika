@@ -14,7 +14,11 @@ import { getDb } from "@/lib/db/runtime";
 import { readCronSecret } from "@/lib/jobs/auth";
 import { runDefaultJobs } from "@/lib/jobs/default";
 import { recordRun } from "@/lib/jobs/run-record";
-import { withRunLease } from "@/lib/jobs/run-lease";
+import { claimSlot } from "@/lib/db/slot-claim";
+import { RUN_LEASE_SECONDS, withRunLease } from "@/lib/jobs/run-lease";
+
+// The slot of a jobs-only run (pruned with the other `jobs-run:` rows).
+const JOBS_ONLY_RUN_IDENTIFIER = "jobs-run:jobs-only";
 import { handleRunRequest, type RunTrigger } from "@/lib/jobs/run-route";
 import { runTick } from "@/lib/jobs/tick";
 import { logger } from "@/lib/logger";
@@ -97,11 +101,30 @@ function handle(request: Request, trigger: RunTrigger): Promise<Response> {
           // Only the housekeeping is single-run. The runner is leased per job, so it still runs:
           // a job that came due after the other run claimed its batch must not wait for the next
           // day's run.
+          // At most one such jobs-only run at a time, so repeated calls during a long run cannot
+          // start many runners in parallel.
+          const runner = await claimSlot(
+            getDb(),
+            JOBS_ONLY_RUN_IDENTIFIER,
+            new Date(),
+            RUN_LEASE_SECONDS,
+          );
+          if (!runner.won) {
+            logger.warn(
+              { module: "jobs", trigger: runTrigger },
+              "jobs: run skipped, another run holds the lease and a jobs-only run is going",
+            );
+            return;
+          }
           logger.warn(
             { module: "jobs", trigger: runTrigger },
             "jobs: housekeeping skipped, another run holds the lease; running due jobs only",
           );
-          await runTick({ startedAt, housekeeping: [], runJobs: runDefaultJobs });
+          try {
+            await runTick({ startedAt, housekeeping: [], runJobs: runDefaultJobs });
+          } finally {
+            await runner.release().catch(() => undefined);
+          }
         }
       },
       trigger,
