@@ -152,9 +152,12 @@ test.describe("assessment builder and export", () => {
     const picker = page.getByRole("region", { name: /^Tambah soal ke / });
     await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
 
-    // The bank lists the most recently banked first: the three just saved.
+    // The bank lists the most recently banked first: the three just saved. Exact names, because
+    // earlier specs in a full run bank more questions and "Pilih soal 1" would also match 10 to 19.
     for (const n of [1, 2, 3]) {
-      await picker.getByRole("checkbox", { name: `Pilih soal ${String(n)}` }).check();
+      await picker
+        .getByRole("checkbox", { name: `Pilih soal ${String(n)}`, exact: true })
+        .check();
     }
     await picker.getByRole("button", { name: "Tambahkan 3 soal" }).click();
     await expect(
