@@ -152,9 +152,12 @@ test.describe("assessment builder and export", () => {
     const picker = page.getByRole("region", { name: /^Tambah soal ke / });
     await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
 
-    // The bank lists the most recently banked first: the three just saved.
+    // The bank lists the most recently banked first: the three just saved. Exact names, because
+    // earlier specs in a full run bank more questions and "Pilih soal 1" would also match 10 to 19.
     for (const n of [1, 2, 3]) {
-      await picker.getByRole("checkbox", { name: `Pilih soal ${String(n)}` }).check();
+      await picker
+        .getByRole("checkbox", { name: `Pilih soal ${String(n)}`, exact: true })
+        .check();
     }
     await picker.getByRole("button", { name: "Tambahkan 3 soal" }).click();
     await expect(
@@ -355,6 +358,8 @@ test.describe("assessment builder and export", () => {
     // empty title is refused inline.
     await expect(async () => {
       await title.fill("");
+      // A fill that races hydration can leave a cut title, which is a valid save: click on empty.
+      await expect(title).toHaveValue("", { timeout: 1_000 });
       await details.getByRole("button", { name: "Simpan detail" }).click();
       await expect(title).toHaveAttribute("aria-invalid", "true", { timeout: 2_000 });
     }).toPass({ timeout: NAVIGATION_TIMEOUT, intervals: [500, 1_000, 2_000] });

@@ -184,6 +184,53 @@ describe("createSendLimiter", () => {
   );
 
   it(
+    "a live cooldown row blocks whatever its timestamp: only recorded sends are in the table",
+    async () => {
+      const { t, allow, clock } = await harness();
+      const [verifyCooldown] = sendLimitIdentifiers(SECRET, TEACHER);
+      // A refused request writes nothing, so a live row is always a send that went out.
+      await t.db.insert(verification).values({
+        identifier: verifyCooldown,
+        value: "1",
+        expiresAt: new Date(clock().getTime() + 60_000),
+        createdAt: new Date(clock().getTime() + 1_000),
+      });
+      expect(await allow()).toBe(false);
+      expect(await t.db.select().from(verification)).toHaveLength(1);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "refuses a request when an EARLIER row holds the slot, and leaves nothing of its own behind",
+    async () => {
+      const { t, allow, clock } = await harness();
+      const [verifyCooldown] = sendLimitIdentifiers(SECRET, TEACHER);
+      await t.db.insert(verification).values({
+        identifier: verifyCooldown,
+        value: "1",
+        expiresAt: new Date(clock().getTime() + 60_000),
+        createdAt: new Date(clock().getTime() - 1_000),
+      });
+      expect(await allow()).toBe(false);
+      expect(await t.db.select().from(verification)).toHaveLength(1);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "lets exactly one of several simultaneous requests through, and records exactly one send",
+    async () => {
+      const { t, allow } = await harness();
+      const results = await Promise.all(Array.from({ length: 6 }, () => allow()));
+      expect(results.filter(Boolean)).toHaveLength(1);
+      // The cooldown row and the two budget rows of the one allowed send, nothing else.
+      expect(await t.db.select().from(verification)).toHaveLength(3);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
     "lists every identifier written for an address alone (account deletion deletes them)",
     async () => {
       const { t, allow, clock } = await harness();

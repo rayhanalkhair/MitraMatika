@@ -98,8 +98,9 @@ export interface VerifyInput {
   // Only a regeneration needs the topic and the context pack, so they are read on demand.
   loadContext: () => Promise<VerifyContext | null>;
   // The data class of the questions sent to the cross-check: C2 for questions written from a
-  // teacher's material (only zero-retention routes), C0 otherwise.
-  dataClass?: DataClass;
+  // teacher's material (only zero-retention routes), C0 otherwise. Required, with no default, so a
+  // caller cannot forget it and send material as the lowest class.
+  dataClass: DataClass;
   // Material mode: a version without material citations had them rejected (see verifyVersion).
   requireCitations?: boolean;
 }
@@ -257,8 +258,8 @@ export interface VerifyVersionInput {
   deadline: number;
   // The version as stored now (read again under the model lock); undefined when it is gone.
   reload: (tx: AnyDb) => Promise<CurrentVersion | undefined>;
-  // C0 unless the question was written from a teacher's material (C2).
-  dataClass?: DataClass;
+  // C0 unless the question was written from a teacher's material (C2). Required, no default.
+  dataClass: DataClass;
   // The version must cite the material: one without material sources had its citations
   // rejected. Its claims and cross-check still run; the citation failure is one more failed
   // check and caps the status at `belum_dapat_diverifikasi` (a contradiction stays one).
@@ -334,7 +335,7 @@ export async function verifyVersion(
           {
             questionStemMd: version.stemMd,
             optionTexts_md: optionTexts(version),
-            dataClass: input.dataClass ?? "C0",
+            dataClass: input.dataClass,
           },
           {
             maxOutputTokens: CROSS_CHECK_MAX_OUTPUT_TOKENS,

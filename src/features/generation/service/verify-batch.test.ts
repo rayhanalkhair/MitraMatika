@@ -125,6 +125,7 @@ function setup(responses: (string | Error)[], remainingDeadline = DEADLINE) {
       jobId: seeded.jobId,
       requestId: seeded.requestId,
       deadline: remainingDeadline,
+      dataClass: "C0",
       loadContext: () =>
         Promise.resolve({
           topicId: seeded.c.topicId,

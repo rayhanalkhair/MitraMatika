@@ -8,10 +8,12 @@ import "server-only";
 // cached, and the image can never run as a page of this origin.
 import { and, eq, isNull } from "drizzle-orm";
 import type { ActionAuthorization } from "@/features/auth";
+import { runAsUser } from "@/lib/db/client";
 import { safeErrorSummary } from "@/lib/db/error-summary";
 import { solverSessions } from "@/lib/db/schema";
 import { logger } from "@/lib/logger";
 import type { ObjectStore } from "@/lib/storage/types";
+import { viewerGetOptions } from "@/lib/storage/viewer-options";
 import { mimeOfExt, parseSessionKey } from "./keys";
 import type { SolverDb } from "./quota";
 
@@ -39,18 +41,22 @@ export async function handleSolverPhotoRequest(
   const ownerId = authorization.data.userId;
   const sessionId = id.toLowerCase();
   try {
+    // The lookup runs as the teacher (row-level security is a second layer behind the explicit
+    // owner filter).
     const row = (
-      await deps.db
-        .select({ inputKey: solverSessions.inputKey })
-        .from(solverSessions)
-        .where(
-          and(
-            eq(solverSessions.id, sessionId),
-            eq(solverSessions.ownerId, ownerId),
-            isNull(solverSessions.deletedAt),
-          ),
-        )
-        .limit(1)
+      await runAsUser(deps.db, ownerId, (tx) =>
+        tx
+          .select({ inputKey: solverSessions.inputKey })
+          .from(solverSessions)
+          .where(
+            and(
+              eq(solverSessions.id, sessionId),
+              eq(solverSessions.ownerId, ownerId),
+              isNull(solverSessions.deletedAt),
+            ),
+          )
+          .limit(1),
+      )
     ).at(0);
     const key = parseSessionKey(ownerId, sessionId, row?.inputKey ?? null);
     if (!row?.inputKey || key?.stage !== "photo") return status(404);
@@ -71,7 +77,11 @@ export async function handleSolverPhotoRequest(
         },
       });
     }
-    const url = await store.signedGetUrl(row.inputKey, PHOTO_URL_SECONDS);
+    const url = await store.signedGetUrl(
+      row.inputKey,
+      PHOTO_URL_SECONDS,
+      viewerGetOptions(mimeOfExt(key.ext)),
+    );
     return new Response(null, {
       status: 302,
       headers: { Location: url, ...NO_STORE, "Referrer-Policy": "no-referrer" },

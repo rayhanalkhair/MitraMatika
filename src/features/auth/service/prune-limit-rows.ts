@@ -11,11 +11,15 @@ import { verification } from "@/lib/db/schema";
 export const LIMIT_ROW_PREFIXES = [
   "email-sent:",
   "auth-email-day:",
+  "admin-notice-day:",
   "sign-up-ip:",
   "reset-request-ip:",
   "verification-resend-ip:",
   "sign-in-failure:",
   "password-attempt:",
+  // The job runner's own slots: one teacher's runner-start slot and the scheduled-run lease.
+  "jobs-kick:",
+  "jobs-run:",
 ] as const;
 
 // Rows are kept a day past their expiry, so a row is never deleted while a request that read it

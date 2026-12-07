@@ -32,6 +32,23 @@ describe("validateSeed", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("accepts only an https source address (it is shown to teachers as a link)", () => {
+    for (const bad of [
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "http://example.org/fixture",
+      "ftp://example.org/fixture",
+      "file:///etc/passwd",
+    ]) {
+      const seed = valid();
+      seed.version.sourceUrl = bad;
+      expect(validateSeed(seed).ok, bad).toBe(false);
+    }
+    const seed = valid();
+    seed.version.sourceUrl = "https://guru.kemendikdasmen.go.id/kurikulum/referensi/";
+    expect(validateSeed(seed).ok).toBe(true);
+  });
+
   it("rejects a grade outside 7 to 9", () => {
     const seed = valid();
     seed.topics[0].grade = 10;

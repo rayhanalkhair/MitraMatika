@@ -20,6 +20,7 @@ import {
 import { logger } from "@/lib/logger";
 import { err, ok, type Result } from "@/lib/result";
 import type { AuthPort } from "./auth-port";
+import { kickIdentifier } from "./kick-claim";
 import { passwordAttemptIdentifier, passwordCheckError } from "./password-change";
 import { sendLimitIdentifiers } from "./send-limit";
 import { signInFailureIdentifier } from "./sign-in-limit";
@@ -125,6 +126,8 @@ export async function deleteAccountData<
           ...sendLimitIdentifiers(secret, email),
           passwordAttemptIdentifier(secret, userId),
           signInFailureIdentifier(secret, email),
+          // The teacher's runner-start slot names the internal id (kick-claim.ts).
+          kickIdentifier(userId),
         ]),
         jsonField(sql`${verification.value}::jsonb ->> 'userId'`),
         jsonField(sql`${verification.value}::jsonb -> 'link' ->> 'userId'`),

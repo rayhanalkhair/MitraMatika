@@ -15,6 +15,7 @@ import {
   recordingStore,
   seedApprovedAssessment,
 } from "../db-test-support";
+import { watchTransactions } from "@/test/watch-transactions";
 import { handleExportDownload, type DownloadDeps } from "./download";
 
 let database: TestDatabase;
@@ -199,6 +200,21 @@ describe("GET /api/exports/[id]", () => {
         }),
       );
       expect(response.status).toBe(401);
+    },
+    DB_TEST_TIMEOUT,
+  );
+});
+
+describe("the lookup runs as the teacher (row-level security)", () => {
+  it(
+    "reads the export row inside a transaction as the authenticated role, naming the teacher",
+    async () => {
+      const { exportId } = await seedExport({});
+      const watch = watchTransactions(database.db);
+      const response = await handleExportDownload(exportId, deps(USER_A));
+      watch.restore();
+      expect(response.status).toBe(302);
+      expect(watch.ranAsTeacher()).toBe(true);
     },
     DB_TEST_TIMEOUT,
   );

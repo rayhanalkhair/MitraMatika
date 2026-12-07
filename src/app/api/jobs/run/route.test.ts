@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const RESULT = { steps: [], jobs: null, budgetMs: 200_000 };
-const { afterMock, runTickMock, recordRunMock } = vi.hoisted(() => ({
+const { afterMock, runTickMock, recordRunMock, leaseState } = vi.hoisted(() => ({
+  // The lease and the slot are their own units (run-lease.test.ts, slot-claim.test.ts); here they
+  // are switches: held or free.
+  leaseState: { held: false, jobsOnlyHeld: false },
   afterMock: vi.fn<(task: () => Promise<void>) => void>(),
   runTickMock: vi.fn<(input: { housekeeping: { name: string }[] }) => Promise<unknown>>(
     () => Promise.resolve({ steps: [], jobs: null, budgetMs: 200_000 }),
@@ -18,6 +21,18 @@ vi.mock("next/server", () => ({
 vi.mock("@/lib/jobs/tick", () => ({ runTick: runTickMock }));
 vi.mock("@/lib/jobs/run-record", () => ({ recordRun: recordRunMock }));
 vi.mock("@/lib/db/runtime", () => ({ getDb: () => "db" }));
+vi.mock("@/lib/jobs/run-lease", () => ({
+  withRunLease: async (_db: unknown, task: () => Promise<void>) => {
+    if (leaseState.held) return { ran: false };
+    await task();
+    return { ran: true };
+  },
+  RUN_LEASE_SECONDS: 330,
+}));
+vi.mock("@/lib/db/slot-claim", () => ({
+  claimSlot: () =>
+    Promise.resolve({ won: !leaseState.jobsOnlyHeld, release: () => Promise.resolve() }),
+}));
 
 import { GET, HEAD, maxDuration, POST } from "./route";
 import { logger } from "@/lib/logger";
@@ -33,6 +48,8 @@ beforeEach(() => {
   afterMock.mockReset();
   runTickMock.mockClear();
   recordRunMock.mockClear();
+  leaseState.held = false;
+  leaseState.jobsOnlyHeld = false;
 });
 
 afterEach(() => {
@@ -58,6 +75,37 @@ describe("/api/jobs/run", () => {
     expect(info).toHaveBeenCalledWith(
       { module: "jobs", trigger: "cron" },
       "jobs: run started",
+    );
+  });
+
+  it("skips only the housekeeping when another run holds the lease: due jobs still run", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    leaseState.held = true;
+    const response = await POST(call("POST", `Bearer ${SECRET}`));
+    expect(response.status).toBe(202);
+    await afterMock.mock.calls[0][0]();
+    expect(runTickMock).toHaveBeenCalledTimes(1);
+    expect(runTickMock.mock.calls[0][0].housekeeping).toEqual([]);
+    expect(recordRunMock).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      { module: "jobs", trigger: "manual" },
+      "jobs: housekeeping skipped, another run holds the lease; running due jobs only",
+    );
+  });
+
+  it("starts no second jobs-only run while one is going", async () => {
+    vi.stubEnv("CRON_SECRET", SECRET);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    leaseState.held = true;
+    leaseState.jobsOnlyHeld = true;
+    const response = await POST(call("POST", `Bearer ${SECRET}`));
+    expect(response.status).toBe(202);
+    await afterMock.mock.calls[0][0]();
+    expect(runTickMock).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      { module: "jobs", trigger: "manual" },
+      "jobs: run skipped, another run holds the lease and a jobs-only run is going",
     );
   });
 
@@ -107,11 +155,13 @@ describe("/api/jobs/run", () => {
     expect(runTickMock.mock.calls[0][0].housekeeping.map((step) => step.name)).toEqual([
       "settleRegenerations",
       "pruneAccounts",
+      "sendAdminNotices",
       "backfillSearchText",
       "purgeTrash",
       "purgeExports",
       "sweepMaterials",
       "sweepSolver",
+      "checkStorageAlerts",
     ]);
     expect(recordRunMock).toHaveBeenCalledTimes(1);
     const [db, input] = recordRunMock.mock.calls[0];
