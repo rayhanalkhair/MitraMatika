@@ -142,6 +142,7 @@ test.describe("App shell", () => {
 
     // Tab until every nav link was focused. The budget is generous because the number of
     // focusable items before the bottom nav grows with the teacher's data (drafts on Beranda).
+    expect(expectedHrefs.length, "the nav has links").toBeGreaterThan(0);
     const reached = new Set<string>();
     const wanted = expectedHrefs.filter((href): href is string => href !== null);
     for (let i = 0; i < 200 && !wanted.every((href) => reached.has(href)); i += 1) {
