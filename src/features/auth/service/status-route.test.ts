@@ -220,6 +220,18 @@ describe("cross-instance claim before a kick", () => {
     errors.mockRestore();
   });
 
+  it("a refused claim does not throttle the job: the next poll may claim and kick at once", async () => {
+    const kick = vi.fn();
+    const claimKick = vi
+      .fn<(userId: string) => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    await poll(JOB, { kick, claimKick }, 1_000_000);
+    await poll(JOB, { kick, claimKick }, 1_000_001);
+    expect(claimKick).toHaveBeenCalledTimes(2);
+    expect(kick).toHaveBeenCalledTimes(1);
+  });
+
   it("does not ask for the claim again while this instance's own per-job throttle holds", async () => {
     const kick = vi.fn();
     const claimKick = vi.fn(() => Promise.resolve(true));

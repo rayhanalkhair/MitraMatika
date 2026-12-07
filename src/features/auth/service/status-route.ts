@@ -65,9 +65,10 @@ async function kickRunner(
   }
   const last = lastKick.get(jobId);
   if (last !== undefined && at - last < KICK_INTERVAL_MS) return;
-  lastKick.set(jobId, at);
   if (claimKick) {
     try {
+      // Throttle this job only once the teacher's slot is won: a refused claim lets the next
+      // poll try again as soon as the slot frees, not 30 s after this poll.
       if (!(await claimKick(userId))) return;
     } catch (error) {
       // Fail closed: without the claim no runner is started; the poll still answers.
@@ -78,6 +79,7 @@ async function kickRunner(
       return;
     }
   }
+  lastKick.set(jobId, at);
   try {
     kick();
   } catch (error) {
