@@ -13,7 +13,10 @@ export function lockIdentifier<
   TQueryResult extends PgQueryResultHKT,
   TRelations extends AnyRelations,
 >(tx: PgAsyncDatabase<TQueryResult, TRelations>, identifier: string) {
-  return tx.execute(sql`select pg_advisory_xact_lock(hashtext(${identifier}))`);
+  // 64-bit key, like the app's other advisory locks, so unrelated identifiers rarely share one.
+  return tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${identifier}, 0))`,
+  );
 }
 
 /**
