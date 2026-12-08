@@ -1,8 +1,12 @@
-import { compareAnswers, parseNumber } from "@/features/verification";
+import { compareAnswers, numbersEquivalent, parseNumber } from "@/features/verification";
 import type { MultipleChoiceQuestion } from "./mc-schema";
+import { parseQuantity } from "./quantity";
 
 export type StructuralFindingCode =
-  "options_not_distinct" | "key_not_final_answer" | "length_out_of_bounds";
+  | "options_not_distinct"
+  | "key_not_final_answer"
+  | "length_out_of_bounds"
+  | "mistake_note_missing";
 
 export interface StructuralFinding {
   code: StructuralFindingCode;
@@ -62,6 +66,40 @@ function provenMismatch(markedText: string, answerText: string): boolean {
   return word.test(markedText) && word.test(answerText);
 }
 
+// "0,5 m" and "0,50 m": the same value in the same unit, written differently.
+function sameQuantity(a: string, b: string): boolean {
+  const x = parseQuantity(a);
+  const y = parseQuantity(b);
+  return (
+    x !== null &&
+    x.unit === y?.unit &&
+    numbersEquivalent(String(x.value), String(y.value))
+  );
+}
+
+// The rules for a freshly generated question (D-052). A teacher's edit and the rows written before
+// them are held to checkMultipleChoice only.
+export function checkGeneratedMultipleChoice(
+  question: MultipleChoiceQuestion,
+): StructuralFinding[] {
+  const findings = checkMultipleChoice(question);
+  const wrong = question.options.filter((o) => o.label !== question.correctLabel);
+  const missing = wrong.filter((option) => !option.mistake_md);
+  if (missing.length > 0) {
+    findings.push({
+      code: "mistake_note_missing",
+      message: `Pilihan salah tanpa catatan kesalahan: ${missing.map((o) => o.label).join(", ")}.`,
+    });
+  }
+  if (wrong.some((o) => (o.mistake_md?.length ?? 0) > LENGTH_LIMITS.option)) {
+    findings.push({
+      code: "length_out_of_bounds",
+      message: `Ada catatan kesalahan yang melebihi ${String(LENGTH_LIMITS.option)} karakter.`,
+    });
+  }
+  return findings;
+}
+
 // Pure and deterministic. It reports only what it can prove, so a pair that cannot be compared
 // (a number against text) is never a finding; claim verification (P1-12) owns that case.
 export function checkMultipleChoice(
@@ -76,7 +114,10 @@ export function checkMultipleChoice(
   const collisions: string[] = [];
   for (let i = 0; i < options.length; i += 1) {
     for (let j = i + 1; j < options.length; j += 1) {
-      if (compareAnswers(options[i].text, options[j].text) === "match") {
+      if (
+        compareAnswers(options[i].text, options[j].text) === "match" ||
+        sameQuantity(question.options[i].text_md, question.options[j].text_md)
+      ) {
         collisions.push(`${options[i].label} dan ${options[j].label}`);
       }
     }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { multipleChoiceQuestionSchema } from "./mc-schema";
-import { checkMultipleChoice, LENGTH_LIMITS } from "./mc-checks";
+import {
+  checkGeneratedMultipleChoice,
+  checkMultipleChoice,
+  LENGTH_LIMITS,
+} from "./mc-checks";
 import { questionJson } from "@/features/generation";
 
 const LABELS = ["A", "B", "C", "D"] as const;
@@ -37,6 +41,8 @@ describe("checkMultipleChoice", () => {
       ["delimiters and spacing", ["$x+1$", "x + 1", "x+2", "x+3"]],
       ["case only", ["Segitiga", "segitiga", "Persegi", "Lingkaran"]],
       ["text wrapper", ["\\text{cm}", "cm", "mm", "m"]],
+      ["the same value with a unit", ["0,5 m", "0,50 m", "1 m", "2 m"]],
+      ["the same price", ["Rp12.000", "Rp 12.000,00", "Rp13.000", "Rp14.000"]],
     ] as const)("flags %s", (_name, texts) => {
       const question = withOptions(
         [...texts] as [string, string, string, string],
@@ -163,6 +169,47 @@ describe("checkMultipleChoice", () => {
       expect(codes(make({ steps: steps(2, LENGTH_LIMITS.step + 1) }))).toEqual([
         "length_out_of_bounds",
       ]);
+    });
+  });
+
+  describe("generated questions (D-052)", () => {
+    const generatedCodes = (question: ReturnType<typeof make>) =>
+      checkGeneratedMultipleChoice(question).map((finding) => finding.code);
+    const withNotes = (notes: (string | undefined)[]) =>
+      make({
+        options: questionJson(3).options.map(({ label, text_md }, i) => ({
+          label,
+          text_md,
+          mistake_md: notes[i],
+        })),
+      });
+
+    it("passes when every wrong option names its mistake (the key needs none)", () => {
+      expect(generatedCodes(withNotes(["a", undefined, "c", "d"]))).toEqual([]);
+    });
+
+    it("names the wrong options that have no mistake note", () => {
+      const [finding] = checkGeneratedMultipleChoice(
+        withNotes([undefined, undefined, "c", " "]),
+      );
+      expect(finding.code).toBe("mistake_note_missing");
+      expect(finding.message).toContain("A, D");
+    });
+
+    it("applies the option limit to a mistake note", () => {
+      const long = "a".repeat(LENGTH_LIMITS.option + 1);
+      expect(generatedCodes(withNotes([long, undefined, "c", "d"]))).toEqual([
+        "length_out_of_bounds",
+      ]);
+    });
+
+    it("keeps the content checks, and the content checks ask for no note", () => {
+      const question = withOptions(["12", "13", "14", "15"], "14");
+      expect(generatedCodes(question)).toEqual([
+        "key_not_final_answer",
+        "mistake_note_missing",
+      ]);
+      expect(codes(question)).toEqual(["key_not_final_answer"]);
     });
   });
 

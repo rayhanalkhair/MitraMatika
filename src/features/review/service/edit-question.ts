@@ -235,7 +235,7 @@ export async function editQuestion(
             ) ?? "sedang",
         },
       };
-      const findings = questionTypes.multiple_choice.structuralChecks(asQuestion);
+      const findings = questionTypes.multiple_choice.contentChecks(asQuestion);
       const verdict = verifyClaims(claims);
 
       // The independent solver's verdict belongs to the math it solved: carried while the math is

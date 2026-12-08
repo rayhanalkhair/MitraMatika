@@ -5,7 +5,11 @@ import {
   OPTION_LABELS,
   type OptionLabel,
 } from "@/lib/question-types";
-import { checkMultipleChoice, type StructuralFinding } from "./mc-checks";
+import {
+  checkGeneratedMultipleChoice,
+  checkMultipleChoice,
+  type StructuralFinding,
+} from "./mc-checks";
 import { multipleChoiceQuestionSchema, type MultipleChoiceQuestion } from "./mc-schema";
 import { shuffleQuestionOptions } from "./mc-shuffle";
 import type { QuestionTypeDef, StoredVersion } from "./types";
@@ -116,7 +120,8 @@ export const multipleChoiceType: QuestionTypeDef<
     verificationClaims: ai.verification_claims,
   }),
   fromVersion,
-  structuralChecks: checkMultipleChoice,
+  structuralChecks: checkGeneratedMultipleChoice,
+  contentChecks: checkMultipleChoice,
   claimKinds: [
     "numeric_eval",
     "expression_equivalent",

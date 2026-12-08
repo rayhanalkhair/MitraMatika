@@ -36,7 +36,10 @@ export interface QuestionTypeDef<
   aiSchema: z.ZodType<Ai>;
   toVersion: (ai: Ai) => VersionColumns;
   fromVersion: (row: StoredVersion) => Body;
+  /** What a generated question must pass before it is saved. */
   structuralChecks: (ai: Ai) => Finding[];
+  /** What any content must pass, a teacher's edit included. */
+  contentChecks: (ai: Ai) => Finding[];
   /** The verification claim kinds that apply. */
   claimKinds: readonly string[];
   /** Reorders the options before the first save (versions are immutable afterwards). */
