@@ -14,6 +14,7 @@ import type { QuestionStatus } from "@/features/verification";
 import { buildSearchText } from "@/lib/search/search-text";
 import { loadObjectiveCodes, type AnyDb } from "./persist";
 import { questionTypes, type MultipleChoiceQuestion } from "@/features/question-types";
+import { PIPELINE_TYPE } from "./pipeline-type";
 import { fromDbStatus, isRegenerationMarker, toDbStatus } from "./verification-status";
 import {
   DELETED_MATERIAL_ANCHOR,
@@ -97,7 +98,7 @@ async function currentVersionsWhere(
         eq(questionVersions.ownerId, questions.ownerId),
       ),
     )
-    .where(and(where, eq(questions.ownerId, ownerId)))
+    .where(and(where, eq(questions.ownerId, ownerId), eq(questions.type, PIPELINE_TYPE)))
     .orderBy(asc(questions.createdAt), asc(questions.id));
   if (rows.length === 0) return [];
 
@@ -283,6 +284,23 @@ export async function persistRegeneratedVersion(
           .returning({ id: generationRuns.id });
 
   const content = questionTypes.multiple_choice.toVersion(input.question);
+  // A question of a stimulus set stays in it. The figure is not carried: it describes the content
+  // being replaced.
+  const replaced = (
+    await db
+      .select({ stimulusId: questionVersions.stimulusId })
+      .from(questions)
+      .innerJoin(
+        questionVersions,
+        and(
+          eq(questionVersions.id, questions.currentVersionId),
+          eq(questionVersions.ownerId, questions.ownerId),
+        ),
+      )
+      .where(
+        and(eq(questions.id, input.questionId), eq(questions.ownerId, input.ownerId)),
+      )
+  ).at(0);
   const [version] = await db
     .insert(questionVersions)
     .values({
@@ -293,6 +311,7 @@ export async function persistRegeneratedVersion(
       changeKind: "regenerated",
       difficulty: input.difficulty,
       ...content,
+      stimulusId: replaced?.stimulusId ?? null,
       answerRules: null,
       verificationStatus: "belum_dapat_diverifikasi",
       generationRunId: run?.id ?? null,

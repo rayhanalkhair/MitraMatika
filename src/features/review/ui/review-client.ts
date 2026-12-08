@@ -1,10 +1,16 @@
-import { OPTION_LABELS } from "@/lib/question-types";
 import { z } from "zod";
-import type { RequestReview } from "@/features/review/service/review";
+import type { RequestReview, ReviewQuestion } from "@/features/review/service/review";
 import { isTerminal } from "@/lib/jobs/client/status";
 import type { JobStatusValue } from "@/lib/jobs/status";
+import { OPTION_LABELS } from "@/lib/question-types";
 
 const label = z.enum(OPTION_LABELS);
+// One entry per type the list can parse: a new built type fails the type check here, instead of
+// failing the whole list at run time.
+const typeSchemas = {
+  multiple_choice: z.literal("multiple_choice"),
+} satisfies Record<ReviewQuestion["type"], z.ZodType>;
+
 const reviewSchema = z.object({
   requested: z.number(),
   curriculum: z
@@ -20,7 +26,7 @@ const reviewSchema = z.object({
     .nullable(),
   questions: z.array(
     z.object({
-      type: z.literal("multiple_choice"),
+      type: typeSchemas.multiple_choice,
       questionId: z.string(),
       versionId: z.string(),
       versionNo: z.number(),

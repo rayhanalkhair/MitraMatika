@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { teacherSourceAnchor } from "@/features/curriculum";
 import {
   isReviewableMcBody,
+  type BuiltQuestionType,
   readStoredBody,
   type OptionLabel,
   type QuestionBody,
@@ -24,7 +25,7 @@ export interface ReviewCheck {
 }
 
 export interface ReviewQuestion {
-  type: "multiple_choice";
+  type: BuiltQuestionType;
   questionId: string;
   versionId: string;
   versionNo: number;

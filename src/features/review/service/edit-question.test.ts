@@ -12,6 +12,7 @@ import {
   materialPages,
   questionSources,
   questionVersions,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -380,6 +381,44 @@ describe("editQuestion", () => {
     });
     expect(result).toEqual({ ok: false, error: { code: "notFound" } });
     expect(await versionsOf(questionId)).toHaveLength(1);
+  });
+
+  it("an edit keeps the figure and the stimulus", async () => {
+    const { questionId } = await seed(USER_A);
+    const [stimulus] = await database.db
+      .insert(stimuli)
+      .values({ ownerId: USER_A, kind: "text", bodyMd: "Bacaan" })
+      .returning({ id: stimuli.id });
+    const [first] = await versionsOf(questionId);
+    const [inSet] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...first,
+        id: undefined,
+        versionNo: 2,
+        figure: { kind: "gambar" },
+        stimulusId: stimulus.id,
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: inSet.id })
+      .where(eq(questions.id, questionId));
+    const q = await loadQuestion(questionId);
+
+    const result = await editQuestion(db(), {
+      ownerId: USER_A,
+      questionId,
+      expectedRowVersion: q.rowVersion,
+      content: BASE,
+      now: LATER,
+    });
+
+    expect(result.ok).toBe(true);
+    expect((await versionsOf(questionId)).at(-1)).toMatchObject({
+      figure: { kind: "gambar" },
+      stimulusId: stimulus.id,
+    });
   });
 
   it("returns notFound for another teacher's question and for an unknown id", async () => {

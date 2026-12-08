@@ -266,6 +266,55 @@ describe("restoreVersion", () => {
   );
 
   it(
+    "a regeneration keeps the stimulus and takes no figure from the old content",
+    async () => {
+      const { questionId } = await seed();
+      const [stimulus] = await database.db
+        .insert(stimuli)
+        .values({ ownerId: USER_A, kind: "text", bodyMd: "Bacaan" })
+        .returning({ id: stimuli.id });
+      const [first] = await versionsOf(questionId);
+      const [inSet] = await database.db
+        .insert(questionVersions)
+        .values({
+          ...first,
+          id: undefined,
+          versionNo: 3,
+          figure: { kind: "gambar" },
+          stimulusId: stimulus.id,
+        })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: inSet.id })
+        .where(eq(questions.id, questionId));
+      const { topicId } = await loadQuestion(questionId);
+
+      await database.db.transaction(async (tx) =>
+        persistRegeneratedVersion(tx as unknown as AnyDb, {
+          difficulty: "sedang",
+          ownerId: USER_A,
+          requestId: null,
+          questionId,
+          topicId,
+          sourceRef: "ref",
+          run: { ...RUN, curriculumVersionId: "unused" },
+          question: multipleChoiceQuestionSchema.parse(questionJson(3)),
+          versionNo: 4,
+          now: LATER,
+        }),
+      );
+
+      expect((await versionsOf(questionId)).at(-1)).toMatchObject({
+        versionNo: 4,
+        stimulusId: stimulus.id,
+        figure: null,
+      });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
     "stale restore is refused and writes nothing",
     async () => {
       const { questionId, v1 } = await seed();

@@ -65,6 +65,7 @@ import {
   USER_DAILY_QUESTION_LIMIT,
 } from "./quota";
 import { hashSeed } from "@/lib/seeded-shuffle";
+import { PIPELINE_TYPE } from "./pipeline-type";
 import {
   aiErrorCode,
   lockWaitMs,
@@ -210,6 +211,7 @@ export async function requestRegeneration(
     const question = (
       await tx
         .select({
+          type: questions.type,
           currentVersionId: questions.currentVersionId,
           deletedAt: questions.deletedAt,
           generationRequestId: questions.generationRequestId,
@@ -218,7 +220,7 @@ export async function requestRegeneration(
         .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)))
         .limit(1)
     ).at(0);
-    if (!question?.currentVersionId) {
+    if (!question?.currentVersionId || question.type !== PIPELINE_TYPE) {
       return err<RegenerateRequestFailure>({ reason: "not_found" });
     }
     if (question.deletedAt !== null) {
