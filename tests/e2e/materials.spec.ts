@@ -146,6 +146,11 @@ async function generateFromPages(page: Page) {
   await page.waitForURL(REQUEST_URL, { timeout: GENERATION_WAIT });
 }
 
+/** The folders are folded on the library page until one is being viewed. */
+async function openFolders(page: Page) {
+  await page.locator("summary", { hasText: "Folder" }).click();
+}
+
 test.describe("learning materials, OCR and cited generation", () => {
   test.describe.configure({ mode: "serial" });
 
@@ -223,6 +228,7 @@ test.describe("learning materials, OCR and cited generation", () => {
 
     // A new top-level folder.
     await openLibrary(page);
+    await openFolders(page);
     await page.getByLabel("Nama folder", { exact: true }).fill(FOLDER);
     await page.getByRole("button", { name: "Buat folder", exact: true }).click();
     await expect(status(page, "Folder dibuat.")).toBeVisible({
@@ -248,6 +254,7 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(
       materialCard(page, TITLE).getByText(`Folder: ${FOLDER}`, { exact: true }),
     ).toBeVisible();
+    await openFolders(page);
     await folderLink.click();
     await expect(page).toHaveURL(/folder=/, { timeout: NAVIGATION_TIMEOUT });
     await expect(materialCard(page, TITLE)).toBeVisible();

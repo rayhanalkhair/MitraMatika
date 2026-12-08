@@ -67,24 +67,16 @@ export default async function MateriPage({
       <PageHeader
         title={t("nav.materi")}
         description={t("materials.library.description")}
-        actions={
-          <Link
-            href="/trash"
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <Trash2 aria-hidden="true" className="size-4" />
-            {t("materials.library.openTrash")}
-          </Link>
-        }
       />
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      {/* The upload is the main action, so it comes first at every width. */}
+      <div className="mb-6 rounded-lg border bg-card p-4 shadow-card sm:p-6">
+        <UploadDropzone usedBytes={usage.usedBytes} folderId={folderId} />
+      </div>
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="flex min-w-0 flex-col gap-6">
           <FolderTree folders={folders} query={query} />
         </aside>
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="rounded-lg border bg-card p-4 shadow-card sm:p-6">
-            <UploadDropzone usedBytes={usage.usedBytes} folderId={folderId} />
-          </div>
           <section
             aria-labelledby="materials-list"
             className="flex min-w-0 flex-col gap-4"
@@ -104,6 +96,15 @@ export default async function MateriPage({
             />
           </section>
         </div>
+      </div>
+      <div className="mt-6">
+        <Link
+          href="/trash"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <Trash2 aria-hidden="true" className="size-4" />
+          {t("materials.library.openTrash")}
+        </Link>
       </div>
     </PageContainer>
   );
