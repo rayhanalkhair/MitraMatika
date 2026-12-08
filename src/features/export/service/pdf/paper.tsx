@@ -2,7 +2,9 @@
 // their options in 1, 2 or 4 columns (render-html.ts is the model).
 import { Text, View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
+import { matchType } from "@/lib/match-type";
 import type { ExportDocument, ExportItem } from "../document-model";
+import type { McItem } from "../layouts/mc";
 import { DOCUMENT_TITLES, type DocumentKind } from "../render-html";
 import { pdfFontFamily } from "./fonts";
 import type { PdfContext, PdfLayout } from "./context";
@@ -201,7 +203,7 @@ export function itemShell(
 export const bodyWidth = (lay: PdfLayout): number => lay.contentWidth - NUMBER_COLUMN;
 
 function optionRows(
-  item: ExportItem,
+  item: McItem,
   ctx: PdfContext,
   lay: PdfLayout,
 ): { nodes: ReactElement[]; heightPt: number } {
@@ -256,20 +258,36 @@ function optionRows(
   return { nodes: rows, heightPt };
 }
 
-/** One numbered question: stem, then its options. */
+/** The pilihan ganda body under the stem, or nothing when there are no options. */
+function mcBody(
+  item: McItem,
+  ctx: PdfContext,
+  lay: PdfLayout,
+): { node: ReactElement; heightPt: number } | null {
+  if (item.options === undefined || item.options.length === 0) return null;
+  const options = optionRows(item, ctx, lay);
+  return {
+    node: (
+      <View key="options" style={{ marginTop: PARAGRAPH_GAP }}>
+        {options.nodes}
+      </View>
+    ),
+    heightPt: options.heightPt + PARAGRAPH_GAP,
+  };
+}
+
+/** One numbered question: stem, then its type's body. */
 export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): PlacedItem {
   ctx.where = { part: "stem", number: item.number };
   const stem = richText(item.stemMd, ctx, { font: lay.font, widthPt: bodyWidth(lay) });
   const body: ReactElement[] = [<View key="stem">{stem.nodes}</View>];
   let heightPt = stem.heightPt;
-  if (item.options !== undefined && item.options.length > 0) {
-    const options = optionRows(item, ctx, lay);
-    body.push(
-      <View key="options" style={{ marginTop: PARAGRAPH_GAP }}>
-        {options.nodes}
-      </View>,
-    );
-    heightPt += options.heightPt + PARAGRAPH_GAP;
+  const typed = matchType<ExportItem, ReturnType<typeof mcBody>>(item, {
+    multiple_choice: (mc) => mcBody(mc, ctx, lay),
+  });
+  if (typed) {
+    body.push(typed.node);
+    heightPt += typed.heightPt;
   }
   return itemShell(item, body, heightPt, lay, stem.firstLineLiftPt);
 }

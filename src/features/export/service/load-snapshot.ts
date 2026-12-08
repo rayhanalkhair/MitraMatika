@@ -17,6 +17,7 @@ import type { ExportSnapshot, ExportVersion } from "./document-model";
 function toExportVersion(body: QuestionBody): ExportVersion {
   return matchType<QuestionBody, ExportVersion>(body, {
     multiple_choice: (mc) => ({
+      type: mc.type,
       stemMd: mc.stemMd,
       options: mc.options ?? [],
       correctLabel: mc.correctLabel,

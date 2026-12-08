@@ -5,7 +5,14 @@
 import "server-only";
 import type { PaperSize, TemplateFont } from "@/features/templates";
 import { printCss } from "../assets/print-css";
-import { keyRows, type ExportDocument, type ExportItem } from "./document-model";
+import { matchType } from "@/lib/match-type";
+import {
+  correctOption,
+  keyRows,
+  type ExportDocument,
+  type ExportItem,
+} from "./document-model";
+import type { McItem } from "./layouts/mc";
 import { katexInlineCss } from "./katex-assets";
 import {
   escapeHtml as esc,
@@ -77,25 +84,33 @@ function studentBlock(doc: ExportDocument): string {
     .join("")}</div>`;
 }
 
-function paperItem(item: ExportItem, ctx: RichContext): string {
-  ctx.where = { part: "stem", number: item.number };
-  const stem = renderRich(item.stemMd, ctx);
+/** The pilihan ganda body: the options in 1, 2 or 4 columns. */
+function mcBody(item: McItem, ctx: RichContext): string {
   const options = (item.options ?? [])
     .map((option) => {
       ctx.where = { part: "option", number: item.number, label: option.label };
       return `<div class="opt"><span class="lbl">${option.label}.</span><span class="txt">${renderRich(option.textMd, ctx, true)}</span></div>`;
     })
     .join("");
-  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${
-    options ? `<div class="options cols-${String(item.columns)}">${options}</div>` : ""
-  }</div></div>`;
+  return options
+    ? `<div class="options cols-${String(item.columns)}">${options}</div>`
+    : "";
+}
+
+function paperItem(item: ExportItem, ctx: RichContext): string {
+  ctx.where = { part: "stem", number: item.number };
+  const stem = renderRich(item.stemMd, ctx);
+  const body = matchType<ExportItem, string>(item, {
+    multiple_choice: (mc) => mcBody(mc, ctx),
+  });
+  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${body}</div></div>`;
 }
 
 function solutionItem(item: ExportItem, ctx: RichContext): string {
   const n = String(item.number);
   ctx.where = { part: "stem", number: item.number };
   const stem = renderRich(item.stemMd, ctx);
-  const correct = item.options?.find((option) => option.label === item.answerMd);
+  const correct = correctOption(item);
   let answer = `Jawaban: ${esc(item.answerMd)}`;
   if (correct) {
     ctx.where = { part: "option", number: item.number, label: correct.label };

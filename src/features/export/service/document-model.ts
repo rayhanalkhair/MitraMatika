@@ -17,37 +17,52 @@ import {
   type TemplateFont,
   type TemplateView,
 } from "@/features/templates";
-import { optionColumns, type OptionColumns } from "./columns";
+import { matchType } from "@/lib/match-type";
+import type { OptionLabel } from "@/lib/question-types";
+import {
+  mcBodyMarkdown,
+  mcCorrectOption,
+  mcLayout,
+  type McExportVersion,
+  type McLayout,
+} from "./layouts/mc";
 
-export type OptionLabel = "A" | "B" | "C" | "D";
+export type { OptionLabel };
 
-/** The content of one pinned question version. */
-export interface ExportVersion {
-  stemMd: string;
-  options: { label: OptionLabel; textMd: string }[];
-  correctLabel: OptionLabel | null;
-  steps: string[];
-  explanationMd: string;
-}
+/** The content of one pinned question version, one member per built type. */
+export type ExportVersion = McExportVersion;
 
 /** The approval snapshot (structure, order, seed, scoring) plus the content of each pinned version. */
 export interface ExportSnapshot extends ApprovalSnapshot {
   versions: ReadonlyMap<string, ExportVersion>;
 }
 
-export interface ExportItem {
+/** What differs between question types in a printed item. */
+export type ExportLayout = McLayout;
+
+export type ExportItem = ExportLayout & {
   itemId: string;
   /** The number printed on the paper (1..n across sections, shuffled when shuffle is on). */
   number: number;
   stemMd: string;
-  options?: { label: OptionLabel; textMd: string }[];
-  columns: OptionColumns;
   /** The points after the scoring mode. */
   points: number;
-  /** The correct answer as the key prints it (the option letter). */
-  answerMd: string;
   steps: string[];
+};
+
+function toLayout(version: ExportVersion): ExportLayout {
+  return matchType<ExportVersion, ExportLayout>(version, { multiple_choice: mcLayout });
 }
+
+/** What the solutions print after the key, with the letter that names it; not every type has one. */
+export const correctOption = (item: ExportItem) =>
+  matchType<ExportItem, { label: OptionLabel; textMd: string } | undefined>(item, {
+    multiple_choice: mcCorrectOption,
+  });
+
+/** The Markdown an item prints under its stem. */
+export const bodyMarkdown = (item: ExportItem): string[] =>
+  matchType<ExportItem, string[]>(item, { multiple_choice: mcBodyMarkdown });
 
 export interface ExportDocument {
   meta: {
@@ -162,16 +177,13 @@ export function buildDocumentModel(
       if (!item || !content) {
         throw new Error("export: the content of a pinned question version is missing");
       }
-      const hasOptions = content.options.length > 0;
       return {
+        ...toLayout(content),
         itemId,
         number,
         stemMd: content.stemMd,
-        ...(hasOptions ? { options: content.options } : {}),
-        columns: optionColumns(content.options.map((option) => option.textMd)),
         // Not computable (normalised with no points): the stored points stand in.
         points: points?.get(itemId) ?? item.storedPoints,
-        answerMd: content.correctLabel ?? "",
         steps: content.steps,
       };
     }),
