@@ -70,7 +70,7 @@ export function LetterheadPreview({
         <div aria-hidden className="border-t-[3px] border-double border-foreground" />
         <p className="text-sm">{t("preview.subject", { subject })}</p>
       </figure>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t(`paper.${paperSize}`)} · {t(`fonts.${font}`)}
       </p>
     </div>
