@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { multipleChoiceBatchSchema, multipleChoiceQuestionSchema } from "./schemas";
+import { multipleChoiceBatchSchema, multipleChoiceQuestionSchema } from "./mc-schema";
 
 function validQuestion() {
   return {

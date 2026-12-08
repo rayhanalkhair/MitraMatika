@@ -13,7 +13,7 @@ import {
 import type { QuestionStatus } from "@/features/verification";
 import { buildSearchText } from "@/lib/search/search-text";
 import { loadObjectiveCodes, type AnyDb } from "./persist";
-import type { MultipleChoiceQuestion } from "../schema/schemas";
+import { questionTypes, type MultipleChoiceQuestion } from "@/features/question-types";
 import { fromDbStatus, isRegenerationMarker, toDbStatus } from "./verification-status";
 import {
   DELETED_MATERIAL_ANCHOR,
@@ -282,6 +282,7 @@ export async function persistRegeneratedVersion(
           })
           .returning({ id: generationRuns.id });
 
+  const content = questionTypes.multiple_choice.toVersion(input.question);
   const [version] = await db
     .insert(questionVersions)
     .values({
@@ -291,13 +292,8 @@ export async function persistRegeneratedVersion(
       author: "ai",
       changeKind: "regenerated",
       difficulty: input.difficulty,
-      stemMd: input.question.stem_md,
-      options: input.question.options,
-      answer: { ...input.question.answer, correctLabel: input.question.correctLabel },
-      explanationMd: input.question.explanation_md,
-      steps: input.question.steps,
+      ...content,
       answerRules: null,
-      verificationClaims: input.question.verification_claims,
       verificationStatus: "belum_dapat_diverifikasi",
       generationRunId: run?.id ?? null,
       createdAt: input.now,
@@ -327,9 +323,9 @@ export async function persistRegeneratedVersion(
       currentVersionId: version.id,
       updatedAt: input.now,
       searchText: buildSearchText({
-        stemMd: input.question.stem_md,
-        options: input.question.options,
-        explanationMd: input.question.explanation_md,
+        stemMd: content.stemMd,
+        options: content.options,
+        explanationMd: content.explanationMd,
         objectiveCodes: await loadObjectiveCodes(db, input.topicId),
       }),
     })

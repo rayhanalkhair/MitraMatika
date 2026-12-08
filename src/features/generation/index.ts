@@ -7,12 +7,12 @@ export {
   claimSchema,
   multipleChoiceBatchSchema,
   multipleChoiceQuestionSchema,
-} from "./schema/schemas";
+} from "@/features/question-types";
 export type {
   Claim,
   MultipleChoiceBatch,
   MultipleChoiceQuestion,
-} from "./schema/schemas";
+} from "@/features/question-types";
 export { solveIndependent } from "./service/solve-independent";
 export type {
   SolveIndependentParams,
@@ -25,11 +25,8 @@ export type { GenerationParams } from "./service/request-params";
 export type { GenerateMcOptions } from "./service/generate-mc";
 export { createGenerateBatchHandler } from "./service/generate-batch";
 export type { GenerateBatchDeps } from "./service/generate-batch";
-export { checkMultipleChoice, LENGTH_LIMITS } from "./service/structural-checks";
-export type {
-  StructuralFinding,
-  StructuralFindingCode,
-} from "./service/structural-checks";
+export { checkMultipleChoice, LENGTH_LIMITS } from "@/features/question-types";
+export type { StructuralFinding, StructuralFindingCode } from "@/features/question-types";
 export { buildTraces, getQuestionTrace, getRequestTraces } from "./service/trace";
 export type { QuestionTrace } from "./service/trace";
 export {

@@ -48,9 +48,8 @@ import {
   readRecentSpends,
   SOLVE_QUOTA,
 } from "./quota";
-import { claimSchema } from "../schema/schemas";
-import { hashSeed } from "./seeded-shuffle";
-import { shuffleQuestionOptions } from "./shuffle-options";
+import { claimSchema } from "@/features/question-types";
+import { hashSeed } from "@/lib/seeded-shuffle";
 import { solveIndependent } from "./solve-independent";
 import {
   lockWaitMs,
@@ -62,7 +61,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { checkMultipleChoice } from "./structural-checks";
+import { OPTION_LABELS, questionTypes } from "@/features/question-types";
 import {
   insertRegenerationMarker,
   insertVerificationRun,
@@ -176,7 +175,7 @@ function optionTexts(version: CurrentVersion): [string, string, string, string] 
   const byLabel = new Map(
     version.options.map((option) => [option.label, option.text_md]),
   );
-  return ["A", "B", "C", "D"].map((label) => byLabel.get(label) ?? "") as [
+  return OPTION_LABELS.map((label) => byLabel.get(label) ?? "") as [
     string,
     string,
     string,
@@ -628,11 +627,12 @@ async function regenerateQuestion(
 
       // The first replacement that passes the structural checks (a batch may carry a surplus).
       const replacement = result.value.questions.find(
-        (candidate) => checkMultipleChoice(candidate).length === 0,
+        (candidate) =>
+          questionTypes.multiple_choice.structuralChecks(candidate).length === 0,
       );
       // Shuffled like the first version (generate-batch.ts), before it is saved.
       const question = replacement
-        ? shuffleQuestionOptions(
+        ? questionTypes.multiple_choice.arrangeOptions(
             replacement,
             hashSeed(`${input.requestId}:regen:${version.questionId}`),
           )

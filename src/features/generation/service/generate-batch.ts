@@ -54,8 +54,7 @@ import {
   readRecentSpends,
 } from "./quota";
 import { generationParamsSchema } from "./request-params";
-import { hashSeed } from "./seeded-shuffle";
-import { shuffleQuestionOptions } from "./shuffle-options";
+import { hashSeed } from "@/lib/seeded-shuffle";
 import {
   aiErrorCode,
   lockWaitMs,
@@ -67,7 +66,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { checkMultipleChoice, type StructuralFinding } from "./structural-checks";
+import { questionTypes, type StructuralFinding } from "@/features/question-types";
 import { verifyRequest, type StatusCounts } from "./verify-batch";
 import { logger } from "@/lib/logger";
 
@@ -525,7 +524,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         // surplus question can fill the place of a rejected one. Rejected questions are not saved.
         const checked = result.value.questions.map((question) => ({
           question,
-          findings: checkMultipleChoice(question),
+          findings: questionTypes.multiple_choice.structuralChecks(question),
         }));
         const rejectedChecks = checked.filter((item) => item.findings.length > 0);
         const findingCounts = countFindings(
@@ -538,7 +537,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           // checks and before anything is saved, because versions are immutable and verification
           // reads the saved version. Seeded by request and position, so a retry gives the same order.
           .map((item, index) =>
-            shuffleQuestionOptions(
+            questionTypes.multiple_choice.arrangeOptions(
               item.question,
               hashSeed(`${requestId}:${String(index)}`),
             ),

@@ -31,8 +31,8 @@ import {
 } from "@/lib/db/test-harness";
 import { PermanentJobError, RetryableJobError } from "@/lib/jobs/handler";
 import { createGenerateBatchHandler } from "./generate-batch";
-import { hashSeed } from "./seeded-shuffle";
-import { shuffleQuestionOptions } from "./shuffle-options";
+import { hashSeed } from "@/lib/seeded-shuffle";
+import { shuffleQuestionOptions } from "@/features/question-types";
 import { GENERATE_QUOTA } from "./quota";
 import {
   batchJson,

@@ -2,7 +2,10 @@ import type { AiUsage, createGateway } from "@/lib/ai";
 import { logger } from "@/lib/logger";
 import { findInvalidMathSpans } from "./katex-check";
 import { buildGenerateMcPrompt, type GenerateMcParams } from "./prompts/generate-mc.id";
-import { multipleChoiceBatchSchema, type MultipleChoiceBatch } from "../schema/schemas";
+import {
+  multipleChoiceBatchSchema,
+  type MultipleChoiceBatch,
+} from "@/features/question-types";
 
 export type { GenerateMcParams } from "./prompts/generate-mc.id";
 

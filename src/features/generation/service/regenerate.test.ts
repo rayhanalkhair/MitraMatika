@@ -28,7 +28,7 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { REGENERATE_JOB_TYPE } from "../schema/regenerate-input";
-import { multipleChoiceQuestionSchema } from "../schema/schemas";
+import { multipleChoiceQuestionSchema } from "@/features/question-types";
 import { persistDrafts, type AnyDb } from "./persist";
 import {
   GENERATE_QUOTA,

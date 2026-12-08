@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OPTION_LABELS } from "@/features/question-types";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
 import type { AiUsage, createGateway } from "@/lib/ai";
 import { findInvalidMathSpans } from "./katex-check";
@@ -10,7 +11,7 @@ import {
 export type { SolveIndependentParams } from "./prompts/solve-independent.id";
 
 const solveIndependentResultSchema = z.object({
-  correctLabel: z.enum(["A", "B", "C", "D"]),
+  correctLabel: z.enum(OPTION_LABELS),
   answer: z.object({
     display_md: z.string().min(1).transform(normalizeAiText),
     machine: z.string().min(1),

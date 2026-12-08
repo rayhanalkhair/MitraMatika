@@ -12,7 +12,7 @@ import {
   questionVersions,
 } from "@/lib/db/schema";
 import { buildSearchText } from "@/lib/search/search-text";
-import type { MultipleChoiceQuestion } from "../schema/schemas";
+import { questionTypes, type MultipleChoiceQuestion } from "@/features/question-types";
 import { insertMaterialSources, type MaterialSourceRow } from "./material-sources";
 
 export type AnyDb = PgAsyncDatabase<PgQueryResultHKT, AnyRelations>;
@@ -229,6 +229,7 @@ export async function persistDrafts(
     .returning({ id: generationRuns.id });
 
   const objectiveCodes = await loadObjectiveCodes(db, input.topicId);
+  const type = questionTypes.multiple_choice;
   const questionIds: string[] = [];
   for (const [index, draft] of input.questions.entries()) {
     const [question] = await db
@@ -238,7 +239,7 @@ export async function persistDrafts(
         status: "draft",
         origin: "generated",
         grade: input.grade,
-        type: "multiple_choice",
+        type: type.id,
         difficulty: input.difficulty,
         topicId: input.topicId,
         generationRequestId: input.requestId,
@@ -247,6 +248,7 @@ export async function persistDrafts(
       })
       .returning({ id: questions.id });
 
+    const content = type.toVersion(draft);
     const [version] = await db
       .insert(questionVersions)
       .values({
@@ -256,13 +258,8 @@ export async function persistDrafts(
         author: "ai",
         changeKind: "generated",
         difficulty: input.difficulty,
-        stemMd: draft.stem_md,
-        options: draft.options,
-        answer: { ...draft.answer, correctLabel: draft.correctLabel },
-        explanationMd: draft.explanation_md,
-        steps: draft.steps,
+        ...content,
         answerRules: null,
-        verificationClaims: draft.verification_claims,
         verificationStatus: "belum_dapat_diverifikasi",
         generationRunId: run.id,
         createdAt: input.now,
@@ -290,9 +287,9 @@ export async function persistDrafts(
       .set({
         currentVersionId: version.id,
         searchText: buildSearchText({
-          stemMd: draft.stem_md,
-          options: draft.options,
-          explanationMd: draft.explanation_md,
+          stemMd: content.stemMd,
+          options: content.options,
+          explanationMd: content.explanationMd,
           objectiveCodes,
         }),
       })

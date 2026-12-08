@@ -1,3 +1,4 @@
+import { questionTypes } from "@/features/question-types";
 import { and, count, eq, gt, gte, inArray, like, or, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
@@ -11,7 +12,7 @@ const DAY_MS = 86_400_000;
 
 // A 5-question batch costs about 8 000 tokens (2K prompt + 3.5K output + 2.5K cross-check,
 // implementation plan §5.12), so 1 600 per question.
-export const TOKENS_PER_QUESTION = 1_600;
+export const TOKENS_PER_QUESTION = questionTypes.multiple_choice.tokensPerQuestion;
 
 // The Groq free-tier limits per model (docs/research/free-tier-dependencies.md); the per-minute value
 // is the one the Phase 0 smoke and eval runners already use.

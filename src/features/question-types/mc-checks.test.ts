@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { multipleChoiceQuestionSchema } from "../schema/schemas";
-import { checkMultipleChoice, LENGTH_LIMITS } from "./structural-checks";
-import { questionJson } from "./test-support";
+import { multipleChoiceQuestionSchema } from "./mc-schema";
+import { checkMultipleChoice, LENGTH_LIMITS } from "./mc-checks";
+import { questionJson } from "@/features/generation";
 
 const LABELS = ["A", "B", "C", "D"] as const;
 
