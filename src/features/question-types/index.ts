@@ -16,6 +16,7 @@ export {
   ENABLED_QUESTION_TYPES,
   questionTypes,
   readStoredBody,
+  versionSearchTexts,
 } from "./registry";
 export type { BuiltQuestionType, QuestionBody } from "./registry";
 export type { KeyPart, QuestionTypeDef, StoredVersion, VersionColumns } from "./types";

@@ -287,9 +287,7 @@ export async function persistDrafts(
       .set({
         currentVersionId: version.id,
         searchText: buildSearchText({
-          stemMd: content.stemMd,
-          options: content.options,
-          explanationMd: content.explanationMd,
+          texts: type.searchText(content),
           objectiveCodes,
         }),
       })

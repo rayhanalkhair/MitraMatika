@@ -17,29 +17,13 @@ describe("normaliseSearch", () => {
 });
 
 describe("buildSearchText", () => {
-  it("joins stem, options, explanation and TP codes, normalised", () => {
+  it("joins the version's texts and the TP codes, normalised", () => {
     const text = buildSearchText({
-      stemMd: "Hasil dari $2 + 3$ adalah",
-      options: [
-        { label: "A", text_md: "Lima" },
-        { label: "B", text_md: "ENAM" },
-      ],
-      explanationMd: "Jumlahkan **dua** dan tiga",
+      texts: ["Hasil dari $2 + 3$ adalah", "Lima", "ENAM", "Jumlahkan **dua** dan tiga"],
       objectiveCodes: ["TP-3", "TP-4"],
     });
     expect(text).toBe(
       "hasil dari 2 + 3 adalah lima enam jumlahkan **dua** dan tiga tp-3 tp-4",
     );
-  });
-
-  it("tolerates options that are not the expected shape", () => {
-    expect(
-      buildSearchText({
-        stemMd: "Soal",
-        options: null,
-        explanationMd: "",
-        objectiveCodes: [],
-      }),
-    ).toBe("soal");
   });
 });

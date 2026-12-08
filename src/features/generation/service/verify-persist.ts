@@ -323,9 +323,7 @@ export async function persistRegeneratedVersion(
       currentVersionId: version.id,
       updatedAt: input.now,
       searchText: buildSearchText({
-        stemMd: content.stemMd,
-        options: content.options,
-        explanationMd: content.explanationMd,
+        texts: questionTypes.multiple_choice.searchText(content),
         objectiveCodes: await loadObjectiveCodes(db, input.topicId),
       }),
     })

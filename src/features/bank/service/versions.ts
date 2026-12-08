@@ -17,6 +17,7 @@ import {
   projectReviewQuestion,
   type ReviewQuestion,
 } from "@/features/review";
+import { versionSearchTexts } from "@/features/question-types";
 import type { QuestionStatus } from "@/features/verification";
 import {
   questions,
@@ -55,6 +56,7 @@ export async function restoreVersion(
         const question = (
           await tx
             .select({
+              type: questions.type,
               currentVersionId: questions.currentVersionId,
               rowVersion: questions.rowVersion,
               status: questions.status,
@@ -143,6 +145,9 @@ export async function restoreVersion(
             answer: source.answer,
             explanationMd: source.explanationMd,
             steps: source.steps,
+            parts: source.parts,
+            figure: source.figure,
+            stimulusId: source.stimulusId,
             answerRules: source.answerRules,
             verificationClaims: source.verificationClaims,
             verificationStatus: source.verificationStatus,
@@ -212,9 +217,7 @@ export async function restoreVersion(
             difficulty: source.difficulty,
             currentVersionId: version.id,
             searchText: buildSearchText({
-              stemMd: source.stemMd,
-              options: source.options,
-              explanationMd: source.explanationMd,
+              texts: versionSearchTexts(question.type, source),
               objectiveCodes: await loadObjectiveCodes(tx, question.topicId),
             }),
             rowVersion: sql`${questions.rowVersion} + 1`,

@@ -15,30 +15,13 @@ export function normaliseSearch(text: string): string {
 }
 
 export interface SearchTextInput {
-  stemMd: string;
-  // The stored jsonb: [{ label, text_md }]. Anything else contributes nothing.
-  options: unknown;
-  explanationMd: string;
+  // The version's searchable texts, as its question type lists them (versionSearchTexts).
+  texts: readonly string[];
   // The learning objective (TP) codes of the question's topic.
   objectiveCodes: readonly string[];
 }
 
-function optionTexts(options: unknown): string[] {
-  if (!Array.isArray(options)) return [];
-  return options.flatMap((option: unknown) => {
-    const text = (option as { text_md?: unknown } | null)?.text_md;
-    return typeof text === "string" ? [text] : [];
-  });
-}
-
-/** Stem + options + explanation + TP codes of a version, normalised. */
+/** The texts of a version plus the TP codes, normalised. */
 export function buildSearchText(input: SearchTextInput): string {
-  return normaliseSearch(
-    [
-      input.stemMd,
-      ...optionTexts(input.options),
-      input.explanationMd,
-      ...input.objectiveCodes,
-    ].join(" "),
-  );
+  return normaliseSearch([...input.texts, ...input.objectiveCodes].join(" "));
 }

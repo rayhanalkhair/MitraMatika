@@ -5,6 +5,7 @@ import {
   ENABLED_QUESTION_TYPES,
   questionTypes,
   type BuiltQuestionType,
+  versionSearchTexts,
 } from "./index";
 
 // One table row per built type: an AI answer that parses, and one planted fault per check code.
@@ -92,6 +93,26 @@ describe.each(built)("question type %s", (type) => {
 describe("registry", () => {
   it("enables only multiple choice", () => {
     expect(ENABLED_QUESTION_TYPES).toEqual(["multiple_choice"]);
+  });
+
+  it("gives search texts for any stored type, built or not", () => {
+    const version = {
+      stemMd: "Soal",
+      options: [{ label: "A", text_md: "Lima" }],
+      answer: {},
+      explanationMd: "Penjelasan",
+      steps: [],
+    };
+    expect(versionSearchTexts("multiple_choice", version)).toEqual([
+      "Soal",
+      "Lima",
+      "Penjelasan",
+    ]);
+    expect(versionSearchTexts("essay", version)).toEqual(["Soal", "Penjelasan"]);
+    expect(versionSearchTexts("multiple_choice", { ...version, options: null })).toEqual([
+      "Soal",
+      "Penjelasan",
+    ]);
   });
 
   it("knows which stored types are built", () => {

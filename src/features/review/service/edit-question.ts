@@ -20,6 +20,7 @@ import {
   isReviewableMcBody,
   questionTypes,
   readStoredBody,
+  versionSearchTexts,
 } from "@/features/question-types";
 import {
   decideStatus,
@@ -269,6 +270,7 @@ export async function editQuestion(
           ? "ketidaksesuaian"
           : decideStatus(verdict.results, crossVerdict).status;
 
+      const columns = questionTypes.multiple_choice.toVersion(asQuestion);
       const [version] = await tx
         .insert(questionVersions)
         .values({
@@ -278,7 +280,10 @@ export async function editQuestion(
           author: "teacher",
           changeKind: "edited",
           difficulty: current.difficulty,
-          ...questionTypes.multiple_choice.toVersion(asQuestion),
+          ...columns,
+          // The figure and the stimulus are not part of this form: they stay with the question.
+          figure: current.figure,
+          stimulusId: current.stimulusId,
           // Rules describe the old answer: they follow only an unchanged one.
           answerRules: mathChanged ? null : current.answerRules,
           verificationStatus: toDbStatus(status),
@@ -355,9 +360,7 @@ export async function editQuestion(
           ...approval,
           currentVersionId: version.id,
           searchText: buildSearchText({
-            stemMd: content.stemMd,
-            options: asQuestion.options,
-            explanationMd: content.explanationMd,
+            texts: versionSearchTexts(question.type, columns),
             objectiveCodes: await loadObjectiveCodes(tx, question.topicId),
           }),
           rowVersion: sql`${questions.rowVersion} + 1`,
