@@ -10,6 +10,7 @@ export function version(
   overrides: Partial<ExportVersion> = {},
 ): ExportVersion {
   return {
+    type: "multiple_choice",
     stemMd,
     options: (["A", "B", "C", "D"] as const).map((label) => ({
       label,

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runAsUser } from "@/lib/db/client";
-import { assessments, questionVersions } from "@/lib/db/schema";
+import { assessments, questions, questionVersions } from "@/lib/db/schema";
 import {
   createTestDatabase,
   DB_TEST_TIMEOUT,
@@ -129,6 +129,19 @@ describe("loadExportSnapshot", () => {
         loadExportSnapshot(tx, { ownerId: USER_A, assessmentId: "nope" }),
       );
       expect(bad).toEqual({ ok: false, error: "notFound" });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "prints nothing when a pinned question has a type that is not built",
+    async () => {
+      const { assessmentId } = await seed();
+      await database.db.update(questions).set({ type: "essay" });
+      const result = await asUser(USER_A, (tx) =>
+        loadExportSnapshot(tx, { ownerId: USER_A, assessmentId }),
+      );
+      expect(result).toEqual({ ok: false, error: "missingVersion" });
     },
     DB_TEST_TIMEOUT,
   );

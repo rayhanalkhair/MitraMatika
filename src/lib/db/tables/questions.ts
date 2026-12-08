@@ -12,6 +12,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import { COGNITIVE_LEVELS, QUESTION_TYPES } from "../../question-types";
 import {
   createdAt,
   ownerId,
@@ -22,6 +23,10 @@ import {
 } from "./columns";
 import { learningObjectives, topics } from "./curriculum";
 import { generationRequests, generationRuns } from "./generation";
+import { stimuli } from "./stimuli";
+
+const sqlList = (values: readonly string[]) =>
+  values.map((value) => `'${value}'`).join(", ");
 
 export const questions = pgTable.withRLS(
   "questions",
@@ -46,6 +51,9 @@ export const questions = pgTable.withRLS(
     currentVersionId: uuid("current_version_id"),
     approvedVersionId: uuid("approved_version_id"),
     generationRequestId: uuid("generation_request_id"),
+    // Which batch of its request produced the question, and its place inside a stimulus set.
+    batchNo: smallint("batch_no"),
+    setPosition: smallint("set_position"),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     approvalOverride: jsonb("approval_override"),
     bankedAt: timestamp("banked_at", { withTimezone: true }),
@@ -69,7 +77,11 @@ export const questions = pgTable.withRLS(
       sql`${t.origin} in ('generated', 'manual', 'imported')`,
     ),
     check("questions_grade_check", sql`${t.grade} in (7, 8, 9)`),
-    check("questions_type_check", sql`${t.type} in ('multiple_choice')`),
+    check("questions_type_check", sql.raw(`"type" in (${sqlList(QUESTION_TYPES)})`)),
+    check(
+      "questions_cognitive_level_check",
+      sql.raw(`"cognitive_level" in (${sqlList(COGNITIVE_LEVELS)})`),
+    ),
     check(
       "questions_difficulty_check",
       sql`${t.difficulty} in ('mudah', 'sedang', 'sulit')`,
@@ -104,6 +116,10 @@ export const questionVersions = pgTable.withRLS(
     answer: jsonb("answer").notNull(),
     explanationMd: text("explanation_md").notNull(),
     steps: jsonb("steps").notNull(),
+    // Type-specific data (statements, pairs, tiers, key points) and the figure spec.
+    parts: jsonb("parts"),
+    figure: jsonb("figure"),
+    stimulusId: uuid("stimulus_id"),
     answerRules: jsonb("answer_rules"),
     verificationClaims: jsonb("verification_claims").notNull(),
     verificationStatus: text("verification_status").notNull(),
@@ -143,6 +159,12 @@ export const questionVersions = pgTable.withRLS(
       columns: [t.generationRunId, t.ownerId],
       foreignColumns: [generationRuns.id, generationRuns.ownerId],
     }),
+    foreignKey({
+      name: "question_versions_stimulus_owner_fk",
+      columns: [t.stimulusId, t.ownerId],
+      foreignColumns: [stimuli.id, stimuli.ownerId],
+    }),
+    index("question_versions_stimulus_idx").on(t.stimulusId),
     ownerSelectPolicy("question_versions", t),
   ],
 );

@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  multipleChoiceQuestionSchema,
-  type MultipleChoiceQuestion,
-} from "../schema/schemas";
-import { hashSeed } from "./seeded-shuffle";
-import { shuffleQuestionOptions } from "./shuffle-options";
-import { questionJson } from "./test-support";
+import { multipleChoiceQuestionSchema, type MultipleChoiceQuestion } from "./mc-schema";
+import { hashSeed } from "@/lib/seeded-shuffle";
+import { shuffleQuestionOptions } from "./mc-shuffle";
+import { questionJson } from "@/features/generation";
 
 const make = (patch: Record<string, unknown> = {}): MultipleChoiceQuestion =>
   multipleChoiceQuestionSchema.parse({ ...questionJson(3), ...patch });

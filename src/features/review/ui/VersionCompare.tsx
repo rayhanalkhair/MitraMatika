@@ -1,9 +1,11 @@
 // A client component through its only importer, RegenerateControl.
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { CircleCheck, Undo2 } from "lucide-react";
+import { Undo2 } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
+import { matchType } from "@/lib/match-type";
 import type { ReviewQuestion } from "../service/review";
+import { McOptions } from "./bodies/mc";
 
 const BUTTON =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60";
@@ -31,28 +33,9 @@ export function VersionColumn({
         {label}
       </p>
       <MathText text={version.stemMd} className="block min-w-0 break-words" />
-      <ol aria-label={t("optionsLabel")} className="flex flex-col gap-1.5 text-sm">
-        {version.options.map((option) => {
-          const isKey = option.label === version.correctLabel;
-          return (
-            <li
-              key={option.label}
-              className={`flex min-w-0 gap-2 rounded-md border px-2 py-1.5 ${
-                isKey ? "border-success bg-success-soft" : "bg-background"
-              }`}
-            >
-              <span className="font-semibold text-primary">{option.label}.</span>
-              <MathText text={option.textMd} className="min-w-0 break-words" />
-              {isKey && (
-                <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-success-foreground">
-                  <CircleCheck aria-hidden="true" className="size-4" />
-                  <span className="sr-only">{t("keyLabel")}</span>
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      {matchType(version, {
+        multiple_choice: (mc) => <McOptions question={mc} compact />,
+      })}
       <p className="text-sm">
         <span className="font-medium text-muted-foreground">{t("answerLabel")}: </span>
         <MathText text={version.answerDisplayMd} />

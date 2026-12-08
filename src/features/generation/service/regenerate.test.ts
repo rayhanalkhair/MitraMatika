@@ -28,7 +28,7 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { REGENERATE_JOB_TYPE } from "../schema/regenerate-input";
-import { multipleChoiceQuestionSchema } from "../schema/schemas";
+import { multipleChoiceQuestionSchema } from "@/features/question-types";
 import { persistDrafts, type AnyDb } from "./persist";
 import {
   GENERATE_QUOTA,
@@ -211,6 +211,18 @@ async function exhaustQuota() {
 }
 
 describe("regenerate one question", () => {
+  it("refuses a question of a type the pipeline cannot write", async () => {
+    const { questionId } = await seed();
+    await database.db
+      .update(questions)
+      .set({ type: "essay" })
+      .where(eq(questions.id, questionId));
+    expect(await request(questionId)).toEqual({
+      ok: false,
+      error: { reason: "not_found" },
+    });
+  });
+
   it(
     "regenerate creates version n+1 and keeps n",
     async () => {

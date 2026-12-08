@@ -1,0 +1,49 @@
+import type { z } from "zod";
+import type { QuestionType } from "@/lib/question-types";
+
+/** The content columns of a stored question version, as the database returns them (jsonb unknown). */
+export interface StoredVersion {
+  stemMd: string;
+  options: unknown;
+  answer: unknown;
+  explanationMd: string;
+  steps: unknown;
+  parts?: unknown;
+}
+
+/** The content columns written for a new version of an AI answer. */
+export interface VersionColumns extends StoredVersion {
+  verificationClaims: unknown;
+}
+
+/** One scored part of the answer key. A type with partial credit returns several (D-053). */
+export interface KeyPart {
+  answerMd: string;
+  points: number;
+}
+
+export interface QuestionTypeDef<
+  Id extends QuestionType,
+  Ai,
+  Body extends { type: Id },
+  Finding,
+> {
+  /** Stored in questions.type. */
+  id: Id;
+  /** Only enabled types may be requested, filtered or shown. */
+  enabled: boolean;
+  /** One generated question of this type. */
+  aiSchema: z.ZodType<Ai>;
+  toVersion: (ai: Ai) => VersionColumns;
+  fromVersion: (row: StoredVersion) => Body;
+  structuralChecks: (ai: Ai) => Finding[];
+  /** The verification claim kinds that apply. */
+  claimKinds: readonly string[];
+  /** Reorders the options before the first save (versions are immutable afterwards). */
+  arrangeOptions: (ai: Ai, seed: number) => Ai;
+  keyParts: (body: Body, points: number) => KeyPart[];
+  /** The texts of a version that the bank search covers. Never refuses a stored row. */
+  searchText: (version: StoredVersion) => string[];
+  /** The quota estimate for one question (prompt, reasoning and checks). */
+  tokensPerQuestion: number;
+}

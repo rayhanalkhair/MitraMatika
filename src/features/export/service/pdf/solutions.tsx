@@ -1,7 +1,7 @@
 // The solutions: each question with "Jawaban: X. <option text>" and its numbered steps.
 import { Text, View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
-import type { ExportItem } from "../document-model";
+import { correctOption, type ExportItem } from "../document-model";
 import { parseRich, type RichBlock } from "../rich-blocks";
 import type { PdfContext, PdfLayout } from "./context";
 import { pdfFontFamily } from "./fonts";
@@ -11,7 +11,7 @@ import { BODY_PT, STEP_INDENT, textStyle } from "./styles";
 
 /** "Jawaban: B." and the text of the correct option, as one bold paragraph. */
 function answerBlocks(item: ExportItem, ctx: PdfContext): RichBlock[] {
-  const correct = item.options?.find((option) => option.label === item.answerMd);
+  const correct = correctOption(item);
   const lead: RichBlock = {
     kind: "paragraph",
     runs: [

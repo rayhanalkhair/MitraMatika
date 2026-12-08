@@ -27,6 +27,7 @@ const bankQuestion: BankQuestion = {
     sourceAnchor: null,
   },
   question: {
+    type: "multiple_choice",
     questionId: "q1",
     versionId: "v1",
     versionNo: 1,

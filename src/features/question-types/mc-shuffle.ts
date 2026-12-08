@@ -1,4 +1,4 @@
-import { seededShuffle } from "./seeded-shuffle";
+import { seededShuffle } from "@/lib/seeded-shuffle";
 
 interface Option {
   label: string;

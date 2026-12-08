@@ -46,6 +46,7 @@ const OWNER_TABLES = [
   "material_uploads",
   "solver_sessions",
   "solver_solutions",
+  "stimuli",
 ];
 const AUTH_TABLES = ["user", "session", "account", "verification", "rate_limit"];
 
@@ -155,6 +156,7 @@ describe("slice schema", () => {
       ["questions", "generation_request_id", "generation_requests"],
       ["question_versions", "question_id", "questions"],
       ["question_versions", "generation_run_id", "generation_runs"],
+      ["question_versions", "stimulus_id", "stimuli"],
       ["question_sources", "question_version_id", "question_versions"],
       ["verification_runs", "question_version_id", "question_versions"],
       ["ai_calls", "job_id", "jobs"],

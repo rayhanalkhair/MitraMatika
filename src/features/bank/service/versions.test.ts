@@ -11,6 +11,7 @@ import {
   questions,
   questionSources,
   questionVersions,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -221,6 +222,94 @@ describe("restoreVersion", () => {
         .from(questionSources)
         .where(eq(questionSources.questionVersionId, restored.id));
       expect(sources).toHaveLength(1);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "restore keeps every content column of the version it copies",
+    async () => {
+      const { questionId, v1 } = await seed();
+      const [stimulus] = await database.db
+        .insert(stimuli)
+        .values({ ownerId: USER_A, kind: "text", bodyMd: "Bacaan" })
+        .returning({ id: stimuli.id });
+      const [first] = await versionsOf(questionId);
+      expect(first.id).toBe(v1);
+      const [source] = await database.db
+        .insert(questionVersions)
+        .values({
+          ...first,
+          id: undefined,
+          versionNo: 3,
+          answerRules: { unit: "cm" },
+          parts: { note: "bagian" },
+          figure: { kind: "gambar" },
+          stimulusId: stimulus.id,
+        })
+        .returning();
+
+      const result = await restore(questionId, source.id);
+
+      expect(result.ok).toBe(true);
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      const own = ["id", "versionNo", "author", "changeKind", "createdAt"] as const;
+      const content = (row: typeof source) =>
+        Object.fromEntries(
+          Object.entries(row).filter(
+            ([key]) => !(own as readonly string[]).includes(key),
+          ),
+        );
+      expect(content(restored)).toEqual(content(source));
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "a regeneration keeps the stimulus and takes no figure from the old content",
+    async () => {
+      const { questionId } = await seed();
+      const [stimulus] = await database.db
+        .insert(stimuli)
+        .values({ ownerId: USER_A, kind: "text", bodyMd: "Bacaan" })
+        .returning({ id: stimuli.id });
+      const [first] = await versionsOf(questionId);
+      const [inSet] = await database.db
+        .insert(questionVersions)
+        .values({
+          ...first,
+          id: undefined,
+          versionNo: 3,
+          figure: { kind: "gambar" },
+          stimulusId: stimulus.id,
+        })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: inSet.id })
+        .where(eq(questions.id, questionId));
+      const { topicId } = await loadQuestion(questionId);
+
+      await database.db.transaction(async (tx) =>
+        persistRegeneratedVersion(tx as unknown as AnyDb, {
+          difficulty: "sedang",
+          ownerId: USER_A,
+          requestId: null,
+          questionId,
+          topicId,
+          sourceRef: "ref",
+          run: { ...RUN, curriculumVersionId: "unused" },
+          question: multipleChoiceQuestionSchema.parse(questionJson(3)),
+          versionNo: 4,
+          now: LATER,
+        }),
+      );
+
+      expect((await versionsOf(questionId)).at(-1)).toMatchObject({
+        versionNo: 4,
+        stimulusId: stimulus.id,
+        figure: null,
+      });
     },
     DB_TEST_TIMEOUT,
   );

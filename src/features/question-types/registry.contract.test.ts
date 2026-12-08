@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { QUESTION_TYPES } from "@/lib/question-types";
+import {
+  builtQuestionType,
+  ENABLED_QUESTION_TYPES,
+  questionTypes,
+  type BuiltQuestionType,
+  versionSearchTexts,
+} from "./index";
+
+// One table row per built type: an AI answer that parses, and one planted fault per check code.
+const SAMPLES = {
+  multiple_choice: {
+    ai: {
+      stem_md: "Hitung $3 + 3$.",
+      options: [
+        { label: "A", text_md: "5" },
+        { label: "B", text_md: "6" },
+        { label: "C", text_md: "7" },
+        { label: "D", text_md: "8" },
+      ],
+      correctLabel: "B",
+      answer: { display_md: "6", machine: "6" },
+      explanation_md: "Jumlahkan kedua bilangan.",
+      steps: ["Tulis soalnya.", "Jumlahkan."],
+      verification_claims: [{ type: "numeric_eval", expression: "3+3", expected: "6" }],
+      metadata: { difficulty: "sedang" },
+    },
+    faults: {
+      options_not_distinct: {
+        options: [
+          { label: "A", text_md: "6" },
+          { label: "B", text_md: "6" },
+          { label: "C", text_md: "7" },
+          { label: "D", text_md: "8" },
+        ],
+      },
+      key_not_final_answer: { correctLabel: "A" },
+      length_out_of_bounds: { stem_md: "x".repeat(2_000) },
+    },
+  },
+} satisfies Record<
+  BuiltQuestionType,
+  { ai: unknown; faults: Record<string, Record<string, unknown>> }
+>;
+
+const built = Object.keys(questionTypes) as BuiltQuestionType[];
+
+describe.each(built)("question type %s", (type) => {
+  const def = questionTypes[type];
+  const sample = SAMPLES[type];
+
+  it("is registered under one of the stored ids", () => {
+    expect(def.id).toBe(type);
+    expect(QUESTION_TYPES).toContain(type);
+  });
+
+  it("parses its AI sample", () => {
+    expect(def.aiSchema.safeParse(sample.ai).success).toBe(true);
+  });
+
+  it("round-trips through the stored version columns", () => {
+    const ai = def.aiSchema.parse(sample.ai);
+    const body = def.fromVersion(def.toVersion(ai));
+    expect(body.type).toBe(type);
+    expect(body.stemMd).toBe(ai.stem_md);
+    expect(body.explanationMd).toBe(ai.explanation_md);
+    expect(body.steps).toEqual(ai.steps);
+  });
+
+  it("passes the checks on the sample and catches each planted fault", () => {
+    expect(def.structuralChecks(def.aiSchema.parse(sample.ai))).toEqual([]);
+    for (const [code, patch] of Object.entries(sample.faults)) {
+      const faulty = def.aiSchema.parse({ ...sample.ai, ...patch });
+      expect(def.structuralChecks(faulty).map((finding) => finding.code)).toContain(code);
+    }
+  });
+
+  it("splits the item points over its key parts", () => {
+    const body = def.fromVersion(def.toVersion(def.aiSchema.parse(sample.ai)));
+    const parts = def.keyParts(body, 5);
+    expect(parts.reduce((sum, part) => sum + part.points, 0)).toBe(5);
+  });
+
+  it("gives search text and a token estimate", () => {
+    const version = def.toVersion(def.aiSchema.parse(sample.ai));
+    expect(def.searchText(version).join(" ").trim()).not.toBe("");
+    expect(def.tokensPerQuestion).toBeGreaterThan(0);
+    expect(def.claimKinds.length).toBeGreaterThan(0);
+  });
+});
+
+describe("registry", () => {
+  it("enables only multiple choice, and every enabled type is built", () => {
+    expect(ENABLED_QUESTION_TYPES).toEqual(["multiple_choice"]);
+    expect(built.filter((type) => questionTypes[type].enabled)).toEqual(
+      ENABLED_QUESTION_TYPES,
+    );
+  });
+
+  it("gives search texts for any stored type, built or not", () => {
+    const version = {
+      stemMd: "Soal",
+      options: [{ label: "A", text_md: "Lima" }],
+      answer: {},
+      explanationMd: "Penjelasan",
+      steps: [],
+    };
+    expect(versionSearchTexts("multiple_choice", version)).toEqual([
+      "Soal",
+      "Lima",
+      "Penjelasan",
+    ]);
+    expect(versionSearchTexts("essay", version)).toEqual(["Soal", "Penjelasan"]);
+    expect(versionSearchTexts("multiple_choice", { ...version, options: null })).toEqual([
+      "Soal",
+      "Penjelasan",
+    ]);
+  });
+
+  it("knows which stored types are built", () => {
+    expect(builtQuestionType("multiple_choice")).toBe("multiple_choice");
+    expect(builtQuestionType("essay")).toBeNull();
+    expect(builtQuestionType("toString")).toBeNull();
+  });
+});

@@ -13,7 +13,8 @@ import {
 import type { QuestionStatus } from "@/features/verification";
 import { buildSearchText } from "@/lib/search/search-text";
 import { loadObjectiveCodes, type AnyDb } from "./persist";
-import type { MultipleChoiceQuestion } from "../schema/schemas";
+import { questionTypes, type MultipleChoiceQuestion } from "@/features/question-types";
+import { PIPELINE_TYPE } from "./pipeline-type";
 import { fromDbStatus, isRegenerationMarker, toDbStatus } from "./verification-status";
 import {
   DELETED_MATERIAL_ANCHOR,
@@ -97,7 +98,7 @@ async function currentVersionsWhere(
         eq(questionVersions.ownerId, questions.ownerId),
       ),
     )
-    .where(and(where, eq(questions.ownerId, ownerId)))
+    .where(and(where, eq(questions.ownerId, ownerId), eq(questions.type, PIPELINE_TYPE)))
     .orderBy(asc(questions.createdAt), asc(questions.id));
   if (rows.length === 0) return [];
 
@@ -282,6 +283,24 @@ export async function persistRegeneratedVersion(
           })
           .returning({ id: generationRuns.id });
 
+  const content = questionTypes.multiple_choice.toVersion(input.question);
+  // A question of a stimulus set stays in it. The figure is not carried: it describes the content
+  // being replaced.
+  const replaced = (
+    await db
+      .select({ stimulusId: questionVersions.stimulusId })
+      .from(questions)
+      .innerJoin(
+        questionVersions,
+        and(
+          eq(questionVersions.id, questions.currentVersionId),
+          eq(questionVersions.ownerId, questions.ownerId),
+        ),
+      )
+      .where(
+        and(eq(questions.id, input.questionId), eq(questions.ownerId, input.ownerId)),
+      )
+  ).at(0);
   const [version] = await db
     .insert(questionVersions)
     .values({
@@ -291,13 +310,9 @@ export async function persistRegeneratedVersion(
       author: "ai",
       changeKind: "regenerated",
       difficulty: input.difficulty,
-      stemMd: input.question.stem_md,
-      options: input.question.options,
-      answer: { ...input.question.answer, correctLabel: input.question.correctLabel },
-      explanationMd: input.question.explanation_md,
-      steps: input.question.steps,
+      ...content,
+      stimulusId: replaced?.stimulusId ?? null,
       answerRules: null,
-      verificationClaims: input.question.verification_claims,
       verificationStatus: "belum_dapat_diverifikasi",
       generationRunId: run?.id ?? null,
       createdAt: input.now,
@@ -327,9 +342,7 @@ export async function persistRegeneratedVersion(
       currentVersionId: version.id,
       updatedAt: input.now,
       searchText: buildSearchText({
-        stemMd: input.question.stem_md,
-        options: input.question.options,
-        explanationMd: input.question.explanation_md,
+        texts: questionTypes.multiple_choice.searchText(content),
         objectiveCodes: await loadObjectiveCodes(db, input.topicId),
       }),
     })

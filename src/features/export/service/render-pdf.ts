@@ -16,7 +16,7 @@
 import "server-only";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { cloneElement } from "react";
-import type { ExportDocument } from "./document-model";
+import { bodyMarkdown, correctOption, type ExportDocument } from "./document-model";
 import { createMathCache, type MathCache } from "./pdf/math-box";
 import { ExportPdfDocument } from "./pdf/document";
 import { loadPdfFonts } from "./pdf/fonts";
@@ -138,9 +138,9 @@ export function documentSize(doc: ExportDocument, kind: DocumentKind): DocumentS
       }
       markdown(item.stemMd);
       if (kind === "paper") {
-        for (const option of item.options ?? []) markdown(option.textMd);
+        for (const text of bodyMarkdown(item)) markdown(text);
       } else {
-        markdown(item.options?.find((option) => option.label === item.answerMd)?.textMd);
+        markdown(correctOption(item)?.textMd);
         for (const step of item.steps) markdown(step);
       }
     }

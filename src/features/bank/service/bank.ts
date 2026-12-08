@@ -19,6 +19,7 @@ import { cpElements, questions, questionVersions, topics } from "@/lib/db/schema
 import { normaliseSearch } from "@/lib/search/search-text";
 import { BANK_PAGE_SIZE, type BankQuery } from "../schema/bank-query";
 import type { AnyDb } from "@/features/generation";
+import { builtQuestionType, type BuiltQuestionType } from "@/features/question-types";
 import {
   loadVersionContent,
   projectCurriculum,
@@ -65,7 +66,7 @@ export interface BankListItem {
   topicTitle: string;
   objectiveCode: string | null;
   difficulty: ReviewQuestion["difficulty"];
-  type: "multiple_choice";
+  type: BuiltQuestionType;
   status: ReviewQuestion["verification"]["status"];
   stemExcerptMd: string;
   versionNo: number;
@@ -196,6 +197,7 @@ function bankFilters(query: BankQuery, search: string): SQL[] {
   if (query.elementId) filters.push(eq(topics.cpElementId, query.elementId));
   if (query.difficulty) filters.push(eq(questions.difficulty, query.difficulty));
   if (query.type) filters.push(eq(questions.type, query.type));
+  if (query.level) filters.push(eq(questions.cognitiveLevel, query.level));
   if (query.origin) filters.push(eq(questions.origin, query.origin));
   if (query.status) filters.push(sql`${effectiveStatus} = ${toDbStatus(query.status)}`);
   const from = query.from ? jakartaDay(query.from) : null;
@@ -262,6 +264,7 @@ export async function getBankList(
       versionId: questionVersions.id,
       versionNo: questionVersions.versionNo,
       difficulty: questions.difficulty,
+      type: questions.type,
       stemMd: questionVersions.stemMd,
       bankedAt: questions.bankedAt,
     })
@@ -311,7 +314,8 @@ export async function getBankList(
   const items: BankListItem[] = [];
   for (const row of rows) {
     const trace = traces.find((candidate) => candidate.versionId === row.versionId);
-    if (!trace || !row.bankedAt) continue;
+    const type = builtQuestionType(row.type);
+    if (!trace || !row.bankedAt || !type) continue;
     items.push({
       questionId: row.id,
       topicTitle: trace.curriculum?.topicTitle ?? "",
@@ -319,7 +323,7 @@ export async function getBankList(
       difficulty: (DIFFICULTIES as readonly string[]).includes(row.difficulty)
         ? (row.difficulty as ReviewQuestion["difficulty"])
         : "sedang",
-      type: "multiple_choice",
+      type,
       status: toReviewStatus(trace.verification.status),
       stemExcerptMd: stemExcerpt(row.stemMd, EXCERPT_MAX),
       versionNo: row.versionNo,

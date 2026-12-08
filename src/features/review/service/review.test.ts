@@ -333,6 +333,20 @@ describe("getRequestReview", () => {
     expect(review!.questions[0].verification.status).toBe("dicek_silang");
   });
 
+  it("skips a question of a type that is not built yet", async () => {
+    const { requestId, questionIds } = await seed(2);
+    await database.db
+      .update(questions)
+      .set({ type: "essay" })
+      .where(eq(questions.id, questionIds[0]));
+
+    const review = await getRequestReview(db(), { ownerId: USER_A, requestId });
+
+    expect(review!.questions.map((q) => [q.questionId, q.type])).toEqual([
+      [questionIds[1], "multiple_choice"],
+    ]);
+  });
+
   const dupOptions = ["A", "A", "C", "D"].map((label) => ({ label, text_md: "x" }));
   it.each([
     ["not four options", []],

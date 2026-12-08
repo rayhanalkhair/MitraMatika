@@ -2,7 +2,12 @@
 // the state of the question now. Nothing here reads the machine answer or the verification detail.
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
-import { z } from "zod";
+import {
+  readStoredBody,
+  type OptionLabel,
+  type QuestionBody,
+} from "@/features/question-types";
+import { matchType } from "@/lib/match-type";
 import { assessmentItems, questions, questionVersions } from "@/lib/db/schema";
 import type { AssessmentDb } from "./lock";
 
@@ -17,8 +22,8 @@ export interface EditorItem {
   points: number;
   difficulty: "mudah" | "sedang" | "sulit";
   stemMd: string;
-  options: { label: "A" | "B" | "C" | "D"; textMd: string }[];
-  correctLabel: "A" | "B" | "C" | "D" | null;
+  options: { label: OptionLabel; textMd: string }[];
+  correctLabel: OptionLabel | null;
   /**
    * `trashed`: the question is in the trash. `unbanked`: it left the bank. `pending`: it is in the
    * bank but its newer version waits for its check.
@@ -36,11 +41,21 @@ export interface EditorSection {
   items: EditorItem[];
 }
 
-const label = z.enum(["A", "B", "C", "D"]);
-const contentSchema = z.object({
-  options: z.array(z.object({ label, text_md: z.string() })),
-  answer: z.object({ correctLabel: label }),
-});
+type KeyedOptions = Pick<EditorItem, "options" | "correctLabel">;
+
+// What the editor lists under the stem. Nothing for content that cannot be read or a type that is
+// not built.
+function keyedOptions(body: QuestionBody | null): KeyedOptions {
+  const none: KeyedOptions = { options: [], correctLabel: null };
+  if (!body) return none;
+  return matchType<QuestionBody, KeyedOptions>(body, {
+    multiple_choice: (mc) =>
+      mc.options && mc.correctLabel
+        ? { options: mc.options, correctLabel: mc.correctLabel }
+        : none,
+  });
+}
+
 const DIFFICULTIES = ["mudah", "sedang", "sulit"] as const;
 
 /** All items of one assessment, section by section in order. */
@@ -56,6 +71,9 @@ export async function loadItems(
       versionId: assessmentItems.questionVersionId,
       points: assessmentItems.points,
       versionNo: questionVersions.versionNo,
+      type: questions.type,
+      explanationMd: questionVersions.explanationMd,
+      steps: questionVersions.steps,
       stemMd: questionVersions.stemMd,
       options: questionVersions.options,
       answer: questionVersions.answer,
@@ -90,7 +108,6 @@ export async function loadItems(
     .orderBy(asc(assessmentItems.sortOrder), asc(assessmentItems.id));
 
   return rows.map((row): EditorItem => {
-    const parsed = contentSchema.safeParse({ options: row.options, answer: row.answer });
     const banked =
       row.status === "approved" &&
       row.bankedAt !== null &&
@@ -113,10 +130,7 @@ export async function loadItems(
       points: Number(row.points),
       difficulty: DIFFICULTIES.find((value) => value === row.difficulty) ?? "sedang",
       stemMd: row.stemMd,
-      options: parsed.success
-        ? parsed.data.options.map((o) => ({ label: o.label, textMd: o.text_md }))
-        : [],
-      correctLabel: parsed.success ? parsed.data.answer.correctLabel : null,
+      ...keyedOptions(readStoredBody(row.type, row)),
       state,
       newerVersionAvailable: newer,
       canUpdate: newer && state === "ok",

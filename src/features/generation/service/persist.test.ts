@@ -30,7 +30,7 @@ import {
   setRequestStatus,
   type AnyDb,
 } from "./persist";
-import { multipleChoiceQuestionSchema } from "../schema/schemas";
+import { multipleChoiceQuestionSchema } from "@/features/question-types";
 import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
 
 let database: TestDatabase;

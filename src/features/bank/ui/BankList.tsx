@@ -5,6 +5,7 @@ import { MathText } from "@/components/math/MathText";
 import { CurriculumChip } from "@/components/curriculum/CurriculumChip";
 import { VerificationBadge } from "@/features/review/ui/VerificationBadge";
 import { formatBankDate } from "@/lib/format-date";
+import { matchType } from "@/lib/match-type";
 import { DEFAULT_TIMEZONE } from "@/lib/timezone-shared";
 import type { BankListItem } from "@/features/bank/service/bank";
 import { TrashQuestionButton } from "@/features/trash/ui/TrashQuestionButton";
@@ -110,7 +111,9 @@ export function BankList({
                 />
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                   <span>{t(`review.difficulty.${item.difficulty}`)}</span>
-                  <span>{t("bank.type")}</span>
+                  <span>
+                    {matchType(item, { multiple_choice: () => t("bank.type") })}
+                  </span>
                   <span className="inline-flex items-center gap-1">
                     <CalendarDays aria-hidden="true" className="size-4" />
                     {t("bank.savedOn", { date: formatBankDate(item.bankedAt, view) })}

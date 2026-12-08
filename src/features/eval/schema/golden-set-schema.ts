@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OPTION_LABELS } from "@/lib/question-types";
 
 const difficultySchema = z.enum(["mudah", "sedang", "sulit"]);
 const idSchema = z
@@ -20,7 +21,7 @@ export const goldenGenerationSetSchema = z.object({
   items: z.array(goldenGenerationSpecSchema).min(1),
 });
 
-const optionLabel = z.enum(["A", "B", "C", "D"]);
+const optionLabel = z.enum(OPTION_LABELS);
 
 // Shaped to match `SolveIndependentParams` (questionStemMd + 4 optionTexts_md)
 // plus the ground-truth correctLabel/answer the eval harness scores against —

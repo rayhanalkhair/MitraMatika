@@ -3,12 +3,10 @@
 // role may not insert versions, so every statement names owner_id and the caller passes the
 // service connection (the generation pipeline writes versions the same way).
 import { and, asc, eq, sql } from "drizzle-orm";
-import { z } from "zod";
 import {
   claimSchema,
   findPendingRegeneration,
   isRegenerationMarker,
-  checkMultipleChoice,
   findInvalidMathSpans,
   insertVerificationRun,
   loadObjectiveCodes,
@@ -17,6 +15,12 @@ import {
   type Claim,
   type MultipleChoiceQuestion,
 } from "@/features/generation";
+import {
+  isReviewableMcBody,
+  questionTypes,
+  readStoredBody,
+  versionSearchTexts,
+} from "@/features/question-types";
 import {
   decideStatus,
   verifyClaims,
@@ -72,20 +76,8 @@ export function findInvalidEditFields(content: EditInput): string[] {
     .map(([path]) => path);
 }
 
-const storedContentSchema = z.object({
-  options: z
-    .array(z.object({ label: z.enum(["A", "B", "C", "D"]), text_md: z.string() }))
-    .length(4),
-  answer: z.object({
-    display_md: z.string(),
-    machine: z.string(),
-    correctLabel: z.enum(["A", "B", "C", "D"]),
-  }),
-  steps: z.array(z.string()),
-});
-
-const keyText = (options: { label: string; text_md: string }[], key: string) =>
-  options.find((option) => option.label === key)?.text_md.trim();
+const keyText = (options: { label: string; textMd: string }[], key: string) =>
+  options.find((option) => option.label === key)?.textMd.trim();
 
 /**
  * Saves `content` as the next version of the question and re-checks it: the stored claims are kept
@@ -113,6 +105,7 @@ export async function editQuestion(
       const question = (
         await tx
           .select({
+            type: questions.type,
             currentVersionId: questions.currentVersionId,
             rowVersion: questions.rowVersion,
             status: questions.status,
@@ -175,8 +168,15 @@ export async function editQuestion(
           )
           .limit(1)
       ).at(0);
-      const stored = current ? storedContentSchema.safeParse(current) : null;
-      if (!current || !stored?.success) return err<EditFailure>({ code: "notFound" });
+      const stored = current ? readStoredBody(question.type, current) : null;
+      if (
+        !current ||
+        !stored ||
+        !isReviewableMcBody(stored) ||
+        stored.answerMachine === null
+      ) {
+        return err<EditFailure>({ code: "notFound" });
+      }
 
       const nextNo =
         ((
@@ -191,17 +191,14 @@ export async function editQuestion(
             )
         ).at(0)?.n ?? current.versionNo) + 1;
 
-      const newKeyText = keyText(
-        content.options.map((o) => ({ label: o.label, text_md: o.textMd })),
-        content.correctLabel,
-      );
+      const newKeyText = keyText(content.options, content.correctLabel);
       const mathChanged =
         content.stemMd !== current.stemMd.trim() ||
-        content.answerDisplayMd !== stored.data.answer.display_md.trim() ||
-        newKeyText !== keyText(stored.data.options, stored.data.answer.correctLabel);
+        content.answerDisplayMd !== stored.answerDisplayMd.trim() ||
+        newKeyText !== keyText(stored.options, stored.correctLabel);
 
       // The machine answer is never typed: it stays while the math stays, else it follows the key.
-      const machine = mathChanged ? (newKeyText ?? "") : stored.data.answer.machine;
+      const machine = mathChanged ? (newKeyText ?? "") : stored.answerMachine;
       const keyIndex = content.options.findIndex(
         (option) => option.label === content.correctLabel,
       );
@@ -238,7 +235,7 @@ export async function editQuestion(
             ) ?? "sedang",
         },
       };
-      const findings = checkMultipleChoice(asQuestion);
+      const findings = questionTypes.multiple_choice.structuralChecks(asQuestion);
       const verdict = verifyClaims(claims);
 
       // The independent solver's verdict belongs to the math it solved: carried while the math is
@@ -272,6 +269,7 @@ export async function editQuestion(
           ? "ketidaksesuaian"
           : decideStatus(verdict.results, crossVerdict).status;
 
+      const columns = questionTypes.multiple_choice.toVersion(asQuestion);
       const [version] = await tx
         .insert(questionVersions)
         .values({
@@ -281,14 +279,12 @@ export async function editQuestion(
           author: "teacher",
           changeKind: "edited",
           difficulty: current.difficulty,
-          stemMd: content.stemMd,
-          options: asQuestion.options,
-          answer: { ...asQuestion.answer, correctLabel: content.correctLabel },
-          explanationMd: content.explanationMd,
-          steps: content.steps,
+          ...columns,
+          // The figure and the stimulus are not part of this form: they stay with the question.
+          figure: current.figure,
+          stimulusId: current.stimulusId,
           // Rules describe the old answer: they follow only an unchanged one.
           answerRules: mathChanged ? null : current.answerRules,
-          verificationClaims: claims,
           verificationStatus: toDbStatus(status),
           generationRunId: null,
           createdAt: now,
@@ -363,9 +359,7 @@ export async function editQuestion(
           ...approval,
           currentVersionId: version.id,
           searchText: buildSearchText({
-            stemMd: content.stemMd,
-            options: asQuestion.options,
-            explanationMd: content.explanationMd,
+            texts: versionSearchTexts(question.type, columns),
             objectiveCodes: await loadObjectiveCodes(tx, question.topicId),
           }),
           rowVersion: sql`${questions.rowVersion} + 1`,
@@ -410,6 +404,7 @@ export async function getEditableQuestion(
     await db
       .select({
         version: questionVersions,
+        type: questions.type,
         rowVersion: questions.rowVersion,
         status: questions.status,
         bankedAt: questions.bankedAt,
@@ -431,8 +426,10 @@ export async function getEditableQuestion(
       )
       .limit(1)
   ).at(0);
-  const stored = row ? storedContentSchema.safeParse(row.version) : null;
-  if (!row || !stored?.success) return null;
+  const stored = row ? readStoredBody(row.type, row.version) : null;
+  if (!row || !stored || !isReviewableMcBody(stored) || stored.answerMachine === null) {
+    return null;
+  }
   return {
     questionId: input.questionId,
     versionId: row.version.id,
@@ -442,14 +439,11 @@ export async function getEditableQuestion(
     banked: row.status === "approved" && row.bankedAt !== null,
     content: {
       stemMd: row.version.stemMd,
-      options: stored.data.options.map((option) => ({
-        label: option.label,
-        textMd: option.text_md,
-      })),
-      correctLabel: stored.data.answer.correctLabel,
-      answerDisplayMd: stored.data.answer.display_md,
+      options: stored.options,
+      correctLabel: stored.correctLabel,
+      answerDisplayMd: stored.answerDisplayMd,
       explanationMd: row.version.explanationMd,
-      steps: stored.data.steps,
+      steps: stored.steps,
     },
   };
 }

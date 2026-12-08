@@ -37,7 +37,14 @@ import { SaxesParser } from "saxes";
 import { withDecimalComma } from "@/components/math/decimal-comma";
 import { splitMath } from "@/components/math/split-math";
 import type { PaperSize, TemplateFont } from "@/features/templates";
-import { keyRows, type ExportDocument, type ExportItem } from "./document-model";
+import { matchType } from "@/lib/match-type";
+import {
+  correctOption,
+  keyRows,
+  type ExportDocument,
+  type ExportItem,
+} from "./document-model";
+import type { McItem } from "./layouts/mc";
 import { imageSize } from "./image-size";
 import { latexToOmml, LatexToOmmlError } from "./latex-to-omml";
 import { formatPoints, type DocumentKind, type RenderOptions } from "./render-html";
@@ -602,7 +609,7 @@ function stemParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
 }
 
 /** Options in 4, 2 or 1 columns: a borderless table for 4 and 2, paragraphs for 1. */
-function optionsBlock(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
+function optionsBlock(ctx: Ctx, item: McItem): (Paragraph | Table)[] {
   const options = item.options ?? [];
   if (options.length === 0) return [];
   const label = 425;
@@ -667,7 +674,7 @@ function optionsBlock(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
 }
 
 function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
-  const correct = item.options?.find((option) => option.label === item.answerMd);
+  const correct = correctOption(item);
   const answer: ParagraphChild[] = [
     run(ctx, `Jawaban: ${item.answerMd}`, { bold: true }),
   ];
@@ -712,7 +719,12 @@ function itemBlocks(
 ): (Paragraph | Table)[] {
   const blocks =
     kind === "paper"
-      ? [...stemParagraphs(ctx, item), ...optionsBlock(ctx, item)]
+      ? [
+          ...stemParagraphs(ctx, item),
+          ...matchType<ExportItem, (Paragraph | Table)[]>(item, {
+            multiple_choice: (mc) => optionsBlock(ctx, mc),
+          }),
+        ]
       : [...stemParagraphs(ctx, item), ...solutionParagraphs(ctx, item)];
   blocks.push(new Paragraph({ spacing: { before: 0, after: ITEM_GAP - 60 } }));
   return blocks;

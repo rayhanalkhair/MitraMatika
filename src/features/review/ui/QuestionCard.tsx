@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { ChevronDown, CircleCheck, Pencil } from "lucide-react";
+import { ChevronDown, Pencil } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
 import type { DecisionAction } from "@/features/review/service/decision";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { StatusPill } from "@/components/ui/status-pill";
+import { matchType } from "@/lib/match-type";
+import { McOptions } from "./bodies/mc";
 import { DecisionBar } from "./DecisionBar";
 import { MaterialSource } from "./MaterialSource";
 import { displayStatus, type JobState } from "./status-meta";
@@ -93,35 +95,9 @@ export function QuestionCard({
       />
       <MaterialSource sources={question.sources} />
 
-      <ol aria-label={t("optionsLabel")} className="flex flex-col gap-2">
-        {question.options.map((option) => {
-          const isKey = option.label === question.correctLabel;
-          return (
-            <li
-              key={option.label}
-              className={`flex min-w-0 flex-col gap-1 rounded-lg border p-3 ${
-                isKey ? "border-success bg-success-soft" : "bg-background"
-              }`}
-            >
-              <div className="flex min-w-0 gap-2">
-                <span className="font-heading font-semibold text-primary">
-                  {option.label}.
-                </span>
-                <MathText
-                  text={option.textMd}
-                  className="min-w-0 overflow-x-auto break-words"
-                />
-              </div>
-              {isKey && (
-                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-success-foreground">
-                  <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
-                  {t("keyLabel")}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      {matchType(question, {
+        multiple_choice: (mc) => <McOptions question={mc} />,
+      })}
 
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-sm font-medium text-muted-foreground">{t("answerLabel")}</p>

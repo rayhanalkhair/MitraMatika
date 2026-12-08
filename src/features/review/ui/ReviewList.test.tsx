@@ -52,6 +52,7 @@ const job = (status: string) => ({
   },
 });
 const q = (n: number, over: Record<string, unknown> = {}) => ({
+  type: "multiple_choice" as const,
   questionId: `q${String(n)}`,
   versionId: `v${String(n)}`,
   versionNo: 1,

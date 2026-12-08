@@ -1,5 +1,5 @@
 import { evaluateClaim } from "@/features/verification";
-import type { Claim, MultipleChoiceQuestion } from "@/features/generation";
+import type { Claim, MultipleChoiceQuestion } from "@/features/question-types";
 
 // Increments the first run of digits found in a string by `offset`,
 // preserving everything else (sign, decimal point, a trailing "%", etc.) —

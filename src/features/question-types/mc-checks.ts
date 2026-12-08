@@ -1,5 +1,5 @@
 import { compareAnswers, parseNumber } from "@/features/verification";
-import type { MultipleChoiceQuestion } from "../schema/schemas";
+import type { MultipleChoiceQuestion } from "./mc-schema";
 
 export type StructuralFindingCode =
   "options_not_distinct" | "key_not_final_answer" | "length_out_of_bounds";

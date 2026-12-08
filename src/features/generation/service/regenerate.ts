@@ -64,8 +64,8 @@ import {
   readRecentSpends,
   USER_DAILY_QUESTION_LIMIT,
 } from "./quota";
-import { hashSeed } from "./seeded-shuffle";
-import { shuffleQuestionOptions } from "./shuffle-options";
+import { hashSeed } from "@/lib/seeded-shuffle";
+import { PIPELINE_TYPE } from "./pipeline-type";
 import {
   aiErrorCode,
   lockWaitMs,
@@ -77,7 +77,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { checkMultipleChoice } from "./structural-checks";
+import { questionTypes } from "@/features/question-types";
 import { verifyVersion } from "./verify-batch";
 import {
   materialSelectionSchema,
@@ -211,6 +211,7 @@ export async function requestRegeneration(
     const question = (
       await tx
         .select({
+          type: questions.type,
           currentVersionId: questions.currentVersionId,
           deletedAt: questions.deletedAt,
           generationRequestId: questions.generationRequestId,
@@ -219,7 +220,7 @@ export async function requestRegeneration(
         .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)))
         .limit(1)
     ).at(0);
-    if (!question?.currentVersionId) {
+    if (!question?.currentVersionId || question.type !== PIPELINE_TYPE) {
       return err<RegenerateRequestFailure>({ reason: "not_found" });
     }
     if (question.deletedAt !== null) {
@@ -878,14 +879,17 @@ async function generateVersion(
 
       // The first returned question that passes the structural checks.
       const candidate = result.value.questions.find(
-        (item) => checkMultipleChoice(item).length === 0,
+        (item) => questionTypes.multiple_choice.structuralChecks(item).length === 0,
       );
       if (!candidate) {
         await record("error", "structural_failed", result.provider, result.model);
         return { kind: "failed", error: new StructuralFailedError() };
       }
       // Shuffled before it is saved (versions are immutable), seeded by the job so a retry agrees.
-      const question = shuffleQuestionOptions(candidate, hashSeed(`regen:${job.id}`));
+      const question = questionTypes.multiple_choice.arrangeOptions(
+        candidate,
+        hashSeed(`regen:${job.id}`),
+      );
       // Valid citations become its sources; invented ones are dropped (verification then marks
       // it unverifiable). Without a usable material: the "deleted" source.
       let materialSources: MaterialSourceRow[] | undefined;

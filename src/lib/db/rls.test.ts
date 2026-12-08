@@ -46,6 +46,7 @@ const READ_ONLY = [
   "material_uploads",
   "solver_sessions",
   "solver_solutions",
+  "stimuli",
 ];
 // Better Auth's tables and the system tables: no grant and no policy for teachers.
 const AUTH_TABLES = ["user", "session", "account", "verification", "rate_limit"];
@@ -78,6 +79,7 @@ const ROW_ID: Record<string, (o: 1 | 2) => string> = {
   material_uploads: FIXTURE.materialUpload,
   solver_sessions: FIXTURE.solverSession,
   solver_solutions: FIXTURE.solverSolution,
+  stimuli: FIXTURE.stimulus,
 };
 
 function errorChain(error: unknown): string {
@@ -1179,6 +1181,54 @@ describe("destructive scenarios (fresh database each)", () => {
             ),
           ),
         ).toMatch(/permission denied/i);
+      } finally {
+        await fresh.client.close();
+      }
+    },
+    DB_TEST_TIMEOUT,
+  );
+});
+
+describe("stimuli", () => {
+  const versionWith = (id: string, stimulusId: string) =>
+    `insert into question_versions (id, owner_id, question_id, version_no, author, change_kind, difficulty, stem_md, options, answer, explanation_md, steps, verification_claims, verification_status, stimulus_id)
+     values ('${id}', '${USER_A}', '${FIXTURE.question(1)}', 9, 'teacher', 'edited', 'sedang', 'S', '[]', '{}', 'E', '[]', '[]', 'belum_dapat_diverifikasi', '${stimulusId}')`;
+
+  it("has one owner select policy", async () => {
+    const result = await ownerRows(
+      `select string_agg(policyname || ':' || cmd, ',') as policies from pg_policies where tablename = 'stimuli'`,
+    );
+    expect(result[0]).toEqual({ policies: "stimuli_owner_select:SELECT" });
+  });
+
+  it("refuses a version that points at another teacher's stimulus", async () => {
+    expect(
+      await failureOf(() =>
+        database.db.execute(sql.raw(versionWith(fid(1, 40), FIXTURE.stimulus(2)))),
+      ),
+    ).toMatch(/question_versions_stimulus_owner_fk/);
+  });
+
+  it("is immutable, also for the service connection", async () => {
+    expect(
+      await failureOf(() =>
+        database.db.execute(sql.raw(`update stimuli set body_md = 'lain'`)),
+      ),
+    ).toMatch(/stimuli rows are immutable/);
+  });
+
+  it(
+    "goes with its owner while a version still points at it",
+    async () => {
+      const fresh = await createTestDatabase();
+      try {
+        await seedFixtures(fresh.db);
+        await fresh.db.execute(sql.raw(versionWith(fid(1, 40), FIXTURE.stimulus(1))));
+        await fresh.db.execute(sql.raw(`delete from "user" where id = '${USER_A}'`));
+        const left = await fresh.db.execute(
+          sql.raw(`select count(*)::int as n from stimuli where owner_id = '${USER_A}'`),
+        );
+        expect(left.rows[0]).toEqual({ n: 0 });
       } finally {
         await fresh.client.close();
       }

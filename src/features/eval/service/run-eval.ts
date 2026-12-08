@@ -1,7 +1,7 @@
 import type { createGateway } from "@/lib/ai/gateway";
 import type { AiCallLogger, AiCallRecord } from "@/lib/ai/logging";
 import { generateMultipleChoiceBatch, solveIndependent } from "@/features/generation";
-import type { MultipleChoiceQuestion } from "@/features/generation";
+import type { MultipleChoiceQuestion, OptionLabel } from "@/features/question-types";
 import { verifyClaims } from "@/features/verification";
 import { plantError } from "./planted-errors";
 import type {
@@ -47,8 +47,8 @@ function sumCallWindow(
 }
 
 function optionTextByLabel(
-  options: { label: "A" | "B" | "C" | "D"; text_md: string }[],
-  label: "A" | "B" | "C" | "D",
+  options: { label: OptionLabel; text_md: string }[],
+  label: OptionLabel,
 ): string {
   const found = options.find((o) => o.label === label);
   if (!found) throw new Error(`Pilihan berlabel ${label} tidak ditemukan.`);
