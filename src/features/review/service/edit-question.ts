@@ -36,6 +36,7 @@ import {
   questionVersions,
   verificationRuns,
 } from "@/lib/db/schema";
+import { COGNITIVE_LEVELS } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
 import type { EditInput } from "../schema/edit-input";
@@ -357,6 +358,8 @@ export async function editQuestion(
         .update(questions)
         .set({
           ...approval,
+          // The level belongs to the question, not to a version.
+          ...(content.level === undefined ? {} : { cognitiveLevel: content.level }),
           currentVersionId: version.id,
           searchText: buildSearchText({
             texts: versionSearchTexts(question.type, columns),
@@ -408,6 +411,7 @@ export async function getEditableQuestion(
         rowVersion: questions.rowVersion,
         status: questions.status,
         bankedAt: questions.bankedAt,
+        cognitiveLevel: questions.cognitiveLevel,
       })
       .from(questions)
       .innerJoin(
@@ -439,11 +443,13 @@ export async function getEditableQuestion(
     banked: row.status === "approved" && row.bankedAt !== null,
     content: {
       stemMd: row.version.stemMd,
-      options: stored.options,
+      // The editor works on label and text; a save carries the mistake notes over itself.
+      options: stored.options.map(({ label, textMd }) => ({ label, textMd })),
       correctLabel: stored.correctLabel,
       answerDisplayMd: stored.answerDisplayMd,
       explanationMd: row.version.explanationMd,
       steps: stored.steps,
+      level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
     },
   };
 }

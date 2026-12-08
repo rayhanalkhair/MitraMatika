@@ -569,6 +569,25 @@ describe("editQuestion checks and guards", () => {
   });
 });
 
+describe("the thinking level", () => {
+  const levelOf = async (questionId: string) =>
+    (await loadQuestion(questionId)).cognitiveLevel;
+
+  it("is set, kept when an edit does not carry it, and cleared by null", async () => {
+    const { questionId } = await seed();
+    expect((await edit(questionId, { level: "hots" })).ok).toBe(true);
+    expect(await levelOf(questionId)).toBe("hots");
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content.level).toBe("hots");
+
+    await edit(questionId, { explanationMd: "Lain." });
+    expect(await levelOf(questionId)).toBe("hots");
+
+    await edit(questionId, { level: null });
+    expect(await levelOf(questionId)).toBeNull();
+  });
+});
+
 describe("getEditableQuestion", () => {
   it("returns the current version's content and row version, owner only, never a trashed one", async () => {
     const { questionId } = await seed();

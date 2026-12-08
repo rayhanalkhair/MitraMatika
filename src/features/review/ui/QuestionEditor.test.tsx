@@ -105,6 +105,28 @@ describe("QuestionEditor", () => {
     expect(container.querySelectorAll(".katex").length).toBeGreaterThan(0);
   });
 
+  it("shows the thinking level and saves a changed one", async () => {
+    const user = userEvent.setup();
+    renderEditor({ initial: { ...initial, level: "mots" } });
+    const level = screen.getByLabelText<HTMLSelectElement>("Tingkat berpikir");
+    expect(level.value).toBe("mots");
+    await user.selectOptions(level, "HOTS");
+    await user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+    await waitFor(() => {
+      expect(mocks.editQuestionAction).toHaveBeenCalled();
+    });
+    expect(mocks.editQuestionAction.mock.calls[0][0]).toMatchObject({
+      content: { level: "hots" },
+    });
+  });
+
+  it("offers no level for a question that has none", () => {
+    renderEditor();
+    const level = screen.getByLabelText<HTMLSelectElement>("Tingkat berpikir");
+    expect(level.value).toBe("");
+    expect(level.selectedOptions[0].textContent).toBe("Belum ditentukan");
+  });
+
   it("updates the preview while typing", async () => {
     const user = userEvent.setup();
     const { container } = renderEditor();
@@ -135,6 +157,7 @@ describe("QuestionEditor", () => {
         steps: initial.steps.map((textMd) => ({ textMd })),
         explanationMd: "Tambahkan.",
         correctLabel: "C",
+        level: "",
       },
     });
     await waitFor(() => {

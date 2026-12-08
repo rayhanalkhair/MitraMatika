@@ -241,6 +241,7 @@ export async function persistDrafts(
         grade: input.grade,
         type: type.id,
         difficulty: input.difficulty,
+        cognitiveLevel: draft.metadata.level ?? null,
         topicId: input.topicId,
         generationRequestId: input.requestId,
         createdAt: input.now,

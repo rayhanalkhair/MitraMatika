@@ -620,6 +620,8 @@
       "options": "Answer choices",
       "optionLabel": "Text of choice {label}",
       "keyOption": "Make choice {label} the answer key",
+      "level": "Thinking level",
+      "levelNone": "Not set",
       "answer": "Final answer",
       "explanation": "Explanation",
       "steps": "Solution steps",

@@ -18,6 +18,7 @@ import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { MathText } from "@/components/math/MathText";
+import { COGNITIVE_LEVELS } from "@/lib/question-types";
 import { useFocusFirstInvalid } from "@/lib/forms/focus-first-invalid";
 import { editQuestionAction, type EditQuestionResult } from "../actions/edit-question";
 import {
@@ -34,6 +35,7 @@ const toForm = (input: EditInput): EditFormValues => ({
   answerDisplayMd: input.answerDisplayMd,
   explanationMd: input.explanationMd,
   steps: input.steps.map((textMd) => ({ textMd })),
+  level: input.level ?? "",
 });
 
 const sameForm = (a: EditFormValues, b: EditFormValues) =>
@@ -61,6 +63,7 @@ const draftSchema = z.object({
   answerDisplayMd: z.string(),
   explanationMd: z.string(),
   steps: z.array(z.object({ textMd: z.string() })),
+  level: z.enum(["", ...COGNITIVE_LEVELS]).optional(),
   // The row version of the question the draft was started from.
   baseRowVersion: z.number().int(),
 });
@@ -187,7 +190,12 @@ export function QuestionEditor({
     undefined,
   );
   if (hydrated && draftNotice === undefined) {
-    const draft = parseDraft(readRawDraft(questionId));
+    const parsedDraft = parseDraft(readRawDraft(questionId));
+    // A draft without a level (stored before the field existed) keeps the saved one.
+    const draft = parsedDraft && {
+      ...parsedDraft,
+      form: { ...parsedDraft.form, level: parsedDraft.form.level ?? saved.level },
+    };
     setDraftNotice(
       !draft || sameForm(draft.form, saved)
         ? null
@@ -310,6 +318,7 @@ export function QuestionEditor({
     answer: `${base}-answer`,
     explanation: `${base}-explanation`,
     steps: `${base}-steps`,
+    level: `${base}-level`,
   };
   const optionTexts = values.options ?? [];
   const stepTexts = values.steps ?? [];
@@ -595,6 +604,25 @@ export function QuestionEditor({
           {t("addStep")}
         </button>
       </fieldset>
+
+      <Field id={ids.level} label={t("level")}>
+        {(a11y) => (
+          <select
+            id={ids.level}
+            {...register("level")}
+            defaultValue={saved.level}
+            {...a11y}
+            className={inputClass}
+          >
+            <option value="">{t("levelNone")}</option>
+            {COGNITIVE_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {level.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
 
       <div className="flex flex-wrap justify-end gap-3">
         <button

@@ -620,6 +620,8 @@
       "options": "Pilihan jawaban",
       "optionLabel": "Teks pilihan {label}",
       "keyOption": "Jadikan pilihan {label} kunci jawaban",
+      "level": "Tingkat berpikir",
+      "levelNone": "Belum ditentukan",
       "answer": "Jawaban akhir",
       "explanation": "Pembahasan",
       "steps": "Langkah penyelesaian",

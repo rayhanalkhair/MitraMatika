@@ -1242,6 +1242,35 @@ describe("generate_batch handler", () => {
   });
 });
 
+describe("generate_batch thinking levels", () => {
+  it("keeps the model's level, fills a missing one from its slot and counts mismatches", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 5,
+      ...c,
+    });
+    // A v1 row: the default mix over 5 is LOTS, MOTS, MOTS, HOTS, HOTS. Question 1 says HOTS.
+    const batch = JSON.stringify({
+      questions: Array.from({ length: 5 }, (_, i) => ({
+        ...questionJson(i + 1),
+        metadata: { difficulty: "sedang", ...(i === 0 ? { level: "HOTS" } : {}) },
+      })),
+    });
+    const { handler, provider } = setup([batch]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    expect(provider.calls[0].prompt).toContain("soal 1: LOTS; soal 2: MOTS");
+    const qs = await database.db.select().from(questions);
+    const levels = qs.map((q) => q.cognitiveLevel).sort();
+    expect(levels).toEqual(["hots", "hots", "hots", "mots", "mots"]);
+    const events = await database.db.select().from(usageEvents);
+    const drafted = events.find((e) => e.event.startsWith("generation_"));
+    expect(drafted?.metadata).toMatchObject({ levelMismatches: 1 });
+  });
+});
+
 describe("generate_batch option order", () => {
   // Five fixture questions with their option texts rewritten; the key stays on option B's value.
   const batchWith = (texts: (answer: number) => string[]) =>
