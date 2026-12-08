@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { generationParamsSchema } from "./request-params";
 
-const valid = {
+// The shape written before params v2 (rows that may still be queued, and every old one).
+const v1 = {
   grade: 8,
   topicId: "44444444-4444-4444-8444-444444444444",
   topicStableKey: "spldv",
@@ -12,9 +13,38 @@ const valid = {
   difficulty: "sedang",
 };
 
+const base: Record<string, unknown> = { ...v1 };
+delete base.type;
+const v2 = {
+  ...base,
+  version: 2,
+  style: "langsung",
+  figures: "off",
+  levels: { lots: 0, mots: 0, hots: 100 },
+  composition: [{ type: "multiple_choice", count: 5 }],
+};
+
+const accepts = (value: unknown) => generationParamsSchema.safeParse(value).success;
+
 describe("generationParamsSchema", () => {
-  it("accepts the shape the create-request action writes", () => {
-    expect(generationParamsSchema.parse(valid)).toEqual(valid);
+  it("reads a v2 row as it was written", () => {
+    expect(generationParamsSchema.parse(v2)).toEqual(v2);
+  });
+
+  it("maps a v1 row to v2 with one multiple-choice row and the defaults", () => {
+    expect(generationParamsSchema.parse(v1)).toEqual({
+      ...base,
+      version: 2,
+      style: "kontekstual",
+      figures: "off",
+      levels: { lots: 20, mots: 40, hots: 40 },
+      composition: [{ type: "multiple_choice", count: 5 }],
+    });
+  });
+
+  it("reads its own output again", () => {
+    const once = generationParamsSchema.parse(v1);
+    expect(generationParamsSchema.parse(once)).toEqual(once);
   });
 
   it.each([
@@ -23,14 +53,31 @@ describe("generationParamsSchema", () => {
     ["quantity 6", { quantity: 6 }],
     ["fractional quantity", { quantity: 2.5 }],
     ["unknown difficulty", { difficulty: "gampang" }],
-    ["other question type", { type: "essay" }],
     ["topic id that is not a uuid", { topicId: "spldv" }],
-    ["missing version", { curriculumVersionId: undefined }],
-  ])("rejects %s", (_name, patch) => {
-    expect(generationParamsSchema.safeParse({ ...valid, ...patch }).success).toBe(false);
+    ["missing curriculum version", { curriculumVersionId: undefined }],
+  ])("rejects %s in either version", (_name, patch) => {
+    expect(accepts({ ...v1, ...patch })).toBe(false);
+    expect(accepts({ ...v2, ...patch })).toBe(false);
+  });
+
+  it.each([
+    ["an unknown style", { style: "cerita" }],
+    ["an unknown figure mode", { figures: "always" }],
+    ["levels that do not add up to 100", { levels: { lots: 20, mots: 40, hots: 30 } }],
+    ["a negative level share", { levels: { lots: -10, mots: 60, hots: 50 } }],
+    ["no composition", { composition: [] }],
+    ["a type that is not built", { composition: [{ type: "essay", count: 5 }] }],
+    ["a total that is not the sum of the rows", { quantity: 3 }],
+    ["an unknown version", { version: 3 }],
+  ])("rejects v2 with %s", (_name, patch) => {
+    expect(accepts({ ...v2, ...patch })).toBe(false);
+  });
+
+  it("rejects another question type in a v1 row", () => {
+    expect(accepts({ ...v1, type: "essay" })).toBe(false);
   });
 
   it("rejects the empty params of a request created by hand", () => {
-    expect(generationParamsSchema.safeParse({}).success).toBe(false);
+    expect(accepts({})).toBe(false);
   });
 });

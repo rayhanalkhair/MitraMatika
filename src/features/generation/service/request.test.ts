@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/test-harness";
 import { createGenerationRequest, type CreateRequestInput } from "./request";
 import { USER_DAILY_QUESTION_LIMIT, questionsRequestedToday } from "./quota";
+import { generationParamsSchema } from "./request-params";
 
 let database: TestDatabase;
 const NOW = new Date("2026-10-11T10:00:00.000Z");
@@ -44,6 +45,20 @@ beforeEach(async () => {
 });
 
 describe("createGenerationRequest", () => {
+  it("stores the chosen style and level mix", async () => {
+    const levels = { lots: 0, mots: 0, hots: 100 };
+    const result = await createGenerationRequest(
+      database.db,
+      input({ style: "langsung", levels }),
+    );
+    if (!result.ok) throw new Error("expected ok");
+    const [request] = await database.db
+      .select({ params: generationRequests.params })
+      .from(generationRequests)
+      .where(eq(generationRequests.id, result.data.requestId));
+    expect(request.params).toMatchObject({ style: "langsung", levels });
+  });
+
   it("creates the request and a linked generate_batch job", async () => {
     const result = await createGenerationRequest(database.db, input());
     expect(result).toMatchObject({ ok: true, data: { deferredUntil: null } });
@@ -67,11 +82,16 @@ describe("createGenerationRequest", () => {
         topicStableKey: "spldv",
         topicTitle: "SPLDV",
         curriculumVersionId: VERSION,
-        type: "multiple_choice",
         quantity: 5,
         difficulty: "sedang",
+        version: 2,
+        style: "kontekstual",
+        figures: "off",
+        levels: { lots: 20, mots: 40, hots: 40 },
+        composition: [{ type: "multiple_choice", count: 5 }],
       },
     });
+    expect(generationParamsSchema.safeParse(request?.params).success).toBe(true);
 
     const job = (
       await database.db.select().from(jobs).where(eq(jobs.id, result.data.jobId))
