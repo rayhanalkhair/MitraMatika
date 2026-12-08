@@ -14,10 +14,10 @@ const SAMPLES = {
     ai: {
       stem_md: "Hitung $3 + 3$.",
       options: [
-        { label: "A", text_md: "5" },
+        { label: "A", text_md: "5", mistake_md: "Kurang satu." },
         { label: "B", text_md: "6" },
-        { label: "C", text_md: "7" },
-        { label: "D", text_md: "8" },
+        { label: "C", text_md: "7", mistake_md: "Lebih satu." },
+        { label: "D", text_md: "8", mistake_md: "Lebih dua." },
       ],
       correctLabel: "B",
       answer: { display_md: "6", machine: "6" },
@@ -37,6 +37,14 @@ const SAMPLES = {
       },
       key_not_final_answer: { correctLabel: "A" },
       length_out_of_bounds: { stem_md: "x".repeat(2_000) },
+      mistake_note_missing: {
+        options: [
+          { label: "A", text_md: "5" },
+          { label: "B", text_md: "6" },
+          { label: "C", text_md: "7" },
+          { label: "D", text_md: "8" },
+        ],
+      },
     },
   },
 } satisfies Record<

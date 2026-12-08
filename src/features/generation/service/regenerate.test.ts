@@ -329,9 +329,30 @@ describe("regenerate one question", () => {
         "solve_independent",
       ]);
       expect(calls.find((call) => call.task === "regenerate_question")).toMatchObject({
-        promptVersion: "regenerate-mc.id@1",
+        promptVersion: "regenerate-mc.id@2",
         outcome: "ok",
       });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "asks for the question's own level and the request's style, and keeps the level",
+    async () => {
+      const { questionId } = await seed();
+      await database.db
+        .update(questions)
+        .set({ cognitiveLevel: "hots" })
+        .where(eq(questions.id, questionId));
+      const queued = await request(questionId);
+      if (!queued.ok) throw new Error("refused");
+      const { provider } = await runJob(queued.data.jobId, [
+        replacement(7),
+        solverPicking("B", "14"),
+      ]);
+      expect(provider.calls[0].prompt).toContain("soal 1: HOTS.");
+      expect(provider.calls[0].prompt).toContain("kehidupan sehari-hari");
+      expect((await loadQuestion(questionId)).cognitiveLevel).toBe("hots");
     },
     DB_TEST_TIMEOUT,
   );

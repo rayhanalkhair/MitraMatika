@@ -71,8 +71,25 @@
       "topic": "Choose a topic",
       "count": "Number of questions",
       "difficulty": "Difficulty level",
-      "source": "Question source"
+      "source": "Question source",
+      "level": "Thinking level"
     },
+    "levelLegend": "Thinking level",
+    "levels": {
+      "mix": "Mixed",
+      "lots": "LOTS",
+      "mots": "MOTS",
+      "hots": "HOTS"
+    },
+    "levelPlan": "{lots} LOTS, {mots} MOTS, {hots} HOTS",
+    "levelHint": "LOTS: recall and routine procedures. MOTS: applying. HOTS: analysing and problem solving.",
+    "moreOptions": "More options",
+    "styleLegend": "Question style",
+    "styles": {
+      "kontekstual": "Contextual",
+      "langsung": "Direct"
+    },
+    "styleHint": "Contextual: a story from daily life, sometimes with extra information. Direct: a question without a story.",
     "quantityLegend": "Number of questions",
     "difficultyLegend": "Difficulty level",
     "difficulties": {
@@ -499,6 +516,7 @@
     },
     "optionsLabel": "Answer choices",
     "keyLabel": "Answer key",
+    "mistakesSummary": "Mistakes behind the other choices",
     "answerLabel": "Final answer",
     "explanationLabel": "Explanation",
     "stepsSummary": "Solution steps ({count})",
@@ -603,6 +621,8 @@
       "options": "Answer choices",
       "optionLabel": "Text of choice {label}",
       "keyOption": "Make choice {label} the answer key",
+      "level": "Thinking level",
+      "levelNone": "Not set",
       "answer": "Final answer",
       "explanation": "Explanation",
       "steps": "Solution steps",

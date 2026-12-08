@@ -27,11 +27,11 @@ const INJECTION =
 
 describe("material variant of generate-mc", () => {
   it("is a new prompt version; the topic prompt keeps its own", () => {
-    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@2");
-    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@3");
-    expect(promptVersionOf(base)).toBe("generate-mc.id@2");
+    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@4");
+    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@5");
+    expect(promptVersionOf(base)).toBe("generate-mc.id@4");
     expect(promptVersionOf({ ...base, passages: [{ id: "P1", text: "x" }] })).toBe(
-      "generate-mc.id@3",
+      "generate-mc.id@5",
     );
   });
 
@@ -76,6 +76,9 @@ describe("material variant of generate-mc", () => {
     const text = "a".repeat(Math.floor(budget * 3.5));
     const { system, prompt } = buildGenerateMcPrompt({
       ...base,
+      count: 5,
+      style: "kontekstual",
+      levels: ["lots", "mots", "mots", "hots", "hots"],
       passages: [{ id: "P1", text }],
     });
     const cost = estimateTokens(system + prompt) + 5 * OUTPUT_TOKENS_PER_QUESTION;

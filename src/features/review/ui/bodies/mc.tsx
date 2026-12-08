@@ -1,7 +1,7 @@
 // The option list of a pilihan ganda question: full size on the review card, compact in the
 // before/after comparison.
 import { useTranslations } from "next-intl";
-import { CircleCheck } from "lucide-react";
+import { ChevronDown, CircleCheck } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
 import type { ReviewQuestion } from "../../service/review";
 
@@ -59,5 +59,37 @@ export function McOptions({
         );
       })}
     </ol>
+  );
+}
+
+/** The typical mistake behind each wrong option, folded; nothing when there are no notes. */
+export function McMistakes({
+  question,
+}: {
+  question: Pick<ReviewQuestion, "options" | "correctLabel">;
+}) {
+  const t = useTranslations("review");
+  const noted = question.options.filter(
+    (option) => option.mistakeMd && option.label !== question.correctLabel,
+  );
+  if (noted.length === 0) return null;
+  return (
+    <details className="group">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-medium text-primary">
+        {t("mistakesSummary")}
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <ul className="mt-2 flex flex-col gap-2 text-sm">
+        {noted.map((option) => (
+          <li key={option.label} className="flex min-w-0 gap-2">
+            <span className="font-semibold text-primary">{option.label}.</span>
+            <MathText text={option.mistakeMd ?? ""} className="min-w-0 break-words" />
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

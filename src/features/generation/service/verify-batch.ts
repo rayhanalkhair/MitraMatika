@@ -576,7 +576,12 @@ async function regenerateQuestion(
       try {
         result = await generateMultipleChoiceBatch(
           deps.createGateway(createGenerationBudget(spends, () => now().getTime())),
-          { ...context.pack, count: 1, correctionNote: note },
+          {
+            ...context.pack,
+            count: 1,
+            levels: version.cognitiveLevel ? [version.cognitiveLevel] : [],
+            correctionNote: note,
+          },
           {
             maxOutputTokens: OUTPUT_TOKENS_PER_QUESTION,
             onUsage: (usage) => {

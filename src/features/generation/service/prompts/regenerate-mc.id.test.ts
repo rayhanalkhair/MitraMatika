@@ -30,7 +30,7 @@ describe("buildRegenerateMcPrompt", () => {
     expect(prompt).toContain("Hitung $1 + 1$.");
     expect(prompt).toContain("Tingkat kesulitan: sedang");
     expect(prompt).not.toContain("PERMINTAAN_GURU");
-    expect(REGENERATE_MC_PROMPT_VERSION).toBe("regenerate-mc.id@1");
+    expect(REGENERATE_MC_PROMPT_VERSION).toBe("regenerate-mc.id@2");
   });
 
   it("turns the preset hints into fixed instructions and shifts the difficulty", () => {

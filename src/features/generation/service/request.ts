@@ -6,6 +6,12 @@ import { createJobQueue } from "@/lib/jobs/queue";
 import { err, ok, type Result } from "@/lib/result";
 import type { MaterialSelection } from "../schema/material-selection";
 import {
+  DEFAULT_LEVEL_MIX,
+  type GenerationStyle,
+  type LevelMix,
+} from "../schema/quality";
+import type { GenerationParams } from "./request-params";
+import {
   resolveMaterialSelection,
   type MaterialSelectionError,
 } from "./material-selection";
@@ -29,6 +35,9 @@ export interface CreateRequestInput {
   curriculumVersionId: string;
   quantity: number;
   difficulty: GenerationDifficulty;
+  // The quality choices (D-052); the defaults when the caller has none.
+  style?: GenerationStyle;
+  levels?: LevelMix;
   // Material mode: the material and the part of it the questions are written from.
   material?: MaterialSelection;
   now: Date;
@@ -170,10 +179,14 @@ export async function createGenerationRequest<
           topicStableKey: input.topic.stableKey,
           topicTitle: input.topic.title,
           curriculumVersionId: input.curriculumVersionId,
-          type: "multiple_choice",
           quantity: input.quantity,
           difficulty: input.difficulty,
-        },
+          version: 2,
+          style: input.style ?? "kontekstual",
+          figures: "off",
+          levels: input.levels ?? DEFAULT_LEVEL_MIX,
+          composition: [{ type: "multiple_choice", count: input.quantity }],
+        } satisfies GenerationParams,
         // The daily count reads createdAt against `now`, so the row carries the same clock.
         createdAt: input.now,
       })

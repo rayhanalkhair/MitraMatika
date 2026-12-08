@@ -4,10 +4,12 @@ import {
   isReviewableMcBody,
   type BuiltQuestionType,
   readStoredBody,
+  type McOption,
   type OptionLabel,
   type QuestionBody,
 } from "@/features/question-types";
 import { matchType } from "@/lib/match-type";
+import { COGNITIVE_LEVELS, type CognitiveLevel } from "@/lib/question-types";
 import { generationRequests, questions, questionVersions } from "@/lib/db/schema";
 import type { AnyDb } from "@/features/generation";
 import { generationParamsSchema } from "@/features/generation";
@@ -36,8 +38,10 @@ export interface ReviewQuestion {
   // In the bank: banked_at is set AND the approval still matches the current version.
   banked: boolean;
   difficulty: "mudah" | "sedang" | "sulit";
+  // The thinking level; none on questions written before levels.
+  level?: CognitiveLevel | null;
   stemMd: string;
-  options: { label: OptionLabel; textMd: string }[];
+  options: McOption[];
   correctLabel: OptionLabel;
   answerDisplayMd: string;
   explanationMd: string;
@@ -145,6 +149,7 @@ export async function loadVersionContent(
       explanationMd: questionVersions.explanationMd,
       steps: questionVersions.steps,
       difficulty: questions.difficulty,
+      cognitiveLevel: questions.cognitiveLevel,
       status: questions.status,
       rowVersion: questions.rowVersion,
       approvalOverride: questions.approvalOverride,
@@ -253,6 +258,7 @@ export function projectReviewQuestion(
     difficulty: (DIFFICULTIES as readonly string[]).includes(row.difficulty)
       ? (row.difficulty as ReviewQuestion["difficulty"])
       : "sedang",
+    level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
     stemMd: row.stemMd,
     ...content,
     sources: projectSources(trace),

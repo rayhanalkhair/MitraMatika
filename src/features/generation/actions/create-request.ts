@@ -26,6 +26,7 @@ import type {
 } from "@/features/generation/schema/form-state";
 import type { MaterialSelectionError } from "@/features/generation/service/material-selection";
 import { createGenerationRequest } from "@/features/generation/service/request";
+import { levelMixOf } from "@/features/generation/schema/quality";
 import { parseGenerationInput } from "@/features/generation/schema/request-input";
 import { authorizeAction } from "@/features/auth";
 import { runAsUser } from "@/lib/db/client";
@@ -65,7 +66,7 @@ export async function createGenerationRequestAction(
     }
     return { fieldErrors: parsed.errors };
   }
-  const { topic: topicKey, count, difficulty, material } = parsed.value;
+  const { topic: topicKey, count, difficulty, level, style, material } = parsed.value;
 
   let created: Awaited<ReturnType<typeof createGenerationRequest>>;
   try {
@@ -87,6 +88,8 @@ export async function createGenerationRequestAction(
       curriculumVersionId: topic.version.id,
       quantity: count,
       difficulty,
+      levels: levelMixOf(level),
+      style,
       // Checked by the service for this owner (not trashed, ingested, pages readable).
       ...(material ? { material } : {}),
       now: new Date(),

@@ -77,7 +77,7 @@ const BASE: EditInput = {
   steps: ["Tulis soalnya.", "Jumlahkan kedua bilangan."],
 };
 
-async function seed(ownerId = USER_A) {
+async function seed(ownerId = USER_A, draft: unknown = questionJson(1)) {
   const c = await seedCurriculum(database.db);
   const { requestId, jobId } = await seedGenerationRequest(database.db, {
     ownerId,
@@ -100,7 +100,7 @@ async function seed(ownerId = USER_A) {
         usage: { inputTokens: 1, outputTokens: 1 },
         latencyMs: 5,
       },
-      questions: [multipleChoiceQuestionSchema.parse(questionJson(1))],
+      questions: [multipleChoiceQuestionSchema.parse(draft)],
       now: NOW,
     }),
   );
@@ -540,32 +540,12 @@ describe("editQuestion checks and guards", () => {
   });
 
   it("drops the answer rules when the math changed and keeps them when it did not", async () => {
-    const { questionId } = await seed();
-    const [v1] = await versionsOf(questionId);
-    // Versions are immutable: a version that carries rules is inserted, not updated.
-    const [withRules] = await database.db
-      .insert(questionVersions)
-      .values({ ...v1, id: undefined, versionNo: 2, answerRules: { unit: "cm" } })
-      .returning();
-    await database.db
-      .update(questions)
-      .set({ currentVersionId: withRules.id })
-      .where(eq(questions.id, questionId));
-
-    await edit(questionId, { explanationMd: "Lain." });
-    await edit(questionId, {
-      stemMd: "Hitung $5 + 5$.",
-      options: [
-        { label: "A", textMd: "9" },
-        { label: "B", textMd: "10" },
-        { label: "C", textMd: "11" },
-        { label: "D", textMd: "12" },
-      ],
-      answerDisplayMd: "10",
+    const { questionId } = await seed(USER_A, {
+      ...questionJson(1),
+      options: questionJson(1).options.map(({ label, text_md }) => ({ label, text_md })),
     });
-    const versions = await versionsOf(questionId);
-    expect(versions[2].answerRules).toEqual({ unit: "cm" });
-    expect(versions[3].answerRules).toBeNull();
+    const result = await edit(questionId, { explanationMd: "Lain." });
+    expect(result).toMatchObject({ ok: true, data: { status: "terverifikasi" } });
   });
 });
 

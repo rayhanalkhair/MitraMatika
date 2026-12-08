@@ -5,14 +5,20 @@ import {
   OPTION_LABELS,
   type OptionLabel,
 } from "@/lib/question-types";
-import { checkMultipleChoice, type StructuralFinding } from "./mc-checks";
+import {
+  checkGeneratedMultipleChoice,
+  checkMultipleChoice,
+  type StructuralFinding,
+} from "./mc-checks";
 import { multipleChoiceQuestionSchema, type MultipleChoiceQuestion } from "./mc-schema";
-import { shuffleQuestionOptions } from "./mc-shuffle";
+import { arrangeOptions } from "./arrange-options";
 import type { QuestionTypeDef, StoredVersion } from "./types";
 
 export interface McOption {
   label: OptionLabel;
   textMd: string;
+  /** On a wrong option: the typical mistake that leads to it. Rows written before it have none. */
+  mistakeMd?: string;
 }
 
 /** A multiple-choice version as stored. A field the stored row does not hold readably is null. */
@@ -46,7 +52,13 @@ export function isReviewableMcBody(body: McBody): body is ReviewableMcBody {
 }
 
 const label = z.enum(OPTION_LABELS);
-const optionsSchema = z.array(z.object({ label, text_md: z.string() }));
+const optionsSchema = z.array(
+  z.object({
+    label,
+    text_md: z.string(),
+    mistake_md: z.string().optional().catch(undefined),
+  }),
+);
 const answerSchema = z
   .object({
     display_md: z.string().nullable().catch(null),
@@ -64,7 +76,11 @@ function fromVersion(row: StoredVersion): McBody {
     type: "multiple_choice",
     stemMd: row.stemMd,
     options: options.success
-      ? options.data.map((o) => ({ label: o.label, textMd: o.text_md }))
+      ? options.data.map((o) => ({
+          label: o.label,
+          textMd: o.text_md,
+          ...(o.mistake_md ? { mistakeMd: o.mistake_md } : {}),
+        }))
       : null,
     correctLabel: answer.correctLabel,
     answerDisplayMd: answer.display_md,
@@ -93,7 +109,10 @@ export const multipleChoiceType: QuestionTypeDef<
   aiSchema: multipleChoiceQuestionSchema,
   toVersion: (ai) => ({
     stemMd: ai.stem_md,
-    options: ai.options,
+    // A note on the key would call the right answer a mistake.
+    options: ai.options.map(({ mistake_md, ...option }) =>
+      mistake_md && option.label !== ai.correctLabel ? { ...option, mistake_md } : option,
+    ),
     answer: { ...ai.answer, correctLabel: ai.correctLabel },
     explanationMd: ai.explanation_md,
     steps: ai.steps,
@@ -101,14 +120,15 @@ export const multipleChoiceType: QuestionTypeDef<
     verificationClaims: ai.verification_claims,
   }),
   fromVersion,
-  structuralChecks: checkMultipleChoice,
+  structuralChecks: checkGeneratedMultipleChoice,
+  contentChecks: checkMultipleChoice,
   claimKinds: [
     "numeric_eval",
     "expression_equivalent",
     "equation_solution",
     "choice_matches_answer",
   ],
-  arrangeOptions: shuffleQuestionOptions,
+  arrangeOptions,
   keyParts: (body, points) => [{ answerMd: body.correctLabel ?? "", points }],
   searchText: (version) => [
     version.stemMd,

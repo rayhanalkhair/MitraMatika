@@ -79,6 +79,8 @@ import {
 } from "./step-support";
 import { questionTypes } from "@/features/question-types";
 import { verifyVersion } from "./verify-batch";
+import type { GenerationStyle } from "../schema/quality";
+import { generationParamsSchema } from "./request-params";
 import {
   materialSelectionSchema,
   type MaterialSelection,
@@ -93,6 +95,28 @@ import {
   type MaterialSourceRow,
 } from "./material-sources";
 import { materialContextBudget } from "./prompts/generate-mc.id";
+
+// The style of the request a question was generated from (owner-filtered).
+async function requestStyle(
+  db: AnyDb,
+  input: { ownerId: string; requestId: string | null },
+): Promise<GenerationStyle> {
+  if (input.requestId === null) return "kontekstual";
+  const row = (
+    await db
+      .select({ params: generationRequests.params })
+      .from(generationRequests)
+      .where(
+        and(
+          eq(generationRequests.id, input.requestId),
+          eq(generationRequests.ownerId, input.ownerId),
+        ),
+      )
+      .limit(1)
+  ).at(0);
+  const params = generationParamsSchema.safeParse(row?.params);
+  return params.success ? params.data.style : "kontekstual";
+}
 
 // The material selection of the request a question was generated from, if it was a material
 // request (owner-filtered).
@@ -755,7 +779,15 @@ async function generateVersion(
   // C1: the prompt carries the teacher's draft question and hint, so only zero-retention routes;
   // C2 for a material question (its stem and passages are the teacher's material).
   const pack = {
-    ...buildContextPack(topic, { difficulty: target.difficulty, quantity: 1 }),
+    ...buildContextPack(topic, {
+      difficulty: target.difficulty,
+      quantity: 1,
+      style: await requestStyle(db, {
+        ownerId,
+        requestId: target.generationRequestId,
+      }),
+    }),
+    levels: previous.cognitiveLevel ? [previous.cognitiveLevel] : [],
     dataClass: selection ? ("C2" as const) : ("C1" as const),
     ...(material
       ? {

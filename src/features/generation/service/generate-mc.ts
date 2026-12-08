@@ -27,6 +27,12 @@ export interface GenerateMcOptions {
 // The batch shape plus parseable math in every displayed field; the gateway repairs once on a throw.
 export function parseMultipleChoiceBatch(raw: unknown): MultipleChoiceBatch {
   const batch = multipleChoiceBatchSchema.parse(raw);
+  // A note with unreadable math is dropped, not repaired: only its question then fails the
+  // mistake-note check.
+  for (const option of batch.questions.flatMap((question) => question.options)) {
+    if (findInvalidMathSpans(option.mistake_md ?? "").length > 0)
+      delete option.mistake_md;
+  }
   const invalidSpans = collectMathFields(batch).flatMap((text) =>
     findInvalidMathSpans(text),
   );

@@ -3,6 +3,7 @@ import { seededShuffle } from "@/lib/seeded-shuffle";
 interface Option {
   label: string;
   text_md: string;
+  mistake_md?: string;
 }
 
 interface Shufflable {
@@ -147,6 +148,14 @@ function mayReferenceLetters(question: Shufflable, options: Option[]): boolean {
   if (options.some((option) => optionRefersToLetters(option.text_md))) return true;
   const stem = question.stem_md;
   if (typeof stem === "string" && mentionsOptionLetter(stem)) return true;
+  // A mistake note is about a wrong option, so "salah" beside a letter ("Salah memilih Paket B")
+  // says nothing: only an explicit reference to an option counts there.
+  const noted = options.some(
+    ({ mistake_md: note }) =>
+      typeof note === "string" &&
+      (mentionsOptionLetter(note) || PAREN_LETTER.test(prose(note))),
+  );
+  if (noted) return true;
   const worked = [question.explanation_md, ...(question.steps ?? [])].filter(
     (text): text is string => typeof text === "string",
   );
@@ -183,14 +192,14 @@ function reorderClaim(claim: unknown, order: number[]): unknown {
   return { ...c, options: order.map((from) => options[from]), markedIndex: marked };
 }
 
-// Shuffles the options of a multiple-choice question and keeps the key on the same option text.
-// Pure and deterministic for a given seed. Options are re-lettered A, B, C ... in the new order;
-// "semua jawaban benar"-style options stay last in their original order. No text is rewritten:
-// anything that is not a shufflable multiple-choice question (no options, fewer than two, an
-// unknown key) or that may mention an option letter anywhere is returned as is.
-export function shuffleQuestionOptions<Q extends Shufflable>(
+// Puts the options in a new order and keeps the key on the same option text. Options are
+// re-lettered A, B, C ... in that order; "semua jawaban benar"-style options stay last in their
+// original order. No text is rewritten: anything that is not a reorderable multiple-choice
+// question (no options, fewer than two, an unknown key) or that may mention an option letter
+// anywhere is returned as is.
+export function reorderOptions<Q extends Shufflable>(
   question: Q,
-  seed: number,
+  arrange: <T extends { option: { text_md: string } }>(movable: T[]) => T[],
 ): Q {
   const options = question.options;
   if (!Array.isArray(options) || options.length < 2) return question;
@@ -200,7 +209,7 @@ export function shuffleQuestionOptions<Q extends Shufflable>(
   const indexed = options.map((option, index) => ({ option, index }));
   const movable = indexed.filter((item) => !isPinned(item.option.text_md));
   const pinned = indexed.filter((item) => isPinned(item.option.text_md));
-  const ordered = [...seededShuffle(movable, seed), ...pinned];
+  const ordered = [...arrange(movable), ...pinned];
 
   const labelOf = (index: number) => String.fromCharCode(65 + index);
   const newLabel = new Map<string, string>();
@@ -221,4 +230,12 @@ export function shuffleQuestionOptions<Q extends Shufflable>(
     );
   }
   return result as Q;
+}
+
+/** A random order, deterministic for a given seed. */
+export function shuffleQuestionOptions<Q extends Shufflable>(
+  question: Q,
+  seed: number,
+): Q {
+  return reorderOptions(question, (movable) => seededShuffle(movable, seed));
 }

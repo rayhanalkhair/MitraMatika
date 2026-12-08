@@ -7,7 +7,7 @@ import type { DecisionAction } from "@/features/review/service/decision";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { StatusPill } from "@/components/ui/status-pill";
 import { matchType } from "@/lib/match-type";
-import { McOptions } from "./bodies/mc";
+import { McMistakes, McOptions } from "./bodies/mc";
 import { DecisionBar } from "./DecisionBar";
 import { MaterialSource } from "./MaterialSource";
 import { displayStatus, type JobState } from "./status-meta";
@@ -69,6 +69,9 @@ export function QuestionCard({
             {heading ?? t("questionHeading", { number: String(number) })}
           </Heading>
           <StatusPill tone="neutral">{t(`difficulty.${question.difficulty}`)}</StatusPill>
+          {question.level && (
+            <StatusPill tone="neutral">{question.level.toUpperCase()}</StatusPill>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {editHref && (
@@ -110,6 +113,10 @@ export function QuestionCard({
         </p>
         <MathText text={question.explanationMd} className="block min-w-0 break-words" />
       </div>
+
+      {matchType(question, {
+        multiple_choice: (mc) => <McMistakes question={mc} />,
+      })}
 
       <details className="group">
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-medium text-primary">

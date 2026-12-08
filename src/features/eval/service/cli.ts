@@ -29,17 +29,17 @@ function fakeBatchJson(): string {
       {
         stem_md: "Soal contoh (penyedia palsu).",
         options: [
-          { label: "A", text_md: "1" },
+          { label: "A", text_md: "1", mistake_md: "Contoh kesalahan." },
           { label: "B", text_md: "2" },
-          { label: "C", text_md: "3" },
-          { label: "D", text_md: "4" },
+          { label: "C", text_md: "3", mistake_md: "Contoh kesalahan." },
+          { label: "D", text_md: "4", mistake_md: "Contoh kesalahan." },
         ],
         correctLabel: "B",
         answer: { display_md: "2", machine: "2" },
         explanation_md: "Contoh penjelasan.",
         steps: ["Langkah contoh pertama.", "Langkah contoh kedua."],
         verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
-        metadata: { difficulty: "mudah" },
+        metadata: { difficulty: "mudah", level: "mots" },
       },
     ],
   });

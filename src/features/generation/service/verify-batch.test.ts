@@ -295,6 +295,8 @@ describe("verifyRequest", () => {
     expect(await database.db.select().from(generationRuns)).toHaveLength(2);
     expect(provider.calls).toHaveLength(3);
     expect(provider.calls[1].prompt).toContain("Catatan perbaikan");
+    // A question with no stored level asks for none (the request's slots are not reused).
+    expect(provider.calls[1].prompt).not.toContain("Target tiap soal");
     expect(provider.calls[1].prompt).toContain("1+1");
     const tasks = (await database.db.select().from(aiCalls)).map((c) => c.task).sort();
     expect(tasks).toEqual([

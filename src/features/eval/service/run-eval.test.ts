@@ -110,6 +110,13 @@ function gatewayWith(responses: string[]) {
 }
 
 describe("scoreGenerationSpec", () => {
+  it("records the structural findings of the generated question", async () => {
+    const gateway = gatewayWith([validBatchJson(), agreeingSolveJson()]);
+    const result = await scoreGenerationSpec(gateway, spec(), topicScopeNotes, []);
+    // The sample has no mistake notes: a v3 answer without them would be refused.
+    expect(result.structuralFindings).toEqual(["mistake_note_missing"]);
+  });
+
   it("scores a fully successful generation: schema-valid, key-accurate, planted error caught, cross-check agrees", async () => {
     const gateway = gatewayWith([validBatchJson(), agreeingSolveJson()]);
     const callLog: AiCallRecord[] = [];

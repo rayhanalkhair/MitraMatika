@@ -11,6 +11,12 @@ import {
   parsePageList,
   type MaterialSelection,
 } from "./material-selection";
+import {
+  GENERATION_STYLES,
+  LEVEL_PRESETS,
+  type GenerationStyle,
+  type LevelPreset,
+} from "./quality";
 
 export const DIFFICULTIES = ["mudah", "sedang", "sulit"] as const;
 export const GENERATION_SOURCES = ["topic", "material"] as const;
@@ -19,6 +25,8 @@ export interface GenerationInput {
   topic: string;
   count: number;
   difficulty: (typeof DIFFICULTIES)[number];
+  level: LevelPreset;
+  style: GenerationStyle;
   // Present only when the teacher chose "Dari materi".
   material?: MaterialSelection;
 }
@@ -112,6 +120,11 @@ export const generationFormSchema = z
     difficulty: z
       .string({ message: "kesulitan" })
       .pipe(z.enum(DIFFICULTIES, { message: "kesulitan" })),
+    // Radios with a default and no error of their own: an unknown value is the default.
+    level: z.string().transform((v) => LEVEL_PRESETS.find((p) => p === v) ?? "mix"),
+    style: z
+      .string()
+      .transform((v) => GENERATION_STYLES.find((s) => s === v) ?? "kontekstual"),
     source: z.enum(GENERATION_SOURCES),
     materialId: z.string(),
     materialScope: z.enum(MATERIAL_SCOPES),
@@ -139,15 +152,16 @@ export const generationFormSchema = z
     },
   )
   .transform((values, ctx): GenerationInput => {
-    const { topic, count, difficulty } = values;
-    if (values.source !== "material") return { topic, count, difficulty };
+    const { topic, count, difficulty, level, style } = values;
+    const input = { topic, count, difficulty, level, style };
+    if (values.source !== "material") return input;
     const material = materialSelectionOf(values);
     if (!material.ok) {
       // Unreachable: the refinement above reported it already.
       ctx.addIssue({ code: "custom", path: ["material"], message: material.error });
       return z.NEVER;
     }
-    return { topic, count, difficulty, material: material.value };
+    return { ...input, material: material.value };
   });
 
 /** What the form holds: every value as the browser posts it. */
@@ -160,6 +174,8 @@ export function generationFormDefaults(topic: string | null): GenerationFormValu
     topic: topic ?? "",
     count: "5",
     difficulty: "sedang",
+    level: "mix",
+    style: "kontekstual",
     source: "topic",
     materialId: "",
     materialScope: "all",
@@ -179,6 +195,8 @@ export function generationFormValues(data: FormData): GenerationFormValues {
     topic: text(data, "topic"),
     count: stringOr(data.get("count"), "5"),
     difficulty: stringOr(data.get("difficulty"), "sedang"),
+    level: stringOr(data.get("level"), "mix"),
+    style: stringOr(data.get("style"), "kontekstual"),
     source: text(data, "source") === "material" ? "material" : "topic",
     materialId: text(data, "materialId"),
     materialScope: scope === "sections" || scope === "pages" ? scope : "all",

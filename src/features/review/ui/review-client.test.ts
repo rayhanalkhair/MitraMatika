@@ -32,6 +32,40 @@ describe("fetchRequestReview", () => {
       review,
     });
   });
+  it("keeps a question's level and mistake notes", async () => {
+    const question = {
+      type: "multiple_choice",
+      questionId: "q",
+      versionId: "v",
+      versionNo: 1,
+      rowVersion: 1,
+      decision: "draft",
+      override: false,
+      banked: false,
+      difficulty: "sedang",
+      level: "hots",
+      stemMd: "Soal",
+      options: [{ label: "A", textMd: "1", mistakeMd: "Kurang satu." }],
+      correctLabel: "B",
+      answerDisplayMd: "2",
+      explanationMd: "Jawab",
+      steps: [],
+      sources: [],
+      verification: {
+        status: "terverifikasi",
+        checked: true,
+        checks: [],
+        crossCheck: null,
+        regenerated: false,
+        regenerationFailed: false,
+      },
+    };
+    const body = { ...review, questions: [question] };
+    expect(await fetchRequestReview("r", json(200, body))).toEqual({
+      kind: "ok",
+      review: body,
+    });
+  });
   it("maps 401/403 to signed-out and 404 to not-found", async () => {
     expect(await fetchRequestReview("r", json(401, {}))).toEqual({ kind: "signed-out" });
     expect(await fetchRequestReview("r", json(403, {}))).toEqual({ kind: "signed-out" });

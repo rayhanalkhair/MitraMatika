@@ -14,6 +14,7 @@ import type { QuestionStatus } from "@/features/verification";
 import { buildSearchText } from "@/lib/search/search-text";
 import { loadObjectiveCodes, type AnyDb } from "./persist";
 import { questionTypes, type MultipleChoiceQuestion } from "@/features/question-types";
+import type { CognitiveLevel } from "@/lib/question-types";
 import { PIPELINE_TYPE } from "./pipeline-type";
 import { fromDbStatus, isRegenerationMarker, toDbStatus } from "./verification-status";
 import {
@@ -34,6 +35,8 @@ export interface CurrentVersion {
   questionId: string;
   versionId: string;
   versionNo: number;
+  // The question's thinking level: a regeneration is written for it.
+  cognitiveLevel: CognitiveLevel | null;
   stemMd: string;
   options: { label: string; text_md: string }[];
   answer: { display_md: string; machine: string; correctLabel: string };
@@ -82,6 +85,7 @@ async function currentVersionsWhere(
   const rows = await db
     .select({
       questionId: questions.id,
+      cognitiveLevel: questions.cognitiveLevel,
       versionId: questionVersions.id,
       versionNo: questionVersions.versionNo,
       stemMd: questionVersions.stemMd,
@@ -165,6 +169,7 @@ async function currentVersionsWhere(
       questionId: row.questionId,
       versionId: row.versionId,
       versionNo: row.versionNo,
+      cognitiveLevel: row.cognitiveLevel as CognitiveLevel | null,
       stemMd: row.stemMd,
       options: row.options as CurrentVersion["options"],
       answer: row.answer as CurrentVersion["answer"],

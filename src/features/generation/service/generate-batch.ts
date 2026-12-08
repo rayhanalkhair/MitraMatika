@@ -109,6 +109,8 @@ function countFindings(findings: StructuralFinding[]): Record<string, number> {
   return counts;
 }
 
+const mismatchMetadata = (count = 0) => (count > 0 ? { levelMismatches: count } : {});
+
 type CallOutcome =
   | { kind: "already_saved"; count: number }
   | { kind: "wait" }
@@ -121,6 +123,8 @@ type CallOutcome =
       durationMs: number;
       rejected: number;
       findings: Record<string, number>;
+      // Kept questions whose own level differs from the slot's target (recorded, not refused).
+      levelMismatches: number;
     }
   | { kind: "failed"; error: unknown };
 
@@ -243,6 +247,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         durationMs?: number;
         rejected?: number;
         findings?: Record<string, number>;
+        levelMismatches?: number;
       },
     ): Promise<HandlerResult> => {
       // A resumed verification shows as running again (a no-op unless queued or deferred).
@@ -334,6 +339,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             status,
             rejected: extra.rejected ?? 0,
             findings: extra.findings ?? {},
+            ...mismatchMetadata(extra.levelMismatches),
             verified,
             regenerated: outcome.regenerated,
           },
@@ -522,26 +528,33 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         const latencyMs = now().getTime() - startedAt;
         // Every returned question is checked; the first `quantity` that pass are kept, so a valid
         // surplus question can fill the place of a rejected one. Rejected questions are not saved.
-        const checked = result.value.questions.map((question) => ({
+        const checked = result.value.questions.map((question, slot) => ({
           question,
+          target: pack.levels?.[slot],
           findings: questionTypes.multiple_choice.structuralChecks(question),
         }));
         const rejectedChecks = checked.filter((item) => item.findings.length > 0);
         const findingCounts = countFindings(
           rejectedChecks.flatMap((item) => item.findings),
         );
-        const drafts = checked
+        const kept = checked
           .filter((item) => item.findings.length === 0)
-          .slice(0, params.quantity)
+          .slice(0, params.quantity);
+        const levelMismatches = kept.filter(
+          ({ question, target }) =>
+            target && question.metadata.level && question.metadata.level !== target,
+        ).length;
+        const drafts = kept
           // The model puts the key first almost every time. Shuffled here, after the structural
           // checks and before anything is saved, because versions are immutable and verification
           // reads the saved version. Seeded by request and position, so a retry gives the same order.
-          .map((item, index) =>
-            questionTypes.multiple_choice.arrangeOptions(
-              item.question,
+          .map(({ question, target }, index) => {
+            const level = question.metadata.level ?? target;
+            return questionTypes.multiple_choice.arrangeOptions(
+              { ...question, metadata: { ...question.metadata, level } },
               hashSeed(`${requestId}:${String(index)}`),
-            ),
-          );
+            );
+          });
         if (drafts.length === 0) {
           // The call succeeded and cost tokens, but nothing is usable: record the spend as an error
           // row (no drafts, no generation run) and let the runner retry.
@@ -629,6 +642,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           durationMs: latencyMs,
           rejected: rejectedChecks.length,
           findings: findingCounts,
+          levelMismatches,
         };
       });
     } catch (error) {
@@ -684,12 +698,14 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
               returned: outcome.count,
               rejected: outcome.rejected,
               findings: outcome.findings,
+              ...mismatchMetadata(outcome.levelMismatches),
             },
           });
           return verifyAndFinish(outcome.count, {
             durationMs: outcome.durationMs,
             rejected: outcome.rejected,
             findings: outcome.findings,
+            levelMismatches: outcome.levelMismatches,
           });
         }
         const status = outcome.count >= params.quantity ? "succeeded" : "partial";
@@ -712,6 +728,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             status,
             rejected: outcome.rejected,
             findings: outcome.findings,
+            ...mismatchMetadata(outcome.levelMismatches),
           },
         });
         return { kind: "done", progress: progress("saved", outcome.count) };

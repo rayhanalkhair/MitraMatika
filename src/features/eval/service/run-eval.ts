@@ -1,7 +1,11 @@
 import type { createGateway } from "@/lib/ai/gateway";
 import type { AiCallLogger, AiCallRecord } from "@/lib/ai/logging";
 import { generateMultipleChoiceBatch, solveIndependent } from "@/features/generation";
-import type { MultipleChoiceQuestion, OptionLabel } from "@/features/question-types";
+import {
+  questionTypes,
+  type MultipleChoiceQuestion,
+  type OptionLabel,
+} from "@/features/question-types";
 import { verifyClaims } from "@/features/verification";
 import { plantError } from "./planted-errors";
 import type {
@@ -23,6 +27,8 @@ export interface GenerationItemResult {
   ok: boolean;
   schemaValid: boolean;
   question?: MultipleChoiceQuestion;
+  // The checks a generated question must pass (D-052); empty when it passes.
+  structuralFindings?: string[];
   keyAccuracyVerified?: boolean;
   plantedErrorCaught?: boolean;
   plantedErrorCheckError?: string;
@@ -80,6 +86,8 @@ export async function scoreGenerationSpec(
       topicScopeNotes: scopeNotes,
       difficulty: spec.difficulty,
       count: spec.count,
+      style: "kontekstual",
+      levels: Array.from({ length: spec.count }, () => "mots" as const),
       dataClass: "C0",
     });
     question = generated.value.questions[0];
@@ -96,6 +104,9 @@ export async function scoreGenerationSpec(
     };
   }
 
+  const structuralFindings = questionTypes.multiple_choice
+    .structuralChecks(question)
+    .map((finding) => finding.code);
   const verification = verifyClaims(question.verification_claims);
   const keyAccuracyVerified = verification.status === "terverifikasi";
 
@@ -143,6 +154,7 @@ export async function scoreGenerationSpec(
     ok: true,
     schemaValid: true,
     question,
+    structuralFindings,
     keyAccuracyVerified,
     plantedErrorCaught,
     plantedErrorCheckError,

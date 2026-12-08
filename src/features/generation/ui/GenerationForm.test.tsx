@@ -83,6 +83,44 @@ describe("GenerationForm", () => {
     expect(data.get("grade")).toBe("8");
   });
 
+  it("starts on the mixed levels and the contextual style, and posts both", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    const levels = screen.getByRole("group", { name: "Tingkat berpikir" });
+    expect(
+      within(levels).getByRole<HTMLInputElement>("radio", { name: "Campuran" }).checked,
+    ).toBe(true);
+    expect(screen.getByText("Opsi lain")).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>("radio", { name: "Kontekstual", hidden: true })
+        .checked,
+    ).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    const data = actionMock.fn.mock.calls[0][1];
+    expect(data.get("level")).toBe("mix");
+    expect(data.get("style")).toBe("kontekstual");
+  });
+
+  it("posts one level and the direct style when chosen", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await userEvent.click(screen.getByRole("radio", { name: "HOTS" }));
+    await userEvent.click(screen.getByText("Opsi lain"));
+    await userEvent.click(screen.getByRole("radio", { name: "Langsung" }));
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    const data = actionMock.fn.mock.calls[0][1];
+    expect(data.get("level")).toBe("hots");
+    expect(data.get("style")).toBe("langsung");
+  });
+
+  it("announces how the chosen number of questions is split over the levels", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    const plan = screen.getByText("1 LOTS, 2 MOTS, 2 HOTS");
+    expect(plan.getAttribute("aria-live")).toBe("polite");
+    await userEvent.click(screen.getByRole("radio", { name: "2" }));
+    expect(plan.textContent).toBe("0 LOTS, 1 MOTS, 1 HOTS");
+    await userEvent.click(screen.getByRole("radio", { name: "LOTS" }));
+    expect(plan.textContent).toBe("2 LOTS, 0 MOTS, 0 HOTS");
+  });
+
   it("posts the way back to an assessment only when it is given", async () => {
     const back = "/assessment-builder/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const { unmount } = renderWithIntl(
@@ -256,12 +294,19 @@ describe("GenerationForm", () => {
     const sections = screen.getAllByRole("region");
     expect(
       sections.map((s) => within(s).getByRole("heading", { level: 2 }).textContent),
-    ).toEqual(["Pilih kelas", "Pilih topik", "Jumlah soal", "Tingkat kesulitan"]);
+    ).toEqual([
+      "Pilih kelas",
+      "Pilih topik",
+      "Jumlah soal",
+      "Tingkat kesulitan",
+      "Tingkat berpikir",
+    ]);
     expect(sections.map((s) => s.querySelector("[data-step]")?.textContent)).toEqual([
       "1",
       "2",
       "3",
       "4",
+      "5",
     ]);
   });
 

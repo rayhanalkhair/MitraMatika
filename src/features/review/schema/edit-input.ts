@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { OPTION_LABELS, type OptionLabel } from "@/lib/question-types";
+import {
+  COGNITIVE_LEVELS,
+  OPTION_LABELS,
+  type CognitiveLevel,
+  type OptionLabel,
+} from "@/lib/question-types";
 
 export type { OptionLabel };
 
@@ -22,6 +27,8 @@ export interface EditInput {
   answerDisplayMd: string;
   explanationMd: string;
   steps: string[];
+  // The thinking level; null for none. Left out, the stored level stays.
+  level?: CognitiveLevel | null;
 }
 
 const label = z.enum(OPTION_LABELS);
@@ -40,9 +47,15 @@ const fields = {
   explanationMd: text(EDIT_LIMITS.explanation),
 };
 
+// What the form's select holds: "" is no level.
+const formLevel = z
+  .enum(["", ...COGNITIVE_LEVELS])
+  .transform((level) => (level === "" ? null : level));
+
 /** What the service stores: the steps are plain strings. */
 export const editInputSchema = z.object({
   ...fields,
+  level: z.enum(COGNITIVE_LEVELS).nullable().optional(),
   // Blank steps are dropped before the limits are checked.
   steps: z
     // Blank lines count here, so the cap is generous but bounded.
@@ -60,6 +73,7 @@ export const editInputSchema = z.object({
  */
 export const editFormSchema = z.object({
   ...fields,
+  level: formLevel.optional(),
   steps: z
     .array(z.object({ textMd: z.string().trim().max(EDIT_LIMITS.step) }))
     .max(EDIT_LIMITS.maxSteps * 4)

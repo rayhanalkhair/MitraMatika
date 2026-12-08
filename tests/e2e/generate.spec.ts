@@ -60,6 +60,16 @@ test.describe("Buat Soal topic picker", () => {
     await expect(page.getByRole("group", { name: "Tingkat kesulitan" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "5" })).toBeChecked();
     await expect(page.getByRole("radio", { name: "Sedang" })).toBeChecked();
+    await expect(page.getByRole("group", { name: "Tingkat berpikir" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Campuran" })).toBeChecked();
+    await expect(page.getByText("1 LOTS, 2 MOTS, 2 HOTS")).toBeVisible();
+    // The style sits under "Opsi lain"; the opened section is scanned too.
+    await page.getByText("Opsi lain").click();
+    await expect(page.getByRole("radio", { name: "Kontekstual" })).toBeChecked();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations).toEqual([]);
     await expect(page.getByRole("button", { name: "Buat soal" })).toBeVisible();
   });
 

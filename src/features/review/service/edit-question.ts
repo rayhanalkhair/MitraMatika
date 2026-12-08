@@ -36,6 +36,7 @@ import {
   questionVersions,
   verificationRuns,
 } from "@/lib/db/schema";
+import { COGNITIVE_LEVELS } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
 import type { EditInput } from "../schema/edit-input";
@@ -222,7 +223,18 @@ export async function editQuestion(
 
       const asQuestion: MultipleChoiceQuestion = {
         stem_md: content.stemMd,
-        options: content.options.map((o) => ({ label: o.label, text_md: o.textMd })),
+        // A note describes the value it was written for, so it follows that text; a rewritten
+        // option has none, and the key never does (toVersion drops it).
+        options: content.options.map((o) => {
+          const note = stored.options.find(
+            (old) => old.textMd.trim() === o.textMd,
+          )?.mistakeMd;
+          return {
+            label: o.label,
+            text_md: o.textMd,
+            ...(note ? { mistake_md: note } : {}),
+          };
+        }),
         correctLabel: content.correctLabel,
         answer: { display_md: content.answerDisplayMd, machine },
         explanation_md: content.explanationMd,
@@ -235,7 +247,7 @@ export async function editQuestion(
             ) ?? "sedang",
         },
       };
-      const findings = questionTypes.multiple_choice.structuralChecks(asQuestion);
+      const findings = questionTypes.multiple_choice.contentChecks(asQuestion);
       const verdict = verifyClaims(claims);
 
       // The independent solver's verdict belongs to the math it solved: carried while the math is
@@ -357,6 +369,8 @@ export async function editQuestion(
         .update(questions)
         .set({
           ...approval,
+          // The level belongs to the question, not to a version.
+          ...(content.level === undefined ? {} : { cognitiveLevel: content.level }),
           currentVersionId: version.id,
           searchText: buildSearchText({
             texts: versionSearchTexts(question.type, columns),
@@ -408,6 +422,7 @@ export async function getEditableQuestion(
         rowVersion: questions.rowVersion,
         status: questions.status,
         bankedAt: questions.bankedAt,
+        cognitiveLevel: questions.cognitiveLevel,
       })
       .from(questions)
       .innerJoin(
@@ -439,11 +454,13 @@ export async function getEditableQuestion(
     banked: row.status === "approved" && row.bankedAt !== null,
     content: {
       stemMd: row.version.stemMd,
-      options: stored.options,
+      // The editor works on label and text; a save carries the mistake notes over itself.
+      options: stored.options.map(({ label, textMd }) => ({ label, textMd })),
       correctLabel: stored.correctLabel,
       answerDisplayMd: stored.answerDisplayMd,
       explanationMd: row.version.explanationMd,
       steps: stored.steps,
+      level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
     },
   };
 }

@@ -162,7 +162,20 @@ describe("e2e scenarios against the real generate_batch pipeline", () => {
       kind: "done",
       progress: { step: "saved", done: 5, total: 5 },
     });
-    expect(await database.db.select().from(questions)).toHaveLength(5);
+    const saved = await database.db.select().from(questions);
+    expect(saved).toHaveLength(5);
+    // What the review page shows: a level on each question, a note on each wrong option.
+    expect(saved.map((q) => q.cognitiveLevel).sort()).toEqual([
+      "hots",
+      "hots",
+      "lots",
+      "mots",
+      "mots",
+    ]);
+    for (const version of await database.db.select().from(questionVersions)) {
+      const options = version.options as { mistake_md?: string }[];
+      expect(options.filter((option) => option.mistake_md)).toHaveLength(3);
+    }
     expect((await currentStatuses()).map((s) => s.status)).toEqual(
       Array(5).fill("terverifikasi"),
     );

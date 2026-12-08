@@ -212,7 +212,7 @@ describe("generate_batch from a material", () => {
       .select({ promptVersion: generationRuns.promptVersion })
       .from(generationRuns)
       .where(eq(generationRuns.requestId, requestId));
-    expect(run.promptVersion).toBe("generate-mc.id@3");
+    expect(run.promptVersion).toBe("generate-mc.id@5");
     expect(groq.calls[0].prompt).toContain("[P2]\nSPLDV: x + y = 5");
     expect(groq.calls[0].prompt).not.toContain("[[?]]");
   });

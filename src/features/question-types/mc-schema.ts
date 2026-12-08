@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
+import { COGNITIVE_LEVELS } from "@/lib/question-types";
 
 export const claimSchema = z.discriminatedUnion("type", [
   z.object({
@@ -32,8 +33,21 @@ const optionLabel = z.enum(["A", "B", "C", "D"]);
 /** Displayed Markdown: a literal backslash-n the model wrote between formulas becomes a real line break. */
 const markdown = () => z.string().min(1).transform(normalizeAiText);
 
+// The typical mistake that leads to a wrong option (D-052). Never refused here (one missing note
+// would fail the whole batch); the structural checks judge it per question.
+const mistakeNote = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+  markdown().optional(),
+);
+
 const optionsSchema = z
-  .array(z.object({ label: optionLabel, text_md: markdown() }))
+  .array(
+    z.object({
+      label: optionLabel,
+      text_md: markdown(),
+      mistake_md: mistakeNote.optional(),
+    }),
+  )
   .length(4)
   .refine((options) => new Set(options.map((o) => o.label)).size === 4, {
     message: "Setiap label pilihan (A-D) harus muncul tepat satu kali.",
@@ -52,6 +66,14 @@ export const multipleChoiceQuestionSchema = z.object({
   verification_claims: z.array(claimSchema).min(1),
   metadata: z.object({
     difficulty: z.enum(["mudah", "sedang", "sulit"]),
+    // The thinking level the model says it wrote. A bad value is no value, never a refusal.
+    level: z
+      .preprocess(
+        (value) => (typeof value === "string" ? value.trim().toLowerCase() : value),
+        z.enum(COGNITIVE_LEVELS),
+      )
+      .optional()
+      .catch(undefined),
     estimatedMinutes: z.number().positive().optional(),
     tags: z.array(z.string().min(1)).optional(),
   }),

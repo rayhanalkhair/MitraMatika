@@ -335,6 +335,16 @@ describe("persistDrafts", () => {
     expect(texts[1]).toMatch(/^hitung 2 \+ 2 [.] /);
   });
 
+  it("stores each draft's thinking level, or none", async () => {
+    const { args } = await input(2);
+    args.questions[0].metadata.level = "hots";
+    await database.db.transaction((tx) => persistDrafts(tx as unknown as AnyDb, args));
+    const qs = await database.db.select().from(questions);
+    const byStem = new Map(qs.map((q) => [q.searchText.slice(0, 8), q.cognitiveLevel]));
+    expect(byStem.get("hitung 1")).toBe("hots");
+    expect(byStem.get("hitung 2")).toBeNull();
+  });
+
   it("leaves nothing behind when a write fails", async () => {
     const { args } = await input(2);
     const bad = { ...args, topicId: "99999999-9999-4999-8999-999999999999" };
