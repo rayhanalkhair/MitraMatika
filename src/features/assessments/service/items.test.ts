@@ -534,6 +534,17 @@ describe("updateItemToLatest and the editor read model", () => {
   const update = (ownerId: string, itemId: string) =>
     asUser(ownerId, (tx) => updateItemToLatest(tx, { ownerId, itemId }));
 
+  it("shows no options or key for a type that is not built", async () => {
+    const s = await seed();
+    await add(s, s.first, [0]);
+    await database.db
+      .update(questions)
+      .set({ type: "essay" })
+      .where(eq(questions.id, s.a[0]));
+    const [item] = await editorItems(s);
+    expect(item).toMatchObject({ questionId: s.a[0], options: [], correctLabel: null });
+  });
+
   it("resolves the pinned content and flags no newer version at first", async () => {
     const s = await seed();
     await add(s, s.first, [0]);

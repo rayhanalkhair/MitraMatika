@@ -3,22 +3,28 @@
 // the same rows. The caller applies runAsUser (Ruling R1); every statement also names the owner.
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
 import { err, ok, type Result } from "@/lib/result";
 import {
   loadSnapshot,
   type ApprovalSnapshot,
   type AssessmentDb,
 } from "@/features/assessments";
-import { questionVersions } from "@/lib/db/schema";
+import { readStoredBody, type QuestionBody } from "@/features/question-types";
+import { questions, questionVersions } from "@/lib/db/schema";
+import { matchType } from "@/lib/match-type";
 import type { ExportSnapshot, ExportVersion } from "./document-model";
 
-const label = z.enum(["A", "B", "C", "D"]);
-const contentSchema = z.object({
-  options: z.array(z.object({ label, text_md: z.string() })).catch([]),
-  answer: z.object({ correctLabel: label }).nullable().catch(null),
-  steps: z.array(z.string()).catch([]),
-});
+function toExportVersion(body: QuestionBody): ExportVersion {
+  return matchType<QuestionBody, ExportVersion>(body, {
+    multiple_choice: (mc) => ({
+      stemMd: mc.stemMd,
+      options: mc.options ?? [],
+      correctLabel: mc.correctLabel,
+      steps: mc.steps ?? [],
+      explanationMd: mc.explanationMd,
+    }),
+  });
+}
 
 /**
  * The owner's assessment with the content of every pinned version, draft or approved. `notFound`
@@ -55,6 +61,7 @@ export async function loadVersions(
       : await db
           .select({
             id: questionVersions.id,
+            type: questions.type,
             stemMd: questionVersions.stemMd,
             options: questionVersions.options,
             answer: questionVersions.answer,
@@ -62,6 +69,13 @@ export async function loadVersions(
             explanationMd: questionVersions.explanationMd,
           })
           .from(questionVersions)
+          .innerJoin(
+            questions,
+            and(
+              eq(questions.id, questionVersions.questionId),
+              eq(questions.ownerId, questionVersions.ownerId),
+            ),
+          )
           .where(
             and(
               eq(questionVersions.ownerId, input.ownerId),
@@ -70,21 +84,9 @@ export async function loadVersions(
           );
   const versions = new Map<string, ExportVersion>();
   for (const row of rows) {
-    const parsed = contentSchema.parse({
-      options: row.options,
-      answer: row.answer,
-      steps: row.steps,
-    });
-    versions.set(row.id, {
-      stemMd: row.stemMd,
-      options: parsed.options.map((option) => ({
-        label: option.label,
-        textMd: option.text_md,
-      })),
-      correctLabel: parsed.answer?.correctLabel ?? null,
-      steps: parsed.steps,
-      explanationMd: row.explanationMd,
-    });
+    // A type that is not built stays out, so the count below refuses the whole paper.
+    const body = readStoredBody(row.type, row);
+    if (body) versions.set(row.id, toExportVersion(body));
   }
   if (versions.size !== versionIds.length) return err("missingVersion");
   return ok({ ...snapshot, versions });
