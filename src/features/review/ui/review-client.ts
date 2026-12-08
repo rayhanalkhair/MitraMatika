@@ -1,9 +1,10 @@
+import { OPTION_LABELS } from "@/lib/question-types";
 import { z } from "zod";
 import type { RequestReview } from "@/features/review/service/review";
 import { isTerminal } from "@/lib/jobs/client/status";
 import type { JobStatusValue } from "@/lib/jobs/status";
 
-const label = z.enum(["A", "B", "C", "D"]);
+const label = z.enum(OPTION_LABELS);
 const reviewSchema = z.object({
   requested: z.number(),
   curriculum: z
@@ -19,6 +20,7 @@ const reviewSchema = z.object({
     .nullable(),
   questions: z.array(
     z.object({
+      type: z.literal("multiple_choice"),
       questionId: z.string(),
       versionId: z.string(),
       versionNo: z.number(),

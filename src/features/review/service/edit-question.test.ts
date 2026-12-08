@@ -364,6 +364,24 @@ describe("editQuestion", () => {
     expect(await getBankQuestion(db(), { ownerId: USER_A, questionId })).toBeNull();
   });
 
+  it("does not edit a question of a type that is not built yet", async () => {
+    const { questionId } = await seed(USER_A);
+    await database.db
+      .update(questions)
+      .set({ type: "essay" })
+      .where(eq(questions.id, questionId));
+    const q = await loadQuestion(questionId);
+    const result = await editQuestion(db(), {
+      ownerId: USER_A,
+      questionId,
+      expectedRowVersion: q.rowVersion,
+      content: BASE,
+      now: LATER,
+    });
+    expect(result).toEqual({ ok: false, error: { code: "notFound" } });
+    expect(await versionsOf(questionId)).toHaveLength(1);
+  });
+
   it("returns notFound for another teacher's question and for an unknown id", async () => {
     const { questionId } = await seed(USER_B);
     const q = await loadQuestion(questionId);

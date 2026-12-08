@@ -42,6 +42,7 @@ const versions: VersionSummary[] = [
 
 function question(versionId: string, versionNo: number, stem: string): ReviewQuestion {
   return {
+    type: "multiple_choice",
     questionId: "q1",
     versionId,
     versionNo,

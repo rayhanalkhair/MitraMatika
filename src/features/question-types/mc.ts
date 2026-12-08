@@ -1,12 +1,10 @@
 // Pilihan ganda: four options A-D, one correct.
 import { z } from "zod";
+import { OPTION_LABELS, type OptionLabel } from "@/lib/question-types";
 import { checkMultipleChoice, type StructuralFinding } from "./mc-checks";
 import { multipleChoiceQuestionSchema, type MultipleChoiceQuestion } from "./mc-schema";
 import { shuffleQuestionOptions } from "./mc-shuffle";
 import type { QuestionTypeDef, StoredVersion } from "./types";
-
-export const OPTION_LABELS = ["A", "B", "C", "D"] as const;
-export type OptionLabel = (typeof OPTION_LABELS)[number];
 
 export interface McOption {
   label: OptionLabel;

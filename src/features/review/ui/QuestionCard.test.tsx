@@ -7,6 +7,7 @@ import { QuestionCard } from "./QuestionCard";
 afterEach(cleanup);
 
 const question = {
+  type: "multiple_choice" as const,
   questionId: "q1",
   versionId: "v1",
   versionNo: 1,

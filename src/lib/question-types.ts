@@ -11,5 +11,9 @@ export const QUESTION_TYPES = [
 ] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
+/** The option letters of a multiple-choice question. */
+export const OPTION_LABELS = ["A", "B", "C", "D"] as const;
+export type OptionLabel = (typeof OPTION_LABELS)[number];
+
 export const COGNITIVE_LEVELS = ["lots", "mots", "hots"] as const;
 export type CognitiveLevel = (typeof COGNITIVE_LEVELS)[number];

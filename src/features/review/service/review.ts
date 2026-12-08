@@ -1,6 +1,12 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
 import { teacherSourceAnchor } from "@/features/curriculum";
+import {
+  isReviewableMcBody,
+  readStoredBody,
+  type OptionLabel,
+  type QuestionBody,
+} from "@/features/question-types";
+import { matchType } from "@/lib/match-type";
 import { generationRequests, questions, questionVersions } from "@/lib/db/schema";
 import type { AnyDb } from "@/features/generation";
 import { generationParamsSchema } from "@/features/generation";
@@ -18,6 +24,7 @@ export interface ReviewCheck {
 }
 
 export interface ReviewQuestion {
+  type: "multiple_choice";
   questionId: string;
   versionId: string;
   versionNo: number;
@@ -29,8 +36,8 @@ export interface ReviewQuestion {
   banked: boolean;
   difficulty: "mudah" | "sedang" | "sulit";
   stemMd: string;
-  options: { label: "A" | "B" | "C" | "D"; textMd: string }[];
-  correctLabel: "A" | "B" | "C" | "D";
+  options: { label: OptionLabel; textMd: string }[];
+  correctLabel: OptionLabel;
   answerDisplayMd: string;
   explanationMd: string;
   steps: string[];
@@ -62,15 +69,6 @@ export interface RequestReview {
   questions: ReviewQuestion[];
 }
 
-const label = z.enum(["A", "B", "C", "D"]);
-const contentSchema = z.object({
-  options: z
-    .array(z.object({ label, text_md: z.string() }))
-    .length(4)
-    .refine((options) => new Set(options.map((option) => option.label)).size === 4),
-  answer: z.object({ display_md: z.string(), correctLabel: label }),
-  steps: z.array(z.string()),
-});
 const CHECK_TYPES = [
   "numeric_eval",
   "expression_equivalent",
@@ -139,6 +137,7 @@ export async function loadVersionContent(
     .select({
       id: questionVersions.id,
       questionId: questionVersions.questionId,
+      type: questions.type,
       stemMd: questionVersions.stemMd,
       options: questionVersions.options,
       answer: questionVersions.answer,
@@ -192,6 +191,29 @@ export function projectCurriculum(
   );
 }
 
+type ProjectedBody = Pick<
+  ReviewQuestion,
+  "type" | "options" | "correctLabel" | "answerDisplayMd" | "explanationMd" | "steps"
+>;
+
+// The type-specific part of what the teacher sees (never the machine answer); null when the
+// stored content is not complete enough to review.
+function projectBody(body: QuestionBody): ProjectedBody | null {
+  return matchType<QuestionBody, ProjectedBody | null>(body, {
+    multiple_choice: (mc) =>
+      isReviewableMcBody(mc)
+        ? {
+            type: mc.type,
+            options: mc.options,
+            correctLabel: mc.correctLabel,
+            answerDisplayMd: mc.answerDisplayMd,
+            explanationMd: mc.explanationMd,
+            steps: mc.steps,
+          }
+        : null,
+  });
+}
+
 /**
  * The one place a stored version becomes what the teacher may see. Nothing about models, providers,
  * tokens, prompts or the machine answer leaves this function. Returns null for malformed stored
@@ -201,8 +223,9 @@ export function projectReviewQuestion(
   trace: QuestionTrace,
   row: VersionContent | undefined,
 ): ReviewQuestion | null {
-  const parsed = row ? contentSchema.safeParse(row) : null;
-  if (!row || !parsed?.success) return null;
+  const body = row ? readStoredBody(row.type, row) : null;
+  const content = body ? projectBody(body) : null;
+  if (!row || !content) return null;
   const status = toReviewStatus(trace.verification.status);
   const verdict = trace.verification.crossCheck?.verdict;
   // An approval counts only for the version that was approved: a regeneration moves the current
@@ -230,14 +253,7 @@ export function projectReviewQuestion(
       ? (row.difficulty as ReviewQuestion["difficulty"])
       : "sedang",
     stemMd: row.stemMd,
-    options: parsed.data.options.map((option) => ({
-      label: option.label,
-      textMd: option.text_md,
-    })),
-    correctLabel: parsed.data.answer.correctLabel,
-    answerDisplayMd: parsed.data.answer.display_md,
-    explanationMd: row.explanationMd,
-    steps: parsed.data.steps,
+    ...content,
     sources: projectSources(trace),
     verification: {
       status,

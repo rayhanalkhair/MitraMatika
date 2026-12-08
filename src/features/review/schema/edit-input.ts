@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { OPTION_LABELS, type OptionLabel } from "@/lib/question-types";
+
+export type { OptionLabel };
 
 // The same limits as LENGTH_LIMITS in the generation structural checks (a test keeps them equal).
 // Written out here because this file is shared with the editor, a client component, and the
@@ -11,8 +14,6 @@ export const EDIT_LIMITS = {
   maxSteps: 12,
 } as const;
 
-export type OptionLabel = "A" | "B" | "C" | "D";
-
 /** What the teacher can change on a question. The machine answer and the claims are never typed. */
 export interface EditInput {
   stemMd: string;
@@ -23,7 +24,7 @@ export interface EditInput {
   steps: string[];
 }
 
-const label = z.enum(["A", "B", "C", "D"]);
+const label = z.enum(OPTION_LABELS);
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 // The text fields both schemas share.
