@@ -1,0 +1,482 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "2b2e9d86-15e5-428a-b27a-c3297ac533c8",
+  "prevIds": ["bebe9100-7d16-4b13-94e1-e8b57aa46d09"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "stimuli"],
+      "writes": [
+        "s|tbl|public.stimuli",
+        "n|tbl|public.stimuli",
+        "e|tbl|public.stimuli",
+        "n|rel|public.stimuli",
+        "n|type|public.stimuli",
+        "n|rel|public.stimuli_pkey",
+        "n|rel|public.stimuli_id_owner_unique"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "question_versions", "parts"],
+      "writes": [
+        "s|col|public.question_versions.parts",
+        "n|col|public.question_versions.parts",
+        "e|col|public.question_versions.parts"
+      ],
+      "reads": ["n|tbl|public.question_versions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "question_versions", "figure"],
+      "writes": [
+        "s|col|public.question_versions.figure",
+        "n|col|public.question_versions.figure",
+        "e|col|public.question_versions.figure"
+      ],
+      "reads": ["n|tbl|public.question_versions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "question_versions", "stimulus_id"],
+      "writes": [
+        "s|col|public.question_versions.stimulus_id",
+        "n|col|public.question_versions.stimulus_id",
+        "e|col|public.question_versions.stimulus_id"
+      ],
+      "reads": ["n|tbl|public.question_versions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "questions", "batch_no"],
+      "writes": [
+        "s|col|public.questions.batch_no",
+        "n|col|public.questions.batch_no",
+        "e|col|public.questions.batch_no"
+      ],
+      "reads": ["n|tbl|public.questions", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "questions", "set_position"],
+      "writes": [
+        "s|col|public.questions.set_position",
+        "n|col|public.questions.set_position",
+        "e|col|public.questions.set_position"
+      ],
+      "reads": ["n|tbl|public.questions", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "question_versions",
+        "question_versions_stimulus_idx"
+      ],
+      "writes": [
+        "s|idx|public.question_versions_stimulus_idx",
+        "n|idx|public.question_versions_stimulus_idx",
+        "e|idx|public.question_versions_stimulus_idx",
+        "n|rel|public.question_versions_stimulus_idx"
+      ],
+      "reads": [
+        "n|tbl|public.question_versions",
+        "n|sch|public",
+        "n|col|public.question_versions.stimulus_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "stimuli"],
+      "writes": [
+        "s|fk|public.stimuli.stimuli_owner_id_profiles_id_fkey",
+        "n|fk|public.stimuli.stimuli_owner_id_profiles_id_fkey",
+        "e|fk|public.stimuli.stimuli_owner_id_profiles_id_fkey",
+        "n|con|public.stimuli.stimuli_owner_id_profiles_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.stimuli",
+        "n|sch|public",
+        "n|tbl|public.profiles",
+        "n|sch|public",
+        "n|col|public.stimuli.owner_id",
+        "n|col|public.profiles.id",
+        "e|uniqueness|public.profiles.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "question_versions"],
+      "writes": [
+        "s|fk|public.question_versions.question_versions_stimulus_owner_fk",
+        "n|fk|public.question_versions.question_versions_stimulus_owner_fk",
+        "e|fk|public.question_versions.question_versions_stimulus_owner_fk",
+        "n|con|public.question_versions.question_versions_stimulus_owner_fk"
+      ],
+      "reads": [
+        "n|tbl|public.question_versions",
+        "n|sch|public",
+        "n|tbl|public.stimuli",
+        "n|sch|public",
+        "n|col|public.question_versions.stimulus_id",
+        "n|col|public.question_versions.owner_id",
+        "n|col|public.stimuli.id",
+        "n|col|public.stimuli.owner_id",
+        "e|uniqueness|public.stimuli.id.owner_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "questions"],
+      "writes": [
+        "s|ck|public.questions.questions_cognitive_level_check",
+        "n|ck|public.questions.questions_cognitive_level_check",
+        "e|ck|public.questions.questions_cognitive_level_check",
+        "n|con|public.questions.questions_cognitive_level_check"
+      ],
+      "reads": [
+        "n|tbl|public.questions",
+        "n|sch|public",
+        "n|col|public.questions.cognitive_level"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": ["table", "public", "questions"],
+      "writes": ["s|ck|public.questions.questions_type_check"],
+      "reads": [
+        "n|tbl|public.questions",
+        "n|sch|public",
+        "n|col|public.questions.type",
+        "e|col|public.questions.type"
+      ],
+      "sqlHash": "b13acc616509ab0f"
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "stimuli"],
+      "writes": [
+        "s|pol|public.stimuli.stimuli_owner_select",
+        "n|pol|public.stimuli.stimuli_owner_select",
+        "e|pol|public.stimuli.stimuli_owner_select"
+      ],
+      "reads": [
+        "n|tbl|public.stimuli",
+        "n|sch|public",
+        "n|role|authenticated",
+        "e|rls|public.stimuli"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "stimuli",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "owner_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "body_md",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "figure",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "question_versions",
+        "name": "parts",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "question_versions",
+        "name": "figure",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "question_versions",
+        "name": "stimulus_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "questions",
+        "name": "batch_no",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "questions",
+        "name": "set_position",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "question_versions",
+        "name": "question_versions_stimulus_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "stimulus_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "stimuli_owner_id_profiles_id_fkey",
+        "nameExplicit": false,
+        "columns": ["owner_id"],
+        "schemaTo": "public",
+        "tableTo": "profiles",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "question_versions",
+        "name": "question_versions_stimulus_owner_fk",
+        "nameExplicit": true,
+        "columns": ["stimulus_id", "owner_id"],
+        "schemaTo": "public",
+        "tableTo": "stimuli",
+        "columnsTo": ["id", "owner_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "stimuli_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "stimuli_id_owner_unique",
+        "nameExplicit": true,
+        "columns": ["id", "owner_id"],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "stimuli_kind_check",
+        "value": "\"kind\" in ('text', 'table', 'figure')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "questions",
+        "name": "questions_cognitive_level_check",
+        "value": "\"cognitive_level\" in ('lots', 'mots', 'hots')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "stimuli",
+        "name": "stimuli_owner_select",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": ["authenticated"],
+        "using": "\"stimuli\".\"owner_id\" = auth.uid()",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"questions\",\"questions_type_check\"]",
+      "set": {
+        "value": "\"type\" in ('multiple_choice', 'short_answer', 'complex_choice', 'essay', 'matching', 'two_tier')"
+      }
+    }
+  ]
+}

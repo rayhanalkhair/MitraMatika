@@ -8,12 +8,16 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runAsUser } from "./client";
+import { relations } from "./relations";
 import {
   createTestDatabase,
   DB_TEST_TIMEOUT,
   MIGRATIONS_FOLDER,
+  USER_A,
+  USER_B,
   type TestDatabase,
 } from "./test-harness";
+import { FIXTURE, seedFixtures } from "./test-fixtures";
 
 const APP_TABLES = [
   "account",
@@ -48,6 +52,7 @@ const APP_TABLES = [
   "session",
   "solver_sessions",
   "solver_solutions",
+  "stimuli",
   "topics",
   "usage_events",
   "user",
@@ -89,6 +94,7 @@ const EXPECTED_TABLE_GRANTS = {
   school_templates: "INSERT,SELECT",
   solver_sessions: "SELECT",
   solver_solutions: "SELECT",
+  stimuli: "SELECT",
   topics: "SELECT",
   verification_runs: "SELECT",
 };
@@ -511,6 +517,85 @@ describe("migrations on a bare database", () => {
         await expect(
           client.exec(`update question_versions set stem_md = 'x'`),
         ).rejects.toThrow();
+      } finally {
+        await client.close();
+        rmSync(before, { recursive: true, force: true });
+      }
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "widen the question types without touching rows written before",
+    async () => {
+      // Every migration before the one that adds the question types.
+      const before = mkdtempSync(join(tmpdir(), "migrations-"));
+      for (const entry of readdirSync(MIGRATIONS_FOLDER)) {
+        if (!entry.endsWith("_question_types") && entry < "20261208") {
+          cpSync(join(MIGRATIONS_FOLDER, entry), join(before, entry), {
+            recursive: true,
+          });
+        }
+      }
+      const client = new PGlite({ extensions: { pg_trgm } });
+      try {
+        const db = drizzle({ client, relations });
+        await migrate(db, { migrationsFolder: before });
+        await client.exec(`
+          insert into "user" (id, name, email) values
+            ('${USER_A}', 'A', 'a@example.test'), ('${USER_B}', 'B', 'b@example.test');
+          insert into profiles (id) values ('${USER_A}'), ('${USER_B}');
+        `);
+        await seedFixtures(db, { stimuli: false });
+        const content = `select q.id, q.type, q.cognitive_level, v.stem_md, v.options, v.answer
+          from questions q join question_versions v on v.id = q.current_version_id order by q.id`;
+        const old = (await client.query(content)).rows;
+        expect(old).toHaveLength(2);
+
+        await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+        expect((await client.query(content)).rows).toEqual(old);
+        const added = await client.query(
+          `select q.batch_no, q.set_position, v.parts, v.figure, v.stimulus_id
+             from questions q join question_versions v on v.id = q.current_version_id
+            where q.id = '${FIXTURE.question(1)}'`,
+        );
+        expect(added.rows).toEqual([
+          {
+            batch_no: null,
+            set_position: null,
+            parts: null,
+            figure: null,
+            stimulus_id: null,
+          },
+        ]);
+
+        const set = (assignment: string) =>
+          client.exec(
+            `update questions set ${assignment} where id = '${FIXTURE.question(1)}'`,
+          );
+        for (const type of [
+          "multiple_choice",
+          "short_answer",
+          "complex_choice",
+          "essay",
+          "matching",
+          "two_tier",
+        ]) {
+          await expect(set(`type = '${type}'`)).resolves.toBeDefined();
+        }
+        for (const level of ["'lots'", "'mots'", "'hots'", "null"]) {
+          await expect(set(`cognitive_level = ${level}`)).resolves.toBeDefined();
+        }
+        await expect(set(`type = 'x'`)).rejects.toThrow(/questions_type_check/);
+        await expect(set(`cognitive_level = 'x'`)).rejects.toThrow(
+          /questions_cognitive_level_check/,
+        );
+        await expect(
+          client.exec(
+            `insert into stimuli (owner_id, kind, body_md) values ('${USER_A}', 'x', 'T')`,
+          ),
+        ).rejects.toThrow(/stimuli_kind_check/);
       } finally {
         await client.close();
         rmSync(before, { recursive: true, force: true });
