@@ -329,7 +329,7 @@ describe("regenerate one question", () => {
         "solve_independent",
       ]);
       expect(calls.find((call) => call.task === "regenerate_question")).toMatchObject({
-        promptVersion: "regenerate-mc.id@1",
+        promptVersion: "regenerate-mc.id@2",
         outcome: "ok",
       });
     },

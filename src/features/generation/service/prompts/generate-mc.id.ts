@@ -1,14 +1,16 @@
+import type { CognitiveLevel } from "@/lib/question-types";
+import type { GenerationStyle } from "../../schema/quality";
 import { GENERATE_QUOTA } from "../quota";
 import { OUTPUT_TOKENS_PER_QUESTION } from "../step-support";
 
-export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@2";
+export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@4";
 // The material variant (plan decision 8): passages of the teacher's material as untrusted data,
-// and a `citations` array of passage ids in every question. The topic prompt above is unchanged.
-export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@3";
+// and a `citations` array of passage ids in every question.
+export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@5";
 
-// The prompt's own text (rules, schema example, topic, passage headers) is about 1,450 tokens;
+// The prompt's own text (rules, schema example, topic, passage headers) is about 1,850 tokens;
 // this leaves room for it and a repair note.
-const PROMPT_RESERVE_TOKENS = 1_800;
+const PROMPT_RESERVE_TOKENS = 2_200;
 
 /**
  * The material tokens a call of `count` questions may carry: 3,500 (decision 8) when that fits,
@@ -39,6 +41,10 @@ export interface GenerateMcParams {
   objectives?: { code: string; text: string }[];
   difficulty: "mudah" | "sedang" | "sulit";
   count: number;
+  // Gaya soal; kontekstual when not given.
+  style?: GenerationStyle;
+  // The target thinking level of question 1, 2, ...; none asked for when empty.
+  levels?: CognitiveLevel[];
   dataClass: "C0" | "C1" | "C2" | "C3";
   // One-line reason the previous attempt was rejected (regeneration only).
   correctionNote?: string;
@@ -59,6 +65,32 @@ export function promptVersionOf(params: Pick<GenerateMcParams, "passages">): str
 // short line before it goes back into a prompt.
 export function clampCorrectionNote(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, 300);
+}
+
+const STYLE_RULES: Record<GenerationStyle, string> = {
+  kontekstual:
+    "- Gaya soal kontekstual: setiap soal berangkat dari situasi kehidupan sehari-hari di " +
+    "Indonesia, dengan konteks yang berbeda untuk setiap soal. Boleh menyertakan satu informasi " +
+    "tambahan yang tidak diperlukan untuk menjawab; bila ada, sebutkan di explanation_md bahwa " +
+    "informasi itu tidak dipakai.",
+  langsung:
+    "- Gaya soal langsung: tulis pertanyaan matematika yang ringkas, tanpa cerita atau konteks.",
+};
+
+function levelBlock(levels: CognitiveLevel[]): string {
+  if (levels.length === 0) return "";
+  const targets = levels
+    .map((level, i) => `soal ${String(i + 1)}: ${level.toUpperCase()}`)
+    .join("; ");
+  return [
+    "",
+    "Tingkat berpikir:",
+    "- LOTS: mengingat fakta atau menjalankan prosedur rutin.",
+    "- MOTS: menerapkan konsep pada situasi yang sudah dikenal.",
+    "- HOTS: menganalisis, menilai, atau memecahkan masalah pada situasi yang tidak rutin.",
+    `Target tiap soal: ${targets}.`,
+    'Tulis tingkat soal yang kamu buat di metadata.level ("lots", "mots", atau "hots").',
+  ].join("\n");
 }
 
 export function buildGenerateMcPrompt(params: GenerateMcParams): {
@@ -108,14 +140,22 @@ export function buildGenerateMcPrompt(params: GenerateMcParams): {
   const regenerationBlock = params.regenerationBlock
     ? `\n${params.regenerationBlock}`
     : "";
+  const levels = params.levels ?? [];
+  const levelField = levels.length > 0 ? `, "level": "${levels[0]}"` : "";
+
   const prompt = `Buat ${String(params.count)} soal pilihan ganda matematika untuk kelas ${String(params.grade)} SMP.
 
 Topik: ${params.topicTitle}
 Cakupan topik: ${params.topicScopeNotes}${objectivesBlock}
-Tingkat kesulitan: ${params.difficulty}${correctionBlock}${regenerationBlock}${materialBlock}
+Tingkat kesulitan: ${params.difficulty}${levelBlock(levels)}${correctionBlock}${regenerationBlock}${materialBlock}
 
 Ketentuan wajib untuk setiap soal:
 - Tepat 4 pilihan berlabel A, B, C, D, dan hanya satu yang benar (correctLabel).
+- Setiap pilihan yang salah harus berasal dari satu kesalahan yang lazim dilakukan siswa (salah
+  konsep atau rumus, salah tanda, satu langkah terlewat, salah satuan), dan diberi field
+  "mistake_md": satu kalimat pendek yang menjelaskan kesalahan itu, tanpa menyebut huruf pilihan.
+  Pilihan yang benar tidak mempunyai field "mistake_md". Keempat pilihan harus bernilai berbeda.
+${STYLE_RULES[params.style ?? "kontekstual"]}
 - Gunakan Markdown dengan notasi matematika LaTeX diapit $...$ (sebaris) atau $$...$$ (blok).
 - Satuan dengan pangkat dan variabel berpangkat HARUS berada di dalam $...$, misalnya
   $24\\\\text{ cm}^2$ atau $x^2$, BUKAN teks biasa seperti "24 cm^2".
@@ -155,16 +195,16 @@ Ketentuan wajib untuk setiap soal:
         "stem_md": "...",
         "options": [
           { "label": "A", "text_md": "..." },
-          { "label": "B", "text_md": "..." },
-          { "label": "C", "text_md": "..." },
-          { "label": "D", "text_md": "..." }
+          { "label": "B", "text_md": "...", "mistake_md": "..." },
+          { "label": "C", "text_md": "...", "mistake_md": "..." },
+          { "label": "D", "text_md": "...", "mistake_md": "..." }
         ],
         "correctLabel": "A",
         "answer": { "display_md": "...", "machine": "..." },
         "explanation_md": "...",
         "steps": ["...", "..."],
         "verification_claims": [ { "type": "numeric_eval", "expression": "...", "expected": "..." } ],
-        "metadata": { "difficulty": "${params.difficulty}" }${citationField}
+        "metadata": { "difficulty": "${params.difficulty}"${levelField} }${citationField}
       }
     ]
   }

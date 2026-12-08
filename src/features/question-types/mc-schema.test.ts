@@ -87,6 +87,18 @@ describe("multipleChoiceQuestionSchema", () => {
     expect(multipleChoiceQuestionSchema.safeParse(q).success).toBe(false);
   });
 
+  it("reads the thinking level in any case and drops an unknown one", () => {
+    const level = (value: unknown) =>
+      multipleChoiceQuestionSchema.parse({
+        ...validQuestion(),
+        metadata: { difficulty: "sedang", level: value },
+      }).metadata.level;
+    expect(level("HOTS ")).toBe("hots");
+    expect(level("lots")).toBe("lots");
+    expect(level("C4")).toBeUndefined();
+    expect(level(undefined)).toBeUndefined();
+  });
+
   // One missing or empty note must not fail the whole batch: the structural checks judge it.
   it("keeps a wrong option's mistake note and drops an empty or non-text one", () => {
     const q = validQuestion();

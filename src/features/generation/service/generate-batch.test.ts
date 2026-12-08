@@ -185,7 +185,7 @@ describe("generate_batch handler", () => {
       outcome: "ok",
       provider: "groq",
       model: GENERATE_QUOTA.model,
-      promptVersion: "generate-mc.id@2",
+      promptVersion: "generate-mc.id@4",
       inputTokens: 100,
       outputTokens: 50,
     });

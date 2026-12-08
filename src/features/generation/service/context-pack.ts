@@ -1,4 +1,5 @@
 import type { TopicDetail } from "@/features/curriculum";
+import { levelSlots } from "./level-slots";
 import type { GenerateMcParams } from "./prompts/generate-mc.id";
 import type { GenerationParams } from "./request-params";
 
@@ -6,9 +7,12 @@ import type { GenerationParams } from "./request-params";
 // because the prompt holds curriculum text only (no teacher material, no student data).
 export function buildContextPack(
   topic: TopicDetail,
-  params: Pick<GenerationParams, "difficulty" | "quantity">,
+  params: Pick<GenerationParams, "difficulty" | "quantity"> &
+    Partial<Pick<GenerationParams, "style" | "levels">>,
 ): GenerateMcParams {
   return {
+    ...(params.style ? { style: params.style } : {}),
+    ...(params.levels ? { levels: levelSlots(params.levels, params.quantity) } : {}),
     grade: 8,
     topicTitle: topic.title,
     topicScopeNotes: topic.scopeNotes,

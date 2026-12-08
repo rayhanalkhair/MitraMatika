@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
+import { COGNITIVE_LEVELS } from "@/lib/question-types";
 
 export const claimSchema = z.discriminatedUnion("type", [
   z.object({
@@ -65,6 +66,14 @@ export const multipleChoiceQuestionSchema = z.object({
   verification_claims: z.array(claimSchema).min(1),
   metadata: z.object({
     difficulty: z.enum(["mudah", "sedang", "sulit"]),
+    // The thinking level the model says it wrote. A bad value is no value, never a refusal.
+    level: z
+      .preprocess(
+        (value) => (typeof value === "string" ? value.trim().toLowerCase() : value),
+        z.enum(COGNITIVE_LEVELS),
+      )
+      .optional()
+      .catch(undefined),
     estimatedMinutes: z.number().positive().optional(),
     tags: z.array(z.string().min(1)).optional(),
   }),
