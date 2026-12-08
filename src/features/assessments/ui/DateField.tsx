@@ -18,8 +18,8 @@ function toDisplay(value: string): string {
 function toIso(text: string): string {
   const typed = text.trim();
   const match =
-    /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(typed) ??
-    /^(\d{2})(\d{2})(\d{4})$/.exec(typed);
+    /^(\d{1,2})[/.-](\d{1,2})[/.-]([1-9]\d{3})$/.exec(typed) ??
+    /^(\d{2})(\d{2})([1-9]\d{3})$/.exec(typed);
   if (!match) return typed;
   const [, day, month, year] = match;
   return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
@@ -48,9 +48,17 @@ export function DateField<TOut>({
   } = useController({ control, name: "examDate" });
   const [text, setText] = useState(() => toDisplay(value));
   const picker = useRef<HTMLInputElement>(null);
+  // Missing in older browsers, and refused by some outside a direct tap: the typed field remains.
+  function openPicker() {
+    try {
+      picker.current?.showPicker();
+    } catch {
+      // Nothing to do: the date can always be typed.
+    }
+  }
 
   return (
-    <div className="relative flex min-w-0 gap-2">
+    <div className="flex min-w-0 gap-2">
       <input
         id={id}
         ref={ref}
@@ -70,30 +78,33 @@ export function DateField<TOut>({
         className={`${inputClass} flex-1`}
       />
       <input type="hidden" name="examDate" value={value} />
-      <button
-        type="button"
-        aria-label={pickLabel}
-        disabled={disabled}
-        onClick={() => {
-          picker.current?.showPicker();
-        }}
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border bg-card text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
-      >
-        <CalendarDays aria-hidden="true" className="size-4" />
-      </button>
-      <input
-        ref={picker}
-        type="date"
-        tabIndex={-1}
-        aria-hidden="true"
-        value={ISO.test(value) ? value : ""}
-        disabled={disabled}
-        onChange={(event) => {
-          setText(toDisplay(event.target.value));
-          onChange(event.target.value);
-        }}
-        className="pointer-events-none absolute right-0 bottom-0 size-px opacity-0"
-      />
+      <div className="relative size-11 shrink-0">
+        <button
+          type="button"
+          aria-label={pickLabel}
+          disabled={disabled}
+          onClick={openPicker}
+          className="inline-flex size-11 items-center justify-center rounded-lg border bg-card text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+        >
+          <CalendarDays aria-hidden="true" className="size-4" />
+        </button>
+        {/* Over the button for pointers: iOS opens a date picker only from a tap on the input. The
+            button stays for the keyboard and screen readers. */}
+        <input
+          ref={picker}
+          type="date"
+          tabIndex={-1}
+          aria-hidden="true"
+          value={ISO.test(value) ? value : ""}
+          disabled={disabled}
+          onClick={openPicker}
+          onChange={(event) => {
+            setText(toDisplay(event.target.value));
+            onChange(event.target.value);
+          }}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+        />
+      </div>
     </div>
   );
 }

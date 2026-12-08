@@ -149,7 +149,7 @@ describe("AssessmentForm (edit)", () => {
     expect(mocks.update.mock.calls[0][1].get("examDate")).toBe(posted);
   });
 
-  it.each(["31/02/2026", "08/25/2026", "besok"])(
+  it.each(["31/02/2026", "08/25/2026", "besok", "01/01/0000", "25/08/0226"])(
     "refuses the date %j on the field",
     async (typed) => {
       renderWithIntl(
@@ -169,6 +169,29 @@ describe("AssessmentForm (edit)", () => {
       expect(mocks.update).not.toHaveBeenCalled();
     },
   );
+
+  it("opens the browser's picker from the button, and does not fail where it cannot", async () => {
+    const { container } = renderWithIntl(
+      <AssessmentForm
+        templates={[]}
+        existing={existing}
+        assessmentId="a1"
+        rowVersion={4}
+      />,
+    );
+    const native = container.querySelector<HTMLInputElement>('input[type="date"]');
+    if (!native) throw new Error("no calendar input");
+    // A tap lands on the date input itself (it covers the button): iOS opens it only that way.
+    expect(native.className).not.toContain("pointer-events-none");
+    const button = screen.getByRole("button", { name: "Pilih tanggal" });
+    // No showPicker (jsdom, older browsers): nothing happens, nothing throws.
+    await userEvent.click(button);
+    const showPicker = vi.fn();
+    native.showPicker = showPicker;
+    await userEvent.click(button);
+    await userEvent.click(native);
+    expect(showPicker).toHaveBeenCalledTimes(2);
+  });
 
   it("takes a date picked from the calendar", () => {
     const { container } = renderWithIntl(

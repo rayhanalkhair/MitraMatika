@@ -43,6 +43,14 @@ async function open() {
 }
 
 describe("DeleteAccountDialog", () => {
+  it("keeps its text left-aligned wherever it is opened from", async () => {
+    renderWithIntl(
+      <DeleteAccountDialog email={EMAIL} hasPassword={false} variant="link" />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Hapus akun saya" }));
+    expect(screen.getByRole("dialog").className).toContain("text-left");
+  });
+
   it("can be a small link with no heading, for the waiting page", async () => {
     renderWithIntl(
       <DeleteAccountDialog email={EMAIL} hasPassword={false} variant="link" />,

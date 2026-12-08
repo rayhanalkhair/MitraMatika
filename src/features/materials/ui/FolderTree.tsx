@@ -32,7 +32,7 @@ const linkClass = (current: boolean) =>
  * The folders (one level of subfolders): links that filter the list, and for the folder being
  * viewed, rename, move and move-to-trash (an empty folder only). A form adds a folder at the top
  * level or inside a top-level folder. Outcomes are announced in the live regions. The whole block is
- * folded until a folder is being viewed.
+ * folded unless the page opens on a folder, and then stays as the teacher leaves it.
  */
 export function FolderTree({
   folders,
@@ -51,6 +51,9 @@ export function FolderTree({
   const childrenOf = (parentId: string) =>
     folders.filter((folder) => folder.parentId === parentId);
   const current = folders.find((folder) => folder.id === query.folder) ?? null;
+  // Kept here, not derived from `current`: going back to "all materials" must not close the block
+  // under the teacher's pointer.
+  const [open, setOpen] = useState(current !== null);
 
   async function run(
     action: () => Promise<FolderActionState>,
@@ -109,7 +112,13 @@ export function FolderTree({
 
   return (
     <section aria-labelledby={`${id}-heading`} className="min-w-0">
-      <details open={current !== null} className="group min-w-0">
+      <details
+        open={open}
+        onToggle={(event) => {
+          setOpen(event.currentTarget.open);
+        }}
+        className="group min-w-0"
+      >
         <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           <h2 id={`${id}-heading`} className="font-heading text-lg font-semibold">
             {t("heading")}
