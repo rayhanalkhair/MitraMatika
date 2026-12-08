@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { ListFilter, X } from "lucide-react";
 import { formatBankDate } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
+import { matchType } from "@/lib/match-type";
 import { BANK_SORTS, BANK_STATUSES, type BankQuery } from "../schema/bank-query";
 import {
   BANK_PATH,
@@ -336,7 +337,12 @@ export function ActiveFilters({
   if (query.from !== undefined) add("from", t("pill.from", { date: day(query.from) }));
   if (query.to !== undefined) add("to", t("pill.to", { date: day(query.to) }));
   if (query.origin !== undefined) add("origin", t(`origins.${query.origin}`));
-  if (query.type !== undefined) add("type", t("pill.type"));
+  if (query.type !== undefined) {
+    add(
+      "type",
+      matchType({ type: query.type }, { multiple_choice: () => t("pill.type") }),
+    );
+  }
   if (pills.length === 0) return null;
   return (
     <div

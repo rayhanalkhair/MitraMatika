@@ -1,6 +1,10 @@
 // Pilihan ganda: four options A-D, one correct.
 import { z } from "zod";
-import { OPTION_LABELS, type OptionLabel } from "@/lib/question-types";
+import {
+  ENABLED_QUESTION_TYPES,
+  OPTION_LABELS,
+  type OptionLabel,
+} from "@/lib/question-types";
 import { checkMultipleChoice, type StructuralFinding } from "./mc-checks";
 import { multipleChoiceQuestionSchema, type MultipleChoiceQuestion } from "./mc-schema";
 import { shuffleQuestionOptions } from "./mc-shuffle";
@@ -85,7 +89,7 @@ export const multipleChoiceType: QuestionTypeDef<
   StructuralFinding
 > = {
   id: "multiple_choice",
-  enabled: true,
+  enabled: (ENABLED_QUESTION_TYPES as readonly string[]).includes("multiple_choice"),
   aiSchema: multipleChoiceQuestionSchema,
   toVersion: (ai) => ({
     stemMd: ai.stem_md,

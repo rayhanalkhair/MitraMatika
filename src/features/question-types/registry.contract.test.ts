@@ -91,8 +91,11 @@ describe.each(built)("question type %s", (type) => {
 });
 
 describe("registry", () => {
-  it("enables only multiple choice", () => {
+  it("enables only multiple choice, and every enabled type is built", () => {
     expect(ENABLED_QUESTION_TYPES).toEqual(["multiple_choice"]);
+    expect(built.filter((type) => questionTypes[type].enabled)).toEqual(
+      ENABLED_QUESTION_TYPES,
+    );
   });
 
   it("gives search texts for any stored type, built or not", () => {

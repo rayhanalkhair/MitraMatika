@@ -9,6 +9,7 @@ export const FILTER_KEYS = [
   "elementId",
   "difficulty",
   "type",
+  "level",
   "status",
   "origin",
   "from",

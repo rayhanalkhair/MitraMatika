@@ -8,6 +8,14 @@ describe("bankQuerySchema", () => {
     expect(bankQuerySchema.parse({})).toEqual({ sort: "newest", page: 1 });
   });
 
+  it("accepts only enabled types and the three levels", () => {
+    expect(bankQuerySchema.parse({ type: "essay" }).type).toBeUndefined();
+    expect(bankQuerySchema.parse({ type: "x" }).type).toBeUndefined();
+    expect(bankQuerySchema.parse({ level: "hots" }).level).toBe("hots");
+    expect(bankQuerySchema.parse({ level: ["lots", "hots"] }).level).toBe("lots");
+    expect(bankQuerySchema.parse({ level: "x" }).level).toBeUndefined();
+  });
+
   it("parses every URL param", () => {
     expect(
       bankQuerySchema.parse({

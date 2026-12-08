@@ -197,6 +197,7 @@ function bankFilters(query: BankQuery, search: string): SQL[] {
   if (query.elementId) filters.push(eq(topics.cpElementId, query.elementId));
   if (query.difficulty) filters.push(eq(questions.difficulty, query.difficulty));
   if (query.type) filters.push(eq(questions.type, query.type));
+  if (query.level) filters.push(eq(questions.cognitiveLevel, query.level));
   if (query.origin) filters.push(eq(questions.origin, query.origin));
   if (query.status) filters.push(sql`${effectiveStatus} = ${toDbStatus(query.status)}`);
   const from = query.from ? jakartaDay(query.from) : null;

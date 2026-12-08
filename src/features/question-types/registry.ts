@@ -34,9 +34,3 @@ export function versionSearchTexts(type: string, version: StoredVersion): string
     ? [version.stemMd, version.explanationMd]
     : questionTypes[built].searchText(version);
 }
-
-export const ENABLED_QUESTION_TYPES: readonly BuiltQuestionType[] = Object.values(
-  questionTypes,
-)
-  .filter((def) => def.enabled)
-  .map((def) => def.id);

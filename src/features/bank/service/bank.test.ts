@@ -327,6 +327,17 @@ describe("getBankCount", () => {
 });
 
 describe("getBankList", () => {
+  it("filters by cognitive level", async () => {
+    const s = await seedBank();
+    await database.db
+      .update(questions)
+      .set({ cognitiveLevel: "hots" })
+      .where(eq(questions.id, s.older));
+    expect(await listIds(USER_A, { level: "hots" })).toEqual([s.older]);
+    expect(await listIds(USER_A, { level: "lots" })).toEqual([]);
+    expect(await listIds(USER_A)).toHaveLength(2);
+  });
+
   it("returns only banked questions of the owner, newest first", async () => {
     const s = await seedBank();
     expect(await listIds(USER_A)).toEqual([s.target, s.older]);

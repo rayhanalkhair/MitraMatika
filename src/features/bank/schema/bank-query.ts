@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COGNITIVE_LEVELS, ENABLED_QUESTION_TYPES } from "@/lib/question-types";
 
 export const BANK_PAGE_SIZE = 20;
 export const BANK_SORTS = ["newest", "oldest", "difficulty"] as const;
@@ -31,7 +32,9 @@ export const bankQuerySchema = z.object({
   topicId: param(z.uuid()),
   elementId: param(z.uuid()),
   difficulty: param(z.enum(["mudah", "sedang", "sulit"])),
-  type: param(z.enum(["multiple_choice"])),
+  type: param(z.enum(ENABLED_QUESTION_TYPES)),
+  // No control for it yet: the level arrives with the questions that carry one.
+  level: param(z.enum(COGNITIVE_LEVELS)),
   status: param(z.enum(BANK_STATUSES)),
   origin: param(z.enum(["generated", "manual", "imported"])),
   from: param(day),
