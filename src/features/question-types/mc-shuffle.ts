@@ -148,11 +148,17 @@ function mayReferenceLetters(question: Shufflable, options: Option[]): boolean {
   if (options.some((option) => optionRefersToLetters(option.text_md))) return true;
   const stem = question.stem_md;
   if (typeof stem === "string" && mentionsOptionLetter(stem)) return true;
-  const worked = [
-    question.explanation_md,
-    ...(question.steps ?? []),
-    ...options.map((option) => option.mistake_md),
-  ].filter((text): text is string => typeof text === "string");
+  // A mistake note is about a wrong option, so "salah" beside a letter ("Salah memilih Paket B")
+  // says nothing: only an explicit reference to an option counts there.
+  const noted = options.some(
+    ({ mistake_md: note }) =>
+      typeof note === "string" &&
+      (mentionsOptionLetter(note) || PAREN_LETTER.test(prose(note))),
+  );
+  if (noted) return true;
+  const worked = [question.explanation_md, ...(question.steps ?? [])].filter(
+    (text): text is string => typeof text === "string",
+  );
   for (const text of worked) {
     if (mentionsOptionLetter(text)) return true;
     if (PAREN_LETTER.test(prose(text))) return true;

@@ -98,6 +98,12 @@ describe("arrangeOptions: numbers go smallest first (D-052)", () => {
     }
   });
 
+  it("sorts when a note says 'salah' near a letter that names a thing in the story", () => {
+    const question = make(["8", "5", "7", "6"], "A");
+    question.options[1].mistake_md = "Salah memilih Paket B.";
+    expect(texts(arrangeOptions(question, 1))).toEqual(["5", "6", "7", "8"]);
+  });
+
   it("leaves a question that names an option letter as the model wrote it", () => {
     const question = make(["8", "5", "7", "6"], "A", {
       explanation_md: "Jadi jawaban yang benar adalah A.",

@@ -37,6 +37,8 @@ describe("parseQuantity", () => {
     "3a^2",
     String.raw`$\sqrt{2}$`,
     "1 1/2",
+    String.raw`$1\frac{1}{2}$`,
+    String.raw`$-2\dfrac{1}{3}$ m`,
     "2 + 3",
     "(2, 3)",
     "1/0",

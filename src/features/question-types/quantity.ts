@@ -14,7 +14,7 @@ function plain(text: string): string {
   return text
     .replace(/\$|\\[()[\]]/g, "")
     .replace(/\\(?:text|mathrm|textrm)\s*\{([^{}]*)\}/g, " $1 ")
-    .replace(/\\[dt]?frac\s*\{\s*([^{}]*?)\s*\}\s*\{\s*([^{}]*?)\s*\}/g, "$1/$2")
+    .replace(/\\[dt]?frac\s*\{\s*([^{}]*?)\s*\}\s*\{\s*([^{}]*?)\s*\}/g, " $1/$2") // the space keeps "1\frac{1}{2}" a mixed number, not "11/2"
     .replace(/\\(?:left|right)\b/g, "")
     .replace(/\\[,;:! ]|~/g, " ")
     .replace(/\\%/g, "%")

@@ -13,9 +13,7 @@ function collectMathFields(batch: MultipleChoiceBatch): string[] {
   const fields: string[] = [];
   for (const question of batch.questions) {
     fields.push(question.stem_md, question.explanation_md, question.answer.display_md);
-    for (const option of question.options) {
-      fields.push(option.text_md, option.mistake_md ?? "");
-    }
+    for (const option of question.options) fields.push(option.text_md);
     for (const step of question.steps) fields.push(step);
   }
   return fields;
@@ -29,6 +27,12 @@ export interface GenerateMcOptions {
 // The batch shape plus parseable math in every displayed field; the gateway repairs once on a throw.
 export function parseMultipleChoiceBatch(raw: unknown): MultipleChoiceBatch {
   const batch = multipleChoiceBatchSchema.parse(raw);
+  // A note with unreadable math is dropped, not repaired: only its question then fails the
+  // mistake-note check.
+  for (const option of batch.questions.flatMap((question) => question.options)) {
+    if (findInvalidMathSpans(option.mistake_md ?? "").length > 0)
+      delete option.mistake_md;
+  }
   const invalidSpans = collectMathFields(batch).flatMap((text) =>
     findInvalidMathSpans(text),
   );

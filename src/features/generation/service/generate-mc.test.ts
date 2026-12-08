@@ -72,6 +72,24 @@ describe("generateMultipleChoiceBatch", () => {
     expect(groq.calls).toHaveLength(2);
   });
 
+  // A note is not worth the batch: the question then fails its own mistake-note check.
+  it("drops a mistake note whose math does not parse instead of repairing the batch", async () => {
+    const batch = JSON.parse(validBatchJson()) as {
+      questions: { options: { mistake_md?: string }[] }[];
+    };
+    batch.questions[0].options[0].mistake_md = "Menulis $\\notarealcommand$.";
+    batch.questions[0].options[2].mistake_md = "Menulis $x^2$.";
+    const { gateway, groq } = setup([JSON.stringify(batch)]);
+    const result = await generateMultipleChoiceBatch(gateway, baseParams);
+    expect(groq.calls).toHaveLength(1);
+    expect(result.value.questions[0].options.map((o) => o.mistake_md)).toEqual([
+      undefined,
+      undefined,
+      "Menulis $x^2$.",
+      undefined,
+    ]);
+  });
+
   it("includes the grade, topic and difficulty in the prompt", async () => {
     const { gateway, groq } = setup([validBatchJson()]);
     await generateMultipleChoiceBatch(gateway, baseParams);
