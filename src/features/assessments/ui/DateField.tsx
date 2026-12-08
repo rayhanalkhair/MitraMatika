@@ -30,7 +30,7 @@ function toIso(text: string): string {
  * input follows the browser). The form's value and the posted field stay `yyyy-mm-dd`; the
  * calendar button opens the browser's own date picker.
  */
-export function DateField({
+export function DateField<TOut>({
   id,
   control,
   disabled,
@@ -38,7 +38,7 @@ export function DateField({
   pickLabel,
 }: {
   id: string;
-  control: Control<AssessmentFormFields>;
+  control: Control<AssessmentFormFields, unknown, TOut>;
   disabled: boolean;
   a11y: FieldA11y;
   pickLabel: string;
