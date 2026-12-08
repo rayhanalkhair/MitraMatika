@@ -13,7 +13,9 @@ function collectMathFields(batch: MultipleChoiceBatch): string[] {
   const fields: string[] = [];
   for (const question of batch.questions) {
     fields.push(question.stem_md, question.explanation_md, question.answer.display_md);
-    for (const option of question.options) fields.push(option.text_md);
+    for (const option of question.options) {
+      fields.push(option.text_md, option.mistake_md ?? "");
+    }
     for (const step of question.steps) fields.push(step);
   }
   return fields;

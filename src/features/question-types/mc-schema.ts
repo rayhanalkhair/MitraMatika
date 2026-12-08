@@ -32,8 +32,21 @@ const optionLabel = z.enum(["A", "B", "C", "D"]);
 /** Displayed Markdown: a literal backslash-n the model wrote between formulas becomes a real line break. */
 const markdown = () => z.string().min(1).transform(normalizeAiText);
 
+// The typical mistake that leads to a wrong option (D-052). Never refused here (one missing note
+// would fail the whole batch); the structural checks judge it per question.
+const mistakeNote = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+  markdown().optional(),
+);
+
 const optionsSchema = z
-  .array(z.object({ label: optionLabel, text_md: markdown() }))
+  .array(
+    z.object({
+      label: optionLabel,
+      text_md: markdown(),
+      mistake_md: mistakeNote.optional(),
+    }),
+  )
   .length(4)
   .refine((options) => new Set(options.map((o) => o.label)).size === 4, {
     message: "Setiap label pilihan (A-D) harus muncul tepat satu kali.",

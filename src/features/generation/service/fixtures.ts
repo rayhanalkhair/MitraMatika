@@ -6,10 +6,10 @@ export function questionJson(n: number, difficulty = "sedang") {
   return {
     stem_md: `Hitung $${String(n)} + ${String(n)}$.`,
     options: [
-      { label: "A", text_md: String(answer - 1) },
+      { label: "A", text_md: String(answer - 1), mistake_md: "Kurang satu." },
       { label: "B", text_md: String(answer) },
-      { label: "C", text_md: String(answer + 1) },
-      { label: "D", text_md: String(answer + 2) },
+      { label: "C", text_md: String(answer + 1), mistake_md: "Lebih satu." },
+      { label: "D", text_md: String(answer + 2), mistake_md: "Lebih dua." },
     ],
     correctLabel: "B",
     answer: { display_md: String(answer), machine: String(answer) },

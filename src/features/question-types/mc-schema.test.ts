@@ -86,6 +86,22 @@ describe("multipleChoiceQuestionSchema", () => {
     q.verification_claims = [{ type: "unit_conversion" } as never];
     expect(multipleChoiceQuestionSchema.safeParse(q).success).toBe(false);
   });
+
+  // One missing or empty note must not fail the whole batch: the structural checks judge it.
+  it("keeps a wrong option's mistake note and drops an empty or non-text one", () => {
+    const q = validQuestion();
+    const notes = [String.raw`Menjumlah:\n$$3 + 4$$`, undefined, "   ", null];
+    const parsed = multipleChoiceQuestionSchema.parse({
+      ...q,
+      options: q.options.map((option, i) => ({ ...option, mistake_md: notes[i] })),
+    });
+    expect(parsed.options.map((option) => option.mistake_md)).toEqual([
+      "Menjumlah:\n$$3 + 4$$",
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
 });
 
 describe("multipleChoiceBatchSchema", () => {

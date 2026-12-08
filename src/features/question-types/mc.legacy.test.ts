@@ -9,6 +9,7 @@ import {
   DB_TEST_TIMEOUT,
   type TestDatabase,
 } from "@/lib/db/test-harness";
+import { questionJson } from "@/features/generation";
 import { isReviewableMcBody, multipleChoiceType } from "./mc";
 import type { StoredVersion } from "./types";
 
@@ -103,5 +104,41 @@ describe("multiple choice: stored versions", () => {
         }),
       ),
     ).toBe(false);
+  });
+
+  it("reads mistake notes where a row has them, and drops an unreadable one", () => {
+    const options = STORED.options as { label: string; text_md: string }[];
+    const body = fromVersion({
+      ...STORED,
+      options: [
+        { ...options[0], mistake_md: "Mengurangi satu." },
+        options[1],
+        { ...options[2], mistake_md: 7 },
+        options[3],
+      ],
+    });
+    expect(body.options).toEqual([
+      { label: "A", textMd: "5", mistakeMd: "Mengurangi satu." },
+      { label: "B", textMd: "6" },
+      { label: "C", textMd: "7" },
+      { label: "D", textMd: "8" },
+    ]);
+  });
+
+  it("never stores a mistake note on the key", () => {
+    const ai = multipleChoiceType.aiSchema.parse({
+      ...questionJson(3),
+      options: questionJson(3).options.map((option) => ({
+        ...option,
+        mistake_md: "Catatan.",
+      })),
+    });
+    const stored = fromVersion(multipleChoiceType.toVersion(ai)).options;
+    expect(stored?.map((option) => option.mistakeMd)).toEqual([
+      "Catatan.",
+      undefined,
+      "Catatan.",
+      "Catatan.",
+    ]);
   });
 });
