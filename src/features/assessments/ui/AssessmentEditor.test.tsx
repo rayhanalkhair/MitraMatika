@@ -38,6 +38,9 @@ vi.mock("../actions/scoring", () => ({
   setShuffleAction: vi.fn(),
 }));
 vi.mock("../actions/approval", () => ({ approveAction: vi.fn(), reopenAction: vi.fn() }));
+vi.mock("@/features/trash/actions/assessment", () => ({
+  trashAssessmentAction: vi.fn(),
+}));
 vi.mock("../actions/create-assessment", () => ({
   createAssessmentAction: mocks.createAssessmentAction,
 }));
@@ -266,6 +269,33 @@ describe("AssessmentEditor outline", () => {
   });
 });
 
+describe("AssessmentEditor page order", () => {
+  function follows(first: Element, second: Element) {
+    return Boolean(
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  }
+
+  it("puts the way back first, the questions before the folded details and the trash last", () => {
+    const { container } = renderEditor({ children: <p>Ekspor di sini</p> });
+    const controls = container.querySelectorAll("a, button, summary");
+    expect(controls[0].textContent).toBe("Semua asesmen");
+
+    const outline = screen.getByRole("heading", { name: "Susunan soal" });
+    const details = screen.getByRole("region", { name: "Detail asesmen" });
+    expect(follows(outline, details)).toBe(true);
+    const fold = details.querySelector("details");
+    expect(fold?.open).toBe(false);
+    expect(fold?.querySelector("summary")?.textContent).toContain("Detail asesmen");
+
+    const trash = screen.getByRole("button", {
+      name: "Pindahkan ke Sampah: Ulangan SPLDV",
+    });
+    expect(controls[controls.length - 1]).toBe(trash);
+    expect(follows(screen.getByText("Ekspor di sini"), trash)).toBe(true);
+  });
+});
+
 describe("AssessmentEditor when approved", () => {
   it("is read-only: a notice, every control disabled but reopen, and no way to add", () => {
     renderEditor({
@@ -278,8 +308,12 @@ describe("AssessmentEditor when approved", () => {
       name: "Buka kembali",
     });
     expect(reopen.disabled).toBe(false);
+    // Moving to the trash is not an edit: it stays available while approved.
+    const trash = screen.getByRole("button", { name: /^Pindahkan ke Sampah:/ });
     for (const button of screen.getAllByRole("button")) {
-      if (button !== reopen) expect((button as HTMLButtonElement).disabled).toBe(true);
+      if (button !== reopen && button !== trash) {
+        expect((button as HTMLButtonElement).disabled).toBe(true);
+      }
     }
     for (const input of screen.getAllByRole("radio")) {
       expect((input as HTMLInputElement).disabled).toBe(true);
