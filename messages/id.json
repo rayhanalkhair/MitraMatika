@@ -839,7 +839,8 @@
         "wrongPassword": "Kata sandi saat ini salah."
       },
       "delete": {
-        "heading": "Hapus akun",
+        "zone": "Zona berbahaya",
+        "openLink": "Hapus akun saya",
         "description": "Akun, profil, dan semua soal serta permintaan soal Anda dihapus untuk selamanya. Tindakan ini tidak bisa dibatalkan.",
         "open": "Hapus akun",
         "dialogTitle": "Hapus akun untuk selamanya?",

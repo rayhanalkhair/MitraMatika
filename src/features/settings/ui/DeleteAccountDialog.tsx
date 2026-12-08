@@ -15,10 +15,13 @@ import { describedBy, inputClass } from "@/components/forms/field-styles";
 import { PasswordField } from "@/components/forms/PasswordField";
 import { deleteAccountAction } from "@/features/settings/actions/delete-account";
 import { emailConfirmationMatches } from "../schema/delete-confirmation";
-import { accountSectionClass } from "./account-styles";
 
 const dangerButtonClass =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-destructive px-6 font-heading text-base font-semibold text-white transition-colors duration-150 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60";
+const outlineDangerButtonClass =
+  "inline-flex min-h-12 items-center justify-center rounded-lg border border-destructive/50 bg-card px-6 font-heading text-base font-semibold text-destructive transition-colors duration-150 hover:bg-destructive-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const linkButtonClass =
+  "inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const secondaryButtonClass =
   "inline-flex min-h-12 items-center justify-center rounded-lg border border-border bg-card px-6 font-heading text-base font-semibold transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60";
 
@@ -27,13 +30,18 @@ const secondaryButtonClass =
  * closes) that asks for the account's address, typed exactly, and a fresh credential (ruling S11):
  * the current password, or for an account without one a recent sign-in. The Server Action checks
  * everything again against the session, deletes everything and signs out.
+ *
+ * It opens from a "danger zone" card at the end of Settings, or (`variant="link"`) from a small
+ * link at the bottom of the waiting page, so it never sits beside the page's main action.
  */
 export function DeleteAccountDialog({
   email,
   hasPassword,
+  variant = "zone",
 }: {
   email: string;
   hasPassword: boolean;
+  variant?: "zone" | "link";
 }) {
   const t = useTranslations("settings.account.delete");
   // Each opening starts a fresh form: no error from an earlier attempt shows again.
@@ -42,34 +50,54 @@ export function DeleteAccountDialog({
   const openerRef = useRef<HTMLButtonElement>(null);
   const headingId = useId();
 
+  const opener = (
+    <button
+      ref={openerRef}
+      type="button"
+      onClick={() => {
+        setOpening((n) => n + 1);
+        setOpen(true);
+      }}
+      className={
+        variant === "link"
+          ? linkButtonClass
+          : `${outlineDangerButtonClass} w-full sm:w-auto sm:self-start`
+      }
+    >
+      {variant === "link" ? t("openLink") : t("open")}
+    </button>
+  );
+  const dialog = open && (
+    <DeleteAccountForm
+      key={opening}
+      email={email}
+      hasPassword={hasPassword}
+      onClosed={() => {
+        setOpen(false);
+        openerRef.current?.focus();
+      }}
+    />
+  );
+
+  if (variant === "link") {
+    return (
+      <div>
+        {opener}
+        {dialog}
+      </div>
+    );
+  }
   return (
-    <section aria-labelledby={headingId} className={accountSectionClass}>
-      <h3 id={headingId} className="font-heading text-base font-semibold">
-        {t("heading")}
-      </h3>
+    <section
+      aria-labelledby={headingId}
+      className="flex min-w-0 flex-col gap-4 rounded-lg border border-destructive/30 bg-card p-5 shadow-card"
+    >
+      <h2 id={headingId} className="font-heading text-lg font-bold">
+        {t("zone")}
+      </h2>
       <p className="text-sm text-muted-foreground">{t("description")}</p>
-      <button
-        ref={openerRef}
-        type="button"
-        onClick={() => {
-          setOpening((n) => n + 1);
-          setOpen(true);
-        }}
-        className={`${dangerButtonClass} w-full sm:w-auto sm:self-start`}
-      >
-        {t("open")}
-      </button>
-      {open && (
-        <DeleteAccountForm
-          key={opening}
-          email={email}
-          hasPassword={hasPassword}
-          onClosed={() => {
-            setOpen(false);
-            openerRef.current?.focus();
-          }}
-        />
-      )}
+      {opener}
+      {dialog}
     </section>
   );
 }

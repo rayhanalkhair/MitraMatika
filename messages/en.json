@@ -839,7 +839,8 @@
         "wrongPassword": "The current password is wrong."
       },
       "delete": {
-        "heading": "Delete account",
+        "zone": "Danger zone",
+        "openLink": "Delete my account",
         "description": "Your account, profile and all your questions and question requests are deleted for good. This cannot be undone.",
         "open": "Delete account",
         "dialogTitle": "Delete your account for good?",

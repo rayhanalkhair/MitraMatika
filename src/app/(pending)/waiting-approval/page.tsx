@@ -38,6 +38,7 @@ export default async function WaitingApprovalPage({
       deleteAccount={
         // Unknown (the read failed): ask for a password, the stricter rule.
         <DeleteAccountDialog
+          variant="link"
           email={user.email}
           hasPassword={account?.hasPassword ?? true}
         />
