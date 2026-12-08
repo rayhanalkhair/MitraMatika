@@ -7,7 +7,6 @@ import {
   claimSchema,
   findPendingRegeneration,
   isRegenerationMarker,
-  checkMultipleChoice,
   findInvalidMathSpans,
   insertVerificationRun,
   loadObjectiveCodes,
@@ -236,7 +235,7 @@ export async function editQuestion(
             ) ?? "sedang",
         },
       };
-      const findings = checkMultipleChoice(asQuestion);
+      const findings = questionTypes.multiple_choice.structuralChecks(asQuestion);
       const verdict = verifyClaims(claims);
 
       // The independent solver's verdict belongs to the math it solved: carried while the math is
