@@ -11,7 +11,7 @@ import {
   type StructuralFinding,
 } from "./mc-checks";
 import { multipleChoiceQuestionSchema, type MultipleChoiceQuestion } from "./mc-schema";
-import { shuffleQuestionOptions } from "./mc-shuffle";
+import { arrangeOptions } from "./arrange-options";
 import type { QuestionTypeDef, StoredVersion } from "./types";
 
 export interface McOption {
@@ -128,7 +128,7 @@ export const multipleChoiceType: QuestionTypeDef<
     "equation_solution",
     "choice_matches_answer",
   ],
-  arrangeOptions: shuffleQuestionOptions,
+  arrangeOptions,
   keyParts: (body, points) => [{ answerMd: body.correctLabel ?? "", points }],
   searchText: (version) => [
     version.stemMd,

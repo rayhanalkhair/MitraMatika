@@ -1242,15 +1242,54 @@ describe("generate_batch handler", () => {
   });
 });
 
-describe("generate_batch option shuffle", () => {
-  it("saves each draft with its options shuffled and the key on the same option text", async () => {
+describe("generate_batch option order", () => {
+  // Five fixture questions with their option texts rewritten; the key stays on option B's value.
+  const batchWith = (texts: (answer: number) => string[]) =>
+    JSON.stringify({
+      questions: Array.from({ length: 5 }, (_, i) => {
+        const question = questionJson(i + 1);
+        const next = texts(2 * (i + 1));
+        return {
+          ...question,
+          options: question.options.map((o, at) => ({ ...o, text_md: next[at] })),
+        };
+      }),
+    });
+
+  it("saves numeric options smallest first with the key on the same value", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 5,
+      ...c,
+    });
+    const { handler } = setup([
+      batchWith((n) => [String(n + 2), String(n), String(n + 1), String(n - 1)]),
+    ]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    const versions = await database.db.select().from(questionVersions);
+    expect(versions).toHaveLength(5);
+    for (const version of versions) {
+      const options = version.options as { label: string; text_md: string }[];
+      const answer = version.answer as { machine: string; correctLabel: string };
+      const n = Number(answer.machine);
+      expect(options.map((o) => o.text_md)).toEqual([n - 1, n, n + 1, n + 2].map(String));
+      expect(answer.correctLabel).toBe("B");
+    }
+  });
+
+  it("saves other drafts with their options shuffled and the key on the same text", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedGenerationRequest(database.db, {
       ownerId: USER_A,
       quantity: 5,
       ...c,
     });
-    const { handler } = setup([batchJson(5)]);
+    const words = (n: number) => ["satu", String(n), "dua", "tiga"];
+    const batch = batchWith(words);
+    const { handler } = setup([batch]);
 
     await handler(await buildContext(database.db, jobId, { now: NOW }));
 
@@ -1271,16 +1310,16 @@ describe("generate_batch option shuffle", () => {
     // (all five unchanged has a chance of about 1 in 8 million).
     const moved = versions.filter((v) => {
       const texts = (v.options as { text_md: string }[]).map((o) => o.text_md);
-      const original = questionJson(Number(/\$(\d+) \+/.exec(v.stemMd)![1])).options.map(
-        (o) => o.text_md,
-      );
-      return texts.join("|") !== original.join("|");
+      const n = Number(/\$(\d+) \+/.exec(v.stemMd)![1]);
+      return texts.join("|") !== words(2 * n).join("|");
     });
     expect(moved.length).toBeGreaterThan(0);
 
     const byStem = new Map(versions.map((v) => [v.stemMd, v]));
+    const originals = (JSON.parse(batch) as { questions: { stem_md: string }[] })
+      .questions;
     for (let i = 0; i < 5; i += 1) {
-      const original = questionJson(i + 1);
+      const original = originals[i];
       const expected = shuffleQuestionOptions(
         original as never as Parameters<typeof shuffleQuestionOptions>[0],
         hashSeed(`${requestId}:${String(i)}`),
