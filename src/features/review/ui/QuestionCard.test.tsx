@@ -243,6 +243,20 @@ describe("QuestionCard", () => {
     expect(header.querySelector("[data-status='terverifikasi']")).not.toBeNull();
   });
 
+  it("shows the thinking level next to the difficulty, when there is one", () => {
+    const { container } = renderWithIntl(
+      <QuestionCard
+        number={1}
+        question={{ ...question, level: "hots" }}
+        jobState="finished"
+        {...wiring()}
+      />,
+    );
+    expect(
+      container.querySelector("[data-slot='question-header']")?.textContent,
+    ).toContain("HOTS");
+  });
+
   it("marks the key option with an icon and 'Kunci jawaban'", () => {
     renderWithIntl(
       <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,

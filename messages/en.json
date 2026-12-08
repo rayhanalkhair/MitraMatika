@@ -516,6 +516,7 @@
     },
     "optionsLabel": "Answer choices",
     "keyLabel": "Answer key",
+    "mistakesSummary": "Mistakes behind the other choices",
     "answerLabel": "Final answer",
     "explanationLabel": "Explanation",
     "stepsSummary": "Solution steps ({count})",

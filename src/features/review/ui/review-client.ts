@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { RequestReview, ReviewQuestion } from "@/features/review/service/review";
 import { isTerminal } from "@/lib/jobs/client/status";
 import type { JobStatusValue } from "@/lib/jobs/status";
-import { OPTION_LABELS } from "@/lib/question-types";
+import { COGNITIVE_LEVELS, OPTION_LABELS } from "@/lib/question-types";
 
 const label = z.enum(OPTION_LABELS);
 // One entry per type the list can parse: a new built type fails the type check here, instead of
@@ -35,8 +35,11 @@ const reviewSchema = z.object({
       override: z.boolean(),
       banked: z.boolean(),
       difficulty: z.enum(["mudah", "sedang", "sulit"]),
+      level: z.enum(COGNITIVE_LEVELS).nullable().optional(),
       stemMd: z.string(),
-      options: z.array(z.object({ label, textMd: z.string() })),
+      options: z.array(
+        z.object({ label, textMd: z.string(), mistakeMd: z.string().optional() }),
+      ),
       correctLabel: label,
       answerDisplayMd: z.string(),
       explanationMd: z.string(),

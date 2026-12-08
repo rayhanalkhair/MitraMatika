@@ -516,6 +516,7 @@
     },
     "optionsLabel": "Pilihan jawaban",
     "keyLabel": "Kunci jawaban",
+    "mistakesSummary": "Kesalahan di balik pilihan lain",
     "answerLabel": "Jawaban akhir",
     "explanationLabel": "Pembahasan",
     "stepsSummary": "Langkah penyelesaian ({count})",

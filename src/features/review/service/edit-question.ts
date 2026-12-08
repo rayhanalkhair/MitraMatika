@@ -223,7 +223,18 @@ export async function editQuestion(
 
       const asQuestion: MultipleChoiceQuestion = {
         stem_md: content.stemMd,
-        options: content.options.map((o) => ({ label: o.label, text_md: o.textMd })),
+        // A note describes the value it was written for, so it follows that text; a rewritten
+        // option has none, and the key never does (toVersion drops it).
+        options: content.options.map((o) => {
+          const note = stored.options.find(
+            (old) => old.textMd.trim() === o.textMd,
+          )?.mistakeMd;
+          return {
+            label: o.label,
+            text_md: o.textMd,
+            ...(note ? { mistake_md: note } : {}),
+          };
+        }),
         correctLabel: content.correctLabel,
         answer: { display_md: content.answerDisplayMd, machine },
         explanation_md: content.explanationMd,

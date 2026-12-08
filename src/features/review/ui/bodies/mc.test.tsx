@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import { renderWithIntl } from "@/test/intl";
-import { McOptions } from "./mc";
+import { McMistakes, McOptions } from "./mc";
 
 afterEach(cleanup);
 
@@ -15,6 +15,38 @@ const question = {
   ],
   correctLabel: "B" as const,
 };
+
+describe("McMistakes", () => {
+  const withNotes = {
+    ...question,
+    options: question.options.map((option) =>
+      option.label === "B" ? option : { ...option, mistakeMd: `Salah ${option.label}.` },
+    ),
+  };
+
+  it("folds the mistake behind each wrong option into one disclosure", () => {
+    const { container } = renderWithIntl(<McMistakes question={withNotes} />);
+    expect(container.querySelector("details")?.open).toBe(false);
+    expect(screen.getByText("Kesalahan di balik pilihan lain")).toBeTruthy();
+    expect(
+      Array.from(container.querySelectorAll("li"), (item) => item.textContent),
+    ).toEqual(["A.Salah A.", "C.Salah C.", "D.Salah D."]);
+  });
+
+  it("shows nothing for a question written before mistake notes", () => {
+    const { container } = renderWithIntl(<McMistakes question={question} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("never lists a note on the key", () => {
+    const keyed = {
+      ...question,
+      options: question.options.map((option) => ({ ...option, mistakeMd: "x" })),
+    };
+    const { container } = renderWithIntl(<McMistakes question={keyed} />);
+    expect(container.querySelectorAll("li")).toHaveLength(3);
+  });
+});
 
 describe("McOptions", () => {
   it.each([false, true])(
