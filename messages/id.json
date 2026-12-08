@@ -839,7 +839,8 @@
         "wrongPassword": "Kata sandi saat ini salah."
       },
       "delete": {
-        "heading": "Hapus akun",
+        "zone": "Zona berbahaya",
+        "openLink": "Hapus akun saya",
         "description": "Akun, profil, dan semua soal serta permintaan soal Anda dihapus untuk selamanya. Tindakan ini tidak bisa dibatalkan.",
         "open": "Hapus akun",
         "dialogTitle": "Hapus akun untuk selamanya?",
@@ -1009,6 +1010,8 @@
       "templateDefault": "{name} (default)",
       "templateHint": "Atur templat di Pengaturan.",
       "examDate": "Tanggal",
+      "examDateHint": "Format dd/mm/yyyy, misalnya 25/08/2026 atau 25082026.",
+      "examDatePick": "Pilih tanggal",
       "duration": "Durasi (menit)",
       "instructions": "Petunjuk pengerjaan",
       "create": "Buat asesmen",

@@ -128,13 +128,11 @@ export function ExtractionConfirm({
             }}
             className={cn(control, "min-h-40 py-2 leading-relaxed")}
           />
-          <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          <p id={`${id}-hint`} className="text-sm text-muted-foreground">
             {t("hint")}
           </p>
           <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-dashed bg-muted/50 p-3">
-            <p className="text-xs font-semibold tracking-wide text-primary uppercase">
-              {t("preview")}
-            </p>
+            <p className="text-sm font-semibold text-primary">{t("preview")}</p>
             <MathText text={text} className="block min-w-0 text-sm" />
           </div>
           <button

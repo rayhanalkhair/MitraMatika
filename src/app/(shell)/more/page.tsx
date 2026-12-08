@@ -27,9 +27,6 @@ export default async function LainnyaPage() {
     <PageContainer width="narrow">
       <PageHeader title={t("nav.lainnya")} />
       <div className="flex flex-col gap-4">
-        <div className="rounded-lg border border-border bg-card p-3 shadow-card md:hidden [&>div]:border-t-0 [&>div]:pt-0">
-          <UserCard name={user.displayName} email={user.email} />
-        </div>
         <ul className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
           {overflowItems.map((item) => {
             const Icon = item.icon;
@@ -62,6 +59,10 @@ export default async function LainnyaPage() {
             );
           })}
         </ul>
+        {/* The account and Keluar come after the page links. */}
+        <div className="rounded-lg border border-border bg-card p-3 shadow-card md:hidden [&>div]:border-t-0 [&>div]:pt-0">
+          <UserCard name={user.displayName} email={user.email} />
+        </div>
       </div>
     </PageContainer>
   );

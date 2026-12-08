@@ -31,9 +31,12 @@ export function WaitingApproval({
       title={t("title")}
       description={t("body")}
       footer={
-        <Link href="/privacy" className={linkClass}>
-          {t("privacy")}
-        </Link>
+        <div className="flex flex-col items-center gap-2">
+          <Link href="/privacy" className={linkClass}>
+            {t("privacy")}
+          </Link>
+          {deleteAccount}
+        </div>
       }
     >
       <p className="text-sm font-medium break-all">{t("account", { email })}</p>
@@ -55,7 +58,6 @@ export function WaitingApproval({
           </button>
         </form>
       </div>
-      {deleteAccount}
     </AuthCard>
   );
 }

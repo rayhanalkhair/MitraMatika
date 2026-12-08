@@ -30,7 +30,7 @@ export function Sidebar({ user }: { user: { name: string | null; email: string }
         <div key={group.id} className="mb-3 flex flex-col gap-1">
           <p
             id={`sidebar-group-${group.id}`}
-            className="px-2.5 pb-1 font-heading text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+            className="px-2.5 pb-1 font-heading text-sm font-semibold text-muted-foreground"
           >
             {group.label}
           </p>

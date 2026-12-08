@@ -112,14 +112,101 @@ describe("AssessmentForm (edit)", () => {
       />,
     );
     expect(screen.getByLabelText<HTMLInputElement>("Durasi (menit)").value).toBe("60");
-    expect(screen.getByLabelText<HTMLInputElement>("Tanggal").value).toBe("2026-12-01");
+    expect(screen.getByLabelText<HTMLInputElement>("Tanggal").value).toBe("01/12/2026");
     expect(screen.getByLabelText<HTMLSelectElement>("Templat dokumen").value).toBe(T1);
     await userEvent.click(screen.getByRole("button", { name: "Simpan detail" }));
     const data = mocks.update.mock.calls[0][1];
     expect(data.get("assessmentId")).toBe("a1");
     expect(data.get("expectedRowVersion")).toBe("4");
     expect(data.get("instructions")).toBe("Teliti.");
+    expect(data.get("examDate")).toBe("2026-12-01");
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["25/08/2026", "2026-08-25"],
+    ["5/8/2026", "2026-08-05"],
+    ["25082026", "2026-08-25"],
+    ["", ""],
+  ])("reads the typed date %j as day, month, year", async (typed, posted) => {
+    renderWithIntl(
+      <AssessmentForm
+        templates={[]}
+        existing={existing}
+        assessmentId="a1"
+        rowVersion={4}
+      />,
+    );
+    const date = screen.getByLabelText<HTMLInputElement>("Tanggal");
+    await userEvent.clear(date);
+    if (typed) await userEvent.type(date, typed);
+    await userEvent.tab();
+    expect(date.value).toBe(posted ? posted.split("-").reverse().join("/") : "");
+    await userEvent.click(screen.getByRole("button", { name: "Simpan detail" }));
+    await waitFor(() => {
+      expect(mocks.update).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.update.mock.calls[0][1].get("examDate")).toBe(posted);
+  });
+
+  it.each(["31/02/2026", "08/25/2026", "besok", "01/01/0000", "25/08/0226"])(
+    "refuses the date %j on the field",
+    async (typed) => {
+      renderWithIntl(
+        <AssessmentForm
+          templates={[]}
+          existing={existing}
+          assessmentId="a1"
+          rowVersion={4}
+        />,
+      );
+      const date = screen.getByLabelText("Tanggal");
+      await userEvent.clear(date);
+      await userEvent.type(date, typed);
+      await userEvent.click(screen.getByRole("button", { name: "Simpan detail" }));
+      expect(await screen.findByText("Isi dengan nilai yang valid.")).toBeTruthy();
+      expect(date.getAttribute("aria-invalid")).toBe("true");
+      expect(mocks.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it("opens the browser's picker from the button, and does not fail where it cannot", async () => {
+    const { container } = renderWithIntl(
+      <AssessmentForm
+        templates={[]}
+        existing={existing}
+        assessmentId="a1"
+        rowVersion={4}
+      />,
+    );
+    const native = container.querySelector<HTMLInputElement>('input[type="date"]');
+    if (!native) throw new Error("no calendar input");
+    // A tap lands on the date input itself (it covers the button): iOS opens it only that way.
+    expect(native.className).not.toContain("pointer-events-none");
+    const button = screen.getByRole("button", { name: "Pilih tanggal" });
+    // No showPicker (jsdom, older browsers): nothing happens, nothing throws.
+    await userEvent.click(button);
+    const showPicker = vi.fn();
+    native.showPicker = showPicker;
+    await userEvent.click(button);
+    await userEvent.click(native);
+    expect(showPicker).toHaveBeenCalledTimes(2);
+  });
+
+  it("takes a date picked from the calendar", () => {
+    const { container } = renderWithIntl(
+      <AssessmentForm
+        templates={[]}
+        existing={existing}
+        assessmentId="a1"
+        rowVersion={4}
+      />,
+    );
+    const native = container.querySelector('input[type="date"]');
+    if (!native) throw new Error("no calendar input");
+    expect(screen.getByRole("button", { name: "Pilih tanggal" })).toBeTruthy();
+    fireEvent.change(native, { target: { value: "2026-12-24" } });
+    expect(screen.getByLabelText<HTMLInputElement>("Tanggal").value).toBe("24/12/2026");
   });
 
   it("falls back to no template when the saved one is no longer an option, in the field and in the post", async () => {

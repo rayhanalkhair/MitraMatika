@@ -59,13 +59,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Settings", () => {
-  it("shows the account, document template and language cards, and no verification section", async () => {
+  it("shows the account, template and language cards, then the danger zone last", async () => {
     const { container } = renderWithIntl(await SettingsPage());
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1, name: "Pengaturan" })).toBeTruthy();
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Akun", "Templat dokumen", "Bahasa"]);
+    ).toEqual(["Akun", "Templat dokumen", "Bahasa", "Zona berbahaya"]);
+    const controls = container.querySelectorAll("a, button, summary, input, select");
+    expect(controls[controls.length - 1].textContent).toBe("Hapus akun");
     expect(container.textContent).not.toMatch(/verifikasi/i);
     // The narrow container keeps the form-width frame.
     expect(container.firstElementChild?.className).toContain("max-w-3xl");
@@ -92,6 +94,7 @@ describe("Settings", () => {
       "Data akun tidak bisa dimuat.",
     );
     expect(screen.queryByLabelText("Nama lengkap")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hapus akun" })).toBeNull();
   });
 
   it("keeps the page when the templates cannot be read, with a notice and no template form", async () => {
@@ -100,7 +103,7 @@ describe("Settings", () => {
     renderWithIntl(await SettingsPage());
     expect(
       screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Akun", "Templat dokumen", "Bahasa"]);
+    ).toEqual(["Akun", "Templat dokumen", "Bahasa", "Zona berbahaya"]);
     expect(screen.getByRole("alert").textContent).toBe(
       "Templat dokumen tidak bisa dimuat. Muat ulang halaman ini untuk mencoba lagi.",
     );

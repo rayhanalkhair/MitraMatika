@@ -232,8 +232,8 @@ export default async function AssessmentPreviewPage({
           srcDoc={html}
           className="h-[80vh] min-h-96 w-full rounded-lg border bg-card"
         />
-        <p className="text-xs text-muted-foreground">{nav("paperInfo")}</p>
-        <p className="text-xs text-muted-foreground">{nav("pdfNote")}</p>
+        <p className="text-sm text-muted-foreground">{nav("paperInfo")}</p>
+        <p className="text-sm text-muted-foreground">{nav("pdfNote")}</p>
       </div>
     </PageContainer>
   );

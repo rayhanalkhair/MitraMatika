@@ -99,9 +99,8 @@ describe("AccountCard: password", () => {
 });
 
 describe("AccountCard: delete", () => {
-  it.each([true, false])("offers account deletion (hasPassword %s)", (hasPassword) => {
-    renderWithIntl(<AccountCard account={{ ...ACCOUNT, hasPassword }} />);
-    expect(screen.getByRole("heading", { level: 3, name: "Hapus akun" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Hapus akun" })).toBeTruthy();
+  it("does not offer deletion: that lives in the danger zone at the end of the page", () => {
+    renderWithIntl(<AccountCard account={ACCOUNT} />);
+    expect(screen.queryByRole("button", { name: "Hapus akun" })).toBeNull();
   });
 });
