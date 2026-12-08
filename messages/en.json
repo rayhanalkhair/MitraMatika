@@ -1009,6 +1009,8 @@
       "templateDefault": "{name} (default)",
       "templateHint": "Manage templates in Settings.",
       "examDate": "Date",
+      "examDateHint": "Format dd/mm/yyyy, for example 25/08/2026.",
+      "examDatePick": "Pick a date",
       "duration": "Duration (minutes)",
       "instructions": "Instructions for students",
       "create": "Create assessment",

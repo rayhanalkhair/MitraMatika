@@ -1009,6 +1009,8 @@
       "templateDefault": "{name} (default)",
       "templateHint": "Atur templat di Pengaturan.",
       "examDate": "Tanggal",
+      "examDateHint": "Format dd/mm/yyyy, misalnya 25/08/2026.",
+      "examDatePick": "Pilih tanggal",
       "duration": "Durasi (menit)",
       "instructions": "Petunjuk pengerjaan",
       "create": "Buat asesmen",
