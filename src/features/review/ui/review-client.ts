@@ -26,7 +26,7 @@ const reviewSchema = z.object({
     .nullable(),
   questions: z.array(
     z.object({
-      type: typeSchemas.multiple_choice,
+      type: z.union(Object.values(typeSchemas)),
       questionId: z.string(),
       versionId: z.string(),
       versionNo: z.number(),
