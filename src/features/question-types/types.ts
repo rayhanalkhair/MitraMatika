@@ -34,16 +34,16 @@ export interface QuestionTypeDef<
   enabled: boolean;
   /** One generated question of this type. */
   aiSchema: z.ZodType<Ai>;
-  toVersion(ai: Ai): VersionColumns;
-  fromVersion(row: StoredVersion): Body;
-  structuralChecks(ai: Ai): Finding[];
+  toVersion: (ai: Ai) => VersionColumns;
+  fromVersion: (row: StoredVersion) => Body;
+  structuralChecks: (ai: Ai) => Finding[];
   /** The verification claim kinds that apply. */
   claimKinds: readonly string[];
   /** Reorders the options before the first save (versions are immutable afterwards). */
-  arrangeOptions(ai: Ai, seed: number): Ai;
-  keyParts(body: Body, points: number): KeyPart[];
+  arrangeOptions: (ai: Ai, seed: number) => Ai;
+  keyParts: (body: Body, points: number) => KeyPart[];
   /** The texts of a version that the bank search covers. Never refuses a stored row. */
-  searchText(version: StoredVersion): string[];
+  searchText: (version: StoredVersion) => string[];
   /** The quota estimate for one question (prompt, reasoning and checks). */
   tokensPerQuestion: number;
 }

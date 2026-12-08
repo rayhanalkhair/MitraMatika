@@ -13,36 +13,62 @@ export interface McOption {
   textMd: string;
 }
 
-/** A multiple-choice version as stored. */
+/** A multiple-choice version as stored. A field the stored row does not hold readably is null. */
 export interface McBody {
   type: "multiple_choice";
   stemMd: string;
+  options: McOption[] | null;
+  correctLabel: OptionLabel | null;
+  answerDisplayMd: string | null;
+  answerMachine: string | null;
+  explanationMd: string;
+  steps: string[] | null;
+}
+
+/** Complete enough to be shown to the teacher for review. */
+export type ReviewableMcBody = McBody & {
   options: McOption[];
   correctLabel: OptionLabel;
   answerDisplayMd: string;
-  answerMachine: string;
-  explanationMd: string;
   steps: string[];
+};
+
+export function isReviewableMcBody(body: McBody): body is ReviewableMcBody {
+  return (
+    body.options?.length === OPTION_LABELS.length &&
+    new Set(body.options.map((option) => option.label)).size === OPTION_LABELS.length &&
+    body.correctLabel !== null &&
+    body.answerDisplayMd !== null &&
+    body.steps !== null
+  );
 }
 
 const label = z.enum(OPTION_LABELS);
-const storedSchema = z.object({
-  options: z.array(z.object({ label, text_md: z.string() })),
-  answer: z.object({ display_md: z.string(), machine: z.string(), correctLabel: label }),
-  steps: z.array(z.string()),
-});
+const optionsSchema = z.array(z.object({ label, text_md: z.string() }));
+const answerSchema = z
+  .object({
+    display_md: z.string().nullable().catch(null),
+    machine: z.string().nullable().catch(null),
+    correctLabel: label.nullable().catch(null),
+  })
+  .catch({ display_md: null, machine: null, correctLabel: null });
+const stepsSchema = z.array(z.string());
 
 function fromVersion(row: StoredVersion): McBody {
-  const parsed = storedSchema.parse(row);
+  const options = optionsSchema.safeParse(row.options);
+  const answer = answerSchema.parse(row.answer);
+  const steps = stepsSchema.safeParse(row.steps);
   return {
     type: "multiple_choice",
     stemMd: row.stemMd,
-    options: parsed.options.map((o) => ({ label: o.label, textMd: o.text_md })),
-    correctLabel: parsed.answer.correctLabel,
-    answerDisplayMd: parsed.answer.display_md,
-    answerMachine: parsed.answer.machine,
+    options: options.success
+      ? options.data.map((o) => ({ label: o.label, textMd: o.text_md }))
+      : null,
+    correctLabel: answer.correctLabel,
+    answerDisplayMd: answer.display_md,
+    answerMachine: answer.machine,
     explanationMd: row.explanationMd,
-    steps: parsed.steps,
+    steps: steps.success ? steps.data : null,
   };
 }
 
@@ -81,7 +107,7 @@ export const multipleChoiceType: QuestionTypeDef<
     "choice_matches_answer",
   ],
   arrangeOptions: shuffleQuestionOptions,
-  keyParts: (body, points) => [{ answerMd: body.correctLabel, points }],
+  keyParts: (body, points) => [{ answerMd: body.correctLabel ?? "", points }],
   searchText: (version) => [
     version.stemMd,
     ...optionTexts(version.options),
