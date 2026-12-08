@@ -71,8 +71,25 @@
       "topic": "Pilih topik",
       "count": "Jumlah soal",
       "difficulty": "Tingkat kesulitan",
-      "source": "Sumber soal"
+      "source": "Sumber soal",
+      "level": "Tingkat berpikir"
     },
+    "levelLegend": "Tingkat berpikir",
+    "levels": {
+      "mix": "Campuran",
+      "lots": "LOTS",
+      "mots": "MOTS",
+      "hots": "HOTS"
+    },
+    "levelPlan": "{lots} LOTS, {mots} MOTS, {hots} HOTS",
+    "levelHint": "LOTS: mengingat dan prosedur rutin. MOTS: menerapkan. HOTS: menganalisis dan memecahkan masalah.",
+    "moreOptions": "Opsi lain",
+    "styleLegend": "Gaya soal",
+    "styles": {
+      "kontekstual": "Kontekstual",
+      "langsung": "Langsung"
+    },
+    "styleHint": "Kontekstual: soal cerita dari kehidupan sehari-hari, kadang dengan informasi tambahan. Langsung: pertanyaan tanpa cerita.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
     "difficulties": {

@@ -12,7 +12,19 @@ const form = (fields: Record<string, string>) => {
   return data;
 };
 
+const QUALITY = { level: "mix", style: "kontekstual" };
+
 describe("parseGenerationInput", () => {
+  it("reads the thinking level and the style, and falls back on unknown values", () => {
+    const base = { grade: "8", topic: "spldv" };
+    expect(
+      parseGenerationInput(form({ ...base, level: "hots", style: "langsung" })),
+    ).toMatchObject({ value: { level: "hots", style: "langsung" } });
+    expect(
+      parseGenerationInput(form({ ...base, level: "c4", style: "bebas" })),
+    ).toMatchObject({ value: QUALITY });
+  });
+
   it("accepts a valid submission", () => {
     expect(
       parseGenerationInput(
@@ -20,14 +32,14 @@ describe("parseGenerationInput", () => {
       ),
     ).toEqual({
       ok: true,
-      value: { topic: "spldv", count: 3, difficulty: "sulit" },
+      value: { topic: "spldv", count: 3, difficulty: "sulit", ...QUALITY },
     });
   });
 
   it("defaults the quantity to 5 and the difficulty to sedang when absent", () => {
     expect(parseGenerationInput(form({ grade: "8", topic: "spldv" }))).toEqual({
       ok: true,
-      value: { topic: "spldv", count: 5, difficulty: "sedang" },
+      value: { topic: "spldv", count: 5, difficulty: "sedang", ...QUALITY },
     });
   });
 
@@ -154,6 +166,8 @@ describe("generationFormSchema: client and server agree", () => {
       topic: "spldv",
       count: "2",
       difficulty: "mudah",
+      level: "mix",
+      style: "kontekstual",
       source: "topic" as const,
       materialId: "",
       materialScope: "pages" as const,
@@ -162,7 +176,7 @@ describe("generationFormSchema: client and server agree", () => {
     };
     expect(generationFormSchema.safeParse(values)).toEqual({
       success: true,
-      data: { topic: "spldv", count: 2, difficulty: "mudah" },
+      data: { topic: "spldv", count: 2, difficulty: "mudah", ...QUALITY },
     });
   });
 
@@ -172,6 +186,8 @@ describe("generationFormSchema: client and server agree", () => {
       topic: "spldv",
       count: "5",
       difficulty: "sedang",
+      level: "mix",
+      style: "kontekstual",
       source: "topic",
       materialId: "",
       materialScope: "all",

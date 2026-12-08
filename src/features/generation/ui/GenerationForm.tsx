@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/forms/SubmitButton";
 import { formDataOf } from "@/lib/forms/form-data";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { choiceClass } from "./choice-class";
+import { LevelPicker } from "./LevelPicker";
 import { SourcePicker } from "./SourcePicker";
 import { StepCard } from "./StepCard";
 import type { GenerationMaterial } from "@/features/generation/service/material-selection";
@@ -205,6 +206,10 @@ export function GenerationForm({
             )}
           </fieldset>
           <p className="text-sm text-muted-foreground">{t("typeNote")}</p>
+        </StepCard>
+
+        <StepCard step={5 + offset} title={t("steps.level")}>
+          <LevelPicker />
         </StepCard>
 
         <FormError message={state.error ? t(`formErrors.${state.error}`) : undefined} />

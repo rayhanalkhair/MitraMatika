@@ -10,6 +10,7 @@ const form = (fields: [string, string][]) => {
   for (const [key, value] of fields) data.append(key, value);
   return data;
 };
+const QUALITY = { level: "mix", style: "kontekstual" };
 const base: [string, string][] = [
   ["grade", "8"],
   ["topic", "spldv"],
@@ -21,7 +22,7 @@ describe("parseGenerationInput with a material source", () => {
   it("keeps the topic-only shape when the source is the topic", () => {
     expect(parseGenerationInput(form([...base, ["source", "topic"]]))).toEqual({
       ok: true,
-      value: { topic: "spldv", count: 2, difficulty: "mudah" },
+      value: { topic: "spldv", count: 2, difficulty: "mudah", ...QUALITY },
     });
   });
 
@@ -36,6 +37,7 @@ describe("parseGenerationInput with a material source", () => {
         topic: "spldv",
         count: 2,
         difficulty: "mudah",
+        ...QUALITY,
         material: { materialId: MATERIAL, scope: "all" },
       },
     });
