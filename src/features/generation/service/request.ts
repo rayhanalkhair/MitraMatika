@@ -18,7 +18,7 @@ import {
 import { buildMaterialContext } from "./material-context";
 import { materialContextBudget } from "./prompts/generate-mc.id";
 import {
-  estimateBatchTokens,
+  estimateRequestTokens,
   GENERATE_QUOTA,
   jakartaDayWindow,
   planQuota,
@@ -152,13 +152,15 @@ export async function createGenerationRequest<
       } as const);
     }
 
+    // One row of multiple choice until the form offers more types (P3.11).
+    const composition = [{ type: "multiple_choice" as const, count: input.quantity }];
     const spends = await readRecentSpends(tx, GENERATE_QUOTA.model, input.now);
     const plan = planQuota({
       spends,
       // A material request also carries up to its context budget of material (the page text may
       // still change before the job runs, so the budget, not today's text).
       estimate:
-        estimateBatchTokens(input.quantity) +
+        estimateRequestTokens(composition) +
         (input.material ? materialContextBudget(input.quantity) : 0),
       perDay: GENERATE_QUOTA.perDay,
       now: input.now,
@@ -186,7 +188,7 @@ export async function createGenerationRequest<
           style: input.style ?? "kontekstual",
           figures: "off",
           levels: input.levels ?? DEFAULT_LEVEL_MIX,
-          composition: [{ type: "multiple_choice", count: input.quantity }],
+          composition,
         } satisfies GenerationParams,
         // The daily count reads createdAt against `now`, so the row carries the same clock.
         createdAt: input.now,

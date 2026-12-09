@@ -105,6 +105,29 @@ describe("createGenerationRequest", () => {
     expect(job?.runAfter.getTime()).toBe(NOW.getTime());
   });
 
+  it("plans the day over the whole request: 19 questions fit, 20 do not", async () => {
+    // 169,000 tokens used in the last day leaves 31,000: 19 x 1,600 = 30,400 fits, 20 x 1,600 does not.
+    await database.db.insert(aiCalls).values({
+      ownerId: USER_B,
+      task: "generate_questions",
+      provider: "groq",
+      model: "openai/gpt-oss-120b",
+      promptVersion: "v1",
+      outcome: "ok",
+      inputTokens: 100_000,
+      outputTokens: 69_000,
+      createdAt: new Date(NOW.getTime() - 20 * 3_600_000),
+    });
+    const fits = await createGenerationRequest(database.db, input({ quantity: 19 }));
+    if (!fits.ok) throw new Error("expected ok");
+    expect(fits.data.deferredUntil).toBeNull();
+    await database.db.delete(generationRequests);
+    await database.db.delete(jobs);
+    const over = await createGenerationRequest(database.db, input({ quantity: 20 }));
+    if (!over.ok) throw new Error("expected ok");
+    expect(over.data.deferredUntil).not.toBeNull();
+  });
+
   it("creates a deferred request and job with a resume time when the budget cannot afford it", async () => {
     const spentAt = new Date(NOW.getTime() - 20 * 3_600_000);
     await database.db.insert(aiCalls).values({

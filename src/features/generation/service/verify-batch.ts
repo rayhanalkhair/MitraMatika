@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { PIPELINE_TYPE } from "./pipeline-type";
 import { z } from "zod";
 import {
   AiProviderError,
@@ -537,7 +538,7 @@ async function regenerateQuestion(
         spends,
         // A material replacement also carries its passages.
         estimate:
-          estimateBatchTokens(1) +
+          estimateBatchTokens(1, PIPELINE_TYPE) +
           (context.material
             ? context.material.passages.reduce(
                 (sum, passage) => sum + estimateTokens(passage.text),
