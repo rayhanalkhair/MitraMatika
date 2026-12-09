@@ -15,6 +15,8 @@ import { readCronSecret } from "@/lib/jobs/auth";
 import { runDefaultJobs } from "@/lib/jobs/default";
 import { recordRun } from "@/lib/jobs/run-record";
 import { claimSlot } from "@/lib/db/slot-claim";
+import { chainNextRun, resolveChainOrigin } from "@/lib/jobs/chain";
+import { getEnv } from "@/lib/env";
 import { RUN_LEASE_SECONDS, withRunLease } from "@/lib/jobs/run-lease";
 
 // The slot of a jobs-only run (pruned with the other `jobs-run:` rows).
@@ -56,6 +58,9 @@ function handle(request: Request, trigger: RunTrigger): Promise<Response> {
   // The run's budget counts from here (src/lib/jobs/tick.ts): the runner gets what the
   // housekeeping left of 240 s, so the whole function stays inside its 300 s.
   const startedAt = Date.now();
+  // The app's own follow-up call (lib/jobs/chain.ts) skips the housekeeping, which the closing
+  // run of the same request already did.
+  const jobsOnly = new URL(request.url).searchParams.get("only") === "jobs";
   return Promise.resolve(
     handleRunRequest(
       request,
@@ -74,60 +79,95 @@ function handle(request: Request, trigger: RunTrigger): Promise<Response> {
       // app-wide storage cap (one total query and one email). No step starts after 120 s (HOUSEKEEPING_CUTOFF_MS);
       // none throws. The run's record (audit_log `jobs_run`) is written last, in the same task.
       async (runTrigger) => {
-        // One run at a time across server instances: a manual run during the cron, or a retry,
-        // would otherwise run the whole housekeeping twice in parallel.
-        const leased = await withRunLease(getDb(), async () => {
-          logger.info({ module: "jobs", trigger: runTrigger }, "jobs: run started");
-          const result = await runTick({
-            startedAt,
-            housekeeping: [
-              { name: "settleRegenerations", run: () => settleStrandedRegenerations() },
-              { name: "pruneAccounts", run: () => pruneUnverifiedAccounts() },
-              { name: "sendAdminNotices", run: () => sendPendingDigest() },
-              // The capped steps get the time left before the cutoff as their budget ceiling.
-              { name: "backfillSearchText", run: (left) => backfillBankSearchText(left) },
-              { name: "purgeTrash", run: (left) => purgeTrash(new Date(), left) },
-              { name: "purgeExports", run: (left) => purgeExports(new Date(), left) },
-              { name: "sweepMaterials", run: (left) => sweepMaterials(new Date(), left) },
-              { name: "sweepSolver", run: (left) => sweepSolver(new Date(), left) },
-              // Last, so the total it reads already lacks what the sweeps just freed.
-              { name: "checkStorageAlerts", run: () => checkStorageAlerts() },
-            ],
-            runJobs: runDefaultJobs,
+        if (jobsOnly) {
+          await runJobsOnly(runTrigger, startedAt);
+        } else {
+          // One run at a time across server instances: a manual run during the cron, or a retry,
+          // would otherwise run the whole housekeeping twice in parallel.
+          const leased = await withRunLease(getDb(), async () => {
+            logger.info({ module: "jobs", trigger: runTrigger }, "jobs: run started");
+            const result = await runTick({
+              startedAt,
+              housekeeping: [
+                { name: "settleRegenerations", run: () => settleStrandedRegenerations() },
+                { name: "pruneAccounts", run: () => pruneUnverifiedAccounts() },
+                { name: "sendAdminNotices", run: () => sendPendingDigest() },
+                // The capped steps get the time left before the cutoff as their budget ceiling.
+                {
+                  name: "backfillSearchText",
+                  run: (left) => backfillBankSearchText(left),
+                },
+                { name: "purgeTrash", run: (left) => purgeTrash(new Date(), left) },
+                { name: "purgeExports", run: (left) => purgeExports(new Date(), left) },
+                {
+                  name: "sweepMaterials",
+                  run: (left) => sweepMaterials(new Date(), left),
+                },
+                { name: "sweepSolver", run: (left) => sweepSolver(new Date(), left) },
+                // Last, so the total it reads already lacks what the sweeps just freed.
+                { name: "checkStorageAlerts", run: () => checkStorageAlerts() },
+              ],
+              runJobs: runDefaultJobs,
+            });
+            await recordRun(getDb(), { at: new Date(), trigger: runTrigger, result });
           });
-          await recordRun(getDb(), { at: new Date(), trigger: runTrigger, result });
-        });
-        if (!leased.ran) {
-          // Only the housekeeping is single-run. The runner is leased per job, so it still runs:
-          // a job that came due after the other run claimed its batch must not wait for the next
-          // day's run.
-          // At most one such jobs-only run at a time, so repeated calls during a long run cannot
-          // start many runners in parallel.
-          const runner = await claimSlot(
-            getDb(),
-            JOBS_ONLY_RUN_IDENTIFIER,
-            new Date(),
-            RUN_LEASE_SECONDS,
-          );
-          if (!runner.won) {
+          if (!leased.ran) {
+            // Only the housekeeping is single-run. The runner is leased per job, so it still runs:
+            // a job that came due after the other run claimed its batch must not wait for the next
+            // day's run.
             logger.warn(
               { module: "jobs", trigger: runTrigger },
-              "jobs: run skipped, another run holds the lease and a jobs-only run is going",
+              "jobs: housekeeping skipped, another run holds the lease; running due jobs only",
             );
-            return;
-          }
-          logger.warn(
-            { module: "jobs", trigger: runTrigger },
-            "jobs: housekeeping skipped, another run holds the lease; running due jobs only",
-          );
-          try {
-            await runTick({ startedAt, housekeeping: [], runJobs: runDefaultJobs });
-          } finally {
-            await runner.release().catch(() => undefined);
+            await runJobsOnly(runTrigger, startedAt);
           }
         }
+        await followUp(startedAt);
       },
       trigger,
     ),
   );
+}
+
+// At most one jobs-only run at a time, so repeated calls during a long run cannot start many
+// runners in parallel.
+async function runJobsOnly(runTrigger: RunTrigger, startedAt: number): Promise<void> {
+  const runner = await claimSlot(
+    getDb(),
+    JOBS_ONLY_RUN_IDENTIFIER,
+    new Date(),
+    RUN_LEASE_SECONDS,
+  );
+  if (!runner.won) {
+    logger.warn(
+      { module: "jobs", trigger: runTrigger },
+      "jobs: run skipped, another run holds the lease and a jobs-only run is going",
+    );
+    return;
+  }
+  try {
+    await runTick({ startedAt, housekeeping: [], runJobs: runDefaultJobs });
+  } finally {
+    await runner.release().catch(() => undefined);
+  }
+}
+
+// The function must be finished well inside maxDuration; the follow-up call is the last thing it does.
+const FOLLOW_UP_MARGIN_MS = 30_000;
+
+async function followUp(startedAt: number): Promise<void> {
+  try {
+    const env = getEnv();
+    await chainNextRun({
+      db: getDb(),
+      now: () => new Date(),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      fetchFn: fetch,
+      origin: resolveChainOrigin(env.BETTER_AUTH_URL),
+      secret: env.CRON_SECRET,
+      endsAt: startedAt + maxDuration * 1000 - FOLLOW_UP_MARGIN_MS,
+    });
+  } catch {
+    // An invalid environment: the next poll or the daily run picks the job up.
+  }
 }
