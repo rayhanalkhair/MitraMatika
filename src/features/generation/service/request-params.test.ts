@@ -42,6 +42,17 @@ describe("generationParamsSchema", () => {
     });
   });
 
+  it("accepts a whole request of 20 questions", () => {
+    expect(accepts({ ...v1, quantity: 20 })).toBe(true);
+    expect(
+      accepts({
+        ...v2,
+        quantity: 20,
+        composition: [{ type: "multiple_choice", count: 20 }],
+      }),
+    ).toBe(true);
+  });
+
   it("reads its own output again", () => {
     const once = generationParamsSchema.parse(v1);
     expect(generationParamsSchema.parse(once)).toEqual(once);
@@ -50,7 +61,7 @@ describe("generationParamsSchema", () => {
   it.each([
     ["grade 7", { grade: 7 }],
     ["quantity 0", { quantity: 0 }],
-    ["quantity 6", { quantity: 6 }],
+    ["quantity 21", { quantity: 21 }],
     ["fractional quantity", { quantity: 2.5 }],
     ["unknown difficulty", { difficulty: "gampang" }],
     ["topic id that is not a uuid", { topicId: "spldv" }],

@@ -382,7 +382,31 @@ describe("per-user daily question limit", () => {
     });
   });
 
-  it.each([0, 6, -1, 2.5, Number.NaN])(
+  it("accepts 20 questions in one request and refuses 21", async () => {
+    const twenty = await createGenerationRequest(
+      database.db,
+      input({ now: TODAY, quantity: 20 }),
+    );
+    expect(twenty.ok).toBe(true);
+    await expect(
+      createGenerationRequest(database.db, input({ now: TODAY, quantity: 21 })),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it("refuses 20 when 11 are already used today and names the remainder of 19", async () => {
+    await seedRequested(USER_A, 11, new Date("2026-11-10T03:00:00.000Z"));
+    const result = await createGenerationRequest(
+      database.db,
+      input({ now: TODAY, quantity: 20 }),
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: { reason: "daily_limit", used: 11, remaining: 19 },
+    });
+    expect(await database.db.select().from(jobs)).toHaveLength(0);
+  });
+
+  it.each([0, 21, -1, 2.5, Number.NaN])(
     "refuses a quantity of %s outright, writing nothing",
     async (quantity) => {
       await expect(

@@ -16,7 +16,7 @@ export function parseRequestSummary(params: unknown): RequestSummary | null {
     typeof quantity !== "number" ||
     !Number.isInteger(quantity) ||
     quantity < 1 ||
-    quantity > 5
+    quantity > 20
   ) {
     return null;
   }

@@ -59,10 +59,11 @@ export type CreateRequestResult = Result<
 
 const ACTIVE_STATUSES = ["queued", "running", "deferred"];
 
-// The form allows 1 to 5 questions per request; the service refuses anything else itself, so no
-// caller can spend the daily limit or the AI budget in one oversized request.
+// A request holds 1 to 20 questions (D-050), written in batches of at most 5 (plan-batches.ts). The
+// service refuses anything else itself, so no caller can spend the daily limit or the AI budget in
+// one oversized request.
 export const MIN_REQUEST_QUANTITY = 1;
-export const MAX_REQUEST_QUANTITY = 5;
+export const MAX_REQUEST_QUANTITY = 20;
 
 /**
  * Creates a generation request and its job in one transaction. An advisory lock serialises one
