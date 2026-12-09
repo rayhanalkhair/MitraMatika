@@ -772,6 +772,9 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         return {
           kind: "defer",
           runAfter: now(),
+          // A saved batch is a step that worked: a transient failure of an earlier batch must not
+          // use up the retries of the later ones.
+          resetAttempts: true,
           progress: progress("batch_saved", saved, { batch: following, tally }),
         };
       }

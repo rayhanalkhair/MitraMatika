@@ -670,5 +670,37 @@ describe("generate_batch verification in batches", () => {
     expect(await completedEvent()).toMatchObject({
       metadata: { regenerated: 1, verified: { ketidaksesuaian: 1, terverifikasi: 4 } },
     });
+    // The question the cap left alone is final: a marker says no regeneration will come, so the
+    // teacher is not held at "not ready" while later batches are written.
+    const markers = (await database.db.select().from(verificationRuns)).filter(
+      (run) =>
+        (run.crossCheck as { regeneration?: string } | null)?.regeneration === "failed",
+    );
+    expect(markers).toHaveLength(1);
+  });
+
+  it("counts a failed regeneration toward the cap of its batch", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 5,
+      ...c,
+    });
+    const { handler, provider } = setup([
+      batchOf([
+        failingClaim(1),
+        failingClaim(2),
+        questionJson(3),
+        questionJson(4),
+        questionJson(5),
+      ]),
+      ...Array.from({ length: 5 }, () => solver("B", "2")),
+      // The one allowed regeneration comes back unusable.
+      "not json",
+      "not json",
+    ]);
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+    // One generation call, five cross-checks, and at most the regeneration with its repair.
+    expect(provider.calls.length).toBeLessThanOrEqual(8);
   });
 });

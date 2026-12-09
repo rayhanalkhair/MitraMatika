@@ -368,6 +368,15 @@ describe("GenerationForm", () => {
     ).toBe(true);
   });
 
+  it("disables the submit when no question is asked for", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await fewer(5);
+    expect(screen.getByText("Total 0 soal")).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Buat soal" }).disabled,
+    ).toBe(true);
+  });
+
   it("posts up to 20 questions and no more", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     const more = screen.getByRole("button", { name: "Tambah Pilihan ganda" });

@@ -232,15 +232,30 @@ export async function verifyRequest(
       ownerId: input.ownerId,
       batchNo: input.batchNo,
     });
-    const regenerated = versions.filter((version) => version.versionNo >= 2).length;
+    // A regeneration that was tried counts, whether it made a version 2 or failed (a marker).
+    const tried = versions.filter(
+      (version) => version.versionNo >= 2 || version.regenerationRecorded,
+    ).length;
     const mayRegenerate =
-      input.maxRegenerations === undefined || regenerated < input.maxRegenerations;
+      input.maxRegenerations === undefined || tried < input.maxRegenerations;
     // Pending cross-checks first: they draw on the solver model's budget, a regeneration on the
     // generation model's, so a regeneration waiting for budget must not hold them back. Version 2
     // is created without a run, so it is still verified before the job finishes.
-    const next =
-      versions.find((v) => v.run === null) ??
-      (mayRegenerate ? versions.find(needsWork) : undefined);
+    let next = versions.find((v) => v.run === null);
+    if (!next) {
+      const wanted = versions.find(needsWork);
+      if (wanted && mayRegenerate) next = wanted;
+      else if (wanted) {
+        // Over the cap: this question keeps its verdict for good. The marker tells the review
+        // that no regeneration is coming, so the teacher can decide it while the job still runs.
+        await insertRegenerationMarker(deps.db, {
+          ownerId: input.ownerId,
+          versionId: wanted.versionId,
+          now: deps.now(),
+        });
+        continue;
+      }
+    }
     if (!next) return { kind: "done", ...tallyVersions(versions) };
 
     // Each unit may be a model call of about a minute: not with the runner budget nearly gone.

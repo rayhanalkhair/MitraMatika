@@ -140,7 +140,12 @@ describe("generate_batch in batches", () => {
     expect(results.slice(0, 3).map((r) => r.kind)).toEqual(["defer", "defer", "defer"]);
     // Between batches the job is due again at once and the request keeps running.
     for (const result of results.slice(0, 3)) {
-      expect(result).toMatchObject({ kind: "defer", runAfter: clock() });
+      // A saved batch also starts the retry count of the next one again.
+      expect(result).toMatchObject({
+        kind: "defer",
+        runAfter: clock(),
+        resetAttempts: true,
+      });
     }
     expect(results[0]).toMatchObject({
       progress: { step: "batch_saved", done: 5, total: 20, batches: 4 },

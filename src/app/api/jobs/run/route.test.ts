@@ -235,6 +235,17 @@ describe("/api/jobs/run", () => {
       expect(chainMock.mock.calls[0][0].origin).toBeUndefined();
     });
 
+    it("spends no follow-up when it lost the jobs-only slot and did no work", async () => {
+      vi.stubEnv("CRON_SECRET", SECRET);
+      vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+      leaseState.held = true;
+      leaseState.jobsOnlyHeld = true;
+      await POST(call("POST", `Bearer ${SECRET}`));
+      await afterMock.mock.calls[0][0]();
+      expect(runTickMock).not.toHaveBeenCalled();
+      expect(chainMock).not.toHaveBeenCalled();
+    });
+
     it("does not ask for a follow-up when the request was refused", async () => {
       vi.stubEnv("CRON_SECRET", SECRET);
       await POST(call("POST", `Bearer ${"x".repeat(40)}`));

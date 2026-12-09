@@ -79,8 +79,10 @@ function handle(request: Request, trigger: RunTrigger): Promise<Response> {
       // app-wide storage cap (one total query and one email). No step starts after 120 s (HOUSEKEEPING_CUTOFF_MS);
       // none throws. The run's record (audit_log `jobs_run`) is written last, in the same task.
       async (runTrigger) => {
+        // A run that lost the jobs-only slot did no work and must not spend a follow-up hop.
+        let worked = true;
         if (jobsOnly) {
-          await runJobsOnly(runTrigger, startedAt);
+          worked = await runJobsOnly(runTrigger, startedAt);
         } else {
           // One run at a time across server instances: a manual run during the cron, or a retry,
           // would otherwise run the whole housekeeping twice in parallel.
@@ -119,10 +121,10 @@ function handle(request: Request, trigger: RunTrigger): Promise<Response> {
               { module: "jobs", trigger: runTrigger },
               "jobs: housekeeping skipped, another run holds the lease; running due jobs only",
             );
-            await runJobsOnly(runTrigger, startedAt);
+            worked = await runJobsOnly(runTrigger, startedAt);
           }
         }
-        await followUp(startedAt);
+        if (worked) await followUp(startedAt);
       },
       trigger,
     ),
@@ -131,7 +133,7 @@ function handle(request: Request, trigger: RunTrigger): Promise<Response> {
 
 // At most one jobs-only run at a time, so repeated calls during a long run cannot start many
 // runners in parallel.
-async function runJobsOnly(runTrigger: RunTrigger, startedAt: number): Promise<void> {
+async function runJobsOnly(runTrigger: RunTrigger, startedAt: number): Promise<boolean> {
   const runner = await claimSlot(
     getDb(),
     JOBS_ONLY_RUN_IDENTIFIER,
@@ -143,13 +145,14 @@ async function runJobsOnly(runTrigger: RunTrigger, startedAt: number): Promise<v
       { module: "jobs", trigger: runTrigger },
       "jobs: run skipped, another run holds the lease and a jobs-only run is going",
     );
-    return;
+    return false;
   }
   try {
     await runTick({ startedAt, housekeeping: [], runJobs: runDefaultJobs });
   } finally {
     await runner.release().catch(() => undefined);
   }
+  return true;
 }
 
 // The function must be finished well inside maxDuration; the follow-up call is the last thing it does.

@@ -257,7 +257,9 @@ export function GenerationForm({
 
         <SubmitButton
           pending={pending}
-          disabled={overRemainder || (quota !== null && quota.remaining <= 0)}
+          disabled={
+            total < 1 || overRemainder || (quota !== null && quota.remaining <= 0)
+          }
           label={t("submit")}
           pendingLabel={t("submitting")}
           className={submitClass}
