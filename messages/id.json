@@ -478,41 +478,36 @@
   "beranda": {
     "quickAction": "Buat soal",
     "quickActionFirst": "Buat soal pertama",
-    "quickActionHint": "Pilih topik, lalu AI menyiapkan soal untuk Anda tinjau.",
     "ai": {
       "working": "AI sedang bekerja",
       "ready": "Layanan AI siap digunakan",
       "waiting": "Menunggu kuota AI"
     },
-    "running": {
-      "heading": "Sedang berjalan",
-      "empty": "Tidak ada pekerjaan yang berjalan.",
-      "quantity": "{count, number, ::group-off} soal",
-      "open": "Buka"
-    },
-    "pending": {
-      "heading": "Draf yang perlu ditinjau",
-      "empty": "Tidak ada draf yang menunggu.",
-      "undecided": "{count} belum diputuskan",
-      "ready": "{count} siap disimpan"
-    },
-    "bank": {
-      "open": "Buka Bank Soal"
-    },
     "unknownTopic": "Topik tidak diketahui",
     "greeting": "Halo, {name}",
     "greetingNeutral": "Selamat datang",
-    "subtitle": "Ringkasan pekerjaan Anda.",
-    "tiles": {
-      "label": "Ringkasan",
-      "drafts": "Draf perlu ditinjau",
-      "bank": "Soal di Bank Soal",
-      "running": "Pekerjaan berjalan"
-    },
     "recent": {
       "heading": "Asesmen terbaru",
       "empty": "Belum ada asesmen.",
       "viewAll": "Lihat semua asesmen"
+    },
+    "continue": {
+      "heading": "Lanjutkan",
+      "empty": "Tidak ada soal yang menunggu.",
+      "undecided": "{undecided, number, ::group-off} dari {total, number, ::group-off} belum diputuskan",
+      "ready": "{count, number, ::group-off} siap disimpan",
+      "running": "sedang dibuat {done, number, ::group-off} dari {total, number, ::group-off}",
+      "runningPlain": "sedang dibuat",
+      "queued": "menunggu giliran",
+      "deferred": "menunggu kuota"
+    },
+    "welcome": {
+      "heading": "Cara memakai MitraMatika",
+      "steps": {
+        "generate": "Buat soal dari topik atau materi",
+        "review": "Tinjau dan simpan ke bank",
+        "compose": "Susun asesmen dan unduh"
+      }
     }
   },
   "review": {

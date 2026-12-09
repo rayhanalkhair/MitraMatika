@@ -478,41 +478,36 @@
   "beranda": {
     "quickAction": "Create questions",
     "quickActionFirst": "Create your first questions",
-    "quickActionHint": "Choose a topic, then the AI prepares questions for you to review.",
     "ai": {
       "working": "The AI is working",
       "ready": "The AI service is ready",
       "waiting": "Waiting for the AI quota"
     },
-    "running": {
-      "heading": "In progress",
-      "empty": "No jobs are running.",
-      "quantity": "{count, plural, one {# question} other {# questions}}",
-      "open": "Open"
-    },
-    "pending": {
-      "heading": "Drafts to review",
-      "empty": "No drafts are waiting.",
-      "undecided": "{count} undecided",
-      "ready": "{count} ready to save"
-    },
-    "bank": {
-      "open": "Open question bank"
-    },
     "unknownTopic": "Unknown topic",
     "greeting": "Hello, {name}",
     "greetingNeutral": "Welcome",
-    "subtitle": "An overview of your work.",
-    "tiles": {
-      "label": "Overview",
-      "drafts": "Drafts to review",
-      "bank": "Questions in the bank",
-      "running": "Jobs running"
-    },
     "recent": {
       "heading": "Recent assessments",
       "empty": "No assessments yet.",
       "viewAll": "See all assessments"
+    },
+    "continue": {
+      "heading": "Continue",
+      "empty": "Nothing is waiting for you.",
+      "undecided": "{undecided, number, ::group-off} of {total, number, ::group-off} undecided",
+      "ready": "{count, number, ::group-off} ready to save",
+      "running": "being written, {done, number, ::group-off} of {total, number, ::group-off}",
+      "runningPlain": "being written",
+      "queued": "waiting its turn",
+      "deferred": "waiting for AI quota"
+    },
+    "welcome": {
+      "heading": "How MitraMatika works",
+      "steps": {
+        "generate": "Write questions from a topic or your material",
+        "review": "Review them and save them to the bank",
+        "compose": "Build an assessment and download it"
+      }
     }
   },
   "review": {

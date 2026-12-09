@@ -30,9 +30,10 @@ describe("Indonesian catalog matches the old copy exactly", () => {
     expect(t("bank.savedOn", { date: "8 November 2026" })).toBe(
       "Disimpan 8 November 2026",
     );
-    expect(t("beranda.running.quantity", { count: 10 })).toBe("10 soal");
-    expect(t("beranda.pending.undecided", { count: "2" })).toBe("2 belum diputuskan");
-    expect(t("beranda.pending.ready", { count: "3" })).toBe("3 siap disimpan");
+    expect(t("beranda.continue.undecided", { undecided: 3, total: 12 })).toBe(
+      "3 dari 12 belum diputuskan",
+    );
+    expect(t("beranda.continue.ready", { count: 3 })).toBe("3 siap disimpan");
     expect(t("review.ready", { count: 5 })).toBe("5 soal siap ditinjau");
     expect(t("review.showing", { shown: 3, requested: 5 })).toBe(
       "Menampilkan 3 dari 5 soal",
@@ -47,7 +48,7 @@ describe("Indonesian catalog matches the old copy exactly", () => {
   });
 
   it("does not group the digits of a numeric argument (the old code used String(n))", () => {
-    expect(t("beranda.running.quantity", { count: 1234567 })).toBe("1234567 soal");
+    expect(t("beranda.continue.ready", { count: 1234567 })).toBe("1234567 siap disimpan");
   });
 
   it("renders plain strings unchanged, including the long and the punctuated ones", () => {
@@ -106,9 +107,6 @@ describe("English plurals", () => {
     ["buatSoal", "resultCount", { count: 0 }, ["0 topics found"]],
     ["buatSoal", "resultCount", { count: 1 }, ["1 topic found"]],
     ["buatSoal", "resultCount", { count: 2 }, ["2 topics found"]],
-    ["beranda", "running.quantity", { count: 0 }, ["0 questions"]],
-    ["beranda", "running.quantity", { count: 1 }, ["1 question"]],
-    ["beranda", "running.quantity", { count: 2 }, ["2 questions"]],
     ["review", "ready", { count: 0 }, ["0 questions ready for review"]],
     ["review", "ready", { count: 1 }, ["1 question ready for review"]],
     ["review", "ready", { count: 2 }, ["2 questions ready for review"]],
