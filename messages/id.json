@@ -511,6 +511,7 @@
     "disclaimer": "Pemeriksaan otomatis tidak menjamin kebenaran.",
     "ready": "{count, number, ::group-off} soal siap ditinjau",
     "showing": "Menampilkan {shown, number, ::group-off} dari {requested, number, ::group-off} soal",
+    "writingMore": "Soal berikutnya masih ditulis. Soal di bawah sudah bisa Anda tinjau dan setujui.",
     "questionHeading": "Soal {number}",
     "difficulty": {
       "mudah": "Mudah",

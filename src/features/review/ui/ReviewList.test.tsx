@@ -96,6 +96,32 @@ describe("ReviewList", () => {
     expect(screen.getAllByRole("button", { name: "Buat ulang" })).toHaveLength(2);
   });
 
+  it("lets the teacher decide on a finished batch while the next one is being written", () => {
+    hooks.useJobStatus.mockReturnValue(job("running"));
+    // Batch 1 of 4 is saved and checked; 15 of the 20 are still to come.
+    hooks.useRequestReview.mockReturnValue(
+      review(
+        [1, 2, 3, 4, 5].map((n) => q(n, { status: "terverifikasi", checked: true })),
+        20,
+      ),
+    );
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    expect(screen.getByText("Menampilkan 5 dari 20 soal")).toBeTruthy();
+    expect(screen.getByText(/Soal berikutnya masih ditulis/)).toBeTruthy();
+    const approve = screen.getAllByRole("button", { name: "Setujui" });
+    expect(approve).toHaveLength(5);
+    expect(approve.every((button) => !(button as HTMLButtonElement).disabled)).toBe(true);
+    fireEvent.click(approve[0]);
+    expect(hooks.decide).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not say more is coming once the job has finished", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(review([q(1), q(2)], 4));
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    expect(screen.queryByText(/Soal berikutnya masih ditulis/)).toBeNull();
+  });
+
   it("renders nothing until a question exists", () => {
     hooks.useJobStatus.mockReturnValue(job("running"));
     hooks.useRequestReview.mockReturnValue(review([]));

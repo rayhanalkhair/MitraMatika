@@ -59,6 +59,29 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("useQuestionDecision", () => {
+  it("decides on a question of a list that is still being written and keeps the count", async () => {
+    mocks.action.mockResolvedValue({
+      ok: true,
+      decision: "approved",
+      rowVersion: 3,
+      override: false,
+      versionNo: 1,
+    });
+    const { client, result, cachedById } = setup();
+    // Two of twenty questions are written so far.
+    client.setQueryData<ReviewResult>(KEY, {
+      kind: "ok",
+      review: { requested: 20, curriculum: null, questions: [question, question2] },
+    });
+    await act(async () => {
+      await result.current.decide(question, "approve");
+    });
+    const data = client.getQueryData<ReviewResult>(KEY);
+    expect(data?.kind === "ok" ? data.review.requested : 0).toBe(20);
+    expect(cachedById("q1")?.decision).toBe("approved");
+    expect(cachedById("q2")?.decision).toBe("draft");
+  });
+
   it("keeps the optimistic state and takes the server rowVersion on success", async () => {
     mocks.action.mockResolvedValue({
       ok: true,

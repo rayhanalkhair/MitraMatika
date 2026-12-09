@@ -511,6 +511,7 @@
     "disclaimer": "Automatic checks do not guarantee correctness.",
     "ready": "{count, plural, one {# question} other {# questions}} ready for review",
     "showing": "Showing {shown, number} of {requested, plural, one {# question} other {# questions}}",
+    "writingMore": "The next questions are still being written. You can already review and approve the ones below.",
     "questionHeading": "Question {number}",
     "difficulty": {
       "mudah": "Easy",
