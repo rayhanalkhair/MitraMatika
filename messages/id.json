@@ -51,8 +51,6 @@
     "resultCount": "{count, number, ::group-off} topik ditemukan",
     "noMatch": "Tidak ada topik yang cocok dengan \"{query}\".",
     "clearSearch": "Hapus pencarian",
-    "objectivesSummary": "Tujuan pembelajaran ({count})",
-    "noObjectives": "Belum ada tujuan pembelajaran untuk topik ini.",
     "selectedHeading": "Topik dipilih",
     "selectedElement": "Elemen",
     "clearSelection": "Hapus pilihan",

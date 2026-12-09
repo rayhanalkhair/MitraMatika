@@ -100,7 +100,7 @@ describe("message catalogs", () => {
     const withArguments = Object.entries(id).filter(
       ([, v]) => icuArguments(v).length > 0,
     );
-    expect(withArguments).toHaveLength(207);
+    expect(withArguments).toHaveLength(206);
   });
 
   it("has the auth error keys the auth module maps to", () => {

@@ -9,7 +9,7 @@ export function FirstRun() {
   return (
     <section
       aria-labelledby="first-run-heading"
-      className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-5 shadow-card"
+      className="flex max-w-2xl min-w-0 flex-col gap-4 rounded-lg border bg-card p-5 shadow-card"
     >
       <h2 id="first-run-heading" className="font-heading text-lg font-bold">
         {t("heading")}

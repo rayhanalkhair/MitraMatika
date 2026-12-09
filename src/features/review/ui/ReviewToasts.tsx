@@ -29,7 +29,7 @@ function ToastList() {
     <Toast.Root
       key={toast.id}
       toast={toast}
-      className="flex min-w-0 items-center gap-2 rounded-lg border bg-card py-1 pr-1 pl-4 shadow-lg transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
+      className="flex min-w-0 items-center gap-2 rounded-lg border bg-card py-1 pr-1 pl-4 shadow-lg transition-opacity duration-150 data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
     >
       <Toast.Content className="flex min-w-0 flex-1 flex-col py-2">
         <Toast.Title

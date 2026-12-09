@@ -51,8 +51,6 @@
     "resultCount": "{count, plural, one {# topic} other {# topics}} found",
     "noMatch": "No topics match \"{query}\".",
     "clearSearch": "Clear search",
-    "objectivesSummary": "Learning objectives ({count})",
-    "noObjectives": "There are no learning objectives for this topic yet.",
     "selectedHeading": "Selected topic",
     "selectedElement": "Element",
     "clearSelection": "Clear selection",

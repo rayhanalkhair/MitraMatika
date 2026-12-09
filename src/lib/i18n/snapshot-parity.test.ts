@@ -12,9 +12,6 @@ describe("Indonesian catalog matches the old copy exactly", () => {
     expect(t("buatSoal.noMatch", { query: "xyz" })).toBe(
       'Tidak ada topik yang cocok dengan "xyz".',
     );
-    expect(t("buatSoal.objectivesSummary", { count: "2" })).toBe(
-      "Tujuan pembelajaran (2)",
-    );
     expect(t("generate.status.progress", { done: "2", total: "5" })).toBe(
       "Langkah 2 dari 5",
     );

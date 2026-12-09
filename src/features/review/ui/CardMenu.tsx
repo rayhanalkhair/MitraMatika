@@ -9,7 +9,7 @@ import { useTranslations } from "next-intl";
 import type { Ref } from "react";
 
 const itemClass =
-  "flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium text-foreground outline-none select-none data-highlighted:bg-secondary";
+  "flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium text-foreground select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-highlighted:bg-secondary";
 
 export function CardMenu({
   questionNumber,
@@ -36,8 +36,8 @@ export function CardMenu({
         <Ellipsis aria-hidden="true" className="size-5" />
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner align="end" sideOffset={4} className="z-50 outline-none">
-          <Menu.Popup className="flex min-w-48 flex-col rounded-lg border bg-card p-1 shadow-lg outline-none">
+        <Menu.Positioner align="end" sideOffset={4} className="z-50">
+          <Menu.Popup className="flex min-w-48 flex-col rounded-lg border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             {editHref && (
               <Menu.LinkItem
                 closeOnClick

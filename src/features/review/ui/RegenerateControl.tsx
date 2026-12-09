@@ -230,7 +230,8 @@ export function useRegenerateControl({
       className={SECONDARY}
     >
       <RefreshCw aria-hidden="true" className="size-4" />
-      {t("action")}
+      {/* Icon only on a phone so the card's action row stays one line at 390 px; the name stays. */}
+      <span className="sr-only sm:not-sr-only">{t("action")}</span>
     </button>
   );
 
