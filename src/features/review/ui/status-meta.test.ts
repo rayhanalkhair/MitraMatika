@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkTypeKey, displayStatus } from "./status-meta";
+import { checkTypeKey, displayStatus, isException, isPassed } from "./status-meta";
 
 const v = (over: Record<string, unknown> = {}) =>
   ({
@@ -26,6 +26,21 @@ describe("displayStatus", () => {
     expect(displayStatus(v({ checked: true, status: "dicek_silang" }), "deferred")).toBe(
       "dicek_silang",
     );
+  });
+});
+
+describe("isException / isPassed", () => {
+  it("counts an uncertain or contradicted question as an exception, a passed one as passed", () => {
+    expect(isException("belum_dapat_diverifikasi")).toBe(true);
+    expect(isException("ketidaksesuaian")).toBe(true);
+    expect(isException("terverifikasi")).toBe(false);
+    expect(isException("dicek_silang")).toBe(false);
+    expect(isException("checking")).toBe(false);
+    expect(isException("waiting")).toBe(false);
+    expect(isPassed("terverifikasi")).toBe(true);
+    expect(isPassed("dicek_silang")).toBe(true);
+    expect(isPassed("checking")).toBe(false);
+    expect(isPassed("belum_dapat_diverifikasi")).toBe(false);
   });
 });
 

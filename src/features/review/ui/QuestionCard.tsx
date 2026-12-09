@@ -106,7 +106,7 @@ export function QuestionCard({
           <span className="text-sm text-muted-foreground">{meta}</span>
         </div>
         <div className="flex items-center gap-2">
-          <VerificationBadge status={status} />
+          <VerificationBadge status={status} variant="card" />
           {!decisions && editHref && (
             <Link
               href={editHref}

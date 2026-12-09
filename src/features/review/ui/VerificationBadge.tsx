@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { StatusPill } from "@/components/ui/status-pill";
 import { cn } from "@/lib/utils";
-import type { DisplayStatus } from "./status-meta";
+import { isPassed, type DisplayStatus } from "./status-meta";
 
 const ICONS = {
   terverifikasi: CircleCheck,
@@ -32,10 +32,25 @@ const TONES = {
   waiting: "warning",
 } as const;
 
-// Icon + text, never colour alone (VER-07, WCAG). The border carries a second cue.
-export function VerificationBadge({ status }: { status: DisplayStatus }) {
+// Icon + text, never colour alone (VER-07, WCAG). The border carries a second cue. On a card
+// ("card") a passed question has no badge and an exception has a short name (design 2.2); the
+// details sheet ("full") names every status.
+export function VerificationBadge({
+  status,
+  variant = "full",
+}: {
+  status: DisplayStatus;
+  variant?: "full" | "card";
+}) {
   const t = useTranslations("review");
   const Icon = ICONS[status];
+  if (variant === "card" && isPassed(status)) return null;
+  const label =
+    variant === "card" && status === "belum_dapat_diverifikasi"
+      ? t("flags.uncertain")
+      : variant === "card" && status === "ketidaksesuaian"
+        ? t("flags.contradicted")
+        : t(`statuses.${status}`);
   return (
     <StatusPill
       tone={TONES[status]}
@@ -49,7 +64,7 @@ export function VerificationBadge({ status }: { status: DisplayStatus }) {
           status === "checking" && "motion-safe:animate-spin",
         )}
       />
-      {t(`statuses.${status}`)}
+      {label}
     </StatusPill>
   );
 }

@@ -8,6 +8,7 @@ import { QuestionCard } from "./QuestionCard";
 import type { ReviewQuestion } from "../service/review";
 import { useRegenerateControl } from "./RegenerateControl";
 import { SaveToBankBar } from "./SaveToBankBar";
+import { StandingNotice } from "./StandingNotice";
 import type { ReviewJobStatus } from "./review-client";
 import type { JobState } from "./status-meta";
 import { useQuestionDecision } from "./use-question-decision";
@@ -141,9 +142,7 @@ export function ReviewList({
           <h2 id="review-heading" className="font-heading text-xl font-bold">
             {t("heading")}
           </h2>
-          <p className="rounded-lg border bg-accent/60 p-3 text-sm font-medium text-secondary-foreground">
-            {t("disclaimer")}
-          </p>
+          <StandingNotice />
           {review.questions.length < review.requested && (
             <p className="text-sm text-muted-foreground">
               {t("showing", {

@@ -734,7 +734,13 @@
     "keyFold": "Kunci dan pembahasan",
     "stepsHeading": "Langkah penyelesaian",
     "cardMenu": "Lainnya untuk soal {number}",
-    "menuDetails": "Detail pemeriksaan"
+    "menuDetails": "Detail pemeriksaan",
+    "flags": {
+      "uncertain": "Perlu ditinjau",
+      "contradicted": "Bertentangan"
+    },
+    "standingLine": "Periksa setiap soal sebelum dipakai. AI bisa keliru.",
+    "standingDismiss": "Tutup pesan ini"
   },
   "approval": {
     "title": "Menunggu persetujuan admin",

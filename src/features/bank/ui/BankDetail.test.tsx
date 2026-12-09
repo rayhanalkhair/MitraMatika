@@ -71,7 +71,9 @@ describe("BankDetail", () => {
     renderWithIntl(<BankDetail bankQuestion={bankQuestion} />);
     expect(screen.getByRole("heading", { level: 1, name: "Detail soal" })).toBeTruthy();
     expect(screen.getByText("Kunci jawaban")).toBeTruthy();
-    expect(screen.getByText("Terverifikasi otomatis")).toBeTruthy();
+    // A passed question shows no badge (design 2.2 and 2.4); its details sit in the menu.
+    expect(screen.queryByText("Terverifikasi otomatis")).toBeNull();
+    expect(screen.getByRole("button", { name: "Lainnya untuk soal 1" })).toBeTruthy();
     for (const name of ["Setujui", "Tolak", "Batalkan keputusan"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
@@ -103,7 +105,6 @@ describe("BankDetail", () => {
       "Jumlahkan.",
       "Tulis soalnya.",
       "Buku Siswa hlm. 12",
-      "Terverifikasi otomatis",
     ]) {
       expect(text).toContain(expected);
     }

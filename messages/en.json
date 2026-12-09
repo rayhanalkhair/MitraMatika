@@ -734,7 +734,13 @@
     "keyFold": "Key and explanation",
     "stepsHeading": "Solution steps",
     "cardMenu": "More for question {number}",
-    "menuDetails": "Check details"
+    "menuDetails": "Check details",
+    "flags": {
+      "uncertain": "Needs review",
+      "contradicted": "Contradicted"
+    },
+    "standingLine": "Check every question before you use it. AI can be wrong.",
+    "standingDismiss": "Close this message"
   },
   "approval": {
     "title": "Waiting for admin approval",

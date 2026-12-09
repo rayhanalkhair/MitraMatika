@@ -203,7 +203,7 @@ describe("ReviewList", () => {
     const first = renderWithIntl(<ReviewList requestId="r" jobId={null} />);
     expect(hooks.useRequestReview).toHaveBeenLastCalledWith("r", "stopped");
     // No job means nothing is being checked: the stored status is shown.
-    expect(screen.getAllByText("Belum dapat diverifikasi").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Perlu ditinjau").length).toBeGreaterThan(0);
     expect(screen.queryByText("Sedang diperiksa")).toBeNull();
     first.unmount();
 
@@ -227,18 +227,33 @@ describe("ReviewList", () => {
     );
     rerender(<ReviewList requestId="r" jobId="j" />);
     expect(screen.queryByText("Sedang diperiksa")).toBeNull();
-    expect(screen.getAllByText("Terverifikasi otomatis").length).toBeGreaterThan(0);
+    // A passed question carries no badge; the standing line covers it.
+    expect(screen.queryByText("Terverifikasi otomatis")).toBeNull();
+    expect(document.querySelector("article [data-status]")).toBeNull();
   });
 
-  it("shows the heading, the disclaimer and the count line when fewer questions than requested", () => {
+  it("shows the heading, the standing line and the count line when fewer questions than requested", () => {
     hooks.useJobStatus.mockReturnValue(job("succeeded"));
     hooks.useRequestReview.mockReturnValue(review([q(1), q(2), q(3)], 5));
     renderWithIntl(<ReviewList requestId="r" jobId="j" />);
     expect(screen.getByRole("heading", { name: "Soal untuk ditinjau" })).toBeTruthy();
     expect(
-      screen.getByText("Pemeriksaan otomatis tidak menjamin kebenaran."),
+      screen.getByText("Periksa setiap soal sebelum dipakai. AI bisa keliru."),
     ).toBeTruthy();
     expect(screen.getByText("Menampilkan 3 dari 5 soal")).toBeTruthy();
+  });
+
+  it("hides the standing line once dismissed, also on the next visit", () => {
+    window.localStorage.clear();
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(review([q(1)]));
+    const first = renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Tutup pesan ini" }));
+    expect(screen.queryByText(/AI bisa keliru/)).toBeNull();
+    first.unmount();
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    expect(screen.queryByText(/AI bisa keliru/)).toBeNull();
+    window.localStorage.clear();
   });
 
   it("shows the list when the job failed but drafts exist", () => {
@@ -247,7 +262,7 @@ describe("ReviewList", () => {
       review([q(1, { checked: true, status: "ketidaksesuaian" })]),
     );
     renderWithIntl(<ReviewList requestId="r" jobId="j" />);
-    expect(screen.getAllByText("Ditemukan ketidaksesuaian").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Bertentangan").length).toBeGreaterThan(0);
   });
 
   it("does not crash for a finished job without questions, a signed-out or not-found answer", () => {
