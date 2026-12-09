@@ -43,6 +43,12 @@ describe("parseGenerationInput", () => {
     });
   });
 
+  it("accepts a count of 20", () => {
+    expect(
+      parseGenerationInput(form({ grade: "8", topic: "spldv", count: "20" })),
+    ).toMatchObject({ ok: true, value: { count: 20 } });
+  });
+
   it("trims the topic key", () => {
     const result = parseGenerationInput(form({ grade: "8", topic: "  spldv  " }));
     expect(result).toMatchObject({ ok: true, value: { topic: "spldv" } });
@@ -55,7 +61,7 @@ describe("parseGenerationInput", () => {
     ["another grade", { grade: "7", topic: "a" }, "grade"],
     ["a missing grade", { topic: "a" }, "grade"],
     ["quantity 0", { grade: "8", topic: "a", count: "0" }, "count"],
-    ["quantity 6", { grade: "8", topic: "a", count: "6" }, "count"],
+    ["quantity 21", { grade: "8", topic: "a", count: "21" }, "count"],
     ["a fractional quantity", { grade: "8", topic: "a", count: "2.5" }, "count"],
     ["a non-numeric quantity", { grade: "8", topic: "a", count: "abc" }, "count"],
     [
@@ -71,7 +77,7 @@ describe("parseGenerationInput", () => {
 
   it("reports several errors at once", () => {
     const result = parseGenerationInput(
-      form({ grade: "8", count: "9", difficulty: "x" }),
+      form({ grade: "8", count: "21", difficulty: "x" }),
     );
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -106,11 +112,11 @@ describe("generationFormSchema: client and server agree", () => {
   it.each<[string, [string, string][], Record<string, string>]>([
     ["no topic", [["grade", "8"]], { topic: "topik" }],
     [
-      "count 6",
+      "count 21",
       [
         ["grade", "8"],
         ["topic", "a"],
-        ["count", "6"],
+        ["count", "21"],
       ],
       { count: "jumlah" },
     ],

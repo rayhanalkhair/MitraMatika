@@ -17,6 +17,7 @@ import {
   planQuota,
   readRecentSpends,
   SOLVE_QUOTA,
+  estimateRequestTokens,
   TOKENS_PER_QUESTION,
 } from "./quota";
 
@@ -30,6 +31,23 @@ describe("estimateBatchTokens", () => {
     expect(TOKENS_PER_QUESTION).toBe(1_600);
     expect(estimateBatchTokens(5)).toBe(8_000);
     expect(estimateBatchTokens(1)).toBe(1_600);
+  });
+
+  it("prices a batch by its type", () => {
+    expect(estimateBatchTokens(5, "multiple_choice")).toBe(8_000);
+    expect(estimateBatchTokens(4, "multiple_choice", () => 2_500)).toBe(10_000);
+  });
+});
+
+describe("estimateRequestTokens", () => {
+  it("is the sum of the rows, each at its own type's price", () => {
+    const rows = [
+      { type: "multiple_choice" as const, count: 12 },
+      { type: "multiple_choice" as const, count: 8 },
+    ];
+    expect(estimateRequestTokens(rows)).toBe(20 * 1_600);
+    expect(estimateRequestTokens(rows, () => 1_000)).toBe(20_000);
+    expect(estimateRequestTokens([])).toBe(0);
   });
 });
 

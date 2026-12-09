@@ -1,58 +1,28 @@
 import { expect, test } from "@playwright/test";
-import { fillDailyUsage, resetScenario, submitRequest } from "./helpers";
-
-const MONTHS_ID = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember",
-];
-
-// The next Asia/Jakarta midnight (UTC+7, no DST) as "19 November 2026".
-function nextJakartaMidnightDate(now = new Date()): string {
-  const jakarta = new Date(now.getTime() + 7 * 60 * 60 * 1000);
-  const next = new Date(
-    Date.UTC(jakarta.getUTCFullYear(), jakarta.getUTCMonth(), jakarta.getUTCDate() + 1),
-  );
-  return `${String(next.getUTCDate())} ${MONTHS_ID[next.getUTCMonth()]} ${String(next.getUTCFullYear())}`;
-}
+import { T, expectNoAxeViolations, fillDailyUsage, resetScenario } from "./helpers";
 
 test.describe("daily question limit", () => {
-  // The reset time is shown in the viewer's time zone (cookie from the browser, default Jakarta).
-  test.use({ timezoneId: "Asia/Jakarta" });
-
   test.afterEach(async ({ request }) => {
     await resetScenario(request);
   });
 
-  test("a teacher past 30 questions today sees the limit and when it resets", async ({
+  // The count step knows the remainder of the day: with nothing left it says so and the submit is
+  // off, so the server's refusal (covered by the action's unit tests) is not reached from the form.
+  test("a teacher past 30 questions is told nothing is left and cannot submit", async ({
     page,
     request,
   }) => {
     await resetScenario(request);
     await fillDailyUsage(request);
 
-    await submitRequest(page);
-
-    const alert = page
-      .getByRole("alert")
-      .filter({ hasText: "Anda sudah meminta 30 dari 30 soal hari ini." });
-    await expect(alert).toBeVisible();
-    await expect(alert).toContainText("Sisa 0 soal.");
-    await expect(alert).toContainText(
-      new RegExp(
-        `Batas harian dihitung ulang pada ${nextJakartaMidnightDate()}.*00[.:]00`,
-      ),
-    );
-    // No request was created: the page is still the form.
-    await expect(page).toHaveURL(/\/generate(\?.*)?$/);
+    await page.goto("/generate");
+    await expect(page.getByText("Sisa hari ini: 0 dari 30 soal")).toBeVisible();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Batas harian sudah terpakai." }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: T.submit, exact: true }),
+    ).toBeDisabled();
+    await expectNoAxeViolations(page, "/generate with nothing left today");
   });
 });

@@ -63,6 +63,7 @@ function Body({ requestId, jobId }: { requestId: string; jobId: string | null })
       {message.detail && (
         <p className="text-sm text-muted-foreground">{message.detail}</p>
       )}
+      {message.note && <p className="text-sm text-muted-foreground">{message.note}</p>}
       {/* A failed refetch keeps the last known status; say that it may be out of date. */}
       {query.isError && (
         <p className="text-sm text-muted-foreground">{t("reconnecting")}</p>

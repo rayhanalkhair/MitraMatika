@@ -33,9 +33,14 @@ const initial: ReviewResult = {
 };
 const KEY = ["request-review", "r1"];
 
-function setup() {
+function setup(requested = 2) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(KEY, initial);
+  client.setQueryData(
+    KEY,
+    initial.kind === "ok"
+      ? { ...initial, review: { ...initial.review, requested } }
+      : initial,
+  );
   const invalidate = vi.spyOn(client, "invalidateQueries");
   const wrapper = ({ children }: { children: ReactNode }) => (
     <IntlWrapper>
@@ -59,6 +64,26 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("useQuestionDecision", () => {
+  it("decides on a question of a list that is still being written and keeps the count", async () => {
+    mocks.action.mockResolvedValue({
+      ok: true,
+      decision: "approved",
+      rowVersion: 3,
+      override: false,
+      versionNo: 1,
+    });
+    // Two of twenty questions are written so far.
+    const { client, result, cachedById } = setup(20);
+
+    await act(async () => {
+      await result.current.decide(question, "approve");
+    });
+    const data = client.getQueryData<ReviewResult>(KEY);
+    expect(data?.kind === "ok" ? data.review.requested : 0).toBe(20);
+    expect(cachedById("q1")?.decision).toBe("approved");
+    expect(cachedById("q2")?.decision).toBe("draft");
+  });
+
   it("keeps the optimistic state and takes the server rowVersion on success", async () => {
     mocks.action.mockResolvedValue({
       ok: true,

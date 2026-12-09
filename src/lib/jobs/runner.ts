@@ -255,7 +255,12 @@ export async function runJobs(options: RunnerOptions): Promise<RunSummary> {
       record(applied, "continued");
       await finishRun(applied, "succeeded", null);
     } else {
-      const applied = await queue.defer(claim, result.runAfter, result.progress);
+      const applied = await queue.defer(
+        claim,
+        result.runAfter,
+        result.progress,
+        result.resetAttempts ? { resetAttempts: true } : undefined,
+      );
       record(applied, "deferred");
       await finishRun(applied, "deferred", null);
     }

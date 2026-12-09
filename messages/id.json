@@ -98,13 +98,24 @@
       "sulit": "Sulit"
     },
     "typeNote": "Jenis soal: pilihan ganda",
+    "types": {
+      "multiple_choice": "Pilihan ganda"
+    },
+    "composition": {
+      "decrease": "Kurangi {type}",
+      "increase": "Tambah {type}",
+      "total": "Total {total, number} soal",
+      "remainder": "Sisa hari ini: {remaining, number} dari {limit, number} soal",
+      "overRemainder": "Sisa Anda hari ini hanya {remaining, number} soal. Kurangi jumlahnya.",
+      "noneLeft": "Batas harian sudah terpakai. Coba lagi besok."
+    },
     "submit": "Buat soal",
     "submitting": "Membuat…",
     "errors": {
       "kelas": "Kelas tidak valid.",
       "topik": "Pilih satu topik terlebih dahulu.",
       "topicUnknown": "Topik tidak ditemukan atau belum aktif. Muat ulang halaman.",
-      "jumlah": "Pilih jumlah soal 1 sampai 5.",
+      "jumlah": "Pilih jumlah soal 1 sampai 20.",
       "kesulitan": "Pilih tingkat kesulitan.",
       "materialMissing": "Pilih materi terlebih dahulu.",
       "sectionsMissing": "Pilih minimal satu bab.",
@@ -132,6 +143,9 @@
       "queuedTitle": "Menunggu giliran",
       "runningTitle": "Soal sedang dibuat",
       "progress": "Langkah {done} dari {total}",
+      "batchProgress": "Menulis soal {from}-{to} dari {total}",
+      "batchProgressOne": "Menulis soal {from} dari {total}",
+      "closePage": "Anda boleh menutup halaman ini. Soal yang selesai tersimpan, dan sisanya ditulis di latar belakang.",
       "deferredTitle": "Kuota AI harian habis. Pekerjaan dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
       "deferredMinuteTitle": "Menunggu giliran layanan AI. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
       "deferredProviderTitle": "Layanan AI sedang membatasi permintaan. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
@@ -508,6 +522,7 @@
     "disclaimer": "Pemeriksaan otomatis tidak menjamin kebenaran.",
     "ready": "{count, number, ::group-off} soal siap ditinjau",
     "showing": "Menampilkan {shown, number, ::group-off} dari {requested, number, ::group-off} soal",
+    "writingMore": "Soal berikutnya masih ditulis. Soal di bawah sudah bisa Anda tinjau dan setujui.",
     "questionHeading": "Soal {number}",
     "difficulty": {
       "mudah": "Mudah",

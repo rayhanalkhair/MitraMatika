@@ -9,7 +9,11 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { createGenerationRequest, type CreateRequestInput } from "./request";
-import { USER_DAILY_QUESTION_LIMIT, questionsRequestedToday } from "./quota";
+import {
+  dailyQuestionRemainder,
+  USER_DAILY_QUESTION_LIMIT,
+  questionsRequestedToday,
+} from "./quota";
 import { generationParamsSchema } from "./request-params";
 
 let database: TestDatabase;
@@ -103,6 +107,29 @@ describe("createGenerationRequest", () => {
       payload: { requestId: result.data.requestId },
     });
     expect(job?.runAfter.getTime()).toBe(NOW.getTime());
+  });
+
+  it("plans the day over the whole request: 19 questions fit, 20 do not", async () => {
+    // 169,000 tokens used in the last day leaves 31,000: 19 x 1,600 = 30,400 fits, 20 x 1,600 does not.
+    await database.db.insert(aiCalls).values({
+      ownerId: USER_B,
+      task: "generate_questions",
+      provider: "groq",
+      model: "openai/gpt-oss-120b",
+      promptVersion: "v1",
+      outcome: "ok",
+      inputTokens: 100_000,
+      outputTokens: 69_000,
+      createdAt: new Date(NOW.getTime() - 20 * 3_600_000),
+    });
+    const fits = await createGenerationRequest(database.db, input({ quantity: 19 }));
+    if (!fits.ok) throw new Error("expected ok");
+    expect(fits.data.deferredUntil).toBeNull();
+    await database.db.delete(generationRequests);
+    await database.db.delete(jobs);
+    const over = await createGenerationRequest(database.db, input({ quantity: 20 }));
+    if (!over.ok) throw new Error("expected ok");
+    expect(over.data.deferredUntil).not.toBeNull();
   });
 
   it("creates a deferred request and job with a resume time when the budget cannot afford it", async () => {
@@ -290,6 +317,24 @@ describe("per-user daily question limit", () => {
     expect(four.ok).toBe(true);
   });
 
+  it("reports the remainder of the day for the form, never below 0", async () => {
+    await seedRequested(USER_A, 26, new Date("2026-11-10T03:00:00.000Z"));
+    expect(await dailyQuestionRemainder(database.db, USER_A, TODAY)).toEqual({
+      limit: USER_DAILY_QUESTION_LIMIT,
+      used: 26,
+      remaining: 4,
+    });
+    await seedRequested(USER_A, 10, new Date("2026-11-10T04:00:00.000Z"));
+    expect(await dailyQuestionRemainder(database.db, USER_A, TODAY)).toMatchObject({
+      used: 36,
+      remaining: 0,
+    });
+    expect(await dailyQuestionRemainder(database.db, USER_B, TODAY)).toMatchObject({
+      used: 0,
+      remaining: 30,
+    });
+  });
+
   it("counts failed and cancelled requests, since they spent quota", async () => {
     await seedRequested(USER_A, 20, DAY_START, "failed");
     await seedRequested(USER_A, 10, DAY_START, "cancelled");
@@ -382,7 +427,31 @@ describe("per-user daily question limit", () => {
     });
   });
 
-  it.each([0, 6, -1, 2.5, Number.NaN])(
+  it("accepts 20 questions in one request and refuses 21", async () => {
+    const twenty = await createGenerationRequest(
+      database.db,
+      input({ now: TODAY, quantity: 20 }),
+    );
+    expect(twenty.ok).toBe(true);
+    await expect(
+      createGenerationRequest(database.db, input({ now: TODAY, quantity: 21 })),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it("refuses 20 when 11 are already used today and names the remainder of 19", async () => {
+    await seedRequested(USER_A, 11, new Date("2026-11-10T03:00:00.000Z"));
+    const result = await createGenerationRequest(
+      database.db,
+      input({ now: TODAY, quantity: 20 }),
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: { reason: "daily_limit", used: 11, remaining: 19 },
+    });
+    expect(await database.db.select().from(jobs)).toHaveLength(0);
+  });
+
+  it.each([0, 21, -1, 2.5, Number.NaN])(
     "refuses a quantity of %s outright, writing nothing",
     async (quantity) => {
       await expect(

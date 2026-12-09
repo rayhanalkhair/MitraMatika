@@ -115,7 +115,7 @@ export const generationFormSchema = z
           .number<string>({ message: "jumlah" })
           .int({ message: "jumlah" })
           .min(1, { message: "jumlah" })
-          .max(5, { message: "jumlah" }),
+          .max(20, { message: "jumlah" }),
       ),
     difficulty: z
       .string({ message: "kesulitan" })

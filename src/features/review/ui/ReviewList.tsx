@@ -111,6 +111,9 @@ export function ReviewList({
               })}
             </p>
           )}
+          {jobState !== "finished" && review.questions.length < review.requested && (
+            <p className="text-sm text-muted-foreground">{t("writingMore")}</p>
+          )}
           {query.isError && (
             <p className="text-sm text-muted-foreground">{tStatus("reconnecting")}</p>
           )}

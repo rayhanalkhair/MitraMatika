@@ -8,8 +8,10 @@ import { createGenerationRequestAction } from "@/features/generation/actions/cre
 import { FormError } from "@/components/forms/FormError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { formDataOf } from "@/lib/forms/form-data";
+import { ENABLED_QUESTION_TYPES, type EnabledQuestionType } from "@/lib/question-types";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { choiceClass } from "./choice-class";
+import { CompositionRows, type DailyQuota } from "./CompositionRows";
 import { LevelPicker } from "./LevelPicker";
 import { SourcePicker } from "./SourcePicker";
 import { StepCard } from "./StepCard";
@@ -26,7 +28,8 @@ import {
   generationFormSchema,
 } from "@/features/generation/schema/request-input";
 
-const QUANTITIES = ["1", "2", "3", "4", "5"] as const;
+// The types a request may hold rows of (the registry's enabled ones; one for now).
+const COMPOSITION_ROWS = ENABLED_QUESTION_TYPES.map((type) => ({ type }));
 
 // A change to any "Dari materi" field (or the source itself) re-checks the one material error,
 // once the form was submitted; going back to the topic drops it.
@@ -54,6 +57,7 @@ export function GenerationForm({
   returnTo,
   materials,
   materialsTruncated = false,
+  quota = null,
 }: {
   children: ReactNode;
   gradeSlot?: ReactNode;
@@ -63,6 +67,8 @@ export function GenerationForm({
   materials?: GenerationMaterial[];
   // More materials exist than the picker lists.
   materialsTruncated?: boolean;
+  // What is left of today's limit; null when it could not be read.
+  quota?: DailyQuota | null;
   // The assessment editor this page was opened from (already checked by the page); the action
   // checks it again and keeps it on the status page, so the teacher can go back.
   returnTo?: string;
@@ -85,6 +91,22 @@ export function GenerationForm({
   });
   const { register } = form;
   const { errors, defaultValues: initial } = form.formState;
+
+  // The composition: a count per enabled type. Today there is one row, so the total is that row,
+  // posted as `count`. The start value is the form's default, kept inside what is left today.
+  const [counts, setCounts] = useState<Record<string, number | undefined>>(() => {
+    const wanted = Number(initial?.count) || 5;
+    const start = quota ? Math.min(wanted, Math.max(0, quota.remaining)) : wanted;
+    return { multiple_choice: start };
+  });
+  const total = COMPOSITION_ROWS.reduce((sum, row) => sum + (counts[row.type] ?? 0), 0);
+  const overRemainder = quota !== null && total > quota.remaining;
+  const changeCount = (type: EnabledQuestionType, count: number) => {
+    const next: Record<string, number | undefined> = { ...counts, [type]: count };
+    setCounts(next);
+    const sum = COMPOSITION_ROWS.reduce((acc, row) => acc + (next[row.type] ?? 0), 0);
+    form.setValue("count", String(sum), { shouldValidate: form.formState.isSubmitted });
+  };
 
   // `material` is an error of several fields together, not a field of its own.
   const fieldErrors = errors as Partial<Record<GenerationFieldName, FieldError>>;
@@ -150,23 +172,14 @@ export function GenerationForm({
             className="flex flex-col gap-2"
           >
             <legend className="sr-only">{t("quantityLegend")}</legend>
-            <div className="grid grid-cols-5 gap-2">
-              {QUANTITIES.map((n) => (
-                <div key={n}>
-                  <input
-                    type="radio"
-                    {...register("count")}
-                    id={`count-${n}`}
-                    value={n}
-                    defaultChecked={initial?.count === n}
-                    className="peer sr-only"
-                  />
-                  <label htmlFor={`count-${n}`} className={choiceClass}>
-                    {n}
-                  </label>
-                </div>
-              ))}
-            </div>
+            {/* The total is what the Server Action reads; the rows only change it. */}
+            <input type="hidden" {...register("count")} value={String(total)} />
+            <CompositionRows
+              rows={COMPOSITION_ROWS}
+              counts={counts}
+              onChange={changeCount}
+              quota={quota}
+            />
             {countError && (
               <p id="error-count" role="alert" className="text-sm text-destructive">
                 {countError}
@@ -244,6 +257,9 @@ export function GenerationForm({
 
         <SubmitButton
           pending={pending}
+          disabled={
+            total < 1 || overRemainder || (quota !== null && quota.remaining <= 0)
+          }
           label={t("submit")}
           pendingLabel={t("submitting")}
           className={submitClass}

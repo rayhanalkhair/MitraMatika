@@ -50,4 +50,14 @@ describe("buildContextPack", () => {
     );
     expect(pack.objectives).toEqual([]);
   });
+
+  it("asks a batch for its own count and level slice, not the whole request's", () => {
+    const pack = buildContextPack(
+      topic,
+      { difficulty: "sedang", quantity: 20, levels: { lots: 20, mots: 40, hots: 40 } },
+      { count: 5, levels: ["hots", "hots", "hots", "hots", "hots"] },
+    );
+    expect(pack.count).toBe(5);
+    expect(pack.levels).toEqual(["hots", "hots", "hots", "hots", "hots"]);
+  });
 });

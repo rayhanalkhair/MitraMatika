@@ -288,7 +288,7 @@ export async function requestRegeneration(
 
     const plan = planQuota({
       spends: await readRecentSpends(tx, GENERATE_QUOTA.model, now),
-      estimate: estimateBatchTokens(1),
+      estimate: estimateBatchTokens(1, PIPELINE_TYPE),
       perDay: GENERATE_QUOTA.perDay,
       now,
     });
@@ -824,7 +824,7 @@ async function generateVersion(
       const spends = await readRecentSpends(tx, GENERATE_QUOTA.model, now());
       const plan = planQuota({
         spends,
-        estimate: estimateBatchTokens(1),
+        estimate: estimateBatchTokens(1, PIPELINE_TYPE),
         perDay: GENERATE_QUOTA.perDay,
         now: now(),
       });

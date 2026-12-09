@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { signedInState } from "./auth";
+import {
+  T,
+  expectNoAxeViolations,
+  pickTopic,
+  questionCards,
+  resetScenario,
+  setScenario,
+  waitForReviewReady,
+  GENERATION_WAIT,
+} from "./helpers";
 
 test.describe("Buat Soal topic picker", () => {
   test("renders the heading and the grade selector with Grades 7 and 9 disabled", async ({
@@ -58,7 +68,8 @@ test.describe("Buat Soal topic picker", () => {
       test.skip(true, "catalogue not available in this environment");
     await expect(page.getByRole("group", { name: "Jumlah soal" })).toBeVisible();
     await expect(page.getByRole("group", { name: "Tingkat kesulitan" })).toBeVisible();
-    await expect(page.getByRole("radio", { name: "5" })).toBeChecked();
+    await expect(page.getByText("Total 5 soal")).toBeVisible();
+    await expect(page.getByText(/^Sisa hari ini: \d+ dari 30 soal$/)).toBeVisible();
     await expect(page.getByRole("radio", { name: "Sedang" })).toBeChecked();
     await expect(page.getByRole("group", { name: "Tingkat berpikir" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Campuran" })).toBeChecked();
@@ -82,5 +93,43 @@ test.describe("Buat Soal topic picker", () => {
         page.getByRole("heading", { name: "Halaman tidak ditemukan" }),
       ).toBeVisible();
     }
+  });
+});
+
+// A whole ulangan: 20 questions are written as four batches of 5, each checked as it is written.
+// The fake AI answers every batch at once, so the review of batch 1 starting before batch 4 is
+// covered by the unit tests of the list, not raced here.
+test.describe("20 questions in one request", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test.beforeEach(async ({ request }) => {
+    await resetScenario(request);
+    await setScenario(request, "valid");
+  });
+  test.afterEach(async ({ request }) => {
+    await resetScenario(request);
+  });
+
+  test("a 20-question request finishes as 4 batches and all 20 can be reviewed", async ({
+    page,
+  }) => {
+    await page.goto("/generate");
+    await pickTopic(page);
+    const more = page.getByRole("button", { name: "Tambah Pilihan ganda" });
+    for (let i = 0; i < 15; i += 1) await more.click();
+    await expect(page.getByText("Total 20 soal")).toBeVisible();
+    await expect(more).toBeDisabled();
+    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
+
+    await waitForReviewReady(page, 20);
+    await expect(questionCards(page)).toHaveCount(20);
+    await expect(page.getByText("Menampilkan 20 dari 20 soal")).toHaveCount(0);
+
+    // A decision on a question of the first batch.
+    const first = page.getByRole("article", { name: "Soal 1", exact: true });
+    await first.getByRole("button", { name: "Setujui", exact: true }).click();
+    await expect(first.getByText("Disetujui", { exact: true })).toBeVisible();
+    await expectNoAxeViolations(page, "a 20-question request");
   });
 });

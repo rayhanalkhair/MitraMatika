@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { PIPELINE_TYPE } from "./pipeline-type";
 import { z } from "zod";
 import {
   AiProviderError,
@@ -102,6 +103,12 @@ export interface VerifyInput {
   dataClass: DataClass;
   // Material mode: a version without material citations had them rejected (see verifyVersion).
   requireCitations?: boolean;
+  // Only the drafts of this batch (from 1), as one batch of a request is verified after it is
+  // written. Absent: every draft of the request.
+  batchNo?: number;
+  // At most this many regenerations in the scope; a contradicted question beyond it keeps its
+  // verdict and is shown flagged. Absent: one per contradicted question.
+  maxRegenerations?: number;
 }
 
 export type StatusCounts = Record<QuestionStatus, number>;
@@ -149,6 +156,29 @@ export function regenerationReasonFrom(run: { checks: unknown }): RegenerationRe
   const parsed = checksSchema.safeParse(run.checks);
   const failed = parsed.success && parsed.data.some((check) => check.status === "fail");
   return failed ? "claim_failed" : "cross_check_disagreed";
+}
+
+function tallyVersions(versions: CurrentVersion[]): {
+  counts: StatusCounts;
+  regenerated: number;
+} {
+  const counts = emptyCounts();
+  for (const version of versions) {
+    const status = version.status as QuestionStatus;
+    if (status in counts) counts[status] += 1;
+  }
+  return {
+    counts,
+    regenerated: versions.filter((version) => version.versionNo >= 2).length,
+  };
+}
+
+/** The verdicts of every draft of the request, over all its batches. */
+export async function requestStatusCounts(
+  db: AnyDb,
+  input: { requestId: string; ownerId: string },
+): Promise<{ counts: StatusCounts; regenerated: number }> {
+  return tallyVersions(await listCurrentVersions(db, input));
 }
 
 function emptyCounts(): StatusCounts {
@@ -200,23 +230,33 @@ export async function verifyRequest(
     const versions = await listCurrentVersions(deps.db, {
       requestId: input.requestId,
       ownerId: input.ownerId,
+      batchNo: input.batchNo,
     });
+    // A regeneration that was tried counts, whether it made a version 2 or failed (a marker).
+    const tried = versions.filter(
+      (version) => version.versionNo >= 2 || version.regenerationRecorded,
+    ).length;
+    const mayRegenerate =
+      input.maxRegenerations === undefined || tried < input.maxRegenerations;
     // Pending cross-checks first: they draw on the solver model's budget, a regeneration on the
     // generation model's, so a regeneration waiting for budget must not hold them back. Version 2
     // is created without a run, so it is still verified before the job finishes.
-    const next = versions.find((v) => v.run === null) ?? versions.find(needsWork);
+    let next = versions.find((v) => v.run === null);
     if (!next) {
-      const counts = emptyCounts();
-      for (const version of versions) {
-        const status = version.status as QuestionStatus;
-        if (status in counts) counts[status] += 1;
+      const wanted = versions.find(needsWork);
+      if (wanted && mayRegenerate) next = wanted;
+      else if (wanted) {
+        // Over the cap: this question keeps its verdict for good. The marker tells the review
+        // that no regeneration is coming, so the teacher can decide it while the job still runs.
+        await insertRegenerationMarker(deps.db, {
+          ownerId: input.ownerId,
+          versionId: wanted.versionId,
+          now: deps.now(),
+        });
+        continue;
       }
-      return {
-        kind: "done",
-        counts,
-        regenerated: versions.filter((version) => version.versionNo >= 2).length,
-      };
     }
+    if (!next) return { kind: "done", ...tallyVersions(versions) };
 
     // Each unit may be a model call of about a minute: not with the runner budget nearly gone.
     if (input.deadline - deps.now().getTime() < MIN_REMAINING_MS) {
@@ -238,6 +278,7 @@ export async function verifyRequest(
                   await listCurrentVersions(tx, {
                     requestId: input.requestId,
                     ownerId: input.ownerId,
+                    batchNo: input.batchNo,
                   })
                 ).find((candidate) => candidate.versionId === next.versionId),
             },
@@ -537,7 +578,7 @@ async function regenerateQuestion(
         spends,
         // A material replacement also carries its passages.
         estimate:
-          estimateBatchTokens(1) +
+          estimateBatchTokens(1, PIPELINE_TYPE) +
           (context.material
             ? context.material.passages.reduce(
                 (sum, passage) => sum + estimateTokens(passage.text),

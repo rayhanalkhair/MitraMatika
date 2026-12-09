@@ -15,7 +15,8 @@ export interface JobContext {
 export type HandlerResult =
   | { kind: "done"; progress?: Progress }
   | { kind: "continue"; progress: Progress }
-  | { kind: "defer"; runAfter: Date; progress?: Progress };
+  // `resetAttempts`: this step succeeded, so the failures of earlier steps no longer count.
+  | { kind: "defer"; runAfter: Date; progress?: Progress; resetAttempts?: boolean };
 
 /**
  * Handlers must be idempotent per (job id, step): the runner may run a step again after a crash

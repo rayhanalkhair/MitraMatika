@@ -173,7 +173,7 @@ describe("createGenerationRequestAction", () => {
   it("returns field errors for invalid input and does nothing else", async () => {
     const state = await createGenerationRequestAction(
       {},
-      form({ grade: "8", count: "9" }),
+      form({ grade: "8", count: "21" }),
     );
     expect(state.fieldErrors).toEqual({ topic: "topik", count: "jumlah" });
     expect(mocks.getTopic).not.toHaveBeenCalled();
@@ -204,7 +204,7 @@ describe("createGenerationRequestAction", () => {
   it("keeps the other field errors next to the generic error when the grade is wrong", async () => {
     const state = await createGenerationRequestAction(
       {},
-      form({ grade: "9", count: "9", topic: "spldv", difficulty: "sedang" }),
+      form({ grade: "9", count: "21", topic: "spldv", difficulty: "sedang" }),
     );
     expect(state.error).toBe("generic");
     expect(state.fieldErrors).toEqual({ count: "jumlah" });

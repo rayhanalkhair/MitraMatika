@@ -98,13 +98,24 @@
       "sulit": "Hard"
     },
     "typeNote": "Question type: multiple choice",
+    "types": {
+      "multiple_choice": "Multiple choice"
+    },
+    "composition": {
+      "decrease": "Fewer {type}",
+      "increase": "More {type}",
+      "total": "Total {total, number} questions",
+      "remainder": "Left today: {remaining, number} of {limit, number} questions",
+      "overRemainder": "You only have {remaining, number} questions left today. Lower the number.",
+      "noneLeft": "Today's limit is used up. Try again tomorrow."
+    },
     "submit": "Create questions",
     "submitting": "Creating…",
     "errors": {
       "kelas": "Invalid grade.",
       "topik": "Choose a topic first.",
       "topicUnknown": "The topic was not found or is not active. Reload the page.",
-      "jumlah": "Choose between 1 and 5 questions.",
+      "jumlah": "Choose between 1 and 20 questions.",
       "kesulitan": "Choose a difficulty level.",
       "materialMissing": "Choose a material first.",
       "sectionsMissing": "Choose at least one chapter.",
@@ -132,6 +143,9 @@
       "queuedTitle": "Waiting for its turn",
       "runningTitle": "Questions are being created",
       "progress": "Step {done} of {total}",
+      "batchProgress": "Writing questions {from}-{to} of {total}",
+      "batchProgressOne": "Writing question {from} of {total}",
+      "closePage": "You can close this page. Finished questions are saved, and the rest is written in the background.",
       "deferredTitle": "The daily AI quota is used up. Work resumes automatically once the AI service is available again, at {time} at the earliest",
       "deferredMinuteTitle": "Waiting for the AI service. Resumes automatically once the AI service is available again, at {time} at the earliest",
       "deferredProviderTitle": "The AI service is limiting requests. Resumes automatically once the AI service is available again, at {time} at the earliest",
@@ -508,6 +522,7 @@
     "disclaimer": "Automatic checks do not guarantee correctness.",
     "ready": "{count, plural, one {# question} other {# questions}} ready for review",
     "showing": "Showing {shown, number} of {requested, plural, one {# question} other {# questions}}",
+    "writingMore": "The next questions are still being written. You can already review and approve the ones below.",
     "questionHeading": "Question {number}",
     "difficulty": {
       "mudah": "Easy",

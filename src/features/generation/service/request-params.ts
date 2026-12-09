@@ -10,7 +10,7 @@ const shared = {
   topicStableKey: z.string().min(1),
   topicTitle: z.string().min(1),
   curriculumVersionId: z.guid(),
-  quantity: z.number().int().min(1).max(5),
+  quantity: z.number().int().min(1).max(20),
   difficulty: z.enum(["mudah", "sedang", "sulit"]),
 };
 

@@ -1,4 +1,4 @@
-import { questionTypes } from "@/features/question-types";
+import { questionTypes, type BuiltQuestionType } from "@/features/question-types";
 import { and, count, eq, gt, gte, inArray, like, or, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
@@ -90,6 +90,26 @@ export async function questionsRequestedToday<
   return Number(row.total) + regenerations.total;
 }
 
+/**
+ * What the owner may still request today (D-050: 30 a day): the limit, and the remainder after the
+ * questions already requested. For display; the creation transaction counts again under its lock.
+ */
+export async function dailyQuestionRemainder<
+  TQueryResult extends PgQueryResultHKT,
+  TRelations extends AnyRelations,
+>(
+  db: PgAsyncDatabase<TQueryResult, TRelations>,
+  ownerId: string,
+  now: Date,
+): Promise<{ limit: number; used: number; remaining: number }> {
+  const used = await questionsRequestedToday(db, ownerId, now);
+  return {
+    limit: USER_DAILY_QUESTION_LIMIT,
+    used,
+    remaining: Math.max(0, USER_DAILY_QUESTION_LIMIT - used),
+  };
+}
+
 export interface Spend {
   at: Date;
   tokens: number;
@@ -97,8 +117,29 @@ export interface Spend {
 
 export type QuotaPlan = Result<void, { resumeAt: Date }>;
 
-export function estimateBatchTokens(quantity: number): number {
-  return quantity * TOKENS_PER_QUESTION;
+/** The model tokens one question of a type costs (the registry's `tokensPerQuestion`). */
+export function tokensPerQuestionOf(type: BuiltQuestionType): number {
+  return questionTypes[type].tokensPerQuestion;
+}
+
+/** The estimate of one batch: `quantity` questions of one type (multiple choice by default). */
+export function estimateBatchTokens(
+  quantity: number,
+  type: BuiltQuestionType = "multiple_choice",
+  tokensFor: (type: BuiltQuestionType) => number = tokensPerQuestionOf,
+): number {
+  return quantity * tokensFor(type);
+}
+
+/** The estimate of a whole request: the sum of its composition rows. */
+export function estimateRequestTokens(
+  composition: readonly { type: BuiltQuestionType; count: number }[],
+  tokensFor: (type: BuiltQuestionType) => number = tokensPerQuestionOf,
+): number {
+  return composition.reduce(
+    (sum, row) => sum + estimateBatchTokens(row.count, row.type, tokensFor),
+    0,
+  );
 }
 
 /**

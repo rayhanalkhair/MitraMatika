@@ -1,6 +1,6 @@
 // question_versions is immutable (trigger in drizzle/0002), so verification state lives in
 // verification_runs; the status of a version is that of its latest real (non-marker) run.
-import { and, asc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { AiUsage } from "@/lib/ai";
 import {
@@ -58,12 +58,24 @@ export interface CurrentVersion {
 // Both filters name the owner: the service connection does not enforce RLS.
 export async function listCurrentVersions(
   db: AnyDb,
-  input: { requestId: string; ownerId: string },
+  input: {
+    requestId: string;
+    ownerId: string;
+    // Only this batch (from 1); a draft with no batch number is batch 1.
+    batchNo?: number;
+  },
 ): Promise<CurrentVersion[]> {
+  const inRequest = eq(questions.generationRequestId, input.requestId);
+  const inBatch =
+    input.batchNo === undefined
+      ? undefined
+      : input.batchNo === 1
+        ? or(eq(questions.batchNo, 1), isNull(questions.batchNo))
+        : eq(questions.batchNo, input.batchNo);
   return currentVersionsWhere(
     db,
     input.ownerId,
-    eq(questions.generationRequestId, input.requestId),
+    inBatch ? (and(inRequest, inBatch) ?? inRequest) : inRequest,
   );
 }
 
