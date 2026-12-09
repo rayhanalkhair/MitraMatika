@@ -304,8 +304,14 @@ test.describe("learning materials, OCR and cited generation", () => {
     ).toBeVisible();
     await expect(first.locator("[data-status]")).toHaveCount(0);
 
+    // An approved card folds to one line without its text, so find it again by its heading.
+    const name = (await first.getByRole("heading").first().textContent()) ?? "";
     await first.getByRole("button", { name: "Setujui", exact: true }).click();
-    await expect(first.getByText("Disetujui", { exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole("article", { name, exact: true })
+        .getByText("Disetujui", { exact: true }),
+    ).toBeVisible();
     await saveButton(page).click();
     await expect(page.getByText("1 soal tersimpan", { exact: true })).toBeVisible();
 
