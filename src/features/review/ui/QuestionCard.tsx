@@ -64,6 +64,9 @@ export function QuestionCard({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const decisions = !readOnly && onDecide !== undefined;
+  // A decided (or saved) card shrinks to one line with its undo (design 2.2), so the list shows
+  // what is left to do.
+  const collapsed = decisions && (question.decision !== "draft" || question.banked);
 
   const meta = [
     tTypes(question.type),
@@ -87,7 +90,12 @@ export function QuestionCard({
     <article
       aria-labelledby={headingId}
       data-decision={question.decision}
-      className={`flex min-w-0 flex-col gap-3 rounded-lg border border-l-4 p-4 shadow-card sm:p-5 ${
+      data-collapsed={collapsed}
+      className={`flex min-w-0 rounded-lg border border-l-4 shadow-card ${
+        collapsed
+          ? "flex-row flex-wrap items-center justify-between gap-2 px-4 py-2"
+          : "flex-col gap-3 p-4 sm:p-5"
+      } ${
         question.decision === "rejected"
           ? "border-l-destructive bg-muted"
           : question.decision === "approved"
@@ -103,91 +111,97 @@ export function QuestionCard({
           <Heading id={headingId} className="font-heading text-lg font-bold">
             {heading ?? t("questionHeading", { number: String(number) })}
           </Heading>
-          <span className="text-sm text-muted-foreground">{meta}</span>
+          {!collapsed && <span className="text-sm text-muted-foreground">{meta}</span>}
         </div>
-        <div className="flex items-center gap-2">
-          <VerificationBadge status={status} variant="card" />
-          {!decisions && editHref && (
-            <Link
-              href={editHref}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary hover:underline"
-            >
-              <Pencil aria-hidden="true" className="size-4" />
-              {tEdit("action")}
-            </Link>
-          )}
-          {!decisions && menu}
-        </div>
+        {!collapsed && (
+          <div className="flex items-center gap-2">
+            <VerificationBadge status={status} variant="card" />
+            {!decisions && editHref && (
+              <Link
+                href={editHref}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary hover:underline"
+              >
+                <Pencil aria-hidden="true" className="size-4" />
+                {tEdit("action")}
+              </Link>
+            )}
+            {!decisions && menu}
+          </div>
+        )}
       </div>
 
-      <MathText
-        text={question.stemMd}
-        className="block min-w-0 overflow-x-auto break-words"
-      />
-      <MaterialSource sources={question.sources} />
-
-      {matchType(question, {
-        multiple_choice: (mc) => <McOptions question={mc} showKey={open} />,
-      })}
-
-      <div className="flex min-w-0 flex-col">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={foldId}
-          onClick={() => {
-            setOpen((value) => !value);
-          }}
-          className="flex min-h-11 items-center justify-between gap-2 text-left text-sm font-semibold text-primary"
-        >
-          {t("keyFold")}
-          <ChevronDown
-            aria-hidden="true"
-            className={`size-4 shrink-0 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+      {!collapsed && (
+        <>
+          <MathText
+            text={question.stemMd}
+            className="block min-w-0 overflow-x-auto break-words"
           />
-        </button>
-        <div id={foldId} hidden={!open}>
-          {open && (
-            <div className="flex min-w-0 flex-col gap-3 pt-1">
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="text-sm font-medium text-muted-foreground">
-                  {t("answerLabel")}
-                </p>
-                <MathText
-                  text={question.answerDisplayMd}
-                  className="block min-w-0 break-words"
-                />
-              </div>
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="text-sm font-medium text-muted-foreground">
-                  {t("explanationLabel")}
-                </p>
-                <MathText
-                  text={question.explanationMd}
-                  className="block min-w-0 break-words"
-                />
-              </div>
-              {matchType(question, {
-                multiple_choice: (mc) => <McMistakes question={mc} inline />,
-              })}
-              {question.steps.length > 0 && (
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="text-sm font-medium text-muted-foreground">
-                    {t("stepsHeading")}
-                  </p>
-                  <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
-                    {question.steps.map((step, index) => (
-                      <li key={index} className="min-w-0 break-words">
-                        <MathText text={step} />
-                      </li>
-                    ))}
-                  </ol>
+          <MaterialSource sources={question.sources} />
+
+          {matchType(question, {
+            multiple_choice: (mc) => <McOptions question={mc} showKey={open} />,
+          })}
+
+          <div className="flex min-w-0 flex-col">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={foldId}
+              onClick={() => {
+                setOpen((value) => !value);
+              }}
+              className="flex min-h-11 items-center justify-between gap-2 text-left text-sm font-semibold text-primary"
+            >
+              {t("keyFold")}
+              <ChevronDown
+                aria-hidden="true"
+                className={`size-4 shrink-0 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+              />
+            </button>
+            <div id={foldId} hidden={!open}>
+              {open && (
+                <div className="flex min-w-0 flex-col gap-3 pt-1">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <p className="text-sm font-medium text-muted-foreground">
+                      {t("answerLabel")}
+                    </p>
+                    <MathText
+                      text={question.answerDisplayMd}
+                      className="block min-w-0 break-words"
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <p className="text-sm font-medium text-muted-foreground">
+                      {t("explanationLabel")}
+                    </p>
+                    <MathText
+                      text={question.explanationMd}
+                      className="block min-w-0 break-words"
+                    />
+                  </div>
+                  {matchType(question, {
+                    multiple_choice: (mc) => <McMistakes question={mc} inline />,
+                  })}
+                  {question.steps.length > 0 && (
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <p className="text-sm font-medium text-muted-foreground">
+                        {t("stepsHeading")}
+                      </p>
+                      <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
+                        {question.steps.map((step, index) => (
+                          <li key={index} className="min-w-0 break-words">
+                            <MathText text={step} />
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        </>
+      )}
 
       {decisions && (
         <DecisionBar
@@ -199,9 +213,10 @@ export function QuestionCard({
           pending={pending}
           regenerate={regenerate}
           menu={menu}
+          compact={collapsed}
         />
       )}
-      {footer}
+      {!collapsed && footer}
       <VerificationSheet
         questionNumber={number}
         verification={question.verification}

@@ -23,6 +23,7 @@ export function DecisionBar({
   pending,
   regenerate,
   menu,
+  compact = false,
 }: {
   question: ReviewQuestion;
   displayStatus: DisplayStatus;
@@ -34,6 +35,8 @@ export function DecisionBar({
   regenerate?: ReactNode;
   // The card's "..." menu, at the end of the row.
   menu?: ReactNode;
+  // The decided card's one line: the decision and its undo, no border and no menu.
+  compact?: boolean;
 }) {
   const t = useTranslations("review");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -73,13 +76,13 @@ export function DecisionBar({
           <Archive aria-hidden="true" className="size-4 shrink-0" />
           {t("bank.savedLabel")}
         </p>
-        {menu}
+        {!compact && menu}
       </div>
     );
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-2 border-t pt-3">
+    <div className={`flex min-w-0 flex-col gap-2 ${compact ? "" : "border-t pt-3"}`}>
       {question.decision === "draft" ? (
         <div data-slot="question-actions" className="flex flex-wrap items-center gap-2">
           {checksRunning ? (
@@ -147,12 +150,14 @@ export function DecisionBar({
             onClick={() => {
               decide("reset");
             }}
+            // "Batalkan" on screen; the name says what it undoes (the visible word starts it).
+            aria-label={t("decision.undo")}
             className={buttonClass}
           >
             <Undo2 aria-hidden="true" className="size-4 shrink-0" />
-            {t("decision.undo")}
+            {t("decision.undoShort")}
           </button>
-          {menu && <div className="ml-auto">{menu}</div>}
+          {menu && !compact && <div className="ml-auto">{menu}</div>}
         </div>
       )}
       {error && (

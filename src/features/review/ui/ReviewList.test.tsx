@@ -487,10 +487,8 @@ describe("ReviewList", () => {
     expect(
       (await screen.findByRole("menuitem", { name: "Ubah soal" })).getAttribute("href"),
     ).toBe("/question-bank/q1/edit?next=%2Fgenerate%2Fr1");
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 2" }));
-    await screen.findByRole("menuitem", { name: "Detail pemeriksaan" });
-    expect(screen.queryByRole("menuitem", { name: "Ubah soal" })).toBeNull();
+    // The saved question is one collapsed line: no menu, so no edit.
+    expect(screen.queryByRole("button", { name: "Lainnya untuk soal 2" })).toBeNull();
   });
 
   it("offers no edit page while the job still runs", async () => {

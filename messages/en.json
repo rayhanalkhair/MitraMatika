@@ -577,7 +577,8 @@
         "invalid": "Invalid request. Reload the page.",
         "generic": "The decision was not saved. Try again.",
         "notPassed": "This question has not passed the checks. Review it on its own first."
-      }
+      },
+      "undoShort": "Undo"
     },
     "statuses": {
       "terverifikasi": "Automatically verified",

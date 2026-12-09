@@ -577,7 +577,8 @@
         "invalid": "Permintaan tidak valid. Muat ulang halaman.",
         "generic": "Keputusan belum tersimpan. Coba lagi.",
         "notPassed": "Soal ini belum lolos pemeriksaan. Tinjau dulu satu per satu."
-      }
+      },
+      "undoShort": "Batalkan"
     },
     "statuses": {
       "terverifikasi": "Terverifikasi otomatis",

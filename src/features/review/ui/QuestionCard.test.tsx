@@ -207,6 +207,64 @@ describe("QuestionCard", () => {
     expect(screen.getByRole("alert").textContent).toContain("belum tersimpan");
   });
 
+  it.each([
+    ["approved", "Disetujui"],
+    ["rejected", "Ditolak"],
+  ] as const)("collapses a %s card to one line with Batalkan", (decision, label) => {
+    const onDecide = vi.fn();
+    const { container } = renderWithIntl(
+      <QuestionCard
+        number={3}
+        question={{ ...question, decision }}
+        jobState="finished"
+        regenerate={<button type="button">Buat ulang</button>}
+        footer={<p>panel</p>}
+        onDecide={onDecide}
+      />,
+    );
+    const article = container.querySelector("article")!;
+    expect(article.getAttribute("data-collapsed")).toBe("true");
+    expect(article.className).toMatch(/flex-row/);
+    expect(article.textContent).toContain("Soal 3");
+    expect(article.textContent).toContain(label);
+    // Nothing else: no stem, options, fold, regenerate or menu.
+    expect(screen.queryByText("Hitung")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Pilihan jawaban" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Kunci dan pembahasan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Buat ulang" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Lainnya untuk soal/ })).toBeNull();
+    expect(screen.queryByText("panel")).toBeNull();
+    const undo = screen.getByRole("button", { name: "Batalkan keputusan" });
+    expect(undo.textContent).toBe("Batalkan");
+    fireEvent.click(undo);
+    expect(onDecide).toHaveBeenCalledWith("reset");
+  });
+
+  it("collapses a card saved to the bank without an undo", () => {
+    const { container } = renderWithIntl(
+      <QuestionCard
+        number={2}
+        question={{ ...question, decision: "approved", banked: true }}
+        jobState="finished"
+        {...wiring()}
+      />,
+    );
+    expect(container.querySelector("article")!.getAttribute("data-collapsed")).toBe(
+      "true",
+    );
+    expect(container.textContent).toContain("Tersimpan di Bank Soal");
+    expect(screen.queryByRole("button", { name: "Batalkan keputusan" })).toBeNull();
+  });
+
+  it("keeps a draft card open", () => {
+    const { container } = renderWithIntl(
+      <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
+    );
+    expect(container.querySelector("article")!.getAttribute("data-collapsed")).toBe(
+      "false",
+    );
+  });
+
   it("mutes a rejected card and shows the Ditolak line", () => {
     const { container } = renderWithIntl(
       <QuestionCard
