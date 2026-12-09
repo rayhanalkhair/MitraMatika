@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import type { AiUsage } from "@/lib/ai";
@@ -64,6 +64,25 @@ export async function countDrafts(
       )
   ).at(0);
   return row?.n ?? 0;
+}
+
+// The batches (1-based, as stored in questions.batch_no) that already have drafts. A draft with no
+// batch number was written before batching and is batch 1.
+export async function finishedBatchNumbers(
+  db: AnyDb,
+  input: { requestId: string; ownerId: string },
+): Promise<number[]> {
+  const batchOf = sql<number>`coalesce(${questions.batchNo}, 1)`;
+  const rows = await db
+    .selectDistinct({ batchNo: batchOf })
+    .from(questions)
+    .where(
+      and(
+        eq(questions.generationRequestId, input.requestId),
+        eq(questions.ownerId, input.ownerId),
+      ),
+    );
+  return rows.map((row) => row.batchNo).sort((a, b) => a - b);
 }
 
 // Earlier attempts of this job whose repair was refused by the per-minute budget after tokens had
@@ -193,6 +212,8 @@ export interface PersistDraftsInput {
     latencyMs: number;
   };
   questions: MultipleChoiceQuestion[];
+  // The batch these drafts belong to, from 1 (questions.batch_no).
+  batchNo?: number;
   // Material mode: per question (same index), its material citations, or null when its citations
   // were rejected: stored without any, so verification records the citation failure next to its
   // claim and cross-check results, and regenerates the question once.
@@ -244,6 +265,7 @@ export async function persistDrafts(
         cognitiveLevel: draft.metadata.level ?? null,
         topicId: input.topicId,
         generationRequestId: input.requestId,
+        ...(input.batchNo === undefined ? {} : { batchNo: input.batchNo }),
         createdAt: input.now,
         updatedAt: input.now,
       })

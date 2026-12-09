@@ -103,6 +103,12 @@ export interface VerifyInput {
   dataClass: DataClass;
   // Material mode: a version without material citations had them rejected (see verifyVersion).
   requireCitations?: boolean;
+  // Only the drafts of this batch (from 1), as one batch of a request is verified after it is
+  // written. Absent: every draft of the request.
+  batchNo?: number;
+  // At most this many regenerations in the scope; a contradicted question beyond it keeps its
+  // verdict and is shown flagged. Absent: one per contradicted question.
+  maxRegenerations?: number;
 }
 
 export type StatusCounts = Record<QuestionStatus, number>;
@@ -150,6 +156,29 @@ export function regenerationReasonFrom(run: { checks: unknown }): RegenerationRe
   const parsed = checksSchema.safeParse(run.checks);
   const failed = parsed.success && parsed.data.some((check) => check.status === "fail");
   return failed ? "claim_failed" : "cross_check_disagreed";
+}
+
+function tallyVersions(versions: CurrentVersion[]): {
+  counts: StatusCounts;
+  regenerated: number;
+} {
+  const counts = emptyCounts();
+  for (const version of versions) {
+    const status = version.status as QuestionStatus;
+    if (status in counts) counts[status] += 1;
+  }
+  return {
+    counts,
+    regenerated: versions.filter((version) => version.versionNo >= 2).length,
+  };
+}
+
+/** The verdicts of every draft of the request, over all its batches. */
+export async function requestStatusCounts(
+  db: AnyDb,
+  input: { requestId: string; ownerId: string },
+): Promise<{ counts: StatusCounts; regenerated: number }> {
+  return tallyVersions(await listCurrentVersions(db, input));
 }
 
 function emptyCounts(): StatusCounts {
@@ -201,23 +230,18 @@ export async function verifyRequest(
     const versions = await listCurrentVersions(deps.db, {
       requestId: input.requestId,
       ownerId: input.ownerId,
+      batchNo: input.batchNo,
     });
+    const regenerated = versions.filter((version) => version.versionNo >= 2).length;
+    const mayRegenerate =
+      input.maxRegenerations === undefined || regenerated < input.maxRegenerations;
     // Pending cross-checks first: they draw on the solver model's budget, a regeneration on the
     // generation model's, so a regeneration waiting for budget must not hold them back. Version 2
     // is created without a run, so it is still verified before the job finishes.
-    const next = versions.find((v) => v.run === null) ?? versions.find(needsWork);
-    if (!next) {
-      const counts = emptyCounts();
-      for (const version of versions) {
-        const status = version.status as QuestionStatus;
-        if (status in counts) counts[status] += 1;
-      }
-      return {
-        kind: "done",
-        counts,
-        regenerated: versions.filter((version) => version.versionNo >= 2).length,
-      };
-    }
+    const next =
+      versions.find((v) => v.run === null) ??
+      (mayRegenerate ? versions.find(needsWork) : undefined);
+    if (!next) return { kind: "done", ...tallyVersions(versions) };
 
     // Each unit may be a model call of about a minute: not with the runner budget nearly gone.
     if (input.deadline - deps.now().getTime() < MIN_REMAINING_MS) {
@@ -239,6 +263,7 @@ export async function verifyRequest(
                   await listCurrentVersions(tx, {
                     requestId: input.requestId,
                     ownerId: input.ownerId,
+                    batchNo: input.batchNo,
                   })
                 ).find((candidate) => candidate.versionId === next.versionId),
             },

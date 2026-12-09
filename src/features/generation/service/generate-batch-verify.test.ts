@@ -582,3 +582,93 @@ describe("generate_batch with verification", () => {
     expect(await requestStatus(requestId)).toBe("deferred");
   });
 });
+
+describe("generate_batch verification in batches", () => {
+  const params20 = (c: { topicId: string; versionId: string }) => ({
+    version: 2,
+    grade: 8,
+    topicId: c.topicId,
+    topicStableKey: "spldv",
+    topicTitle: "SPLDV",
+    curriculumVersionId: c.versionId,
+    difficulty: "sedang",
+    style: "kontekstual",
+    figures: "off",
+    levels: { lots: 20, mots: 40, hots: 40 },
+    composition: [{ type: "multiple_choice", count: 20 }],
+    quantity: 20,
+  });
+
+  it("verifies each batch after it is written: 4 batches for 20 questions", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 20,
+      ...c,
+      params: params20(c),
+    });
+    const fiveSolves = () => Array.from({ length: 5 }, () => solver("B", "2"));
+    const { handler, provider } = setup([
+      batchJson(5),
+      ...fiveSolves(),
+      batchJson(5),
+      ...fiveSolves(),
+      batchJson(5),
+      ...fiveSolves(),
+      batchJson(5),
+      ...fiveSolves(),
+    ]);
+
+    const kinds: string[] = [];
+    for (let step = 0; step < 4; step += 1) {
+      const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+      kinds.push(result.kind);
+      // Each batch is cross-checked before the step ends.
+      expect(await database.db.select().from(verificationRuns)).toHaveLength(
+        5 * (step + 1),
+      );
+    }
+
+    expect(kinds).toEqual(["defer", "defer", "defer", "done"]);
+    expect(provider.calls).toHaveLength(24);
+    expect(await requestStatus(requestId)).toBe("succeeded");
+    expect(await completedEvent()).toMatchObject({
+      metadata: {
+        requested: 20,
+        returned: 20,
+        status: "succeeded",
+        verified: { terverifikasi: 20 },
+        regenerated: 0,
+      },
+    });
+  });
+
+  it("regenerates at most one contradicted question per batch", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 5,
+      ...c,
+    });
+    const { handler } = setup([
+      batchOf([
+        failingClaim(1),
+        failingClaim(2),
+        questionJson(3),
+        questionJson(4),
+        questionJson(5),
+      ]),
+      ...Array.from({ length: 5 }, () => solver("B", "2")),
+      batchOf([questionJson(5)]),
+      solver("B", "10"),
+    ]);
+
+    const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    expect(result.kind).toBe("done");
+    expect(await requestStatus(requestId)).toBe("succeeded");
+    expect(await completedEvent()).toMatchObject({
+      metadata: { regenerated: 1, verified: { ketidaksesuaian: 1, terverifikasi: 4 } },
+    });
+  });
+});
