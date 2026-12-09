@@ -22,7 +22,7 @@ describe("Indonesian catalog matches the old copy exactly", () => {
       "Kuota AI harian habis. Pekerjaan dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30",
     );
     expect(t("generate.status.deferredMinuteTitle", { time: "14.30" })).toBe(
-      "Menunggu giliran layanan AI. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30",
+      "Kuota AI menit ini penuh. Lanjut otomatis sekitar pukul 14.30.",
     );
     expect(t("generate.status.deferredProviderTitle", { time: "14.30" })).toBe(
       "Layanan AI sedang membatasi permintaan. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30",

@@ -66,6 +66,36 @@ describe("describeJobStatus", () => {
     });
   });
 
+  it("gives the share already written for the progress bar", () => {
+    const batch = {
+      step: "batch_saved",
+      done: 5,
+      total: 20,
+      batches: 4,
+      from: 6,
+      to: 10,
+    };
+    expect(status(job({ status: "running", progress: batch })).progress).toBe(0.25);
+    expect(
+      status(job({ status: "running", progress: { step: "s", done: 1, total: 4 } }))
+        .progress,
+    ).toBe(0.25);
+    expect(status(job({ status: "running" })).progress).toBeUndefined();
+    expect(
+      status(
+        job({
+          status: "deferred",
+          progress: batch,
+          runAfter: "2026-10-11T07:30:00.000Z",
+        }),
+        NOW,
+      ).progress,
+    ).toBe(0.25);
+    expect(
+      status(job({ status: "succeeded", progress: batch })).progress,
+    ).toBeUndefined();
+  });
+
   it("names a single question without a range", () => {
     const batch = {
       step: "batch_saved",
@@ -116,7 +146,7 @@ describe("describeJobStatus", () => {
       messageKey: "quota_minute",
     };
     const message = status(job({ status: "deferred", progress: batch }), NOW);
-    expect(message.title).toContain("paling cepat pukul 14.30");
+    expect(message.title).toContain("sekitar pukul 14.30");
     expect(message.detail).toBe("Menulis soal 6-10 dari 20");
     expect(message.note).toContain("menutup halaman");
   });
@@ -205,10 +235,7 @@ describe("deferral reasons", () => {
       "quota_daily",
       "Kuota AI harian habis. Pekerjaan dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30",
     ],
-    [
-      "quota_minute",
-      "Menunggu giliran layanan AI. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30",
-    ],
+    ["quota_minute", "Kuota AI menit ini penuh. Lanjut otomatis sekitar pukul 14.30."],
     [
       "provider_rate_limited",
       "Layanan AI sedang membatasi permintaan. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30",

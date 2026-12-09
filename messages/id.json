@@ -136,9 +136,6 @@
     "dailyLimit": "Anda sudah meminta {used} dari {limit} soal hari ini. Sisa {remaining} soal. Batas harian dihitung ulang pada {time}.",
     "status": {
       "pageHeading": "Permintaan soal",
-      "summaryTopic": "Topik",
-      "summaryQuantity": "Jumlah soal",
-      "summaryDifficulty": "Tingkat kesulitan",
       "loading": "Memuat status…",
       "queuedTitle": "Menunggu giliran",
       "runningTitle": "Soal sedang dibuat",
@@ -147,7 +144,7 @@
       "batchProgressOne": "Menulis soal {from} dari {total}",
       "closePage": "Anda boleh menutup halaman ini. Soal yang selesai tersimpan, dan sisanya ditulis di latar belakang.",
       "deferredTitle": "Kuota AI harian habis. Pekerjaan dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
-      "deferredMinuteTitle": "Menunggu giliran layanan AI. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
+      "deferredMinuteTitle": "Kuota AI menit ini penuh. Lanjut otomatis sekitar pukul {time}.",
       "deferredProviderTitle": "Layanan AI sedang membatasi permintaan. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
       "deferredSoonTitle": "Segera dilanjutkan",
       "succeededTitle": "Selesai",
@@ -170,7 +167,9 @@
       "backToAssessment": "Kembali ke asesmen",
       "backToAssessmentHint": "Setelah soal tersimpan di Bank Soal, kembali ke asesmen untuk menambahkannya.",
       "failedMaterialUnavailable": "Materi sumber tidak dapat dipakai lagi (dihapus atau diubah). Buat permintaan baru.",
-      "failedMaterialUnrelated": "Halaman materi yang dipilih tidak membahas topik ini. Pilih halaman atau topik lain."
+      "failedMaterialUnrelated": "Halaman materi yang dipilih tidak membahas topik ini. Pilih halaman atau topik lain.",
+      "retry": "Coba lagi",
+      "headerMeta": "{count, number, ::group-off} soal · {difficulty}"
     },
     "source": {
       "legend": "Sumber soal",
@@ -764,7 +763,9 @@
     },
     "toast": {
       "close": "Tutup"
-    }
+    },
+    "partial": "{shown, number, ::group-off} dari {requested, number, ::group-off} soal berhasil dibuat.",
+    "makeMore": "Buat {count, number, ::group-off} soal lagi"
   },
   "approval": {
     "title": "Menunggu persetujuan admin",

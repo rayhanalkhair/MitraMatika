@@ -136,9 +136,6 @@
     "dailyLimit": "You have already requested {used} of {limit} questions today. {remaining} left. The daily limit resets on {time}.",
     "status": {
       "pageHeading": "Question request",
-      "summaryTopic": "Topic",
-      "summaryQuantity": "Number of questions",
-      "summaryDifficulty": "Difficulty level",
       "loading": "Loading status…",
       "queuedTitle": "Waiting for its turn",
       "runningTitle": "Questions are being created",
@@ -147,7 +144,7 @@
       "batchProgressOne": "Writing question {from} of {total}",
       "closePage": "You can close this page. Finished questions are saved, and the rest is written in the background.",
       "deferredTitle": "The daily AI quota is used up. Work resumes automatically once the AI service is available again, at {time} at the earliest",
-      "deferredMinuteTitle": "Waiting for the AI service. Resumes automatically once the AI service is available again, at {time} at the earliest",
+      "deferredMinuteTitle": "The AI quota for this minute is full. It continues on its own at about {time}.",
       "deferredProviderTitle": "The AI service is limiting requests. Resumes automatically once the AI service is available again, at {time} at the earliest",
       "deferredSoonTitle": "Resuming shortly",
       "succeededTitle": "Done",
@@ -170,7 +167,9 @@
       "backToAssessment": "Back to the assessment",
       "backToAssessmentHint": "Once the questions are saved to the question bank, go back to the assessment to add them.",
       "failedMaterialUnavailable": "The source material can no longer be used (deleted or changed). Create a new request.",
-      "failedMaterialUnrelated": "The chosen material pages do not cover this topic. Choose other pages or another topic."
+      "failedMaterialUnrelated": "The chosen material pages do not cover this topic. Choose other pages or another topic.",
+      "retry": "Try again",
+      "headerMeta": "{count, plural, one {# question} other {# questions}} · {difficulty}"
     },
     "source": {
       "legend": "Question source",
@@ -764,7 +763,9 @@
     },
     "toast": {
       "close": "Close"
-    }
+    },
+    "partial": "{shown, number, ::group-off} of {requested, number, ::group-off} questions were written.",
+    "makeMore": "{count, plural, one {Write # more question} other {Write # more questions}}"
   },
   "approval": {
     "title": "Waiting for admin approval",

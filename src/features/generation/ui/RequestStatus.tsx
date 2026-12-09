@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTimeZone, useTranslations } from "next-intl";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { describeJobStatus } from "@/features/generation/service/status-message";
 import { DEFAULT_TIMEZONE } from "@/lib/timezone-shared";
@@ -18,7 +19,15 @@ function Alert({ children }: { children: ReactNode }) {
   );
 }
 
-function Body({ requestId, jobId }: { requestId: string; jobId: string | null }) {
+function Body({
+  requestId,
+  jobId,
+  retryHref,
+}: {
+  requestId: string;
+  jobId: string | null;
+  retryHref?: string;
+}) {
   const query = useJobStatus(jobId);
   const list = useReviewLoaded(requestId);
   const t = useTranslations("generate.status");
@@ -44,6 +53,10 @@ function Body({ requestId, jobId }: { requestId: string; jobId: string | null })
   if (data.job.status === "succeeded" && !list.loaded && !list.isError) {
     message.detail = t("succeededLoadingDetail");
   }
+  // Once the list is there it is the page: no card, only the word for screen readers.
+  if (data.job.status === "succeeded" && list.loaded) {
+    return <span className="sr-only">{message.title}</span>;
+  }
   if (message.tone === "error") {
     return (
       <div
@@ -54,6 +67,14 @@ function Body({ requestId, jobId }: { requestId: string; jobId: string | null })
         {message.detail && (
           <p className="text-sm text-muted-foreground">{message.detail}</p>
         )}
+        {retryHref && (
+          <Link
+            href={retryHref}
+            className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-primary underline underline-offset-4"
+          >
+            {t("retry")}
+          </Link>
+        )}
       </div>
     );
   }
@@ -62,6 +83,18 @@ function Body({ requestId, jobId }: { requestId: string; jobId: string | null })
       <p className="font-heading font-semibold">{message.title}</p>
       {message.detail && (
         <p className="text-sm text-muted-foreground">{message.detail}</p>
+      )}
+      {message.progress !== undefined && (
+        <div
+          aria-hidden="true"
+          className="my-1 h-1.5 overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            data-slot="progress-bar"
+            className="h-full rounded-full bg-primary transition-[width] duration-200"
+            style={{ width: `${String(Math.round(message.progress * 100))}%` }}
+          />
+        </div>
       )}
       {message.note && <p className="text-sm text-muted-foreground">{message.note}</p>}
       {/* A failed refetch keeps the last known status; say that it may be out of date. */}
@@ -78,13 +111,16 @@ function Body({ requestId, jobId }: { requestId: string; jobId: string | null })
 export function RequestStatus({
   requestId,
   jobId,
+  retryHref,
 }: {
   requestId: string;
   jobId: string | null;
+  // Buat Soal with the same topic and count, offered when the job failed.
+  retryHref?: string;
 }) {
   return (
     <div role="status">
-      <Body requestId={requestId} jobId={jobId} />
+      <Body requestId={requestId} jobId={jobId} retryHref={retryHref} />
     </div>
   );
 }

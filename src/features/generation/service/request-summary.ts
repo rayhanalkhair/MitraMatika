@@ -1,6 +1,8 @@
 import { DIFFICULTIES } from "../schema/request-input";
 
 export interface RequestSummary {
+  // The curriculum topic's stable key, when stored (links back to Buat Soal use it).
+  topicKey?: string;
   topicTitle: string;
   quantity: number;
   difficulty: (typeof DIFFICULTIES)[number];
@@ -10,7 +12,7 @@ export interface RequestSummary {
 export function parseRequestSummary(params: unknown): RequestSummary | null {
   if (typeof params !== "object" || params === null) return null;
   const record = params as Record<string, unknown>;
-  const { topicTitle, quantity, difficulty } = record;
+  const { topicStableKey, topicTitle, quantity, difficulty } = record;
   if (typeof topicTitle !== "string" || topicTitle === "") return null;
   if (
     typeof quantity !== "number" ||
@@ -21,5 +23,12 @@ export function parseRequestSummary(params: unknown): RequestSummary | null {
     return null;
   }
   if (!DIFFICULTIES.includes(difficulty as RequestSummary["difficulty"])) return null;
-  return { topicTitle, quantity, difficulty: difficulty as RequestSummary["difficulty"] };
+  return {
+    ...(typeof topicStableKey === "string" && topicStableKey !== ""
+      ? { topicKey: topicStableKey }
+      : {}),
+    topicTitle,
+    quantity,
+    difficulty: difficulty as RequestSummary["difficulty"],
+  };
 }

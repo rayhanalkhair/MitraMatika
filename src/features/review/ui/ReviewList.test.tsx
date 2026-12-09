@@ -109,7 +109,7 @@ describe("ReviewList", () => {
       ),
     );
     renderWithIntl(<ReviewList requestId="r" jobId="j" />);
-    expect(screen.getByText("Menampilkan 5 dari 20 soal")).toBeTruthy();
+    expect(screen.getByText(/Menampilkan 5 dari 20 soal/)).toBeTruthy();
     expect(screen.getByText(/Soal berikutnya masih ditulis/)).toBeTruthy();
     const approve = screen.getAllByRole("button", { name: "Setujui" });
     expect(approve).toHaveLength(5);
@@ -242,7 +242,37 @@ describe("ReviewList", () => {
     expect(
       screen.getByText("Periksa setiap soal sebelum dipakai. AI bisa keliru."),
     ).toBeTruthy();
-    expect(screen.getByText("Menampilkan 3 dari 5 soal")).toBeTruthy();
+    expect(screen.getByText("3 dari 5 soal berhasil dibuat.")).toBeTruthy();
+    // Without the topic there is no way to ask for the rest.
+    expect(screen.queryByRole("link", { name: /soal lagi/ })).toBeNull();
+  });
+
+  it("offers Buat n soal lagi for the rest of a finished request, with the topic and count", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(review([q(1), q(2), q(3)], 5));
+    renderWithIntl(<ReviewList requestId="r" jobId="j" topicKey="pythagoras" />);
+    const link = screen.getByRole("link", { name: "Buat 2 soal lagi" });
+    expect(link.getAttribute("href")).toBe("/generate?topic=pythagoras&count=2");
+  });
+
+  it("puts the curriculum panel after the questions", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    const data = review([q(1)]);
+    (data.data.review as { curriculum: unknown }).curriculum = {
+      versionCode: "v",
+      versionTitle: "Kurikulum Merdeka",
+      elementCode: "G",
+      elementName: "Geometri",
+      topicTitle: "Teorema Pythagoras",
+      objectives: [],
+    };
+    hooks.useRequestReview.mockReturnValue(data);
+    const { container } = renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    const panel = container.querySelector("details")!;
+    const list = container.querySelector("ol")!;
+    expect(
+      list.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("hides the standing line once dismissed, also on the next visit", () => {

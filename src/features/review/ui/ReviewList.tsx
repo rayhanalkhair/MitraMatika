@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useJobStatus } from "@/lib/jobs/client/use-job-status";
 import { CurriculumPanel } from "./CurriculumPanel";
 import { QuestionCard } from "./QuestionCard";
@@ -87,9 +88,12 @@ function ReviewItem({
 export function ReviewList({
   requestId,
   jobId,
+  topicKey,
 }: {
   requestId: string;
   jobId: string | null;
+  // The request's topic, for "Buat n soal lagi" when fewer questions came than asked for.
+  topicKey?: string;
 }) {
   const job = useJobStatus(jobId);
 
@@ -174,21 +178,34 @@ export function ReviewList({
             {t("heading")}
           </h2>
           <StandingNotice />
-          {review.questions.length < review.requested && (
+          {jobState !== "finished" && review.questions.length < review.requested && (
             <p className="text-sm text-muted-foreground">
               {t("showing", {
                 shown: review.questions.length,
                 requested: review.requested,
-              })}
+              })}{" "}
+              {t("writingMore")}
             </p>
           )}
-          {jobState !== "finished" && review.questions.length < review.requested && (
-            <p className="text-sm text-muted-foreground">{t("writingMore")}</p>
+          {jobState === "finished" && review.questions.length < review.requested && (
+            <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+              {t("partial", {
+                shown: review.questions.length,
+                requested: review.requested,
+              })}
+              {topicKey && (
+                <Link
+                  href={`/generate?topic=${encodeURIComponent(topicKey)}&count=${String(review.requested - review.questions.length)}`}
+                  className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
+                >
+                  {t("makeMore", { count: review.requested - review.questions.length })}
+                </Link>
+              )}
+            </p>
           )}
           {query.isError && (
             <p className="text-sm text-muted-foreground">{tStatus("reconnecting")}</p>
           )}
-          {review.curriculum && <CurriculumPanel curriculum={review.curriculum} />}
           <ReviewFilters
             value={filter.kind}
             counts={filterCounts(review.questions, jobState)}
@@ -216,6 +233,7 @@ export function ReviewList({
               ))}
             </ol>
           )}
+          {review.curriculum && <CurriculumPanel curriculum={review.curriculum} />}
           <SaveToBankBar
             requestId={requestId}
             readyCount={readyCount}

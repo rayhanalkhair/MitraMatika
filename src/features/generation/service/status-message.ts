@@ -9,6 +9,8 @@ export interface StatusMessage {
   detail?: string;
   // A line apart from the detail: what the teacher may do meanwhile (close the page).
   note?: string;
+  // Share of the questions already written, 0 to 1, for the progress bar; absent when unknown.
+  progress?: number;
 }
 
 // "14.30" (Indonesian) or "14:30" (English): the time in the viewer's timezone, 24-hour.
@@ -53,6 +55,22 @@ function progressDetail(
     return t("progress", { done: String(done), total: String(total) });
   }
   return undefined;
+}
+
+// Questions before the batch being written are done ("6-10 dari 20" is 5 of 20); a one-batch
+// request counts its steps.
+function progressShare(
+  progress: PublicJobStatus["progress"],
+): { progress: number } | Record<string, never> {
+  if (!progress) return {};
+  const { batches, from, done, total } = progress;
+  if (!isCount(total)) return {};
+  // Nothing written yet draws no bar: an empty one says nothing the title does not.
+  if (isCount(batches) && batches >= 2 && isCount(from) && from > 1 && from <= total) {
+    return { progress: (from - 1) / total };
+  }
+  if (isCount(done) && done <= total) return { progress: done / total };
+  return {};
 }
 
 function failureDetail(
@@ -108,13 +126,19 @@ export function describeJobStatus(
 ): StatusMessage {
   switch (job.status) {
     case "queued":
-      return { tone: "info", title: t("queuedTitle"), ...closePageNote(job.progress, t) };
+      return {
+        tone: "info",
+        title: t("queuedTitle"),
+        ...closePageNote(job.progress, t),
+        ...progressShare(job.progress),
+      };
     case "running":
       return {
         tone: "info",
         title: t("runningTitle"),
         detail: progressDetail(job.progress, t),
         ...closePageNote(job.progress, t),
+        ...progressShare(job.progress),
       };
     case "deferred": {
       // A resume time that has passed would read as a stale promise (S-03).
@@ -124,6 +148,7 @@ export function describeJobStatus(
           title: t("deferredSoonTitle"),
           ...rangeDetail(job.progress, t),
           ...closePageNote(job.progress, t),
+          ...progressShare(job.progress),
         };
       }
       const time = formatResumeTime(job.runAfter, view);
@@ -141,6 +166,7 @@ export function describeJobStatus(
         title,
         ...rangeDetail(job.progress, t),
         ...(short ? closePageNote(job.progress, t) : {}),
+        ...progressShare(job.progress),
       };
     }
     case "succeeded":
