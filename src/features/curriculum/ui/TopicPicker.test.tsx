@@ -92,26 +92,24 @@ describe("TopicPicker", () => {
     expect(within(aljabar!).getAllByRole("radio")).toHaveLength(2);
   });
 
-  it("shows each topic's title, scope notes and a TP disclosure with the count", () => {
+  it("shows each topic as a compact row: title and scope notes, nothing more", () => {
     renderPicker();
     const radio = screen.getByRole("radio", { name: /Bilangan Berpangkat/ });
     expect(radio).toBeTruthy();
     expect(screen.getByText("Eksponen dan akar")).toBeTruthy();
-    expect(screen.getByText("Tujuan pembelajaran (2)")).toBeTruthy();
-    expect(screen.getByText("Menyederhanakan bentuk akar")).toBeTruthy();
-    // The TP chip on the card, and the code beside its text in the disclosure.
-    expect(screen.getAllByText("TP-1")).toHaveLength(2);
-    expect(
-      screen.getByText("Belum ada tujuan pembelajaran untuk topik ini."),
-    ).toBeTruthy();
+    // The learning objectives of a topic are shown once it is chosen, not on every row.
+    expect(screen.queryByText("Tujuan pembelajaran (2)")).toBeNull();
+    expect(screen.queryByText("Menyederhanakan bentuk akar")).toBeNull();
+    expect(screen.queryByText("TP-1")).toBeNull();
+    expect(document.querySelector("details")).toBeNull();
   });
 
-  it("keeps the TP disclosure outside the radio's label", () => {
+  it("keeps the rows small enough for a phone: tight padding and a two-line note", () => {
     renderPicker();
-    const radio = screen.getByRole("radio", { name: /Bilangan Berpangkat/ });
-    const label = document.querySelector(`label[for="${radio.id}"]`)!;
-    expect(label.querySelector("details")).toBeNull();
-    expect(label.closest("details")).toBeNull();
+    const row = screen.getByRole("radio", { name: /Bilangan Berpangkat/ }).closest("li")!;
+    expect(row.className).toContain("p-3");
+    expect(row.className).not.toContain("p-3.5");
+    expect(screen.getByText("Eksponen dan akar").className).toContain("line-clamp-2");
   });
 
   it("narrows the list as the teacher types and announces the count", async () => {
@@ -240,7 +238,7 @@ describe("TopicPicker", () => {
   it("Tab from the search box reaches the checked radio when a topic is preselected", async () => {
     renderPicker("garis");
     screen.getByRole("searchbox").focus();
-    // Unchecked radios leave the tab order, but each topic's <summary> is still a tab stop.
+    // Unchecked radios leave the tab order, so the checked one is the next stop.
     for (let i = 0; i < 10; i++) {
       await userEvent.tab();
       if ((document.activeElement as HTMLInputElement).type === "radio") break;
@@ -344,13 +342,11 @@ describe("TopicPicker", () => {
     expect(other.closest("li")!.className).not.toContain("ring-2");
   });
 
-  it("shows the TP chips on the topic card", () => {
-    renderPicker();
-    const card = screen
-      .getByRole("radio", { name: /Bilangan Berpangkat/ })
-      .closest("li")!;
-    const chips = within(card).getAllByText(/^TP-\d$/);
-    expect(chips.some((c) => c.className.includes("rounded-full"))).toBe(true);
+  it("shows the objectives of the chosen topic in the summary, with their codes", () => {
+    renderPicker("pangkat");
+    const summary = screen.getByRole("region", { name: "Topik dipilih" });
+    expect(within(summary).getByText("TP-1")).toBeTruthy();
+    expect(within(summary).getByText("TP-2")).toBeTruthy();
   });
 
   describe("inside a React Hook Form provider", () => {
