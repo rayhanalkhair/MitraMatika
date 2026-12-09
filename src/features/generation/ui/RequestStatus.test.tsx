@@ -55,6 +55,27 @@ describe("RequestStatus", () => {
     expect(screen.getByRole("status").textContent).toContain("Langkah 1 dari 4");
   });
 
+  it("shows the range of a long request and the close-the-page line", () => {
+    state({
+      kind: "ok",
+      job: job({
+        status: "running",
+        progress: {
+          step: "batch_saved",
+          done: 5,
+          total: 20,
+          batches: 4,
+          from: 6,
+          to: 10,
+        },
+      }),
+    });
+    renderWithIntl(<RequestStatus requestId="r" jobId="j" />);
+    const text = screen.getByRole("status").textContent;
+    expect(text).toContain("Menulis soal 6-10 dari 20");
+    expect(text).toContain("Anda boleh menutup halaman ini");
+  });
+
   it("shows the resume message for a deferred job", () => {
     state({ kind: "ok", job: job({ status: "deferred" }) });
     renderWithIntl(<RequestStatus requestId="r" jobId="j" />);

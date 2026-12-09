@@ -49,6 +49,101 @@ describe("describeJobStatus", () => {
     });
   });
 
+  it("running a long request names the questions being written and says the page may be closed", () => {
+    const batch = {
+      step: "batch_saved",
+      done: 5,
+      total: 20,
+      batches: 4,
+      from: 6,
+      to: 10,
+    };
+    expect(status(job({ status: "running", progress: batch }))).toMatchObject({
+      tone: "info",
+      title: "Soal sedang dibuat",
+      detail: "Menulis soal 6-10 dari 20",
+      note: "Anda boleh menutup halaman ini. Soal yang selesai tersimpan, dan sisanya ditulis di latar belakang.",
+    });
+  });
+
+  it("names a single question without a range", () => {
+    const batch = {
+      step: "batch_saved",
+      done: 19,
+      total: 20,
+      batches: 4,
+      from: 20,
+      to: 20,
+    };
+    expect(status(job({ status: "running", progress: batch })).detail).toBe(
+      "Menulis soal 20 dari 20",
+    );
+  });
+
+  it("between two batches the job is due at once and reads as resuming, with the range", () => {
+    const batch = {
+      step: "batch_saved",
+      done: 5,
+      total: 20,
+      batches: 4,
+      from: 6,
+      to: 10,
+    };
+    expect(
+      status(
+        job({
+          status: "deferred",
+          progress: batch,
+          runAfter: "2026-10-11T06:59:59.000Z",
+        }),
+        NOW,
+      ),
+    ).toMatchObject({
+      tone: "waiting",
+      title: "Segera dilanjutkan",
+      detail: "Menulis soal 6-10 dari 20",
+    });
+  });
+
+  it("waiting for the minute budget keeps the range and the close-the-page line", () => {
+    const batch = {
+      step: "deferred",
+      done: 5,
+      total: 20,
+      batches: 4,
+      from: 6,
+      to: 10,
+      messageKey: "quota_minute",
+    };
+    const message = status(job({ status: "deferred", progress: batch }), NOW);
+    expect(message.title).toContain("paling cepat pukul 14.30");
+    expect(message.detail).toBe("Menulis soal 6-10 dari 20");
+    expect(message.note).toContain("menutup halaman");
+  });
+
+  it("does not say the page may be closed when the daily quota is used up", () => {
+    const batch = {
+      step: "deferred",
+      done: 5,
+      total: 20,
+      batches: 4,
+      from: 6,
+      to: 10,
+      messageKey: "quota_daily",
+    };
+    expect(
+      status(job({ status: "deferred", progress: batch }), NOW).note,
+    ).toBeUndefined();
+  });
+
+  it("a one-batch request keeps its old step text and has no note", () => {
+    const message = status(
+      job({ status: "running", progress: { step: "s", done: 1, total: 4 } }),
+    );
+    expect(message.detail).toBe("Langkah 1 dari 4");
+    expect(message.note).toBeUndefined();
+  });
+
   it("running shows step progress when present", () => {
     expect(
       status(job({ status: "running", progress: { step: "draft", done: 2, total: 5 } })),
