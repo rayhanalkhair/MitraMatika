@@ -479,9 +479,8 @@
     "quickAction": "Create questions",
     "quickActionFirst": "Create your first questions",
     "ai": {
-      "working": "The AI is working",
-      "ready": "The AI service is ready",
-      "waiting": "Waiting for the AI quota"
+      "waiting": "Waiting for the AI quota",
+      "low": "Left today: {remaining, number, ::group-off} of {limit, number, ::group-off} questions"
     },
     "unknownTopic": "Unknown topic",
     "greeting": "Hello, {name}",

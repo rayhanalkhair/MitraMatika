@@ -479,9 +479,8 @@
     "quickAction": "Buat soal",
     "quickActionFirst": "Buat soal pertama",
     "ai": {
-      "working": "AI sedang bekerja",
-      "ready": "Layanan AI siap digunakan",
-      "waiting": "Menunggu kuota AI"
+      "waiting": "Menunggu kuota AI",
+      "low": "Sisa hari ini: {remaining, number, ::group-off} dari {limit, number, ::group-off} soal"
     },
     "unknownTopic": "Topik tidak diketahui",
     "greeting": "Halo, {name}",

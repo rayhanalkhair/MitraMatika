@@ -8,10 +8,12 @@ const state = vi.hoisted<{
   displayName: string | null;
   dashboard: unknown;
   recent: unknown[];
+  remaining: number;
 }>(() => ({
   displayName: "Siti Rahmawati",
   dashboard: null,
   recent: [],
+  remaining: 30,
 }));
 
 vi.mock("@/features/auth", () => ({
@@ -28,6 +30,15 @@ vi.mock("@/lib/db/client", () => ({
 }));
 vi.mock("@/features/beranda/service/dashboard", () => ({
   getDashboard: () => Promise.resolve(state.dashboard),
+}));
+vi.mock("@/features/generation", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  dailyQuestionRemainder: () =>
+    Promise.resolve({
+      limit: 30,
+      used: 30 - state.remaining,
+      remaining: state.remaining,
+    }),
 }));
 vi.mock("@/features/beranda/service/recent-assessments", () => ({
   getRecentAssessments: () => Promise.resolve(state.recent),
@@ -54,6 +65,7 @@ async function renderPage(d: Dashboard) {
 beforeEach(() => {
   state.displayName = "Siti Rahmawati";
   state.recent = [];
+  state.remaining = 30;
 });
 afterEach(cleanup);
 
@@ -126,6 +138,38 @@ describe("Home", () => {
     expect(screen.getByRole("link", { name: /Pecahan/ }).getAttribute("href")).toBe(
       `/generate/${REQUEST}`,
     );
+  });
+
+  it("says nothing about the AI while all is well", async () => {
+    await renderPage(dashboard());
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.body.textContent).not.toContain("Layanan AI siap");
+  });
+
+  it("gives the remainder once six or fewer questions are left today", async () => {
+    state.remaining = 4;
+    await renderPage(dashboard());
+    expect(screen.getByRole("status").textContent).toBe("Sisa hari ini: 4 dari 30 soal");
+  });
+
+  it("says a request waits for the AI quota", async () => {
+    await renderPage(
+      dashboard({
+        running: [
+          {
+            requestId: "11111111-1111-4111-8111-111111111111",
+            topicTitle: "SPLDV",
+            quantity: 5,
+            createdAt: "2026-11-08T05:00:00.000Z",
+            jobStatus: "deferred",
+            runAfter: "2026-11-08T07:00:00.000Z",
+            progress: null,
+            messageKey: "quota_daily",
+          },
+        ],
+      }),
+    );
+    expect(screen.getByRole("status").textContent).toBe("Menunggu kuota AI");
   });
 
   it("has no packages section", async () => {

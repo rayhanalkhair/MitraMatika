@@ -7,27 +7,16 @@ import { AiStatusLine } from "./AiStatusLine";
 afterEach(cleanup);
 
 describe("AiStatusLine", () => {
-  it.each([
-    ["ready", "Layanan AI siap digunakan"],
-    ["working", "AI sedang bekerja"],
-    ["waiting", "Menunggu kuota AI"],
-  ] as const)("shows icon and text for %s", (kind, text) => {
-    renderWithIntl(<AiStatusLine kind={kind} />);
+  it("says a request waits for the AI quota", () => {
+    renderWithIntl(<AiStatusLine notice={{ kind: "waiting" }} />);
     const status = screen.getByRole("status");
-    expect(status.textContent).toContain(text);
+    expect(status.textContent).toBe("Menunggu kuota AI");
     expect(status.querySelector("svg")).not.toBeNull();
+    expect(status.className).toContain("break-words");
   });
 
-  it("shows the resume detail when waiting", () => {
-    renderWithIntl(
-      <AiStatusLine
-        kind="waiting"
-        detail="Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30"
-      />,
-    );
-    const status = screen.getByRole("status");
-    expect(status.textContent).toContain("Menunggu kuota AI");
-    expect(status.textContent).toContain("14.30");
-    expect(status.className).toContain("break-words");
+  it("gives what is left of today's questions", () => {
+    renderWithIntl(<AiStatusLine notice={{ kind: "low", remaining: 4, limit: 30 }} />);
+    expect(screen.getByRole("status").textContent).toBe("Sisa hari ini: 4 dari 30 soal");
   });
 });
