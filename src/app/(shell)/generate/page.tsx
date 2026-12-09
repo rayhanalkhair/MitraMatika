@@ -11,7 +11,11 @@ import { getCurriculum } from "@/features/curriculum";
 import { parsePickerParams } from "@/features/curriculum";
 import { logger } from "@/lib/logger";
 import { requireAllowedUser } from "@/features/auth";
-import { listGenerationMaterials, type GenerationMaterial } from "@/features/generation";
+import {
+  dailyQuestionRemainder,
+  listGenerationMaterials,
+  type GenerationMaterial,
+} from "@/features/generation";
 import { runAsUser } from "@/lib/db/client";
 import { getDb } from "@/lib/db/runtime";
 
@@ -58,6 +62,27 @@ async function loadMaterials(
   }
 }
 
+// What is left of today's 30 questions, for the count step. A failure only hides the line (the
+// server still refuses a request over the limit).
+async function loadQuota(
+  userId: string,
+): Promise<{ limit: number; remaining: number } | null> {
+  try {
+    const { limit, remaining } = await dailyQuestionRemainder(
+      getDb(),
+      userId,
+      new Date(),
+    );
+    return { limit, remaining };
+  } catch (error) {
+    logger.error(
+      { module: "generation", err: error instanceof Error ? error.name : "unknown" },
+      "generation: could not read the daily remainder",
+    );
+    return null;
+  }
+}
+
 export default async function BuatSoalPage({
   searchParams,
 }: {
@@ -66,9 +91,10 @@ export default async function BuatSoalPage({
   const t = await getTranslations();
   const raw = await searchParams;
   const user = await requireAllowedUser();
-  const [catalogue, materials] = await Promise.all([
+  const [catalogue, materials, quota] = await Promise.all([
     loadCatalogue(),
     loadMaterials(user.userId),
+    loadQuota(user.userId),
   ]);
   const topics = catalogue.ok ? catalogue.topics : [];
   const params = parsePickerParams(raw, topics);
@@ -102,6 +128,7 @@ export default async function BuatSoalPage({
           returnTo={returnTo}
           materials={materials.materials}
           materialsTruncated={materials.truncated}
+          quota={quota}
         >
           <TopicPicker
             topics={catalogue.topics}

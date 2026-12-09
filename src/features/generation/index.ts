@@ -61,7 +61,11 @@ export {
   insertVerificationRun,
   persistRegeneratedVersion,
 } from "./service/verify-persist";
-export { questionsRequestedToday, USER_DAILY_QUESTION_LIMIT } from "./service/quota";
+export {
+  dailyQuestionRemainder,
+  questionsRequestedToday,
+  USER_DAILY_QUESTION_LIMIT,
+} from "./service/quota";
 export {
   createRegenerateQuestionHandler,
   findPendingRegeneration,

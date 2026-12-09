@@ -13,6 +13,7 @@ export type QuestionType = (typeof QUESTION_TYPES)[number];
 
 /** The types that may be requested, filtered or shown. Light, so client code can read it. */
 export const ENABLED_QUESTION_TYPES = ["multiple_choice"] as const;
+export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
 
 /** The option letters of a multiple-choice question. */
 export const OPTION_LABELS = ["A", "B", "C", "D"] as const;

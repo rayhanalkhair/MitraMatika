@@ -90,6 +90,26 @@ export async function questionsRequestedToday<
   return Number(row.total) + regenerations.total;
 }
 
+/**
+ * What the owner may still request today (D-050: 30 a day): the limit, and the remainder after the
+ * questions already requested. For display; the creation transaction counts again under its lock.
+ */
+export async function dailyQuestionRemainder<
+  TQueryResult extends PgQueryResultHKT,
+  TRelations extends AnyRelations,
+>(
+  db: PgAsyncDatabase<TQueryResult, TRelations>,
+  ownerId: string,
+  now: Date,
+): Promise<{ limit: number; used: number; remaining: number }> {
+  const used = await questionsRequestedToday(db, ownerId, now);
+  return {
+    limit: USER_DAILY_QUESTION_LIMIT,
+    used,
+    remaining: Math.max(0, USER_DAILY_QUESTION_LIMIT - used),
+  };
+}
+
 export interface Spend {
   at: Date;
   tokens: number;

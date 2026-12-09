@@ -9,7 +9,11 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { createGenerationRequest, type CreateRequestInput } from "./request";
-import { USER_DAILY_QUESTION_LIMIT, questionsRequestedToday } from "./quota";
+import {
+  dailyQuestionRemainder,
+  USER_DAILY_QUESTION_LIMIT,
+  questionsRequestedToday,
+} from "./quota";
 import { generationParamsSchema } from "./request-params";
 
 let database: TestDatabase;
@@ -311,6 +315,24 @@ describe("per-user daily question limit", () => {
       input({ now: TODAY, quantity: 4 }),
     );
     expect(four.ok).toBe(true);
+  });
+
+  it("reports the remainder of the day for the form, never below 0", async () => {
+    await seedRequested(USER_A, 26, new Date("2026-11-10T03:00:00.000Z"));
+    expect(await dailyQuestionRemainder(database.db, USER_A, TODAY)).toEqual({
+      limit: USER_DAILY_QUESTION_LIMIT,
+      used: 26,
+      remaining: 4,
+    });
+    await seedRequested(USER_A, 10, new Date("2026-11-10T04:00:00.000Z"));
+    expect(await dailyQuestionRemainder(database.db, USER_A, TODAY)).toMatchObject({
+      used: 36,
+      remaining: 0,
+    });
+    expect(await dailyQuestionRemainder(database.db, USER_B, TODAY)).toMatchObject({
+      used: 0,
+      remaining: 30,
+    });
   });
 
   it("counts failed and cancelled requests, since they spent quota", async () => {

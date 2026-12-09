@@ -98,13 +98,24 @@
       "sulit": "Hard"
     },
     "typeNote": "Question type: multiple choice",
+    "types": {
+      "multiple_choice": "Multiple choice"
+    },
+    "composition": {
+      "decrease": "Fewer {type}",
+      "increase": "More {type}",
+      "total": "Total {total, number} questions",
+      "remainder": "Left today: {remaining, number} of {limit, number} questions",
+      "overRemainder": "You only have {remaining, number} questions left today. Lower the number.",
+      "noneLeft": "Today's limit is used up. Try again tomorrow."
+    },
     "submit": "Create questions",
     "submitting": "Creating…",
     "errors": {
       "kelas": "Invalid grade.",
       "topik": "Choose a topic first.",
       "topicUnknown": "The topic was not found or is not active. Reload the page.",
-      "jumlah": "Choose between 1 and 5 questions.",
+      "jumlah": "Choose between 1 and 20 questions.",
       "kesulitan": "Choose a difficulty level.",
       "materialMissing": "Choose a material first.",
       "sectionsMissing": "Choose at least one chapter.",

@@ -98,13 +98,24 @@
       "sulit": "Sulit"
     },
     "typeNote": "Jenis soal: pilihan ganda",
+    "types": {
+      "multiple_choice": "Pilihan ganda"
+    },
+    "composition": {
+      "decrease": "Kurangi {type}",
+      "increase": "Tambah {type}",
+      "total": "Total {total, number} soal",
+      "remainder": "Sisa hari ini: {remaining, number} dari {limit, number} soal",
+      "overRemainder": "Sisa Anda hari ini hanya {remaining, number} soal. Kurangi jumlahnya.",
+      "noneLeft": "Batas harian sudah terpakai. Coba lagi besok."
+    },
     "submit": "Buat soal",
     "submitting": "Membuat…",
     "errors": {
       "kelas": "Kelas tidak valid.",
       "topik": "Pilih satu topik terlebih dahulu.",
       "topicUnknown": "Topik tidak ditemukan atau belum aktif. Muat ulang halaman.",
-      "jumlah": "Pilih jumlah soal 1 sampai 5.",
+      "jumlah": "Pilih jumlah soal 1 sampai 20.",
       "kesulitan": "Pilih tingkat kesulitan.",
       "materialMissing": "Pilih materi terlebih dahulu.",
       "sectionsMissing": "Pilih minimal satu bab.",
