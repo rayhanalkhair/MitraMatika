@@ -338,11 +338,17 @@ test.describe("learning materials, OCR and cited generation", () => {
     await generateFromPages(page);
     await waitForReviewReady(page, 5);
 
+    // The card says only "Perlu ditinjau"; the reason is in the check details.
     const first = questionCard(page, 1);
-    await expect(
-      first.getByText("Belum dapat diverifikasi", { exact: true }),
-    ).toBeVisible();
+    await expect(first.getByText("Perlu ditinjau", { exact: true })).toBeVisible();
     await expect(first.getByText(/^Sumber:/)).toHaveCount(0);
+    await first.getByRole("button", { name: "Lainnya untuk soal 1" }).click();
+    await page.getByRole("menuitem", { name: "Detail pemeriksaan" }).click();
+    const sheet = page.getByRole("dialog", { name: "Detail pemeriksaan soal 1" });
+    await expect(
+      sheet.getByText("Belum dapat diverifikasi", { exact: true }),
+    ).toBeVisible();
+    await sheet.getByRole("button", { name: "Tutup" }).click();
     await expect(
       questionCard(page, 2).getByText(`Sumber: ${TITLE}, hal. 3`),
     ).toBeVisible();
