@@ -342,9 +342,12 @@ test.describe("learning materials, OCR and cited generation", () => {
     const first = questionCard(page, 1);
     await expect(first.getByText("Perlu ditinjau", { exact: true })).toBeVisible();
     await expect(first.getByText(/^Sumber:/)).toHaveCount(0);
-    await first.getByRole("button", { name: "Lainnya untuk soal 1" }).click();
+    // The card's number comes from its heading: the list order is not fixed.
+    const heading = (await first.getByRole("heading").first().textContent()) ?? "";
+    const number = heading.replace(/\D/g, "");
+    await first.getByRole("button", { name: `Lainnya untuk soal ${number}` }).click();
     await page.getByRole("menuitem", { name: "Detail pemeriksaan" }).click();
-    const sheet = page.getByRole("dialog", { name: "Detail pemeriksaan soal 1" });
+    const sheet = page.getByRole("dialog", { name: `Detail pemeriksaan soal ${number}` });
     await expect(
       sheet.getByText("Belum dapat diverifikasi", { exact: true }),
     ).toBeVisible();
