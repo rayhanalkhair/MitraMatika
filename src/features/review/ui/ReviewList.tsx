@@ -123,8 +123,6 @@ export function ReviewList({
   const hasQuestions = review !== null && review.questions.length > 0;
   const t = useTranslations("review");
   const tStatus = useTranslations("generate.status");
-  const approvedCount =
-    review?.questions.filter((q) => q.decision === "approved").length ?? 0;
   const readyCount =
     review?.questions.filter((q) => q.decision === "approved" && !q.banked).length ?? 0;
 
@@ -221,8 +219,6 @@ export function ReviewList({
           <SaveToBankBar
             requestId={requestId}
             readyCount={readyCount}
-            approvedCount={approvedCount}
-            totalCount={review.questions.length}
             approveAll={
               <ApproveAllPassed
                 requestId={requestId}

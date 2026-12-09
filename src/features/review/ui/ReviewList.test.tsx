@@ -433,11 +433,9 @@ describe("ReviewList", () => {
         ]),
       );
       renderWithIntl(<ReviewList requestId="r" jobId="j" />);
-      expect(screen.getByText("2 soal disetujui siap disimpan")).toBeTruthy();
+      expect(screen.getByText("2 disetujui · Simpan ke bank")).toBeTruthy();
       expect(
-        screen
-          .getByRole("button", { name: "Simpan ke Bank Soal" })
-          .hasAttribute("disabled"),
+        screen.getByRole("button", { name: /Simpan ke bank/ }).hasAttribute("disabled"),
       ).toBe(false);
     });
 
@@ -445,7 +443,6 @@ describe("ReviewList", () => {
       hooks.useJobStatus.mockReturnValue(job("succeeded"));
       hooks.useRequestReview.mockReturnValue(review([q(1)]));
       renderWithIntl(<ReviewList requestId="r" jobId="j" />);
-      expect(screen.getByText("Belum ada soal yang disetujui")).toBeTruthy();
       expect(
         screen
           .getByRole("button", { name: "Simpan ke Bank Soal" })
@@ -473,7 +470,6 @@ describe("ReviewList", () => {
       .getByRole("button", { name: "Simpan ke Bank Soal" })
       .closest(".sticky");
     expect(bar).not.toBeNull();
-    expect(screen.getByText("0 dari 2 disetujui")).toBeTruthy();
   });
 
   it("offers the edit page for a question that is not saved, once the job has finished", async () => {

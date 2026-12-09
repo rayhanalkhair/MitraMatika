@@ -536,9 +536,6 @@
     "explanationLabel": "Explanation",
     "detailsButton": "View check details",
     "bank": {
-      "progress": "{approved, number} of {total, number} approved",
-      "ready": "{count, plural, one {# approved question} other {# approved questions}} ready to save",
-      "none": "No questions approved yet",
       "save": "Save to question bank",
       "saving": "Saving…",
       "saved": "{count, plural, one {# question} other {# questions}} saved",
@@ -548,7 +545,10 @@
       "errors": {
         "generic": "The questions were not saved. Try again.",
         "signedOut": "Your session has ended. Sign in again to continue."
-      }
+      },
+      "saveShort": "Save ({count, number, ::group-off})",
+      "saveCount": "{count, number, ::group-off} approved · Save to bank",
+      "compose": "Build an assessment"
     },
     "decision": {
       "approve": "Approve",
@@ -754,7 +754,7 @@
       }
     },
     "approveAll": {
-      "action": "Approve all that passed ({count, number, ::group-off})",
+      "action": "Approve <wide>all that</wide> passed ({count, number, ::group-off})",
       "done": "{count, plural, one {# question approved} other {# questions approved}}",
       "partial": "{approved, number, ::group-off} approved. {skipped, number, ::group-off} changed meanwhile; review them one by one.",
       "undo": "Undo",

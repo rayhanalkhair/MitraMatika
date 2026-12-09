@@ -536,9 +536,6 @@
     "explanationLabel": "Pembahasan",
     "detailsButton": "Lihat detail pemeriksaan",
     "bank": {
-      "progress": "{approved, number} dari {total, number} disetujui",
-      "ready": "{count, number, ::group-off} soal disetujui siap disimpan",
-      "none": "Belum ada soal yang disetujui",
       "save": "Simpan ke Bank Soal",
       "saving": "Menyimpan…",
       "saved": "{count, number, ::group-off} soal tersimpan",
@@ -548,7 +545,10 @@
       "errors": {
         "generic": "Soal belum tersimpan. Coba lagi.",
         "signedOut": "Sesi berakhir. Masuk lagi untuk melanjutkan."
-      }
+      },
+      "saveShort": "Simpan ({count, number, ::group-off})",
+      "saveCount": "{count, number, ::group-off} disetujui · Simpan ke bank",
+      "compose": "Susun asesmen"
     },
     "decision": {
       "approve": "Setujui",
@@ -754,7 +754,7 @@
       }
     },
     "approveAll": {
-      "action": "Setujui semua yang lolos ({count, number, ::group-off})",
+      "action": "Setujui <wide>semua</wide> yang lolos ({count, number, ::group-off})",
       "done": "{count, plural, other {# soal disetujui}}",
       "partial": "{approved, number, ::group-off} soal disetujui. {skipped, number, ::group-off} soal berubah, tinjau satu per satu.",
       "undo": "Batalkan",
