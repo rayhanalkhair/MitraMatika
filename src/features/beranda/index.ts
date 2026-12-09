@@ -1,4 +1,5 @@
-export { aiStatus } from "./service/ai-status";
+export { aiNotice, LOW_REMAINDER } from "./service/ai-status";
+export type { AiNotice } from "./service/ai-status";
 export { getDashboard } from "./service/dashboard";
 export type {
   Dashboard,

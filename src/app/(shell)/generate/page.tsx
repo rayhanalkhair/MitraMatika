@@ -14,6 +14,7 @@ import { requireAllowedUser } from "@/features/auth";
 import {
   dailyQuestionRemainder,
   listGenerationMaterials,
+  parseCountParam,
   type GenerationMaterial,
 } from "@/features/generation";
 import { runAsUser } from "@/lib/db/client";
@@ -125,6 +126,7 @@ export default async function BuatSoalPage({
         <GenerationForm
           gradeSlot={gradeSlot}
           selectedTopic={params.topicKey}
+          selectedCount={parseCountParam(raw.count)}
           returnTo={returnTo}
           materials={materials.materials}
           materialsTruncated={materials.truncated}

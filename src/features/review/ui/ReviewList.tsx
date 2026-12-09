@@ -1,12 +1,23 @@
 "use client";
 
-import { useCallback } from "react";
+import { memo, useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useJobStatus } from "@/lib/jobs/client/use-job-status";
 import { CurriculumPanel } from "./CurriculumPanel";
 import { QuestionCard } from "./QuestionCard";
-import { RegenerateControl } from "./RegenerateControl";
+import type { ReviewQuestion } from "../service/review";
+import { useRegenerateControl } from "./RegenerateControl";
+import {
+  filterCounts,
+  matchesFilter,
+  ReviewFilters,
+  type ReviewFilter,
+} from "./ReviewFilters";
+import { ApproveAllPassed } from "./ApproveAllPassed";
+import { ReviewToastProvider } from "./ReviewToasts";
 import { SaveToBankBar } from "./SaveToBankBar";
+import { StandingNotice } from "./StandingNotice";
 import type { ReviewJobStatus } from "./review-client";
 import type { JobState } from "./status-meta";
 import { useQuestionDecision } from "./use-question-decision";
@@ -34,12 +45,59 @@ function ReviewSkeleton() {
   );
 }
 
+// One card with its "Buat ulang" (once the job has finished): the regenerate control's state lives
+// here so its button can sit in the card's action row. Memoized: a decision on one card leaves the
+// other cards (and their KaTeX) alone; every prop is a value or a stable callback, and the list
+// keeps unchanged question objects (the query's structural sharing).
+const ReviewItem = memo(function ReviewItem({
+  number,
+  requestId,
+  question,
+  jobState,
+  decide,
+  pending,
+  error,
+  onSettled,
+}: {
+  number: number;
+  requestId: string;
+  question: ReviewQuestion;
+  jobState: JobState;
+  decide: ReturnType<typeof useQuestionDecision>["decide"];
+  pending: boolean;
+  error: string | null;
+  onSettled: () => void;
+}) {
+  const regenerate = useRegenerateControl({ question, onSettled });
+  const finished = jobState === "finished";
+  return (
+    <QuestionCard
+      number={number}
+      question={question}
+      jobState={jobState}
+      onDecide={(action, overrideNote) => void decide(question, action, overrideNote)}
+      pending={pending}
+      error={error}
+      editHref={
+        finished && !question.banked
+          ? `/question-bank/${question.questionId}/edit?next=${encodeURIComponent(`/generate/${requestId}`)}`
+          : undefined
+      }
+      regenerate={finished ? regenerate.toggle : undefined}
+      footer={finished ? regenerate.panel : undefined}
+    />
+  );
+});
+
 export function ReviewList({
   requestId,
   jobId,
+  topicKey,
 }: {
   requestId: string;
   jobId: string | null;
+  // The request's topic, for "Buat n soal lagi" when fewer questions came than asked for.
+  topicKey?: string;
 }) {
   const job = useJobStatus(jobId);
 
@@ -73,10 +131,33 @@ export function ReviewList({
   const hasQuestions = review !== null && review.questions.length > 0;
   const t = useTranslations("review");
   const tStatus = useTranslations("generate.status");
-  const approvedCount =
-    review?.questions.filter((q) => q.decision === "approved").length ?? 0;
   const readyCount =
     review?.questions.filter((q) => q.decision === "approved" && !q.banked).length ?? 0;
+
+  // A filter keeps the questions it matched when chosen, so a card the teacher just decided stays
+  // in view (collapsed, with Batalkan) instead of vanishing under her finger. Questions that arrive
+  // later join when they match; choosing a filter again takes a fresh look.
+  const [filter, setFilter] = useState<{ kind: ReviewFilter; ids: ReadonlySet<string> }>({
+    kind: "all",
+    ids: new Set(),
+  });
+  const chooseFilter = (kind: ReviewFilter) => {
+    setFilter({
+      kind,
+      ids: new Set(
+        (review?.questions ?? [])
+          .filter((question) => matchesFilter(question, kind, jobState))
+          .map((question) => question.questionId),
+      ),
+    });
+  };
+  const visible = (review?.questions ?? [])
+    .map((question, index) => ({ question, number: index + 1 }))
+    .filter(
+      ({ question }) =>
+        filter.ids.has(question.questionId) ||
+        matchesFilter(question, filter.kind, jobState),
+    );
 
   // The list is fetched once the job has finished and takes a moment: show a placeholder meanwhile
   // (S-20). Not while the job still runs (no list yet by design) or after a failed load.
@@ -84,7 +165,7 @@ export function ReviewList({
 
   // The live region stays mounted (empty) so the first count is announced when it is filled.
   return (
-    <>
+    <ReviewToastProvider>
       <div role="status" className="sr-only">
         {hasQuestions ? t("ready", { count: review.questions.length }) : ""}
       </div>
@@ -100,58 +181,78 @@ export function ReviewList({
           <h2 id="review-heading" className="font-heading text-xl font-bold">
             {t("heading")}
           </h2>
-          <p className="rounded-lg border bg-accent/60 p-3 text-sm font-medium text-secondary-foreground">
-            {t("disclaimer")}
-          </p>
-          {review.questions.length < review.requested && (
+          <StandingNotice />
+          {jobState !== "finished" && review.questions.length < review.requested && (
             <p className="text-sm text-muted-foreground">
               {t("showing", {
                 shown: review.questions.length,
                 requested: review.requested,
-              })}
+              })}{" "}
+              {t("writingMore")}
             </p>
           )}
-          {jobState !== "finished" && review.questions.length < review.requested && (
-            <p className="text-sm text-muted-foreground">{t("writingMore")}</p>
+          {jobState === "finished" && review.questions.length < review.requested && (
+            <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+              {t("partial", {
+                shown: review.questions.length,
+                requested: review.requested,
+              })}
+              {topicKey && (
+                <Link
+                  href={`/generate?topic=${encodeURIComponent(topicKey)}&count=${String(review.requested - review.questions.length)}`}
+                  className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
+                >
+                  {t("makeMore", { count: review.requested - review.questions.length })}
+                </Link>
+              )}
+            </p>
           )}
           {query.isError && (
             <p className="text-sm text-muted-foreground">{tStatus("reconnecting")}</p>
           )}
+          <ReviewFilters
+            value={filter.kind}
+            counts={filterCounts(review.questions, jobState)}
+            onChange={chooseFilter}
+          />
+          {visible.length === 0 ? (
+            <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+              {t(
+                `filters.empty.${filter.kind === "needsReview" ? "needsReview" : "undecided"}`,
+              )}
+            </p>
+          ) : (
+            <ol className="flex flex-col gap-4">
+              {visible.map(({ question, number }) => (
+                <li key={question.questionId}>
+                  <ReviewItem
+                    number={number}
+                    requestId={requestId}
+                    question={question}
+                    jobState={jobState}
+                    decide={decision.decide}
+                    pending={decision.isPending(question.questionId)}
+                    error={decision.errorFor(question.questionId)}
+                    onSettled={refreshReview}
+                  />
+                </li>
+              ))}
+            </ol>
+          )}
           {review.curriculum && <CurriculumPanel curriculum={review.curriculum} />}
-          <ol className="flex flex-col gap-4">
-            {review.questions.map((question, index) => (
-              <li key={question.questionId}>
-                <QuestionCard
-                  number={index + 1}
-                  question={question}
-                  jobState={jobState}
-                  onDecide={(action, overrideNote) =>
-                    void decision.decide(question, action, overrideNote)
-                  }
-                  pending={decision.isPending(question.questionId)}
-                  error={decision.errorFor(question.questionId)}
-                  editHref={
-                    jobState === "finished" && !question.banked
-                      ? `/question-bank/${question.questionId}/edit?next=${encodeURIComponent(`/generate/${requestId}`)}`
-                      : undefined
-                  }
-                  footer={
-                    jobState === "finished" ? (
-                      <RegenerateControl question={question} onSettled={refreshReview} />
-                    ) : undefined
-                  }
-                />
-              </li>
-            ))}
-          </ol>
           <SaveToBankBar
             requestId={requestId}
             readyCount={readyCount}
-            approvedCount={approvedCount}
-            totalCount={review.questions.length}
+            approveAll={
+              <ApproveAllPassed
+                requestId={requestId}
+                questions={review.questions}
+                jobState={jobState}
+              />
+            }
           />
         </section>
       )}
-    </>
+    </ReviewToastProvider>
   );
 }

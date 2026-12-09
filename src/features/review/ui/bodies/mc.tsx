@@ -5,21 +5,34 @@ import { ChevronDown, CircleCheck } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
 import type { ReviewQuestion } from "../../service/review";
 
+// Options this short sit two to a row on the card ("A 12   B 15"), so a folded card stays short.
+const SHORT_OPTION = 14;
+
 export function McOptions({
   question,
   compact = false,
+  showKey = true,
 }: {
   question: Pick<ReviewQuestion, "options" | "correctLabel">;
   compact?: boolean;
+  // The review card hides the key until "Kunci dan pembahasan" is opened.
+  showKey?: boolean;
 }) {
   const t = useTranslations("review");
+  const short = question.options.every((option) => option.textMd.length <= SHORT_OPTION);
   return (
     <ol
       aria-label={t("optionsLabel")}
-      className={compact ? "flex flex-col gap-1.5 text-sm" : "flex flex-col gap-2"}
+      className={
+        compact
+          ? "flex flex-col gap-1.5 text-sm"
+          : short
+            ? "grid grid-cols-2 gap-2"
+            : "flex flex-col gap-2"
+      }
     >
       {question.options.map((option) => {
-        const isKey = option.label === question.correctLabel;
+        const isKey = showKey && option.label === question.correctLabel;
         const keyed = isKey ? "border-success bg-success-soft" : "bg-background";
         return compact ? (
           <li
@@ -38,7 +51,7 @@ export function McOptions({
         ) : (
           <li
             key={option.label}
-            className={`flex min-w-0 flex-col gap-1 rounded-lg border p-3 ${keyed}`}
+            className={`flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 ${keyed}`}
           >
             <div className="flex min-w-0 gap-2">
               <span className="font-heading font-semibold text-primary">
@@ -65,14 +78,37 @@ export function McOptions({
 /** The typical mistake behind each wrong option, folded; nothing when there are no notes. */
 export function McMistakes({
   question,
+  inline = false,
 }: {
   question: Pick<ReviewQuestion, "options" | "correctLabel">;
+  // Inside the card's key fold: a labelled list, not a second fold.
+  inline?: boolean;
 }) {
   const t = useTranslations("review");
   const noted = question.options.filter(
     (option) => option.mistakeMd && option.label !== question.correctLabel,
   );
   if (noted.length === 0) return null;
+  const list = (
+    <ul className="flex flex-col gap-2 text-sm">
+      {noted.map((option) => (
+        <li key={option.label} className="flex min-w-0 gap-2">
+          <span className="font-semibold text-primary">{option.label}.</span>
+          <MathText text={option.mistakeMd ?? ""} className="min-w-0 break-words" />
+        </li>
+      ))}
+    </ul>
+  );
+  if (inline) {
+    return (
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="text-sm font-medium text-muted-foreground">
+          {t("mistakesSummary")}
+        </p>
+        {list}
+      </div>
+    );
+  }
   return (
     <details className="group">
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-medium text-primary">

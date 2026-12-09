@@ -3,8 +3,10 @@ import {
   NAVIGATION_TIMEOUT,
   T,
   createRequest,
+  expectAllPassed,
   questionCards,
   resetScenario,
+  saveButton,
   setScenario,
   waitForReviewReady,
 } from "./helpers";
@@ -27,13 +29,14 @@ test.describe("happy path", () => {
 
     const requestId = await createRequest(page);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Permintaan soal" }),
+      page.getByRole("heading", { level: 1, name: T.topicTitle }),
     ).toBeVisible();
 
     // Five drafts, all checked by the automatic verifier once the job is done.
     await waitForReviewReady(page, 5);
-    const cards = questionCards(page);
-    await expect(cards.getByText(T.verified, { exact: true })).toHaveCount(5);
+    // Every card passed: no badge on any of them (only exceptions carry one).
+    await expect(questionCards(page)).toHaveCount(5);
+    await expectAllPassed(page);
     await expect(page.getByText(T.checking, { exact: true })).toHaveCount(0);
     await expect(
       page.getByRole("heading", { level: 3, name: "Soal 1", exact: true }),
@@ -41,7 +44,8 @@ test.describe("happy path", () => {
 
     // The details sheet opens and closes.
     const first = page.getByRole("article", { name: "Soal 1", exact: true });
-    await first.getByRole("button", { name: "Lihat detail pemeriksaan" }).click();
+    await first.getByRole("button", { name: "Lainnya untuk soal 1" }).click();
+    await page.getByRole("menuitem", { name: "Detail pemeriksaan" }).click();
     const sheet = page.getByRole("dialog", { name: "Detail pemeriksaan soal 1" });
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: "Tutup" }).click();
@@ -55,8 +59,10 @@ test.describe("happy path", () => {
     await expect(second.getByText("Ditolak", { exact: true })).toBeVisible();
 
     // Save the approved one.
-    await expect(page.getByText("1 soal disetujui siap disimpan")).toBeVisible();
-    await page.getByRole("button", { name: "Simpan ke Bank Soal" }).click();
+    await expect(saveButton(page)).toHaveAccessibleName(
+      /1 disetujui · Simpan ke bank|Simpan ke bank \(1\)/,
+    );
+    await saveButton(page).click();
     await expect(page.getByText("1 soal tersimpan", { exact: true })).toBeVisible();
     await expect(first.getByText("Tersimpan di Bank Soal")).toBeVisible();
 
@@ -78,19 +84,13 @@ test.describe("happy path", () => {
     await expect(page.getByRole("button", { name: "Setujui" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Tolak" })).toHaveCount(0);
 
-    // Beranda: the counter and the pending draft (3 questions are still undecided).
+    // Beranda: the request is under "Lanjutkan" with 3 of its 5 questions still undecided.
     await page.goto("/home");
-    await expect(
-      page
-        .getByRole("listitem")
-        .filter({ hasText: "Soal di Bank Soal" })
-        .getByText(String(banked + 1), { exact: true }),
-    ).toBeVisible();
     const pending = page.locator(`a[href="/generate/${requestId}"]`);
     await expect(
-      page.getByRole("heading", { level: 2, name: "Draf yang perlu ditinjau" }),
+      page.getByRole("heading", { level: 2, name: "Lanjutkan" }),
     ).toBeVisible();
     await expect(pending).toBeVisible();
-    await expect(pending.getByText("3 belum diputuskan")).toBeVisible();
+    await expect(pending).toContainText("3 dari 5 belum diputuskan");
   });
 });

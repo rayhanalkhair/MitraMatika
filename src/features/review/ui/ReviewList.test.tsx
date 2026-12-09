@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
 
 const hooks = vi.hoisted(() => ({
@@ -9,6 +10,7 @@ const hooks = vi.hoisted(() => ({
   decide: vi.fn(),
   isPending: vi.fn(),
   errorFor: vi.fn(),
+  batchRun: vi.fn(),
 }));
 vi.mock("@/lib/jobs/client/use-job-status", () => ({
   useJobStatus: hooks.useJobStatus,
@@ -21,6 +23,7 @@ vi.mock("./use-question-decision", () => ({
     errorFor: hooks.errorFor,
     pendingQuestionIds: new Set<string>(),
   }),
+  useBatchDecision: () => ({ run: hooks.batchRun, undo: vi.fn(), pending: false }),
 }));
 
 vi.mock("./use-bank-approved", () => ({
@@ -106,7 +109,7 @@ describe("ReviewList", () => {
       ),
     );
     renderWithIntl(<ReviewList requestId="r" jobId="j" />);
-    expect(screen.getByText("Menampilkan 5 dari 20 soal")).toBeTruthy();
+    expect(screen.getByText(/Menampilkan 5 dari 20 soal/)).toBeTruthy();
     expect(screen.getByText(/Soal berikutnya masih ditulis/)).toBeTruthy();
     const approve = screen.getAllByRole("button", { name: "Setujui" });
     expect(approve).toHaveLength(5);
@@ -202,7 +205,7 @@ describe("ReviewList", () => {
     const first = renderWithIntl(<ReviewList requestId="r" jobId={null} />);
     expect(hooks.useRequestReview).toHaveBeenLastCalledWith("r", "stopped");
     // No job means nothing is being checked: the stored status is shown.
-    expect(screen.getAllByText("Belum dapat diverifikasi").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Perlu ditinjau").length).toBeGreaterThan(0);
     expect(screen.queryByText("Sedang diperiksa")).toBeNull();
     first.unmount();
 
@@ -226,18 +229,143 @@ describe("ReviewList", () => {
     );
     rerender(<ReviewList requestId="r" jobId="j" />);
     expect(screen.queryByText("Sedang diperiksa")).toBeNull();
-    expect(screen.getAllByText("Terverifikasi otomatis").length).toBeGreaterThan(0);
+    // A passed question carries no badge; the standing line covers it.
+    expect(screen.queryByText("Terverifikasi otomatis")).toBeNull();
+    expect(document.querySelector("article [data-status]")).toBeNull();
   });
 
-  it("shows the heading, the disclaimer and the count line when fewer questions than requested", () => {
+  it("shows the heading, the standing line and the count line when fewer questions than requested", () => {
     hooks.useJobStatus.mockReturnValue(job("succeeded"));
     hooks.useRequestReview.mockReturnValue(review([q(1), q(2), q(3)], 5));
     renderWithIntl(<ReviewList requestId="r" jobId="j" />);
     expect(screen.getByRole("heading", { name: "Soal untuk ditinjau" })).toBeTruthy();
     expect(
-      screen.getByText("Pemeriksaan otomatis tidak menjamin kebenaran."),
+      screen.getByText("Periksa setiap soal sebelum dipakai. AI bisa keliru."),
     ).toBeTruthy();
-    expect(screen.getByText("Menampilkan 3 dari 5 soal")).toBeTruthy();
+    expect(screen.getByText("3 dari 5 soal berhasil dibuat.")).toBeTruthy();
+    // Without the topic there is no way to ask for the rest.
+    expect(screen.queryByRole("link", { name: /soal lagi/ })).toBeNull();
+  });
+
+  it("offers Buat n soal lagi for the rest of a finished request, with the topic and count", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(review([q(1), q(2), q(3)], 5));
+    renderWithIntl(<ReviewList requestId="r" jobId="j" topicKey="pythagoras" />);
+    const link = screen.getByRole("link", { name: "Buat 2 soal lagi" });
+    expect(link.getAttribute("href")).toBe("/generate?topic=pythagoras&count=2");
+  });
+
+  it("puts the curriculum panel after the questions", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    const data = review([q(1)]);
+    (data.data.review as { curriculum: unknown }).curriculum = {
+      versionCode: "v",
+      versionTitle: "Kurikulum Merdeka",
+      elementCode: "G",
+      elementName: "Geometri",
+      topicTitle: "Teorema Pythagoras",
+      objectives: [],
+    };
+    hooks.useRequestReview.mockReturnValue(data);
+    const { container } = renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    const panel = container.querySelector("details")!;
+    const list = container.querySelector("ol")!;
+    expect(
+      list.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("hides the standing line once dismissed, also on the next visit", () => {
+    window.localStorage.clear();
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(review([q(1)]));
+    const first = renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Tutup pesan ini" }));
+    expect(screen.queryByText(/AI bisa keliru/)).toBeNull();
+    first.unmount();
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    expect(screen.queryByText(/AI bisa keliru/)).toBeNull();
+    window.localStorage.clear();
+  });
+
+  it("filters to the questions that need review and keeps their numbers", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(
+      review([
+        q(1, { checked: true, status: "terverifikasi" }),
+        q(2, { checked: true, status: "ketidaksesuaian" }),
+        q(3, { checked: true, status: "terverifikasi" }),
+      ]),
+    );
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Perlu ditinjau 1" }));
+    const headings = screen
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(headings).toEqual(["Soal 2"]);
+  });
+
+  it("offers 'Setujui semua yang lolos' for the passed undecided questions, also while writing", () => {
+    hooks.useJobStatus.mockReturnValue(job("running"));
+    hooks.useRequestReview.mockReturnValue(
+      review(
+        [
+          q(1, { checked: true, status: "terverifikasi" }),
+          q(2, { checked: true, status: "belum_dapat_diverifikasi" }),
+          q(3),
+        ],
+        10,
+      ),
+    );
+    hooks.batchRun.mockResolvedValue({ ok: true, applied: ["q1"], refused: [] });
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Setujui semua yang lolos (1)" }));
+    expect(hooks.batchRun).toHaveBeenCalledWith("approve", [
+      expect.objectContaining({ questionId: "q1" }),
+    ]);
+  });
+
+  it("says so when a filter leaves nothing", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(
+      review([q(1, { checked: true, status: "terverifikasi" })]),
+    );
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Perlu ditinjau 0" }));
+    expect(screen.getByText("Tidak ada soal yang perlu ditinjau.")).toBeTruthy();
+    expect(screen.queryAllByRole("article")).toHaveLength(0);
+  });
+
+  it("keeps a card in a filter after the teacher decides it, until the filter changes", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    const questions = [
+      q(1, { checked: true, status: "terverifikasi" }),
+      q(2, { checked: true, status: "terverifikasi" }),
+    ];
+    hooks.useRequestReview.mockReturnValue(review(questions));
+    const { rerender } = renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Belum diputuskan 2" }));
+    hooks.useRequestReview.mockReturnValue(
+      review([{ ...questions[0], decision: "approved" }, questions[1]]),
+    );
+    rerender(<ReviewList requestId="r" jobId="j" />);
+    expect(screen.getByRole("button", { name: "Belum diputuskan 1" })).toBeTruthy();
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Semua 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Belum diputuskan 1" }));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+  });
+
+  it("says so when every question is decided under 'Belum diputuskan'", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(
+      review([
+        { ...q(1, { checked: true, status: "terverifikasi" }), decision: "approved" },
+      ]),
+    );
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Belum diputuskan 0" }));
+    expect(screen.getByText("Semua soal sudah diputuskan.")).toBeTruthy();
   });
 
   it("shows the list when the job failed but drafts exist", () => {
@@ -246,7 +374,7 @@ describe("ReviewList", () => {
       review([q(1, { checked: true, status: "ketidaksesuaian" })]),
     );
     renderWithIntl(<ReviewList requestId="r" jobId="j" />);
-    expect(screen.getAllByText("Ditemukan ketidaksesuaian").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Bertentangan").length).toBeGreaterThan(0);
   });
 
   it("does not crash for a finished job without questions, a signed-out or not-found answer", () => {
@@ -335,11 +463,9 @@ describe("ReviewList", () => {
         ]),
       );
       renderWithIntl(<ReviewList requestId="r" jobId="j" />);
-      expect(screen.getByText("2 soal disetujui siap disimpan")).toBeTruthy();
+      expect(screen.getByText("2 disetujui · Simpan ke bank")).toBeTruthy();
       expect(
-        screen
-          .getByRole("button", { name: "Simpan ke Bank Soal" })
-          .hasAttribute("disabled"),
+        screen.getByRole("button", { name: /Simpan ke bank/ }).hasAttribute("disabled"),
       ).toBe(false);
     });
 
@@ -347,7 +473,6 @@ describe("ReviewList", () => {
       hooks.useJobStatus.mockReturnValue(job("succeeded"));
       hooks.useRequestReview.mockReturnValue(review([q(1)]));
       renderWithIntl(<ReviewList requestId="r" jobId="j" />);
-      expect(screen.getByText("Belum ada soal yang disetujui")).toBeTruthy();
       expect(
         screen
           .getByRole("button", { name: "Simpan ke Bank Soal" })
@@ -375,25 +500,30 @@ describe("ReviewList", () => {
       .getByRole("button", { name: "Simpan ke Bank Soal" })
       .closest(".sticky");
     expect(bar).not.toBeNull();
-    expect(screen.getByText("0 dari 2 disetujui")).toBeTruthy();
   });
 
-  it("offers the edit page for a question that is not saved, once the job has finished", () => {
+  it("offers the edit page for a question that is not saved, once the job has finished", async () => {
+    const user = userEvent.setup();
     hooks.useJobStatus.mockReturnValue(job("succeeded"));
     hooks.useRequestReview.mockReturnValue(
       review([q(1), { ...q(2), decision: "approved", banked: true }]),
     );
     renderWithIntl(<ReviewList requestId="r1" jobId="j" />);
-    const links = screen.getAllByRole("link", { name: "Ubah soal" });
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "/question-bank/q1/edit?next=%2Fgenerate%2Fr1",
-    ]);
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    expect(
+      (await screen.findByRole("menuitem", { name: "Ubah soal" })).getAttribute("href"),
+    ).toBe("/question-bank/q1/edit?next=%2Fgenerate%2Fr1");
+    // The saved question is one collapsed line: no menu, so no edit.
+    expect(screen.queryByRole("button", { name: "Lainnya untuk soal 2" })).toBeNull();
   });
 
-  it("offers no edit page while the job still runs", () => {
+  it("offers no edit page while the job still runs", async () => {
+    const user = userEvent.setup();
     hooks.useJobStatus.mockReturnValue(job("running"));
     hooks.useRequestReview.mockReturnValue(review([q(1)]));
     renderWithIntl(<ReviewList requestId="r1" jobId="j" />);
-    expect(screen.queryByRole("link", { name: "Ubah soal" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    await screen.findByRole("menuitem", { name: "Detail pemeriksaan" });
+    expect(screen.queryByRole("menuitem", { name: "Ubah soal" })).toBeNull();
   });
 });

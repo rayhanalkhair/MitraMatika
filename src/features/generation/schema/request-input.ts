@@ -167,12 +167,26 @@ export const generationFormSchema = z
 /** What the form holds: every value as the browser posts it. */
 export type GenerationFormValues = z.input<typeof generationFormSchema>;
 
-/** The form's starting values; the topic comes from the URL. */
-export function generationFormDefaults(topic: string | null): GenerationFormValues {
+/**
+ * A `count` from the URL ("Buat 2 soal lagi" on the review page): a whole number from 1 to 20,
+ * otherwise null.
+ */
+export function parseCountParam(value: string | string[] | undefined): number | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (raw === undefined || !/^\d{1,2}$/.test(raw)) return null;
+  const count = Number(raw);
+  return count >= 1 && count <= 20 ? count : null;
+}
+
+/** The form's starting values; the topic and the count come from the URL. */
+export function generationFormDefaults(
+  topic: string | null,
+  count: number | null = null,
+): GenerationFormValues {
   return {
     grade: "8",
     topic: topic ?? "",
-    count: "5",
+    count: String(count ?? 5),
     difficulty: "sedang",
     level: "mix",
     style: "kontekstual",

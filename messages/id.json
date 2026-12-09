@@ -51,8 +51,6 @@
     "resultCount": "{count, number, ::group-off} topik ditemukan",
     "noMatch": "Tidak ada topik yang cocok dengan \"{query}\".",
     "clearSearch": "Hapus pencarian",
-    "objectivesSummary": "Tujuan pembelajaran ({count})",
-    "noObjectives": "Belum ada tujuan pembelajaran untuk topik ini.",
     "selectedHeading": "Topik dipilih",
     "selectedElement": "Elemen",
     "clearSelection": "Hapus pilihan",
@@ -136,9 +134,6 @@
     "dailyLimit": "Anda sudah meminta {used} dari {limit} soal hari ini. Sisa {remaining} soal. Batas harian dihitung ulang pada {time}.",
     "status": {
       "pageHeading": "Permintaan soal",
-      "summaryTopic": "Topik",
-      "summaryQuantity": "Jumlah soal",
-      "summaryDifficulty": "Tingkat kesulitan",
       "loading": "Memuat status…",
       "queuedTitle": "Menunggu giliran",
       "runningTitle": "Soal sedang dibuat",
@@ -147,7 +142,7 @@
       "batchProgressOne": "Menulis soal {from} dari {total}",
       "closePage": "Anda boleh menutup halaman ini. Soal yang selesai tersimpan, dan sisanya ditulis di latar belakang.",
       "deferredTitle": "Kuota AI harian habis. Pekerjaan dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
-      "deferredMinuteTitle": "Menunggu giliran layanan AI. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
+      "deferredMinuteTitle": "Kuota AI menit ini penuh. Lanjut otomatis sekitar pukul {time}.",
       "deferredProviderTitle": "Layanan AI sedang membatasi permintaan. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
       "deferredSoonTitle": "Segera dilanjutkan",
       "succeededTitle": "Selesai",
@@ -170,7 +165,9 @@
       "backToAssessment": "Kembali ke asesmen",
       "backToAssessmentHint": "Setelah soal tersimpan di Bank Soal, kembali ke asesmen untuk menambahkannya.",
       "failedMaterialUnavailable": "Materi sumber tidak dapat dipakai lagi (dihapus atau diubah). Buat permintaan baru.",
-      "failedMaterialUnrelated": "Halaman materi yang dipilih tidak membahas topik ini. Pilih halaman atau topik lain."
+      "failedMaterialUnrelated": "Halaman materi yang dipilih tidak membahas topik ini. Pilih halaman atau topik lain.",
+      "retry": "Coba lagi",
+      "headerMeta": "{count, number, ::group-off} soal · {difficulty}"
     },
     "source": {
       "legend": "Sumber soal",
@@ -479,41 +476,35 @@
   "beranda": {
     "quickAction": "Buat soal",
     "quickActionFirst": "Buat soal pertama",
-    "quickActionHint": "Pilih topik, lalu AI menyiapkan soal untuk Anda tinjau.",
     "ai": {
-      "working": "AI sedang bekerja",
-      "ready": "Layanan AI siap digunakan",
-      "waiting": "Menunggu kuota AI"
-    },
-    "running": {
-      "heading": "Sedang berjalan",
-      "empty": "Tidak ada pekerjaan yang berjalan.",
-      "quantity": "{count, number, ::group-off} soal",
-      "open": "Buka"
-    },
-    "pending": {
-      "heading": "Draf yang perlu ditinjau",
-      "empty": "Tidak ada draf yang menunggu.",
-      "undecided": "{count} belum diputuskan",
-      "ready": "{count} siap disimpan"
-    },
-    "bank": {
-      "open": "Buka Bank Soal"
+      "waiting": "Menunggu kuota AI",
+      "low": "Sisa hari ini: {remaining, number, ::group-off} dari {limit, number, ::group-off} soal"
     },
     "unknownTopic": "Topik tidak diketahui",
     "greeting": "Halo, {name}",
     "greetingNeutral": "Selamat datang",
-    "subtitle": "Ringkasan pekerjaan Anda.",
-    "tiles": {
-      "label": "Ringkasan",
-      "drafts": "Draf perlu ditinjau",
-      "bank": "Soal di Bank Soal",
-      "running": "Pekerjaan berjalan"
-    },
     "recent": {
       "heading": "Asesmen terbaru",
       "empty": "Belum ada asesmen.",
       "viewAll": "Lihat semua asesmen"
+    },
+    "continue": {
+      "heading": "Lanjutkan",
+      "empty": "Tidak ada soal yang menunggu.",
+      "undecided": "{undecided, number, ::group-off} dari {total, number, ::group-off} belum diputuskan",
+      "ready": "{count, number, ::group-off} siap disimpan",
+      "running": "sedang dibuat {done, number, ::group-off} dari {total, number, ::group-off}",
+      "runningPlain": "sedang dibuat",
+      "queued": "menunggu giliran",
+      "deferred": "menunggu kuota"
+    },
+    "welcome": {
+      "heading": "Cara memakai MitraMatika",
+      "steps": {
+        "generate": "Buat soal dari topik atau materi",
+        "review": "Tinjau dan simpan ke bank",
+        "compose": "Susun asesmen dan unduh"
+      }
     }
   },
   "review": {
@@ -534,12 +525,8 @@
     "mistakesSummary": "Kesalahan di balik pilihan lain",
     "answerLabel": "Jawaban akhir",
     "explanationLabel": "Pembahasan",
-    "stepsSummary": "Langkah penyelesaian ({count})",
     "detailsButton": "Lihat detail pemeriksaan",
     "bank": {
-      "progress": "{approved, number} dari {total, number} disetujui",
-      "ready": "{count, number, ::group-off} soal disetujui siap disimpan",
-      "none": "Belum ada soal yang disetujui",
       "save": "Simpan ke Bank Soal",
       "saving": "Menyimpan…",
       "saved": "{count, number, ::group-off} soal tersimpan",
@@ -549,7 +536,10 @@
       "errors": {
         "generic": "Soal belum tersimpan. Coba lagi.",
         "signedOut": "Sesi berakhir. Masuk lagi untuk melanjutkan."
-      }
+      },
+      "saveShort": "Simpan <wide>ke bank</wide> ({count, number, ::group-off})",
+      "saveCount": "{count, number, ::group-off} disetujui · Simpan ke bank",
+      "compose": "Susun asesmen"
     },
     "decision": {
       "approve": "Setujui",
@@ -576,8 +566,10 @@
         "notReady": "Pemeriksaan masih berjalan. Tunggu sampai selesai.",
         "signedOut": "Sesi berakhir. Silakan masuk kembali.",
         "invalid": "Permintaan tidak valid. Muat ulang halaman.",
-        "generic": "Keputusan belum tersimpan. Coba lagi."
-      }
+        "generic": "Keputusan belum tersimpan. Coba lagi.",
+        "notPassed": "Soal ini belum lolos pemeriksaan. Tinjau dulu satu per satu."
+      },
+      "undoShort": "Batalkan"
     },
     "statuses": {
       "terverifikasi": "Terverifikasi otomatis",
@@ -731,7 +723,41 @@
       "label": "Sumber: {title}, hal. {page}",
       "deleted": "Materi sumber telah dihapus",
       "unknownPage": "Sumber: {title}"
-    }
+    },
+    "keyFold": "Kunci dan pembahasan",
+    "stepsHeading": "Langkah penyelesaian",
+    "cardMenu": "Lainnya untuk soal {number}",
+    "menuDetails": "Detail pemeriksaan",
+    "flags": {
+      "uncertain": "Perlu ditinjau",
+      "contradicted": "Bertentangan"
+    },
+    "standingLine": "Periksa setiap soal sebelum dipakai. AI bisa keliru.",
+    "standingDismiss": "Tutup pesan ini",
+    "filters": {
+      "label": "Saring soal",
+      "all": "Semua",
+      "needsReview": "Perlu ditinjau",
+      "undecided": "Belum diputuskan",
+      "empty": {
+        "needsReview": "Tidak ada soal yang perlu ditinjau.",
+        "undecided": "Semua soal sudah diputuskan."
+      }
+    },
+    "approveAll": {
+      "action": "Setujui <wide>semua</wide> yang lolos ({count, number, ::group-off})",
+      "done": "{count, number, ::group-off} soal disetujui",
+      "partial": "{approved, number, ::group-off} soal disetujui. {skipped, number, ::group-off} soal berubah, tinjau satu per satu.",
+      "undo": "Batalkan",
+      "undone": "Persetujuan dibatalkan",
+      "error": "Persetujuan belum tersimpan. Coba lagi.",
+      "undoError": "Pembatalan belum tersimpan. Batalkan satu per satu."
+    },
+    "toast": {
+      "close": "Tutup"
+    },
+    "partial": "{shown, number, ::group-off} dari {requested, number, ::group-off} soal berhasil dibuat.",
+    "makeMore": "Buat {count, number, ::group-off} soal lagi"
   },
   "approval": {
     "title": "Menunggu persetujuan admin",

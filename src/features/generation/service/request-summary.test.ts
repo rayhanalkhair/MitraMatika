@@ -14,6 +14,30 @@ describe("parseRequestSummary", () => {
     ).toEqual({ topicTitle: "SPLDV", quantity: 3, difficulty: "sulit" });
   });
 
+  it("keeps the topic key for links back to Buat Soal when it is stored", () => {
+    expect(
+      parseRequestSummary({
+        topicStableKey: "pythagoras",
+        topicTitle: "Teorema Pythagoras",
+        quantity: 12,
+        difficulty: "sedang",
+      }),
+    ).toEqual({
+      topicKey: "pythagoras",
+      topicTitle: "Teorema Pythagoras",
+      quantity: 12,
+      difficulty: "sedang",
+    });
+    expect(
+      parseRequestSummary({
+        topicStableKey: 4,
+        topicTitle: "A",
+        quantity: 1,
+        difficulty: "sulit",
+      }),
+    ).not.toHaveProperty("topicKey");
+  });
+
   it("reads a request of 20", () => {
     expect(
       parseRequestSummary({ topicTitle: "A", quantity: 20, difficulty: "sulit" }),

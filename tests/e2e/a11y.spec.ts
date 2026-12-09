@@ -10,6 +10,7 @@ import {
   expectNoHorizontalScroll,
   questionCards,
   resetScenario,
+  saveButton,
   setScenario,
   waitForReviewReady,
   withViewport,
@@ -138,9 +139,7 @@ test.describe("accessibility with real data", () => {
 
       // The save bar is the sticky box around the save button; the bottom nav is fixed to the
       // viewport, so everything is measured in viewport coordinates after scrolling to the end.
-      const saveBar = page
-        .locator("div.sticky")
-        .filter({ has: page.getByRole("button", { name: "Simpan ke Bank Soal" }) });
+      const saveBar = page.locator("div.sticky").filter({ has: saveButton(page) });
       const bottomNav = page.getByRole("navigation", { name: "Menu bawah" });
       await page.evaluate(() => {
         window.scrollTo(0, document.documentElement.scrollHeight);

@@ -154,8 +154,6 @@ describe("getDashboard", () => {
       hasActivity: false,
       running: [],
       pending: [],
-      bankedCount: 0,
-      undecidedTotal: 0,
     });
   });
 
@@ -219,6 +217,7 @@ describe("getDashboard", () => {
         createdAt: expect.any(String) as unknown,
         undecided: 2,
         readyToSave: 2,
+        total: 5,
       },
     ]);
   });
@@ -244,7 +243,6 @@ describe("getDashboard", () => {
     expect(dash.hasActivity).toBe(true);
     expect(dash.running).toEqual([]);
     expect(dash.pending).toEqual([]);
-    expect(dash.bankedCount).toBe(2);
   });
 
   it("counts a question regenerated after approval as not ready to save", async () => {
@@ -274,10 +272,8 @@ describe("getDashboard", () => {
     expect(dash.pending.map((i) => i.requestId)).toEqual([mine.requestId]);
     expect(dash.pending[0]).toMatchObject({ undecided: 1 });
     expect(dash.running).toEqual([]);
-    expect(dash.bankedCount).toBe(0);
     const other = await getDashboard(handle(), { ownerId: USER_B });
     expect(other.running.map((i) => i.requestId)).toEqual([theirsRunning.requestId]);
-    expect(other.bankedCount).toBe(1);
     expect(other.pending.map((i) => i.undecided)).toEqual([2]);
   });
 
@@ -299,64 +295,24 @@ describe("getDashboard", () => {
     expect(dash.running.map((i) => i.requestId)).toEqual(runningMade.slice(2).reverse());
   });
 
-  it("counts every undecided draft in undecidedTotal, beyond the capped pending list", async () => {
+  it("passes the range of a request written in batches, for the Lanjutkan line", async () => {
     const c = await seedCurriculum(database.db);
-    for (let i = 0; i < 7; i++) {
-      await seedRequest(c, USER_A, 2, { createdAt: at(i) });
-    }
-    // Not counted: a request still running, another owner, and a decided (approved, current) question.
-    await seedRequest(c, USER_A, 3, { jobStatus: "running", createdAt: at(50) });
-    await seedRequest(c, USER_B, 4);
-    const decided = await seedRequest(c, USER_A, 1, { createdAt: at(60) });
-    await approve(decided.ids[0]);
-    const dash = await getDashboard(handle(), { ownerId: USER_A });
-    expect(dash.pending).toHaveLength(5);
-    expect(dash.undecidedTotal).toBe(14);
-  });
-
-  it("counts the drafts of a request that has no job in undecidedTotal", async () => {
-    const c = await seedCurriculum(database.db);
-    const r = await seedRequest(c, USER_A, 2);
+    const r = await seedRequest(c, USER_A, 0, { jobStatus: "running" });
     await database.db
-      .update(generationRequests)
-      .set({ jobId: null })
-      .where(eq(generationRequests.id, r.requestId));
+      .update(jobs)
+      .set({
+        progress: {
+          step: "batch_saved",
+          done: 5,
+          total: 12,
+          batches: 3,
+          from: 6,
+          to: 10,
+        },
+      })
+      .where(eq(jobs.id, r.jobId));
     const dash = await getDashboard(handle(), { ownerId: USER_A });
-    expect(dash.undecidedTotal).toBe(2);
-  });
-
-  it("counts an approval made stale by regeneration as undecided again", async () => {
-    const c = await seedCurriculum(database.db);
-    const r = await seedRequest(c, USER_A, 2);
-    await approve(r.ids[0]);
-    await approve(r.ids[1]);
-    expect((await getDashboard(handle(), { ownerId: USER_A })).undecidedTotal).toBe(0);
-    // Regenerating moves currentVersionId on; the status stays "approved" but the approval is stale.
-    await regenerate(c, r.requestId, r.ids[0]);
-    expect((await load(r.ids[0])).status).toBe("approved");
-    const dash = await getDashboard(handle(), { ownerId: USER_A });
-    expect(dash.undecidedTotal).toBe(1);
-  });
-
-  it("counts only banked, approved, current questions", async () => {
-    const c = await seedCurriculum(database.db);
-    const r = await seedRequest(c, USER_A, 4);
-    await approve(r.ids[0]);
-    await bank(r.ids[0]);
-    // banked_at set but never approved: not counted.
-    await bank(r.ids[1]);
-    // approved and banked, then archived: not counted.
-    await approve(r.ids[2]);
-    await bank(r.ids[2]);
-    await setStatus(r.ids[2], "archived");
-    // approved and banked, then regenerated with the checks still pending: still counted (R19, the
-    // bank shows the approved version meanwhile).
-    await approve(r.ids[3]);
-    await bank(r.ids[3]);
-    await regenerate(c, r.requestId, r.ids[3]);
-    await setStatus(r.ids[3], "approved");
-    const dash = await getDashboard(handle(), { ownerId: USER_A });
-    expect(dash.bankedCount).toBe(2);
+    expect(dash.running[0]?.progress).toEqual({ done: 5, total: 12, batches: 3 });
   });
 
   it("returns no payload or error fields", async () => {
@@ -393,6 +349,7 @@ describe("getDashboard", () => {
         "readyToSave",
         "requestId",
         "topicTitle",
+        "total",
         "undecided",
       ].sort(),
     );
@@ -451,7 +408,7 @@ describe("getDashboard", () => {
       getDashboard(tx as unknown as AnyDb, { ownerId: USER_A }),
     );
     expect(dash.pending).toMatchObject([
-      { requestId: mine.requestId, undecided: 1, readyToSave: 1 },
+      { requestId: mine.requestId, undecided: 1, readyToSave: 1, total: 2 },
     ]);
     const crossed = await runAsUser(database.db, USER_B, (tx) =>
       getDashboard(tx as unknown as AnyDb, { ownerId: USER_A }),
@@ -460,8 +417,6 @@ describe("getDashboard", () => {
       hasActivity: false,
       running: [],
       pending: [],
-      bankedCount: 0,
-      undecidedTotal: 0,
     });
   });
 });

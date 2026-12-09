@@ -48,22 +48,36 @@ export default async function RequestPage({
   const summary = parseRequestSummary(request.params);
   const t = await getTranslations("generate");
 
+  // Buat Soal again with the same topic and count, for "Coba lagi" after a failure.
+  const retryHref = summary?.topicKey
+    ? `/generate?topic=${encodeURIComponent(summary.topicKey)}&count=${String(summary.quantity)}`
+    : undefined;
+
   return (
     <PageContainer>
-      <PageHeader title={t("status.pageHeading")} />
+      {/* The request itself is the heading: "Teorema Pythagoras", "12 soal · Sedang". */}
+      <PageHeader
+        title={summary?.topicTitle ?? t("status.pageHeading")}
+        description={
+          summary
+            ? t("status.headerMeta", {
+                count: summary.quantity,
+                difficulty: t(`difficulties.${summary.difficulty}`),
+              })
+            : undefined
+        }
+      />
       <div className="flex flex-col gap-6">
-        {summary && (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg border bg-card p-4 text-sm shadow-card sm:grid-cols-[auto_1fr_auto_1fr_auto_1fr]">
-            <dt className="text-muted-foreground">{t("status.summaryTopic")}</dt>
-            <dd className="font-medium break-words">{summary.topicTitle}</dd>
-            <dt className="text-muted-foreground">{t("status.summaryQuantity")}</dt>
-            <dd>{summary.quantity}</dd>
-            <dt className="text-muted-foreground">{t("status.summaryDifficulty")}</dt>
-            <dd>{t(`difficulties.${summary.difficulty}`)}</dd>
-          </dl>
-        )}
-        <RequestStatus requestId={requestId} jobId={request.jobId} />
-        <ReviewList requestId={requestId} jobId={request.jobId} />
+        <RequestStatus
+          requestId={requestId}
+          jobId={request.jobId}
+          retryHref={retryHref}
+        />
+        <ReviewList
+          requestId={requestId}
+          jobId={request.jobId}
+          topicKey={summary?.topicKey}
+        />
         {returnTo && (
           <div className="flex flex-col gap-1 rounded-lg border border-primary/30 bg-card p-4 shadow-card">
             <p className="text-sm text-muted-foreground">

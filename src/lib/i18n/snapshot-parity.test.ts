@@ -12,9 +12,6 @@ describe("Indonesian catalog matches the old copy exactly", () => {
     expect(t("buatSoal.noMatch", { query: "xyz" })).toBe(
       'Tidak ada topik yang cocok dengan "xyz".',
     );
-    expect(t("buatSoal.objectivesSummary", { count: "2" })).toBe(
-      "Tujuan pembelajaran (2)",
-    );
     expect(t("generate.status.progress", { done: "2", total: "5" })).toBe(
       "Langkah 2 dari 5",
     );
@@ -22,7 +19,7 @@ describe("Indonesian catalog matches the old copy exactly", () => {
       "Kuota AI harian habis. Pekerjaan dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30",
     );
     expect(t("generate.status.deferredMinuteTitle", { time: "14.30" })).toBe(
-      "Menunggu giliran layanan AI. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30",
+      "Kuota AI menit ini penuh. Lanjut otomatis sekitar pukul 14.30.",
     );
     expect(t("generate.status.deferredProviderTitle", { time: "14.30" })).toBe(
       "Layanan AI sedang membatasi permintaan. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul 14.30",
@@ -30,16 +27,16 @@ describe("Indonesian catalog matches the old copy exactly", () => {
     expect(t("bank.savedOn", { date: "8 November 2026" })).toBe(
       "Disimpan 8 November 2026",
     );
-    expect(t("beranda.running.quantity", { count: 10 })).toBe("10 soal");
-    expect(t("beranda.pending.undecided", { count: "2" })).toBe("2 belum diputuskan");
-    expect(t("beranda.pending.ready", { count: "3" })).toBe("3 siap disimpan");
+    expect(t("beranda.continue.undecided", { undecided: 3, total: 12 })).toBe(
+      "3 dari 12 belum diputuskan",
+    );
+    expect(t("beranda.continue.ready", { count: 3 })).toBe("3 siap disimpan");
     expect(t("review.ready", { count: 5 })).toBe("5 soal siap ditinjau");
     expect(t("review.showing", { shown: 3, requested: 5 })).toBe(
       "Menampilkan 3 dari 5 soal",
     );
     expect(t("review.questionHeading", { number: "2" })).toBe("Soal 2");
-    expect(t("review.stepsSummary", { count: "4" })).toBe("Langkah penyelesaian (4)");
-    expect(t("review.bank.ready", { count: 3 })).toBe("3 soal disetujui siap disimpan");
+    expect(t("review.bank.saveCount", { count: 3 })).toBe("3 disetujui · Simpan ke bank");
     expect(t("review.bank.saved", { count: 2 })).toBe("2 soal tersimpan");
     expect(t("review.decision.overrideNoteHint", { min: "10", max: "500" })).toBe(
       "10–500 karakter",
@@ -48,7 +45,7 @@ describe("Indonesian catalog matches the old copy exactly", () => {
   });
 
   it("does not group the digits of a numeric argument (the old code used String(n))", () => {
-    expect(t("beranda.running.quantity", { count: 1234567 })).toBe("1234567 soal");
+    expect(t("beranda.continue.ready", { count: 1234567 })).toBe("1234567 siap disimpan");
   });
 
   it("renders plain strings unchanged, including the long and the punctuated ones", () => {
@@ -107,15 +104,9 @@ describe("English plurals", () => {
     ["buatSoal", "resultCount", { count: 0 }, ["0 topics found"]],
     ["buatSoal", "resultCount", { count: 1 }, ["1 topic found"]],
     ["buatSoal", "resultCount", { count: 2 }, ["2 topics found"]],
-    ["beranda", "running.quantity", { count: 0 }, ["0 questions"]],
-    ["beranda", "running.quantity", { count: 1 }, ["1 question"]],
-    ["beranda", "running.quantity", { count: 2 }, ["2 questions"]],
     ["review", "ready", { count: 0 }, ["0 questions ready for review"]],
     ["review", "ready", { count: 1 }, ["1 question ready for review"]],
     ["review", "ready", { count: 2 }, ["2 questions ready for review"]],
-    ["review", "bank.ready", { count: 0 }, ["0 approved questions ready to save"]],
-    ["review", "bank.ready", { count: 1 }, ["1 approved question ready to save"]],
-    ["review", "bank.ready", { count: 2 }, ["2 approved questions ready to save"]],
     ["review", "bank.saved", { count: 0 }, ["0 questions saved"]],
     ["review", "bank.saved", { count: 1 }, ["1 question saved"]],
     ["review", "bank.saved", { count: 2 }, ["2 questions saved"]],

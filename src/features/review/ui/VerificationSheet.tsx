@@ -1,29 +1,52 @@
 import { useTranslations } from "next-intl";
 import { Dialog } from "@base-ui/react/dialog";
-import { useId } from "react";
+import { useId, type RefObject } from "react";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { checkTypeKey, type DisplayStatus } from "./status-meta";
 import { VerificationBadge } from "./VerificationBadge";
 
+// With `open` the sheet is controlled and has no trigger of its own (the card's "..." menu opens
+// it); focus then returns to `returnFocus`.
 export function VerificationSheet({
   questionNumber,
   verification,
   status,
+  open,
+  onOpenChange,
+  returnFocus,
 }: {
   questionNumber: number;
   verification: ReviewQuestion["verification"];
   status: DisplayStatus;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations("review");
   const checksHeadingId = useId();
+  const controlled = open !== undefined;
   return (
-    <Dialog.Root>
-      <Dialog.Trigger className="inline-flex min-h-11 min-w-11 items-center rounded-lg border border-input bg-card px-3 text-sm font-medium transition-colors duration-150 hover:bg-secondary">
-        {t("detailsButton")}
-      </Dialog.Trigger>
+    <Dialog.Root
+      {...(controlled ? { open } : {})}
+      {...(onOpenChange
+        ? {
+            onOpenChange: (next: boolean) => {
+              onOpenChange(next);
+            },
+          }
+        : {})}
+    >
+      {!controlled && (
+        <Dialog.Trigger className="inline-flex min-h-11 min-w-11 items-center rounded-lg border border-input bg-card px-3 text-sm font-medium transition-colors duration-150 hover:bg-secondary">
+          {t("detailsButton")}
+        </Dialog.Trigger>
+      )}
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 bg-black/40" />
-        <Dialog.Popup className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-xl border bg-card p-6 shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
+        <Dialog.Popup
+          {...(returnFocus ? { finalFocus: returnFocus } : {})}
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-xl border bg-card p-6 shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
+        >
           <div className="flex flex-col gap-4">
             <Dialog.Title className="font-heading text-lg font-bold">
               {t("sheetTitle", { number: String(questionNumber) })}

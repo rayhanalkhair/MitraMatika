@@ -91,8 +91,44 @@ describe("RequestStatus", () => {
     expect(screen.getByRole("status").textContent).not.toContain("Soal ada di bawah");
     hook.useReviewLoaded.mockReturnValue({ loaded: true, isError: false });
     rerender(<RequestStatus requestId="r" jobId="j" />);
-    expect(screen.getByRole("status").textContent).toContain("Soal ada di bawah");
-    expect(screen.getByRole("status").textContent).not.toContain("sedang dimuat");
+    // The list is the page now: no card, only "Selesai" for screen readers.
+    const region = screen.getByRole("status");
+    expect(region.textContent).toBe("Selesai");
+    expect(region.querySelector(".sr-only")?.textContent).toBe("Selesai");
+  });
+
+  it("draws a progress bar for a running job beside its text", () => {
+    state({
+      kind: "ok",
+      job: job({
+        status: "running",
+        progress: {
+          step: "batch_saved",
+          done: 5,
+          total: 12,
+          batches: 3,
+          from: 6,
+          to: 10,
+        },
+      }),
+    });
+    const { container } = renderWithIntl(<RequestStatus requestId="r" jobId="j" />);
+    const bar = container.querySelector<HTMLElement>("[data-slot='progress-bar']")!;
+    expect(bar.closest("[aria-hidden='true']")).not.toBeNull();
+    // Questions 1-5 are written: 5 of 12.
+    expect(bar.style.width).toBe("42%");
+  });
+
+  it("offers Coba lagi on a failed job when the page passes the way back", () => {
+    state({
+      kind: "ok",
+      job: job({ status: "failed", error: { code: "invalid_output" } }),
+    });
+    renderWithIntl(
+      <RequestStatus requestId="r" jobId="j" retryHref="/generate?topic=spldv&count=5" />,
+    );
+    const link = screen.getByRole("link", { name: "Coba lagi" });
+    expect(link.getAttribute("href")).toBe("/generate?topic=spldv&count=5");
   });
 
   it("does not claim the questions are loading after the list failed to load", () => {

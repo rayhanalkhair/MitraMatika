@@ -54,6 +54,7 @@ export function GenerationForm({
   children,
   gradeSlot,
   selectedTopic,
+  selectedCount = null,
   returnTo,
   materials,
   materialsTruncated = false,
@@ -63,6 +64,8 @@ export function GenerationForm({
   gradeSlot?: ReactNode;
   // The topic in the URL when the page rendered (the picker keeps the form in step afterwards).
   selectedTopic: string | null;
+  // The count in the URL, from "Buat n soal lagi" on the review page.
+  selectedCount?: number | null;
   // The teacher's materials ready for "Dari materi"; without it the form has no source step.
   materials?: GenerationMaterial[];
   // More materials exist than the picker lists.
@@ -81,7 +84,7 @@ export function GenerationForm({
   if (returnTo !== undefined && returnTo !== back) setBack(returnTo);
   const { form, formRef, state, pending, onSubmit } = useActionForm({
     schema: generationFormSchema,
-    defaultValues: generationFormDefaults(selectedTopic),
+    defaultValues: generationFormDefaults(selectedTopic, selectedCount),
     action: createGenerationRequestAction,
     initialState: initialGenerationState,
     // What the browser would post: the picker's hidden topic, returnTo and the visible branch only.

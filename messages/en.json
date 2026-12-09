@@ -51,8 +51,6 @@
     "resultCount": "{count, plural, one {# topic} other {# topics}} found",
     "noMatch": "No topics match \"{query}\".",
     "clearSearch": "Clear search",
-    "objectivesSummary": "Learning objectives ({count})",
-    "noObjectives": "There are no learning objectives for this topic yet.",
     "selectedHeading": "Selected topic",
     "selectedElement": "Element",
     "clearSelection": "Clear selection",
@@ -136,9 +134,6 @@
     "dailyLimit": "You have already requested {used} of {limit} questions today. {remaining} left. The daily limit resets on {time}.",
     "status": {
       "pageHeading": "Question request",
-      "summaryTopic": "Topic",
-      "summaryQuantity": "Number of questions",
-      "summaryDifficulty": "Difficulty level",
       "loading": "Loading status…",
       "queuedTitle": "Waiting for its turn",
       "runningTitle": "Questions are being created",
@@ -147,7 +142,7 @@
       "batchProgressOne": "Writing question {from} of {total}",
       "closePage": "You can close this page. Finished questions are saved, and the rest is written in the background.",
       "deferredTitle": "The daily AI quota is used up. Work resumes automatically once the AI service is available again, at {time} at the earliest",
-      "deferredMinuteTitle": "Waiting for the AI service. Resumes automatically once the AI service is available again, at {time} at the earliest",
+      "deferredMinuteTitle": "The AI quota for this minute is full. It continues on its own at about {time}.",
       "deferredProviderTitle": "The AI service is limiting requests. Resumes automatically once the AI service is available again, at {time} at the earliest",
       "deferredSoonTitle": "Resuming shortly",
       "succeededTitle": "Done",
@@ -170,7 +165,9 @@
       "backToAssessment": "Back to the assessment",
       "backToAssessmentHint": "Once the questions are saved to the question bank, go back to the assessment to add them.",
       "failedMaterialUnavailable": "The source material can no longer be used (deleted or changed). Create a new request.",
-      "failedMaterialUnrelated": "The chosen material pages do not cover this topic. Choose other pages or another topic."
+      "failedMaterialUnrelated": "The chosen material pages do not cover this topic. Choose other pages or another topic.",
+      "retry": "Try again",
+      "headerMeta": "{count, plural, one {# question} other {# questions}} · {difficulty}"
     },
     "source": {
       "legend": "Question source",
@@ -479,41 +476,35 @@
   "beranda": {
     "quickAction": "Create questions",
     "quickActionFirst": "Create your first questions",
-    "quickActionHint": "Choose a topic, then the AI prepares questions for you to review.",
     "ai": {
-      "working": "The AI is working",
-      "ready": "The AI service is ready",
-      "waiting": "Waiting for the AI quota"
-    },
-    "running": {
-      "heading": "In progress",
-      "empty": "No jobs are running.",
-      "quantity": "{count, plural, one {# question} other {# questions}}",
-      "open": "Open"
-    },
-    "pending": {
-      "heading": "Drafts to review",
-      "empty": "No drafts are waiting.",
-      "undecided": "{count} undecided",
-      "ready": "{count} ready to save"
-    },
-    "bank": {
-      "open": "Open question bank"
+      "waiting": "Waiting for the AI quota",
+      "low": "Left today: {remaining, number, ::group-off} of {limit, number, ::group-off} questions"
     },
     "unknownTopic": "Unknown topic",
     "greeting": "Hello, {name}",
     "greetingNeutral": "Welcome",
-    "subtitle": "An overview of your work.",
-    "tiles": {
-      "label": "Overview",
-      "drafts": "Drafts to review",
-      "bank": "Questions in the bank",
-      "running": "Jobs running"
-    },
     "recent": {
       "heading": "Recent assessments",
       "empty": "No assessments yet.",
       "viewAll": "See all assessments"
+    },
+    "continue": {
+      "heading": "Continue",
+      "empty": "Nothing is waiting for you.",
+      "undecided": "{undecided, number, ::group-off} of {total, number, ::group-off} undecided",
+      "ready": "{count, number, ::group-off} ready to save",
+      "running": "being written, {done, number, ::group-off} of {total, number, ::group-off}",
+      "runningPlain": "being written",
+      "queued": "waiting its turn",
+      "deferred": "waiting for AI quota"
+    },
+    "welcome": {
+      "heading": "How MitraMatika works",
+      "steps": {
+        "generate": "Write questions from a topic or your material",
+        "review": "Review them and save them to the bank",
+        "compose": "Build an assessment and download it"
+      }
     }
   },
   "review": {
@@ -534,12 +525,8 @@
     "mistakesSummary": "Mistakes behind the other choices",
     "answerLabel": "Final answer",
     "explanationLabel": "Explanation",
-    "stepsSummary": "Solution steps ({count})",
     "detailsButton": "View check details",
     "bank": {
-      "progress": "{approved, number} of {total, number} approved",
-      "ready": "{count, plural, one {# approved question} other {# approved questions}} ready to save",
-      "none": "No questions approved yet",
       "save": "Save to question bank",
       "saving": "Saving…",
       "saved": "{count, plural, one {# question} other {# questions}} saved",
@@ -549,7 +536,10 @@
       "errors": {
         "generic": "The questions were not saved. Try again.",
         "signedOut": "Your session has ended. Sign in again to continue."
-      }
+      },
+      "saveShort": "Save <wide>to bank</wide> ({count, number, ::group-off})",
+      "saveCount": "{count, number, ::group-off} approved · Save to bank",
+      "compose": "Build an assessment"
     },
     "decision": {
       "approve": "Approve",
@@ -576,8 +566,10 @@
         "notReady": "The checks are still running. Wait until they finish.",
         "signedOut": "Your session has ended. Sign in again.",
         "invalid": "Invalid request. Reload the page.",
-        "generic": "The decision was not saved. Try again."
-      }
+        "generic": "The decision was not saved. Try again.",
+        "notPassed": "This question has not passed the checks. Review it on its own first."
+      },
+      "undoShort": "Undo"
     },
     "statuses": {
       "terverifikasi": "Automatically verified",
@@ -731,7 +723,41 @@
       "label": "Source: {title}, p. {page}",
       "deleted": "The source material has been deleted",
       "unknownPage": "Source: {title}"
-    }
+    },
+    "keyFold": "Key and explanation",
+    "stepsHeading": "Solution steps",
+    "cardMenu": "More for question {number}",
+    "menuDetails": "Check details",
+    "flags": {
+      "uncertain": "Needs review",
+      "contradicted": "Contradicted"
+    },
+    "standingLine": "Check every question before you use it. AI can be wrong.",
+    "standingDismiss": "Close this message",
+    "filters": {
+      "label": "Filter questions",
+      "all": "All",
+      "needsReview": "Needs review",
+      "undecided": "Not decided",
+      "empty": {
+        "needsReview": "No question needs review.",
+        "undecided": "Every question is decided."
+      }
+    },
+    "approveAll": {
+      "action": "Approve <wide>all that</wide> passed ({count, number, ::group-off})",
+      "done": "{count, plural, one {# question approved} other {# questions approved}}",
+      "partial": "{approved, number, ::group-off} approved. {skipped, number, ::group-off} changed meanwhile; review them one by one.",
+      "undo": "Undo",
+      "undone": "Approval undone",
+      "error": "The approval was not saved. Try again.",
+      "undoError": "The undo was not saved. Undo them one by one."
+    },
+    "toast": {
+      "close": "Close"
+    },
+    "partial": "{shown, number, ::group-off} of {requested, number, ::group-off} questions were written.",
+    "makeMore": "{count, plural, one {Write # more question} other {Write # more questions}}"
   },
   "approval": {
     "title": "Waiting for admin approval",
