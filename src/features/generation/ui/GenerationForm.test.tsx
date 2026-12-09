@@ -337,6 +337,26 @@ describe("GenerationForm", () => {
     expect(screen.getByText("Total 5 soal")).toBeTruthy();
   });
 
+  it("starts from the count in the link (Buat n soal lagi), still inside the remainder", () => {
+    const { unmount } = renderWithIntl(
+      <GenerationForm selectedTopic="spldv" selectedCount={2}>
+        {null}
+      </GenerationForm>,
+    );
+    expect(screen.getByText("Total 2 soal")).toBeTruthy();
+    unmount();
+    renderWithIntl(
+      <GenerationForm
+        selectedTopic="spldv"
+        selectedCount={8}
+        quota={{ limit: 30, remaining: 4 }}
+      >
+        {null}
+      </GenerationForm>,
+    );
+    expect(screen.getByText("Total 4 soal")).toBeTruthy();
+  });
+
   it("starts inside the remainder and blocks a count above it", () => {
     renderWithIntl(
       <GenerationForm selectedTopic="spldv" quota={{ limit: 30, remaining: 3 }}>

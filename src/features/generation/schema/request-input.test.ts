@@ -1,10 +1,28 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { describe, expect, it } from "vitest";
 import {
+  generationFormDefaults,
   generationFormSchema,
   generationFormValues,
+  parseCountParam,
   parseGenerationInput,
 } from "./request-input";
+
+describe("parseCountParam", () => {
+  it("takes a whole count from 1 to 20 and nothing else", () => {
+    expect(parseCountParam("2")).toBe(2);
+    expect(parseCountParam(["20", "3"])).toBe(20);
+    for (const bad of [undefined, "", "0", "21", "2.5", "-1", "abc", "1e1", " 3"]) {
+      expect(parseCountParam(bad)).toBeNull();
+    }
+  });
+
+  it("feeds the form defaults, which keep 5 without one", () => {
+    expect(generationFormDefaults("spldv", 3).count).toBe("3");
+    expect(generationFormDefaults("spldv").count).toBe("5");
+    expect(generationFormDefaults(null, null).count).toBe("5");
+  });
+});
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();

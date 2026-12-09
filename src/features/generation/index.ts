@@ -43,6 +43,7 @@ export { loadObjectiveCodes, persistDrafts } from "./service/persist";
 export type { AnyDb } from "./service/persist";
 export { registerGenerationHandlers } from "./service/register";
 export { parseRequestSummary } from "./service/request-summary";
+export { parseCountParam } from "./schema/request-input";
 export { describeJobStatus } from "./service/status-message";
 export type { StatusMessage } from "./service/status-message";
 export {
