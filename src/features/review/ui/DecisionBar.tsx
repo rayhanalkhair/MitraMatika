@@ -14,6 +14,12 @@ const baseButtonClass =
 const approveClass = `${baseButtonClass} bg-success text-primary-foreground hover:bg-success/90`;
 const buttonClass = `${baseButtonClass} border border-input bg-card text-foreground hover:bg-secondary`;
 
+// Focus fell to the page because Batalkan, which held it, was removed.
+function focusLost(undoHadFocus: { current: boolean }): boolean {
+  const active = document.activeElement;
+  return undoHadFocus.current && (active === null || active === document.body);
+}
+
 export function DecisionBar({
   question,
   displayStatus,
@@ -52,25 +58,28 @@ export function DecisionBar({
   const rejectRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const focusNext = useRef<"undo" | "approve" | null>(null);
+  // Whether Batalkan held focus when it left: set on focus, cleared only when focus moves to
+  // another element (removing a focused element blurs with no related target).
+  const undoHadFocus = useRef(false);
   useEffect(() => {
     const next = focusNext.current;
     if (next === "undo" && question.decision !== "draft") {
       focusNext.current = null;
       undoRef.current?.focus();
-    } else if (next === "approve" && question.decision === "draft") {
+    } else if (
+      question.decision === "draft" &&
+      (next === "approve" || focusLost(undoHadFocus))
+    ) {
+      // After undo, or after a refused decision rolled back with focus on the removed Batalkan
+      // (the rollback can render after the error, so this cannot wait on the error).
       focusNext.current = null;
       (approveRef.current ?? rejectRef.current)?.focus();
     }
+    if (question.decision === "draft") undoHadFocus.current = false;
   }, [question.decision]);
-  // A refused decision rolls back: Batalkan goes away with focus on it, so focus returns to the
-  // first action, and no move stays armed for a later change from elsewhere (a batch, a poll).
+  // A refusal arms nothing: a later change from elsewhere (a batch, a poll) must not pull focus.
   useEffect(() => {
-    if (!error) return;
-    focusNext.current = null;
-    const active = document.activeElement;
-    if (active === null || active === document.body) {
-      (approveRef.current ?? rejectRef.current)?.focus();
-    }
+    if (error) focusNext.current = null;
   }, [error]);
 
   const decide = (action: DecisionAction, overrideNote?: string) => {
@@ -157,6 +166,12 @@ export function DecisionBar({
             ref={undoRef}
             type="button"
             disabled={pending}
+            onFocus={() => {
+              undoHadFocus.current = true;
+            }}
+            onBlur={(event) => {
+              if (event.relatedTarget !== null) undoHadFocus.current = false;
+            }}
             onClick={() => {
               decide("reset");
             }}
