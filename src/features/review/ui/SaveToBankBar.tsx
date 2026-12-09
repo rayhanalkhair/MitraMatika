@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Archive } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { BankActionResult } from "@/features/generation/actions/create-request";
 import { useBankApproved } from "./use-bank-approved";
 
@@ -15,12 +15,15 @@ export function SaveToBankBar({
   readyCount,
   approvedCount,
   totalCount,
+  approveAll,
 }: {
   requestId: string;
   readyCount: number;
   // Approved including the ones already banked, out of every question shown.
   approvedCount: number;
   totalCount: number;
+  // "Setujui semua yang lolos", next to the save button.
+  approveAll?: ReactNode;
 }) {
   const t = useTranslations("review.bank");
   const bank = useBankApproved(requestId);
@@ -78,6 +81,7 @@ export function SaveToBankBar({
           <Archive aria-hidden="true" className="size-4 shrink-0" />
           {busy ? t("saving") : t("save")}
         </button>
+        {approveAll}
         {outcome?.ok && (
           <Link
             href="/question-bank"

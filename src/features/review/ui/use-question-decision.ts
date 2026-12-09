@@ -3,8 +3,14 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { decideQuestionAction } from "@/features/generation/actions/create-request";
-import type { DecisionActionResult } from "@/features/generation/actions/create-request";
+import {
+  decideQuestionAction,
+  decideQuestionsAction,
+} from "@/features/generation/actions/create-request";
+import type {
+  BatchDecisionActionResult,
+  DecisionActionResult,
+} from "@/features/generation/actions/create-request";
 import type { DecisionAction } from "@/features/review/service/decision";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { patchReviewDecision, type ReviewResult } from "./review-client";
@@ -26,6 +32,7 @@ const REASON_KEY = {
   override_required: "overrideRequired",
   invalid_note: "invalidNote",
   not_ready: "notReady",
+  not_passed: "notPassed",
   signed_out: "signedOut",
   invalid: "invalid",
   generic: "generic",
@@ -37,6 +44,120 @@ class DecisionFailure extends Error {
   constructor(readonly failure: Failure) {
     super(failure.reason);
   }
+}
+
+export type BatchOutcome =
+  { ok: true; applied: string[]; refused: string[] } | { ok: false };
+
+/**
+ * "Setujui semua yang lolos" and its undo: one server call for several questions. The list shows
+ * the decision at once; refused questions roll back one by one, a failed call rolls back all.
+ */
+export function useBatchDecision(requestId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = reviewQueryKey(requestId);
+  const [pending, setPending] = useState(false);
+
+  // Write the decision fields of some questions, leaving the rest of each row (a poll may be newer).
+  const patch = (
+    fields: Map<string, Pick<ReviewQuestion, "decision" | "override" | "rowVersion">>,
+  ) => {
+    const current = queryClient.getQueryData<ReviewResult>(queryKey);
+    if (current?.kind !== "ok") return;
+    const patched: ReviewResult = {
+      kind: "ok",
+      review: {
+        ...current.review,
+        questions: current.review.questions.map((item) => {
+          const next = fields.get(item.questionId);
+          return next ? { ...item, ...next } : item;
+        }),
+      },
+    };
+    queryClient.setQueryData(queryKey, patched);
+  };
+
+  const run = async (
+    action: "approve" | "reset",
+    targets: ReviewQuestion[],
+  ): Promise<BatchOutcome> => {
+    if (targets.length === 0) return { ok: true, applied: [], refused: [] };
+    setPending(true);
+    await queryClient.cancelQueries({ queryKey });
+    const before = new Map(
+      targets.map((q) => [
+        q.questionId,
+        { decision: q.decision, override: q.override, rowVersion: q.rowVersion },
+      ]),
+    );
+    patch(
+      new Map(
+        targets.map((q) => [
+          q.questionId,
+          { decision: DECISION_OF[action], override: false, rowVersion: q.rowVersion },
+        ]),
+      ),
+    );
+    try {
+      let result: BatchDecisionActionResult;
+      try {
+        result = await decideQuestionsAction({
+          action,
+          items: targets.map((q) => ({
+            questionId: q.questionId,
+            versionId: q.versionId,
+            rowVersion: q.rowVersion,
+          })),
+        });
+      } catch {
+        result = { ok: false, reason: "generic" };
+      }
+      if (!result.ok) {
+        patch(before);
+        return { ok: false };
+      }
+      const applied: string[] = [];
+      const refused: string[] = [];
+      const synced = new Map<
+        string,
+        Pick<ReviewQuestion, "decision" | "override" | "rowVersion">
+      >();
+      for (const item of result.results) {
+        if (item.ok) {
+          applied.push(item.questionId);
+          synced.set(item.questionId, {
+            decision: item.decision,
+            override: item.override,
+            rowVersion: item.rowVersion,
+          });
+        } else {
+          refused.push(item.questionId);
+          const old = before.get(item.questionId);
+          if (old) synced.set(item.questionId, old);
+        }
+      }
+      patch(synced);
+      return { ok: true, applied, refused };
+    } finally {
+      setPending(false);
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
+
+  // Undo by id: the row versions come from the list as it is now (the approval bumped them).
+  const undo = async (questionIds: string[]): Promise<BatchOutcome> => {
+    const current = queryClient.getQueryData<ReviewResult>(queryKey);
+    const wanted = new Set(questionIds);
+    const targets =
+      current?.kind === "ok"
+        ? current.review.questions.filter(
+            (q) => wanted.has(q.questionId) && q.decision === "approved" && !q.banked,
+          )
+        : [];
+    return run("reset", targets);
+  };
+
+  return { run, undo, pending };
 }
 
 export function useQuestionDecision(requestId: string) {

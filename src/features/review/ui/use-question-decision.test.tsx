@@ -7,12 +7,13 @@ import type { ReviewQuestion } from "@/features/review/service/review";
 import type { ReviewResult } from "./review-client";
 import { IntlWrapper } from "@/test/intl";
 
-const mocks = vi.hoisted(() => ({ action: vi.fn() }));
+const mocks = vi.hoisted(() => ({ action: vi.fn(), batchAction: vi.fn() }));
 vi.mock("@/features/generation/actions/create-request", () => ({
   decideQuestionAction: mocks.action,
+  decideQuestionsAction: mocks.batchAction,
 }));
 
-import { useQuestionDecision } from "./use-question-decision";
+import { useBatchDecision, useQuestionDecision } from "./use-question-decision";
 
 const question = {
   questionId: "q1",
@@ -60,6 +61,7 @@ function setup(requested = 2) {
 
 beforeEach(() => {
   mocks.action.mockReset();
+  mocks.batchAction.mockReset();
 });
 afterEach(cleanup);
 
@@ -289,5 +291,138 @@ describe("useQuestionDecision", () => {
       versionId: "v-new",
       versionNo: 2,
     });
+  });
+});
+
+describe("useBatchDecision", () => {
+  function setupBatch() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(KEY, initial);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <IntlWrapper>
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      </IntlWrapper>
+    );
+    const view = renderHook(() => useBatchDecision("r1"), { wrapper });
+    const byId = (id: string) => {
+      const data = client.getQueryData<ReviewResult>(KEY);
+      return data?.kind === "ok"
+        ? data.review.questions.find((item) => item.questionId === id)
+        : undefined;
+    };
+    return { client, invalidate, byId, ...view };
+  }
+
+  it("approves several questions with one server call and keeps the server row versions", async () => {
+    mocks.batchAction.mockResolvedValue({
+      ok: true,
+      results: [
+        {
+          questionId: "q1",
+          ok: true,
+          decision: "approved",
+          rowVersion: 3,
+          override: false,
+          versionNo: 1,
+        },
+        {
+          questionId: "q2",
+          ok: true,
+          decision: "approved",
+          rowVersion: 3,
+          override: false,
+          versionNo: 1,
+        },
+      ],
+    });
+    const { result, byId, invalidate } = setupBatch();
+    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
+    await act(async () => {
+      outcome = await result.current.run("approve", [question, question2]);
+    });
+    expect(mocks.batchAction).toHaveBeenCalledTimes(1);
+    expect(mocks.batchAction).toHaveBeenCalledWith({
+      action: "approve",
+      items: [
+        { questionId: "q1", versionId: "v1", rowVersion: 2 },
+        { questionId: "q2", versionId: "v2", rowVersion: 2 },
+      ],
+    });
+    expect(outcome).toEqual({ ok: true, applied: ["q1", "q2"], refused: [] });
+    expect(byId("q1")).toMatchObject({ decision: "approved", rowVersion: 3 });
+    expect(byId("q2")).toMatchObject({ decision: "approved", rowVersion: 3 });
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalled();
+    });
+  });
+
+  it("rolls back only the refused questions", async () => {
+    mocks.batchAction.mockResolvedValue({
+      ok: true,
+      results: [
+        {
+          questionId: "q1",
+          ok: true,
+          decision: "approved",
+          rowVersion: 3,
+          override: false,
+          versionNo: 1,
+        },
+        { questionId: "q2", ok: false, reason: "conflict" },
+      ],
+    });
+    const { result, byId } = setupBatch();
+    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
+    await act(async () => {
+      outcome = await result.current.run("approve", [question, question2]);
+    });
+    expect(outcome).toEqual({ ok: true, applied: ["q1"], refused: ["q2"] });
+    expect(byId("q1")?.decision).toBe("approved");
+    expect(byId("q2")).toMatchObject({ decision: "draft", rowVersion: 2 });
+  });
+
+  it("rolls everything back when the call fails", async () => {
+    mocks.batchAction.mockRejectedValue(new Error("offline"));
+    const { result, byId } = setupBatch();
+    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
+    await act(async () => {
+      outcome = await result.current.run("approve", [question, question2]);
+    });
+    expect(outcome).toEqual({ ok: false });
+    expect(byId("q1")?.decision).toBe("draft");
+    expect(byId("q2")?.decision).toBe("draft");
+  });
+
+  it("undoes with reset, reading the latest row versions from the list", async () => {
+    mocks.batchAction.mockResolvedValue({
+      ok: true,
+      results: [
+        {
+          questionId: "q1",
+          ok: true,
+          decision: "draft",
+          rowVersion: 4,
+          override: false,
+          versionNo: 1,
+        },
+      ],
+    });
+    const { result, client, byId } = setupBatch();
+    client.setQueryData(KEY, {
+      kind: "ok",
+      review: {
+        ...initial.review,
+        questions: [{ ...question, decision: "approved", rowVersion: 3 }, question2],
+      },
+    });
+    await act(async () => {
+      await result.current.undo(["q1"]);
+    });
+    expect(mocks.batchAction).toHaveBeenCalledWith({
+      action: "reset",
+      items: [{ questionId: "q1", versionId: "v1", rowVersion: 3 }],
+    });
+    expect(byId("q1")).toMatchObject({ decision: "draft", rowVersion: 4 });
   });
 });

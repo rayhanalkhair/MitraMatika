@@ -1,5 +1,14 @@
-export { parseDecisionInput } from "./schema/decision-input";
-export { decideQuestion, OVERRIDE_NOTE_MAX, OVERRIDE_NOTE_MIN } from "./service/decision";
+export {
+  BATCH_DECISION_MAX,
+  parseBatchDecisionInput,
+  parseDecisionInput,
+} from "./schema/decision-input";
+export {
+  decideQuestion,
+  decideQuestions,
+  OVERRIDE_NOTE_MAX,
+  OVERRIDE_NOTE_MIN,
+} from "./service/decision";
 export type {
   Decision,
   DecisionAction,

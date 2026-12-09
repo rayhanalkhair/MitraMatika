@@ -575,7 +575,8 @@
         "notReady": "Pemeriksaan masih berjalan. Tunggu sampai selesai.",
         "signedOut": "Sesi berakhir. Silakan masuk kembali.",
         "invalid": "Permintaan tidak valid. Muat ulang halaman.",
-        "generic": "Keputusan belum tersimpan. Coba lagi."
+        "generic": "Keputusan belum tersimpan. Coba lagi.",
+        "notPassed": "Soal ini belum lolos pemeriksaan. Tinjau dulu satu per satu."
       }
     },
     "statuses": {
@@ -750,6 +751,18 @@
         "needsReview": "Tidak ada soal yang perlu ditinjau.",
         "undecided": "Semua soal sudah diputuskan."
       }
+    },
+    "approveAll": {
+      "action": "Setujui semua yang lolos ({count, number, ::group-off})",
+      "done": "{count, plural, other {# soal disetujui}}",
+      "partial": "{approved, number, ::group-off} soal disetujui. {skipped, number, ::group-off} soal berubah, tinjau satu per satu.",
+      "undo": "Batalkan",
+      "undone": "Persetujuan dibatalkan",
+      "error": "Persetujuan belum tersimpan. Coba lagi.",
+      "undoError": "Pembatalan belum tersimpan. Batalkan satu per satu."
+    },
+    "toast": {
+      "close": "Tutup"
     }
   },
   "approval": {

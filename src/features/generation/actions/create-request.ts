@@ -14,11 +14,12 @@ import {
 import { bankApprovedQuestions } from "@/features/bank";
 import {
   decideQuestion,
+  decideQuestions,
   type DecisionFailure,
   type DecisionResult,
   type DecisionSuccess,
 } from "@/features/review";
-import { parseDecisionInput } from "@/features/review";
+import { parseBatchDecisionInput, parseDecisionInput } from "@/features/review";
 import type { AnyDb } from "@/features/generation/service/persist";
 import type {
   GenerationErrorKey,
@@ -227,6 +228,79 @@ export async function decideQuestionAction(raw: unknown): Promise<DecisionAction
         : { versionNo: result.data.versionNo },
   });
   return { ok: true, ...result.data };
+}
+
+export type BatchDecisionActionResult =
+  | {
+      ok: true;
+      results: (
+        | ({ questionId: string; ok: true } & DecisionSuccess)
+        | { questionId: string; ok: false; reason: DecisionFailure }
+      )[];
+    }
+  | { ok: false; reason: "signed_out" | "invalid" | "generic" };
+
+/**
+ * "Setujui semua yang lolos" (approve, passed checks only) and its undo (reset) in one server call
+ * and one transaction. Each question keeps every rule of a single decision; a refused one does not
+ * stop the others.
+ */
+export async function decideQuestionsAction(
+  raw: unknown,
+): Promise<BatchDecisionActionResult> {
+  const authorization = await authorizeAction();
+  if (!authorization.ok) return { ok: false, reason: "signed_out" };
+
+  const parsed = parseBatchDecisionInput(raw);
+  if (!parsed.ok) return { ok: false, reason: "invalid" };
+  const { items, action } = parsed.value;
+  const ownerId = authorization.data.userId;
+
+  let outcomes: Awaited<ReturnType<typeof decideQuestions>>;
+  try {
+    // Under RLS (runAsUser), never the service connection: the rules re-derive everything.
+    outcomes = await runAsUser(getDb(), ownerId, (tx) =>
+      decideQuestions(tx as unknown as AnyDb, {
+        ownerId,
+        items,
+        action,
+        ...(action === "approve" ? { requirePassed: true } : {}),
+        now: new Date(),
+      }),
+    );
+  } catch (error) {
+    logger.error(
+      { module: "generation", err: safeErrorSummary(error) },
+      "generation: could not save the batch decision",
+    );
+    return { ok: false, reason: "generic" };
+  }
+
+  for (const { questionId, result } of outcomes) {
+    if (!result.ok) continue;
+    await audit({
+      ownerId,
+      action: DECISION_AUDIT[action],
+      entityType: "question",
+      entityId: questionId,
+      metadata:
+        action === "approve"
+          ? {
+              override: result.data.override,
+              versionNo: result.data.versionNo,
+              batch: true,
+            }
+          : { versionNo: result.data.versionNo, batch: true },
+    });
+  }
+  return {
+    ok: true,
+    results: outcomes.map(({ questionId, result }) =>
+      result.ok
+        ? { questionId, ok: true as const, ...result.data }
+        : { questionId, ok: false as const, reason: result.error },
+    ),
+  };
 }
 
 export type BankActionResult =

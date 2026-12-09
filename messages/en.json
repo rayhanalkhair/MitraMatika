@@ -575,7 +575,8 @@
         "notReady": "The checks are still running. Wait until they finish.",
         "signedOut": "Your session has ended. Sign in again.",
         "invalid": "Invalid request. Reload the page.",
-        "generic": "The decision was not saved. Try again."
+        "generic": "The decision was not saved. Try again.",
+        "notPassed": "This question has not passed the checks. Review it on its own first."
       }
     },
     "statuses": {
@@ -750,6 +751,18 @@
         "needsReview": "No question needs review.",
         "undecided": "Every question is decided."
       }
+    },
+    "approveAll": {
+      "action": "Approve all that passed ({count, number, ::group-off})",
+      "done": "{count, plural, one {# question approved} other {# questions approved}}",
+      "partial": "{approved, number, ::group-off} approved. {skipped, number, ::group-off} changed meanwhile; review them one by one.",
+      "undo": "Undo",
+      "undone": "Approval undone",
+      "error": "The approval was not saved. Try again.",
+      "undoError": "The undo was not saved. Undo them one by one."
+    },
+    "toast": {
+      "close": "Close"
     }
   },
   "approval": {

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   insertProfile: vi.fn(() => Promise.resolve()),
   insertValues: vi.fn(),
   decideQuestion: vi.fn(),
+  decideQuestions: vi.fn(),
   bankApprovedQuestions: vi.fn(),
   runAsUser: vi.fn((_db: unknown, _id: string, fn: (tx: unknown) => unknown) =>
     Promise.resolve(fn({ tx: true })),
@@ -42,6 +43,7 @@ vi.mock("@/features/generation/service/request", () => ({
 vi.mock("@/lib/db/client", () => ({ runAsUser: mocks.runAsUser }));
 vi.mock("@/features/review/service/decision", () => ({
   decideQuestion: mocks.decideQuestion,
+  decideQuestions: mocks.decideQuestions,
 }));
 vi.mock("@/features/bank/service/bank", () => ({
   bankApprovedQuestions: mocks.bankApprovedQuestions,
@@ -54,6 +56,7 @@ import {
   bankApprovedAction,
   createGenerationRequestAction,
   decideQuestionAction,
+  decideQuestionsAction,
 } from "./create-request";
 import { logger } from "@/lib/logger";
 
@@ -474,6 +477,100 @@ describe("decideQuestionAction", () => {
     const spy = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     mocks.decideQuestion.mockRejectedValue(new Error("db down"));
     expect(await decideQuestionAction(raw)).toEqual({ ok: false, reason: "generic" });
+    expect(mocks.audit).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+});
+
+describe("decideQuestionsAction", () => {
+  const item = (n: number) => ({
+    questionId: `7777777${String(n)}-7777-4777-8777-777777777777`,
+    versionId: `8888888${String(n)}-8888-4888-8888-888888888888`,
+    rowVersion: 2,
+  });
+
+  it("returns signed_out without touching the database", async () => {
+    mocks.authorizeAction.mockResolvedValue({ ok: false, error: "unauthenticated" });
+    expect(await decideQuestionsAction({ items: [item(1)], action: "approve" })).toEqual({
+      ok: false,
+      reason: "signed_out",
+    });
+    expect(mocks.runAsUser).not.toHaveBeenCalled();
+  });
+
+  it("refuses reject, an empty list and more than 20 items", async () => {
+    for (const raw of [
+      { items: [item(1)], action: "reject" },
+      { items: [], action: "approve" },
+      { items: Array.from({ length: 21 }, () => item(1)), action: "approve" },
+    ]) {
+      expect(await decideQuestionsAction(raw)).toEqual({ ok: false, reason: "invalid" });
+    }
+    expect(mocks.runAsUser).not.toHaveBeenCalled();
+  });
+
+  it("approves only passed questions in one transaction and audits each applied one", async () => {
+    mocks.decideQuestions.mockResolvedValue([
+      {
+        questionId: item(1).questionId,
+        result: {
+          ok: true,
+          data: { decision: "approved", rowVersion: 3, override: false, versionNo: 1 },
+        },
+      },
+      { questionId: item(2).questionId, result: { ok: false, error: "not_passed" } },
+    ]);
+    const result = await decideQuestionsAction({
+      items: [item(1), item(2)],
+      action: "approve",
+    });
+    expect(mocks.runAsUser).toHaveBeenCalledTimes(1);
+    expect(mocks.decideQuestions).toHaveBeenCalledWith(
+      { tx: true },
+      expect.objectContaining({
+        ownerId: USER.userId,
+        action: "approve",
+        requirePassed: true,
+        items: [item(1), item(2)],
+      }),
+    );
+    expect(result).toEqual({
+      ok: true,
+      results: [
+        {
+          questionId: item(1).questionId,
+          ok: true,
+          decision: "approved",
+          rowVersion: 3,
+          override: false,
+          versionNo: 1,
+        },
+        { questionId: item(2).questionId, ok: false, reason: "not_passed" },
+      ],
+    });
+    expect(mocks.audit).toHaveBeenCalledTimes(1);
+    expect((mocks.audit.mock.calls as unknown[][])[0][0]).toMatchObject({
+      action: "question_approved",
+      entityId: item(1).questionId,
+      metadata: { override: false, versionNo: 1, batch: true },
+    });
+  });
+
+  it("undoes with reset and no pass requirement", async () => {
+    mocks.decideQuestions.mockResolvedValue([]);
+    await decideQuestionsAction({ items: [item(1)], action: "reset" });
+    const input = (mocks.decideQuestions.mock.calls as unknown[][])[0][1];
+    expect(input).toMatchObject({ action: "reset" });
+    expect(input).not.toHaveProperty("requirePassed");
+  });
+
+  it("returns generic when the transaction throws", async () => {
+    const spy = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.decideQuestions.mockRejectedValue(new Error("db down"));
+    expect(await decideQuestionsAction({ items: [item(1)], action: "approve" })).toEqual({
+      ok: false,
+      reason: "generic",
+    });
     expect(mocks.audit).not.toHaveBeenCalled();
     spy.mockRestore();
   });

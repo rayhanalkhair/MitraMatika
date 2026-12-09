@@ -10,6 +10,7 @@ const hooks = vi.hoisted(() => ({
   decide: vi.fn(),
   isPending: vi.fn(),
   errorFor: vi.fn(),
+  batchRun: vi.fn(),
 }));
 vi.mock("@/lib/jobs/client/use-job-status", () => ({
   useJobStatus: hooks.useJobStatus,
@@ -22,6 +23,7 @@ vi.mock("./use-question-decision", () => ({
     errorFor: hooks.errorFor,
     pendingQuestionIds: new Set<string>(),
   }),
+  useBatchDecision: () => ({ run: hooks.batchRun, undo: vi.fn(), pending: false }),
 }));
 
 vi.mock("./use-bank-approved", () => ({
@@ -271,6 +273,26 @@ describe("ReviewList", () => {
       .getAllByRole("heading", { level: 3 })
       .map((h) => h.textContent);
     expect(headings).toEqual(["Soal 2"]);
+  });
+
+  it("offers 'Setujui semua yang lolos' for the passed undecided questions, also while writing", () => {
+    hooks.useJobStatus.mockReturnValue(job("running"));
+    hooks.useRequestReview.mockReturnValue(
+      review(
+        [
+          q(1, { checked: true, status: "terverifikasi" }),
+          q(2, { checked: true, status: "belum_dapat_diverifikasi" }),
+          q(3),
+        ],
+        10,
+      ),
+    );
+    hooks.batchRun.mockResolvedValue({ ok: true, applied: ["q1"], refused: [] });
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Setujui semua yang lolos (1)" }));
+    expect(hooks.batchRun).toHaveBeenCalledWith("approve", [
+      expect.objectContaining({ questionId: "q1" }),
+    ]);
   });
 
   it("says so when a filter leaves nothing", () => {

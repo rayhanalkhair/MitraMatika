@@ -13,6 +13,8 @@ import {
   ReviewFilters,
   type ReviewFilter,
 } from "./ReviewFilters";
+import { ApproveAllPassed } from "./ApproveAllPassed";
+import { ReviewToastProvider } from "./ReviewToasts";
 import { SaveToBankBar } from "./SaveToBankBar";
 import { StandingNotice } from "./StandingNotice";
 import type { ReviewJobStatus } from "./review-client";
@@ -157,7 +159,7 @@ export function ReviewList({
 
   // The live region stays mounted (empty) so the first count is announced when it is filled.
   return (
-    <>
+    <ReviewToastProvider>
       <div role="status" className="sr-only">
         {hasQuestions ? t("ready", { count: review.questions.length }) : ""}
       </div>
@@ -221,9 +223,16 @@ export function ReviewList({
             readyCount={readyCount}
             approvedCount={approvedCount}
             totalCount={review.questions.length}
+            approveAll={
+              <ApproveAllPassed
+                requestId={requestId}
+                questions={review.questions}
+                jobState={jobState}
+              />
+            }
           />
         </section>
       )}
-    </>
+    </ReviewToastProvider>
   );
 }
