@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   decideQuestionAction,
@@ -169,16 +169,6 @@ export function useQuestionDecision(requestId: string) {
   const [pendingQuestionIds, setPendingQuestionIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const setPending = (questionId: string, pending: boolean) => {
-    setPendingQuestionIds((current) => {
-      if (current.has(questionId) === pending) return current;
-      const next = new Set(current);
-      if (pending) next.add(questionId);
-      else next.delete(questionId);
-      return next;
-    });
-  };
-
   const clearError = (questionId: string) => {
     setMessages((current) => {
       if (!(questionId in current)) return current;
@@ -292,26 +282,41 @@ export function useQuestionDecision(requestId: string) {
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 
-  const decide = async (
-    question: ReviewQuestion,
-    action: DecisionAction,
-    overrideNote?: string,
-  ): Promise<DecisionActionResult> => {
-    setPending(question.questionId, true);
-    try {
-      return await mutation.mutateAsync({
-        question,
-        action,
-        ...(overrideNote !== undefined ? { overrideNote } : {}),
-      });
-    } catch (error) {
-      return error instanceof DecisionFailure
-        ? error.failure
-        : { ok: false, reason: "generic" };
-    } finally {
-      setPending(question.questionId, false);
-    }
-  };
+  // Stable across renders (mutateAsync and the state setters are), so a memoized card does not
+  // re-render when another card's decision changes the list.
+  const { mutateAsync } = mutation;
+  const decide = useCallback(
+    async (
+      question: ReviewQuestion,
+      action: DecisionAction,
+      overrideNote?: string,
+    ): Promise<DecisionActionResult> => {
+      const mark = (pending: boolean) => {
+        setPendingQuestionIds((current) => {
+          if (current.has(question.questionId) === pending) return current;
+          const next = new Set(current);
+          if (pending) next.add(question.questionId);
+          else next.delete(question.questionId);
+          return next;
+        });
+      };
+      mark(true);
+      try {
+        return await mutateAsync({
+          question,
+          action,
+          ...(overrideNote !== undefined ? { overrideNote } : {}),
+        });
+      } catch (error) {
+        return error instanceof DecisionFailure
+          ? error.failure
+          : { ok: false, reason: "generic" };
+      } finally {
+        mark(false);
+      }
+    },
+    [mutateAsync],
+  );
 
   return {
     decide,

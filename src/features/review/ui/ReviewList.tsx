@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useJobStatus } from "@/lib/jobs/client/use-job-status";
@@ -46,20 +46,26 @@ function ReviewSkeleton() {
 }
 
 // One card with its "Buat ulang" (once the job has finished): the regenerate control's state lives
-// here so its button can sit in the card's action row.
-function ReviewItem({
+// here so its button can sit in the card's action row. Memoized: a decision on one card leaves the
+// other cards (and their KaTeX) alone; every prop is a value or a stable callback, and the list
+// keeps unchanged question objects (the query's structural sharing).
+const ReviewItem = memo(function ReviewItem({
   number,
   requestId,
   question,
   jobState,
-  decision,
+  decide,
+  pending,
+  error,
   onSettled,
 }: {
   number: number;
   requestId: string;
   question: ReviewQuestion;
   jobState: JobState;
-  decision: ReturnType<typeof useQuestionDecision>;
+  decide: ReturnType<typeof useQuestionDecision>["decide"];
+  pending: boolean;
+  error: string | null;
   onSettled: () => void;
 }) {
   const regenerate = useRegenerateControl({ question, onSettled });
@@ -69,11 +75,9 @@ function ReviewItem({
       number={number}
       question={question}
       jobState={jobState}
-      onDecide={(action, overrideNote) =>
-        void decision.decide(question, action, overrideNote)
-      }
-      pending={decision.isPending(question.questionId)}
-      error={decision.errorFor(question.questionId)}
+      onDecide={(action, overrideNote) => void decide(question, action, overrideNote)}
+      pending={pending}
+      error={error}
       editHref={
         finished && !question.banked
           ? `/question-bank/${question.questionId}/edit?next=${encodeURIComponent(`/generate/${requestId}`)}`
@@ -83,7 +87,7 @@ function ReviewItem({
       footer={finished ? regenerate.panel : undefined}
     />
   );
-}
+});
 
 export function ReviewList({
   requestId,
@@ -226,7 +230,9 @@ export function ReviewList({
                     requestId={requestId}
                     question={question}
                     jobState={jobState}
-                    decision={decision}
+                    decide={decision.decide}
+                    pending={decision.isPending(question.questionId)}
+                    error={decision.errorFor(question.questionId)}
                     onSettled={refreshReview}
                   />
                 </li>
