@@ -12,6 +12,7 @@ import {
   reloadUntil,
   resetAiAndDailyUsage,
   resetScenario,
+  saveButton,
   setScenario,
   waitForReviewReady,
   withViewport,
@@ -301,11 +302,11 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(
       questionCard(page, 2).getByText(`Sumber: ${TITLE}, hal. 3`),
     ).toBeVisible();
-    await expect(first.getByText(T.verified, { exact: true })).toBeVisible();
+    await expect(first.locator("[data-status]")).toHaveCount(0);
 
     await first.getByRole("button", { name: "Setujui", exact: true }).click();
     await expect(first.getByText("Disetujui", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Simpan ke Bank Soal" }).click();
+    await saveButton(page).click();
     await expect(page.getByText("1 soal tersimpan", { exact: true })).toBeVisible();
 
     // Newest first: the question just banked is the first card.

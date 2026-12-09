@@ -128,8 +128,10 @@ export const T = {
   submit: "Buat soal",
   finished: "Selesai",
   checking: "Sedang diperiksa",
+  // The solver and the check-details sheet name every status; a review card shows only exceptions.
   verified: "Terverifikasi otomatis",
   mismatch: "Ditemukan ketidaksesuaian",
+  contradicted: "Bertentangan",
 } as const;
 
 export const GENERATION_WAIT = 120_000;
@@ -230,9 +232,10 @@ export async function waitForQuestions(page: Page, n: number) {
   await expect(questionCards(page)).toHaveCount(n, { timeout: GENERATION_WAIT });
 }
 
-// The request status says "Selesai": the job is done and the cards show their final statuses.
+// The request status says "Selesai": the job is done and the cards show their final statuses. Once
+// the list has loaded the word is kept for screen readers only, so it is attached, not visible.
 export async function waitForFinished(page: Page) {
-  await expect(page.getByText(T.finished, { exact: true })).toBeVisible({
+  await expect(page.getByText(T.finished, { exact: true })).toBeAttached({
     timeout: GENERATION_WAIT,
   });
 }
@@ -248,6 +251,20 @@ export async function reloadUntil(
     await page.reload();
     await ready();
   }).toPass({ timeout, intervals: [1_000, 2_000, 3_000] });
+}
+
+// A review card shows a status badge only for an exception or a check still running: none means
+// every question passed its checks.
+export async function expectAllPassed(page: Page) {
+  await expect(questionCards(page).locator("[data-status]")).toHaveCount(0);
+}
+
+// The save button carries the approved count: "1 disetujui · Simpan ke bank" (or "Simpan (1)" on
+// a phone); with nothing approved it reads "Simpan ke Bank Soal".
+export function saveButton(page: Page): Locator {
+  return page.getByRole("button", {
+    name: /Simpan ke bank$|^Simpan \(\d+\)$|^Simpan ke Bank Soal$/,
+  });
 }
 
 // Waits for n cards and the finished job: what a populated request page looks like.

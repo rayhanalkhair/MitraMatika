@@ -9,6 +9,7 @@ import {
   expectNoHorizontalScroll,
   fillDailyUsage,
   resetScenario,
+  saveButton,
   setScenario,
   waitForReviewReady,
   withViewport,
@@ -75,7 +76,7 @@ test.describe("question bank, editing and trash", () => {
     const first = page.getByRole("article", { name: "Soal 1", exact: true });
     await first.getByRole("button", { name: "Setujui", exact: true }).click();
     await expect(first.getByText("Disetujui", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Simpan ke Bank Soal" }).click();
+    await saveButton(page).click();
     await expect(page.getByText("1 soal tersimpan", { exact: true })).toBeVisible();
 
     // Newest first: the question just banked is the first card.

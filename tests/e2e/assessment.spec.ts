@@ -8,6 +8,7 @@ import {
   expectNoAxeViolations,
   expectNoHorizontalScroll,
   resetScenario,
+  saveButton,
   setScenario,
   waitForReviewReady,
   withViewport,
@@ -131,7 +132,7 @@ test.describe("assessment builder and export", () => {
       await card.getByRole("button", { name: "Setujui", exact: true }).click();
       await expect(card.getByText("Disetujui", { exact: true })).toBeVisible();
     }
-    await page.getByRole("button", { name: "Simpan ke Bank Soal" }).click();
+    await saveButton(page).click();
     await expect(page.getByText("3 soal tersimpan", { exact: true })).toBeVisible();
 
     // Back in the editor, the three new bank questions are offered, all checked.

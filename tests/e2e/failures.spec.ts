@@ -3,6 +3,7 @@ import {
   GENERATION_WAIT,
   T,
   createRequest,
+  expectAllPassed,
   expedite,
   questionCards,
   resetScenario,
@@ -27,9 +28,7 @@ test.describe("failure scenarios", () => {
     await setScenario(request, "malformed_repairable");
     await createRequest(page);
     await waitForReviewReady(page, 5);
-    await expect(questionCards(page).getByText(T.verified, { exact: true })).toHaveCount(
-      5,
-    );
+    await expectAllPassed(page);
   });
 
   test("malformed JSON twice ends as the invalid-output failure with no questions", async ({
@@ -65,8 +64,11 @@ test.describe("failure scenarios", () => {
     await waitForFinished(page);
 
     // The one contradicted card (its number depends on the list order), still contradicted after its regeneration.
-    const card = questionCards(page).filter({ hasText: T.mismatch });
-    await expect(card).toHaveCount(1, { timeout: GENERATION_WAIT });
+    const contradicted = questionCards(page).filter({ hasText: T.contradicted });
+    await expect(contradicted).toHaveCount(1, { timeout: GENERATION_WAIT });
+    // Once decided the card collapses to one line without its badge: follow it by its name.
+    const name = (await contradicted.getByRole("heading").first().textContent()) ?? "";
+    const card = page.getByRole("article", { name, exact: true });
 
     await expect(card.getByRole("button", { name: "Setujui", exact: true })).toHaveCount(
       0,
