@@ -534,7 +534,6 @@
     "mistakesSummary": "Kesalahan di balik pilihan lain",
     "answerLabel": "Jawaban akhir",
     "explanationLabel": "Pembahasan",
-    "stepsSummary": "Langkah penyelesaian ({count})",
     "detailsButton": "Lihat detail pemeriksaan",
     "bank": {
       "progress": "{approved, number} dari {total, number} disetujui",
@@ -731,7 +730,11 @@
       "label": "Sumber: {title}, hal. {page}",
       "deleted": "Materi sumber telah dihapus",
       "unknownPage": "Sumber: {title}"
-    }
+    },
+    "keyFold": "Kunci dan pembahasan",
+    "stepsHeading": "Langkah penyelesaian",
+    "cardMenu": "Lainnya untuk soal {number}",
+    "menuDetails": "Detail pemeriksaan"
   },
   "approval": {
     "title": "Menunggu persetujuan admin",

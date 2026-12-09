@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
 
 const hooks = vi.hoisted(() => ({
@@ -378,22 +379,30 @@ describe("ReviewList", () => {
     expect(screen.getByText("0 dari 2 disetujui")).toBeTruthy();
   });
 
-  it("offers the edit page for a question that is not saved, once the job has finished", () => {
+  it("offers the edit page for a question that is not saved, once the job has finished", async () => {
+    const user = userEvent.setup();
     hooks.useJobStatus.mockReturnValue(job("succeeded"));
     hooks.useRequestReview.mockReturnValue(
       review([q(1), { ...q(2), decision: "approved", banked: true }]),
     );
     renderWithIntl(<ReviewList requestId="r1" jobId="j" />);
-    const links = screen.getAllByRole("link", { name: "Ubah soal" });
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([
-      "/question-bank/q1/edit?next=%2Fgenerate%2Fr1",
-    ]);
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    expect(
+      (await screen.findByRole("menuitem", { name: "Ubah soal" })).getAttribute("href"),
+    ).toBe("/question-bank/q1/edit?next=%2Fgenerate%2Fr1");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 2" }));
+    await screen.findByRole("menuitem", { name: "Detail pemeriksaan" });
+    expect(screen.queryByRole("menuitem", { name: "Ubah soal" })).toBeNull();
   });
 
-  it("offers no edit page while the job still runs", () => {
+  it("offers no edit page while the job still runs", async () => {
+    const user = userEvent.setup();
     hooks.useJobStatus.mockReturnValue(job("running"));
     hooks.useRequestReview.mockReturnValue(review([q(1)]));
     renderWithIntl(<ReviewList requestId="r1" jobId="j" />);
-    expect(screen.queryByRole("link", { name: "Ubah soal" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    await screen.findByRole("menuitem", { name: "Detail pemeriksaan" });
+    expect(screen.queryByRole("menuitem", { name: "Ubah soal" })).toBeNull();
   });
 });

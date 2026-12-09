@@ -5,7 +5,8 @@ import { useTranslations } from "next-intl";
 import { useJobStatus } from "@/lib/jobs/client/use-job-status";
 import { CurriculumPanel } from "./CurriculumPanel";
 import { QuestionCard } from "./QuestionCard";
-import { RegenerateControl } from "./RegenerateControl";
+import type { ReviewQuestion } from "../service/review";
+import { useRegenerateControl } from "./RegenerateControl";
 import { SaveToBankBar } from "./SaveToBankBar";
 import type { ReviewJobStatus } from "./review-client";
 import type { JobState } from "./status-meta";
@@ -31,6 +32,46 @@ function ReviewSkeleton() {
         ))}
       </ol>
     </section>
+  );
+}
+
+// One card with its "Buat ulang" (once the job has finished): the regenerate control's state lives
+// here so its button can sit in the card's action row.
+function ReviewItem({
+  number,
+  requestId,
+  question,
+  jobState,
+  decision,
+  onSettled,
+}: {
+  number: number;
+  requestId: string;
+  question: ReviewQuestion;
+  jobState: JobState;
+  decision: ReturnType<typeof useQuestionDecision>;
+  onSettled: () => void;
+}) {
+  const regenerate = useRegenerateControl({ question, onSettled });
+  const finished = jobState === "finished";
+  return (
+    <QuestionCard
+      number={number}
+      question={question}
+      jobState={jobState}
+      onDecide={(action, overrideNote) =>
+        void decision.decide(question, action, overrideNote)
+      }
+      pending={decision.isPending(question.questionId)}
+      error={decision.errorFor(question.questionId)}
+      editHref={
+        finished && !question.banked
+          ? `/question-bank/${question.questionId}/edit?next=${encodeURIComponent(`/generate/${requestId}`)}`
+          : undefined
+      }
+      regenerate={finished ? regenerate.toggle : undefined}
+      footer={finished ? regenerate.panel : undefined}
+    />
   );
 }
 
@@ -121,25 +162,13 @@ export function ReviewList({
           <ol className="flex flex-col gap-4">
             {review.questions.map((question, index) => (
               <li key={question.questionId}>
-                <QuestionCard
+                <ReviewItem
                   number={index + 1}
+                  requestId={requestId}
                   question={question}
                   jobState={jobState}
-                  onDecide={(action, overrideNote) =>
-                    void decision.decide(question, action, overrideNote)
-                  }
-                  pending={decision.isPending(question.questionId)}
-                  error={decision.errorFor(question.questionId)}
-                  editHref={
-                    jobState === "finished" && !question.banked
-                      ? `/question-bank/${question.questionId}/edit?next=${encodeURIComponent(`/generate/${requestId}`)}`
-                      : undefined
-                  }
-                  footer={
-                    jobState === "finished" ? (
-                      <RegenerateControl question={question} onSettled={refreshReview} />
-                    ) : undefined
-                  }
+                  decision={decision}
+                  onSettled={refreshReview}
                 />
               </li>
             ))}

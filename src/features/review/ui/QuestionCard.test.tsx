@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
 import { QuestionCard } from "./QuestionCard";
 
@@ -40,19 +41,94 @@ const question = {
 
 const wiring = () => ({ onDecide: vi.fn(), pending: false, error: null });
 
+const openKey = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Kunci dan pembahasan" }));
+};
+
 describe("QuestionCard", () => {
-  it("shows the stem, the four options with the key marked, the answer and the explanation", () => {
+  it("folds the key: no key mark, answer, explanation or steps until it is opened", () => {
     renderWithIntl(
       <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
     );
     expect(screen.getByRole("heading", { name: "Soal 1" })).toBeTruthy();
-    expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(4);
-    const key = screen.getByText("Kunci jawaban");
-    expect(key.closest("li")?.textContent).toContain("B");
+    expect(screen.getAllByRole("listitem").length).toBe(4);
+    const fold = screen.getByRole("button", { name: "Kunci dan pembahasan" });
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("Kunci jawaban")).toBeNull();
+    expect(screen.queryByText("Jawaban akhir")).toBeNull();
+    expect(screen.queryByText("Pembahasan")).toBeNull();
+    expect(screen.queryByText("Tulis soalnya.")).toBeNull();
+  });
+
+  it("shows the key mark, the answer, the explanation and the steps once opened", () => {
+    renderWithIntl(
+      <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
+    );
+    openKey();
+    expect(
+      screen
+        .getByRole("button", { name: "Kunci dan pembahasan" })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(screen.getByText("Kunci jawaban").closest("li")?.textContent).toContain("B");
     expect(screen.getByText("Jawaban akhir").parentElement?.textContent).toContain("4");
     expect(screen.getByText("Pembahasan").parentElement?.textContent).toContain(
       "Jumlahkan.",
     );
+    expect(screen.getByText("Tulis soalnya.")).toBeTruthy();
+  });
+
+  it("puts Setujui, Buat ulang and Tolak in one row, with the menu at its end", () => {
+    const { container } = renderWithIntl(
+      <QuestionCard
+        number={1}
+        question={question}
+        jobState="finished"
+        regenerate={<button type="button">Buat ulang</button>}
+        {...wiring()}
+      />,
+    );
+    const rows = container.querySelectorAll("[data-slot='question-actions']");
+    expect(rows.length).toBe(1);
+    const names = Array.from(rows[0].querySelectorAll("button")).map(
+      (button) => button.getAttribute("aria-label") ?? button.textContent,
+    );
+    expect(names).toEqual(["Setujui", "Buat ulang", "Tolak", "Lainnya untuk soal 1"]);
+  });
+
+  it("moves Ubah soal and Detail pemeriksaan into the menu", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(
+      <QuestionCard
+        number={1}
+        question={question}
+        jobState="finished"
+        editHref="/question-bank/q1/edit?next=%2Fgenerate%2Fr1"
+        {...wiring()}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: "Ubah soal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /detail pemeriksaan/i })).toBeNull();
+    const trigger = screen.getByRole("button", { name: "Lainnya untuk soal 1" });
+    expect(trigger.className).toMatch(/size-11/);
+    await user.click(trigger);
+    expect(
+      (await screen.findByRole("menuitem", { name: "Ubah soal" })).getAttribute("href"),
+    ).toBe("/question-bank/q1/edit?next=%2Fgenerate%2Fr1");
+    await user.click(screen.getByRole("menuitem", { name: "Detail pemeriksaan" }));
+    expect(screen.getByRole("dialog").textContent).toContain("Detail pemeriksaan soal 1");
+  });
+
+  it("offers no Ubah soal without an edit address", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(
+      <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    expect(
+      await screen.findByRole("menuitem", { name: "Detail pemeriksaan" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Ubah soal" })).toBeNull();
   });
 
   it("shows the material page a question was written from, or that it was deleted", () => {
@@ -76,17 +152,6 @@ describe("QuestionCard", () => {
         .getAttribute("href"),
     ).toBe("/materials/m1?page=3");
     expect(screen.getByText("Materi sumber telah dihapus")).toBeTruthy();
-  });
-
-  it("keeps the steps collapsed until opened", () => {
-    const { container } = renderWithIntl(
-      <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
-    );
-    const details = container.querySelector("details")!;
-    expect(details.open).toBe(false);
-    expect(details.querySelector("summary")!.textContent).toContain(
-      "Langkah penyelesaian (2)",
-    );
   });
 
   it("shows 'Sedang diperiksa' while the job is active and no run exists", () => {
@@ -123,15 +188,6 @@ describe("QuestionCard", () => {
       />,
     );
     expect(screen.getAllByText("Menunggu pemeriksaan").length).toBeGreaterThan(0);
-  });
-
-  it("has a 44 px details button", () => {
-    renderWithIntl(
-      <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
-    );
-    expect(
-      screen.getByRole("button", { name: /Lihat detail pemeriksaan/ }).className,
-    ).toMatch(/min-h-11/);
   });
 
   it("renders the decision bar and passes decisions through", () => {
@@ -210,7 +266,9 @@ describe("QuestionCard", () => {
     expect(screen.queryByRole("button", { name: "Setujui" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Tolak" })).toBeNull();
     expect(screen.queryByText("Tersimpan di Bank Soal")).toBeNull();
+    // The bank detail opens with the key shown.
     expect(screen.getByText("Kunci jawaban")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lainnya untuk soal 1" })).toBeTruthy();
   });
 
   it("uses a heading override as an h2 in read-only mode and keeps h3 'Soal n' otherwise", () => {
@@ -233,17 +291,24 @@ describe("QuestionCard", () => {
     expect(screen.getByRole("heading", { level: 3, name: "Soal 2" })).toBeTruthy();
   });
 
-  it("shows the number, difficulty and verification status together in the card header", () => {
-    const { container } = renderWithIntl(
+  it("shows the number and the type in the header; the difficulty only in the bank detail", () => {
+    const { container, unmount } = renderWithIntl(
       <QuestionCard number={2} question={question} jobState="finished" {...wiring()} />,
     );
     const header = container.querySelector("[data-slot='question-header']")!;
     expect(header.textContent).toContain("Soal 2");
-    expect(header.textContent).toContain("Sedang");
-    expect(header.querySelector("[data-status='terverifikasi']")).not.toBeNull();
+    expect(header.textContent).toContain("Pilihan ganda");
+    expect(header.textContent).not.toContain("Sedang");
+    unmount();
+    const bank = renderWithIntl(
+      <QuestionCard number={1} question={question} jobState="finished" readOnly />,
+    );
+    expect(
+      bank.container.querySelector("[data-slot='question-header']")!.textContent,
+    ).toContain("Pilihan ganda · Sedang");
   });
 
-  it("shows the thinking level next to the difficulty, when there is one", () => {
+  it("shows the thinking level after the type, when there is one", () => {
     const { container } = renderWithIntl(
       <QuestionCard
         number={1}
@@ -261,6 +326,7 @@ describe("QuestionCard", () => {
     renderWithIntl(
       <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
     );
+    openKey();
     const li = screen.getByText("Kunci jawaban").closest("li")!;
     expect(li.querySelector("svg")).not.toBeNull();
   });
@@ -305,26 +371,8 @@ describe("QuestionCard", () => {
         {...wiring()}
       />,
     );
+    openKey();
     expect(container.textContent).not.toContain("cm^2");
     expect(container.querySelectorAll("sup").length).toBe(5);
-  });
-
-  it("links to the edit page only when given an edit address", () => {
-    const { rerender } = renderWithIntl(
-      <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
-    );
-    expect(screen.queryByRole("link", { name: "Ubah soal" })).toBeNull();
-    rerender(
-      <QuestionCard
-        number={1}
-        question={question}
-        jobState="finished"
-        editHref="/question-bank/q1/edit?next=%2Fgenerate%2Fr1"
-        {...wiring()}
-      />,
-    );
-    expect(screen.getByRole("link", { name: "Ubah soal" }).getAttribute("href")).toBe(
-      "/question-bank/q1/edit?next=%2Fgenerate%2Fr1",
-    );
   });
 });

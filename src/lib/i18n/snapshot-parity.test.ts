@@ -38,7 +38,6 @@ describe("Indonesian catalog matches the old copy exactly", () => {
       "Menampilkan 3 dari 5 soal",
     );
     expect(t("review.questionHeading", { number: "2" })).toBe("Soal 2");
-    expect(t("review.stepsSummary", { count: "4" })).toBe("Langkah penyelesaian (4)");
     expect(t("review.bank.ready", { count: 3 })).toBe("3 soal disetujui siap disimpan");
     expect(t("review.bank.saved", { count: 2 })).toBe("2 soal tersimpan");
     expect(t("review.decision.overrideNoteHint", { min: "10", max: "500" })).toBe(

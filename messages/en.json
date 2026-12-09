@@ -534,7 +534,6 @@
     "mistakesSummary": "Mistakes behind the other choices",
     "answerLabel": "Final answer",
     "explanationLabel": "Explanation",
-    "stepsSummary": "Solution steps ({count})",
     "detailsButton": "View check details",
     "bank": {
       "progress": "{approved, number} of {total, number} approved",
@@ -731,7 +730,11 @@
       "label": "Source: {title}, p. {page}",
       "deleted": "The source material has been deleted",
       "unknownPage": "Source: {title}"
-    }
+    },
+    "keyFold": "Key and explanation",
+    "stepsHeading": "Solution steps",
+    "cardMenu": "More for question {number}",
+    "menuDetails": "Check details"
   },
   "approval": {
     "title": "Waiting for admin approval",

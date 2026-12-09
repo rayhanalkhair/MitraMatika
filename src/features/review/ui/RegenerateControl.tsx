@@ -1,6 +1,6 @@
 // A client component through its importers (ReviewList, BankRegenerate), which are "use client"
 // modules; its own function props never cross the server boundary.
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useFormatter, useLocale, useTimeZone, useTranslations } from "next-intl";
 import { RefreshCw } from "lucide-react";
 import { restoreVersionAction } from "@/features/bank/actions/restore-version";
@@ -34,16 +34,32 @@ type Failure = Extract<RegenerateQuestionResult, { ok: false }>;
  * previous". `onSettled` refreshes the question once the job (or a restore) has finished; it gets
  * the job's last step.
  */
-export function RegenerateControl({
-  question,
-  onSettled,
-  compareHeadingLevel = 4,
-}: {
+export function RegenerateControl(props: RegenerateProps) {
+  const { toggle, panel } = useRegenerateControl(props);
+  return (
+    <div className="flex min-w-0 flex-col gap-3 border-t pt-4">
+      <div className="flex flex-wrap items-center gap-2">{toggle}</div>
+      {panel}
+    </div>
+  );
+}
+
+interface RegenerateProps {
   question: ReviewQuestion;
   onSettled: (step?: string) => void;
   // The comparison's heading level: one under the card's own heading.
   compareHeadingLevel?: 3 | 4;
-}) {
+}
+
+/**
+ * The same control in two parts, so the review card can put "Buat ulang" in its one action row and
+ * the form, the progress and the comparison under it.
+ */
+export function useRegenerateControl({
+  question,
+  onSettled,
+  compareHeadingLevel = 4,
+}: RegenerateProps): { toggle: ReactNode; panel: ReactNode } {
   const t = useTranslations("review.regenerate");
   const tStatus = useTranslations("generate.status");
   const format = useFormatter();
@@ -200,26 +216,26 @@ export function RegenerateControl({
   }
   const busy = sending || (jobId !== null && !finished);
 
-  return (
-    <div className="flex min-w-0 flex-col gap-3 border-t pt-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          ref={toggleRef}
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          disabled={busy}
-          onClick={() => {
-            setOpen((value) => !value);
-            setError(null);
-          }}
-          className={SECONDARY}
-        >
-          <RefreshCw aria-hidden="true" className="size-4" />
-          {t("action")}
-        </button>
-      </div>
+  const toggle = (
+    <button
+      ref={toggleRef}
+      type="button"
+      aria-expanded={open}
+      aria-controls={panelId}
+      disabled={busy}
+      onClick={() => {
+        setOpen((value) => !value);
+        setError(null);
+      }}
+      className={SECONDARY}
+    >
+      <RefreshCw aria-hidden="true" className="size-4" />
+      {t("action")}
+    </button>
+  );
 
+  const panel = (
+    <div className="flex min-w-0 flex-col gap-3">
       {open && (
         <form
           id={panelId}
@@ -333,4 +349,5 @@ export function RegenerateControl({
       )}
     </div>
   );
+  return { toggle, panel };
 }
