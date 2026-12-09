@@ -256,6 +256,66 @@ describe("ReviewList", () => {
     window.localStorage.clear();
   });
 
+  it("filters to the questions that need review and keeps their numbers", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(
+      review([
+        q(1, { checked: true, status: "terverifikasi" }),
+        q(2, { checked: true, status: "ketidaksesuaian" }),
+        q(3, { checked: true, status: "terverifikasi" }),
+      ]),
+    );
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Perlu ditinjau 1" }));
+    const headings = screen
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(headings).toEqual(["Soal 2"]);
+  });
+
+  it("says so when a filter leaves nothing", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(
+      review([q(1, { checked: true, status: "terverifikasi" })]),
+    );
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Perlu ditinjau 0" }));
+    expect(screen.getByText("Tidak ada soal yang perlu ditinjau.")).toBeTruthy();
+    expect(screen.queryAllByRole("article")).toHaveLength(0);
+  });
+
+  it("keeps a card in a filter after the teacher decides it, until the filter changes", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    const questions = [
+      q(1, { checked: true, status: "terverifikasi" }),
+      q(2, { checked: true, status: "terverifikasi" }),
+    ];
+    hooks.useRequestReview.mockReturnValue(review(questions));
+    const { rerender } = renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Belum diputuskan 2" }));
+    hooks.useRequestReview.mockReturnValue(
+      review([{ ...questions[0], decision: "approved" }, questions[1]]),
+    );
+    rerender(<ReviewList requestId="r" jobId="j" />);
+    expect(screen.getByRole("button", { name: "Belum diputuskan 1" })).toBeTruthy();
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Semua 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Belum diputuskan 1" }));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+  });
+
+  it("says so when every question is decided under 'Belum diputuskan'", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(
+      review([
+        { ...q(1, { checked: true, status: "terverifikasi" }), decision: "approved" },
+      ]),
+    );
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    fireEvent.click(screen.getByRole("button", { name: "Belum diputuskan 0" }));
+    expect(screen.getByText("Semua soal sudah diputuskan.")).toBeTruthy();
+  });
+
   it("shows the list when the job failed but drafts exist", () => {
     hooks.useJobStatus.mockReturnValue(job("failed"));
     hooks.useRequestReview.mockReturnValue(

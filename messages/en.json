@@ -740,7 +740,17 @@
       "contradicted": "Contradicted"
     },
     "standingLine": "Check every question before you use it. AI can be wrong.",
-    "standingDismiss": "Close this message"
+    "standingDismiss": "Close this message",
+    "filters": {
+      "label": "Filter questions",
+      "all": "All",
+      "needsReview": "Needs review",
+      "undecided": "Not decided",
+      "empty": {
+        "needsReview": "No question needs review.",
+        "undecided": "Every question is decided."
+      }
+    }
   },
   "approval": {
     "title": "Waiting for admin approval",

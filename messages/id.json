@@ -740,7 +740,17 @@
       "contradicted": "Bertentangan"
     },
     "standingLine": "Periksa setiap soal sebelum dipakai. AI bisa keliru.",
-    "standingDismiss": "Tutup pesan ini"
+    "standingDismiss": "Tutup pesan ini",
+    "filters": {
+      "label": "Saring soal",
+      "all": "Semua",
+      "needsReview": "Perlu ditinjau",
+      "undecided": "Belum diputuskan",
+      "empty": {
+        "needsReview": "Tidak ada soal yang perlu ditinjau.",
+        "undecided": "Semua soal sudah diputuskan."
+      }
+    }
   },
   "approval": {
     "title": "Menunggu persetujuan admin",

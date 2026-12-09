@@ -1,12 +1,18 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useJobStatus } from "@/lib/jobs/client/use-job-status";
 import { CurriculumPanel } from "./CurriculumPanel";
 import { QuestionCard } from "./QuestionCard";
 import type { ReviewQuestion } from "../service/review";
 import { useRegenerateControl } from "./RegenerateControl";
+import {
+  filterCounts,
+  matchesFilter,
+  ReviewFilters,
+  type ReviewFilter,
+} from "./ReviewFilters";
 import { SaveToBankBar } from "./SaveToBankBar";
 import { StandingNotice } from "./StandingNotice";
 import type { ReviewJobStatus } from "./review-client";
@@ -120,6 +126,31 @@ export function ReviewList({
   const readyCount =
     review?.questions.filter((q) => q.decision === "approved" && !q.banked).length ?? 0;
 
+  // A filter keeps the questions it matched when chosen, so a card the teacher just decided stays
+  // in view (collapsed, with Batalkan) instead of vanishing under her finger. Questions that arrive
+  // later join when they match; choosing a filter again takes a fresh look.
+  const [filter, setFilter] = useState<{ kind: ReviewFilter; ids: ReadonlySet<string> }>({
+    kind: "all",
+    ids: new Set(),
+  });
+  const chooseFilter = (kind: ReviewFilter) => {
+    setFilter({
+      kind,
+      ids: new Set(
+        (review?.questions ?? [])
+          .filter((question) => matchesFilter(question, kind, jobState))
+          .map((question) => question.questionId),
+      ),
+    });
+  };
+  const visible = (review?.questions ?? [])
+    .map((question, index) => ({ question, number: index + 1 }))
+    .filter(
+      ({ question }) =>
+        filter.ids.has(question.questionId) ||
+        matchesFilter(question, filter.kind, jobState),
+    );
+
   // The list is fetched once the job has finished and takes a moment: show a placeholder meanwhile
   // (S-20). Not while the job still runs (no list yet by design) or after a failed load.
   const loading = jobStatus === "succeeded" && !query.data && !query.isError;
@@ -158,20 +189,33 @@ export function ReviewList({
             <p className="text-sm text-muted-foreground">{tStatus("reconnecting")}</p>
           )}
           {review.curriculum && <CurriculumPanel curriculum={review.curriculum} />}
-          <ol className="flex flex-col gap-4">
-            {review.questions.map((question, index) => (
-              <li key={question.questionId}>
-                <ReviewItem
-                  number={index + 1}
-                  requestId={requestId}
-                  question={question}
-                  jobState={jobState}
-                  decision={decision}
-                  onSettled={refreshReview}
-                />
-              </li>
-            ))}
-          </ol>
+          <ReviewFilters
+            value={filter.kind}
+            counts={filterCounts(review.questions, jobState)}
+            onChange={chooseFilter}
+          />
+          {visible.length === 0 ? (
+            <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+              {t(
+                `filters.empty.${filter.kind === "needsReview" ? "needsReview" : "undecided"}`,
+              )}
+            </p>
+          ) : (
+            <ol className="flex flex-col gap-4">
+              {visible.map(({ question, number }) => (
+                <li key={question.questionId}>
+                  <ReviewItem
+                    number={number}
+                    requestId={requestId}
+                    question={question}
+                    jobState={jobState}
+                    decision={decision}
+                    onSettled={refreshReview}
+                  />
+                </li>
+              ))}
+            </ol>
+          )}
           <SaveToBankBar
             requestId={requestId}
             readyCount={readyCount}
