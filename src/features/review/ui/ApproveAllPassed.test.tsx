@@ -82,6 +82,8 @@ describe("ApproveAllPassed", () => {
     expect(
       screen.getByRole("button", { name: "Setujui semua yang lolos (2)" }).className,
     ).toMatch(/min-h-11/);
+    // "semua" is hidden from sight on a phone only, never from the accessible name.
+    expect(screen.getByText("semua").className).toBe("sr-only sm:not-sr-only");
   });
 
   it("is absent when no undecided question passed", () => {

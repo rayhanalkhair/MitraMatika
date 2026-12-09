@@ -60,7 +60,7 @@ test.describe("happy path", () => {
 
     // Save the approved one.
     await expect(saveButton(page)).toHaveAccessibleName(
-      /1 disetujui · Simpan ke bank|Simpan \(1\)/,
+      /1 disetujui · Simpan ke bank|Simpan ke bank \(1\)/,
     );
     await saveButton(page).click();
     await expect(page.getByText("1 soal tersimpan", { exact: true })).toBeVisible();

@@ -73,7 +73,12 @@ export function SaveToBankBar({
           t("saving")
         ) : readyCount > 0 ? (
           <>
-            <span className="sm:hidden">{t("saveShort", { count: readyCount })}</span>
+            <span className="sm:hidden">
+              {t.rich("saveShort", {
+                count: readyCount,
+                wide: (chunks) => <span className="sr-only">{chunks}</span>,
+              })}
+            </span>
             <span className="hidden sm:inline">
               {t("saveCount", { count: readyCount })}
             </span>

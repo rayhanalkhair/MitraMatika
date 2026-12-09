@@ -35,8 +35,15 @@ describe("SaveToBankBar", () => {
     expect(button.hasAttribute("disabled")).toBe(false);
     expect(button.className).toContain("min-h-11");
     expect(screen.getByText("3 disetujui · Simpan ke bank")).toBeTruthy();
-    // The phone label, shown below the sm breakpoint.
-    expect(screen.getByText("Simpan (3)").className).toContain("sm:hidden");
+    // The phone label, shown below the sm breakpoint: "ke bank" is hidden from sight only, so the
+    // name still says where the questions go.
+    const phone = screen.getByText(
+      (_, element) =>
+        element?.textContent === "Simpan ke bank (3)" &&
+        element.className === "sm:hidden",
+    );
+    expect(screen.getByText("ke bank").className).toBe("sr-only");
+    expect(phone).toBeTruthy();
   });
 
   it("disables the button at zero", () => {

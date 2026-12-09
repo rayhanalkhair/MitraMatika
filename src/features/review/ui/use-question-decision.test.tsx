@@ -66,6 +66,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("useQuestionDecision", () => {
+  it("keeps decide the same function across renders and decisions, so memoized cards stay put", async () => {
+    mocks.action.mockResolvedValue({
+      ok: true,
+      decision: "approved",
+      override: false,
+      rowVersion: 3,
+    });
+    const { result, rerender } = setup();
+    const first = result.current.decide;
+    rerender();
+    expect(result.current.decide).toBe(first);
+    await act(async () => {
+      await result.current.decide(question, "approve");
+    });
+    expect(result.current.decide).toBe(first);
+  });
+
   it("decides on a question of a list that is still being written and keeps the count", async () => {
     mocks.action.mockResolvedValue({
       ok: true,

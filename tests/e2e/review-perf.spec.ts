@@ -59,7 +59,10 @@ test.describe("review page performance", () => {
     const heights = await questionCards(page).evaluateAll((cards) =>
       cards.map((card) => card.getBoundingClientRect().height),
     );
-    console.log(`card heights at 390 px: ${heights.map(Math.round).join(", ")}`);
+    test.info().annotations.push({
+      type: "card heights at 390 px",
+      description: heights.map(Math.round).join(", "),
+    });
     expect(Math.max(...heights)).toBeLessThanOrEqual(PHONE.height);
 
     const cdp = await page.context().newCDPSession(page);
@@ -87,9 +90,10 @@ test.describe("review page performance", () => {
     steps.approve = await longTasks(page);
 
     for (const [step, tasks] of Object.entries(steps)) {
-      console.log(
-        `long tasks (ms) at 4x, ${step}: ${tasks.map(Math.round).join(", ") || "none"}`,
-      );
+      test.info().annotations.push({
+        type: `long tasks (ms) at 4x, ${step}`,
+        description: tasks.map(Math.round).join(", ") || "none",
+      });
     }
     const worst = Math.max(0, ...Object.values(steps).flat());
     expect(worst).toBeLessThanOrEqual(LONG_TASK_BUDGET_MS);

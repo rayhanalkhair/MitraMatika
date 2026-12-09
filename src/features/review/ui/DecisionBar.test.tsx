@@ -235,6 +235,55 @@ describe("DecisionBar", () => {
       });
     });
 
+    // The server refuses: the optimistic decision rolls back and an error shows.
+    function RefusingHarness() {
+      const [decision, setDecision] = useState<"draft" | "approved">("draft");
+      const [error, setError] = useState<string | null>(null);
+      return (
+        <>
+          <DecisionBar
+            question={make({ decision })}
+            displayStatus="terverifikasi"
+            jobState="finished"
+            onDecide={() => {
+              setDecision("approved");
+              setTimeout(() => {
+                setDecision("draft");
+                setError("Keputusan gagal disimpan.");
+              }, 0);
+            }}
+            error={error}
+            pending={false}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setDecision("approved");
+            }}
+          >
+            batch
+          </button>
+        </>
+      );
+    }
+
+    it("returns focus to Setujui when a refused decision rolls back, and arms nothing", async () => {
+      renderWithIntl(<RefusingHarness />);
+      fireEvent.click(screen.getByRole("button", { name: "Setujui" }));
+      await screen.findByText("Keputusan gagal disimpan.");
+      await waitFor(() => {
+        expect(document.activeElement).toBe(
+          screen.getByRole("button", { name: "Setujui" }),
+        );
+      });
+      // A later change from elsewhere (a batch approve, a poll) must not pull focus to this card.
+      const batch = screen.getByRole("button", { name: "batch" });
+      batch.focus();
+      fireEvent.click(batch);
+      await screen.findByRole("button", { name: "Batalkan keputusan" });
+      expect(document.activeElement).toBe(batch);
+    });
+
     it("moves focus to Batalkan keputusan after reject", async () => {
       renderWithIntl(<Harness start="draft" />);
       fireEvent.click(screen.getByRole("button", { name: "Tolak" }));

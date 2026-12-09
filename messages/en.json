@@ -537,7 +537,7 @@
         "generic": "The questions were not saved. Try again.",
         "signedOut": "Your session has ended. Sign in again to continue."
       },
-      "saveShort": "Save ({count, number, ::group-off})",
+      "saveShort": "Save <wide>to bank</wide> ({count, number, ::group-off})",
       "saveCount": "{count, number, ::group-off} approved · Save to bank",
       "compose": "Build an assessment"
     },

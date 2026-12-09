@@ -259,11 +259,11 @@ export async function expectAllPassed(page: Page) {
   await expect(questionCards(page).locator("[data-status]")).toHaveCount(0);
 }
 
-// The save button carries the approved count: "1 disetujui · Simpan ke bank" (or "Simpan (1)" on
+// The save button carries the approved count: "1 disetujui · Simpan ke bank" (or "Simpan ke bank (1)" on
 // a phone); with nothing approved it reads "Simpan ke Bank Soal".
 export function saveButton(page: Page): Locator {
   return page.getByRole("button", {
-    name: /Simpan ke bank$|^Simpan \(\d+\)$|^Simpan ke Bank Soal$/,
+    name: /Simpan ke bank$|^Simpan ke bank \(\d+\)$|^Simpan ke Bank Soal$/,
   });
 }
 

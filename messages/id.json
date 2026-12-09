@@ -537,7 +537,7 @@
         "generic": "Soal belum tersimpan. Coba lagi.",
         "signedOut": "Sesi berakhir. Masuk lagi untuk melanjutkan."
       },
-      "saveShort": "Simpan ({count, number, ::group-off})",
+      "saveShort": "Simpan <wide>ke bank</wide> ({count, number, ::group-off})",
       "saveCount": "{count, number, ::group-off} disetujui · Simpan ke bank",
       "compose": "Susun asesmen"
     },
@@ -746,7 +746,7 @@
     },
     "approveAll": {
       "action": "Setujui <wide>semua</wide> yang lolos ({count, number, ::group-off})",
-      "done": "{count, plural, other {# soal disetujui}}",
+      "done": "{count, number, ::group-off} soal disetujui",
       "partial": "{approved, number, ::group-off} soal disetujui. {skipped, number, ::group-off} soal berubah, tinjau satu per satu.",
       "undo": "Batalkan",
       "undone": "Persetujuan dibatalkan",

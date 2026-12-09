@@ -62,6 +62,16 @@ export function DecisionBar({
       (approveRef.current ?? rejectRef.current)?.focus();
     }
   }, [question.decision]);
+  // A refused decision rolls back: Batalkan goes away with focus on it, so focus returns to the
+  // first action, and no move stays armed for a later change from elsewhere (a batch, a poll).
+  useEffect(() => {
+    if (!error) return;
+    focusNext.current = null;
+    const active = document.activeElement;
+    if (active === null || active === document.body) {
+      (approveRef.current ?? rejectRef.current)?.focus();
+    }
+  }, [error]);
 
   const decide = (action: DecisionAction, overrideNote?: string) => {
     focusNext.current = action === "reset" ? "approve" : "undo";
