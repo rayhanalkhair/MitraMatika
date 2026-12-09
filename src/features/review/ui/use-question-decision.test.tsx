@@ -33,9 +33,14 @@ const initial: ReviewResult = {
 };
 const KEY = ["request-review", "r1"];
 
-function setup() {
+function setup(requested = 2) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(KEY, initial);
+  client.setQueryData(
+    KEY,
+    initial.kind === "ok"
+      ? { ...initial, review: { ...initial.review, requested } }
+      : initial,
+  );
   const invalidate = vi.spyOn(client, "invalidateQueries");
   const wrapper = ({ children }: { children: ReactNode }) => (
     <IntlWrapper>
@@ -67,12 +72,9 @@ describe("useQuestionDecision", () => {
       override: false,
       versionNo: 1,
     });
-    const { client, result, cachedById } = setup();
     // Two of twenty questions are written so far.
-    client.setQueryData<ReviewResult>(KEY, {
-      kind: "ok",
-      review: { requested: 20, curriculum: null, questions: [question, question2] },
-    });
+    const { client, result, cachedById } = setup(20);
+
     await act(async () => {
       await result.current.decide(question, "approve");
     });
