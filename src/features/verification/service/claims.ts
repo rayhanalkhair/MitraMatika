@@ -16,7 +16,21 @@ export type Claim =
       options: string[];
       markedIndex: number;
       answer: string;
+    }
+  // One statement (or option) of a PG kompleks: its key, and the computation behind it when
+  // there is one. Without `expression` and `value` the statement cannot be checked by machine.
+  | {
+      type: "statement_truth";
+      index: number;
+      truth: boolean;
+      expression?: string;
+      value?: string;
+      relation?: StatementRelation;
+      variables?: string[];
     };
+
+export const STATEMENT_RELATIONS = ["=", "!=", "<", ">", "<=", ">="] as const;
+export type StatementRelation = (typeof STATEMENT_RELATIONS)[number];
 
 export interface ClaimResult {
   claim: Claim;
@@ -264,6 +278,55 @@ function evaluateChoice(claim: Extract<Claim, { type: "choice_matches_answer" }>
       };
 }
 
+function holdsNumerically(a: number, relation: StatementRelation, b: number): boolean {
+  const equal = close(a, b);
+  switch (relation) {
+    case "=":
+      return equal;
+    case "!=":
+      return !equal;
+    case "<":
+      return !equal && a < b;
+    case ">":
+      return !equal && a > b;
+    case "<=":
+      return equal || a < b;
+    case ">=":
+      return equal || a > b;
+  }
+}
+
+function evaluateStatement(claim: Extract<Claim, { type: "statement_truth" }>) {
+  const { expression, value, variables = [], relation = "=", truth } = claim;
+  const name = `Pernyataan ${String(claim.index + 1)}`;
+  if (expression === undefined || value === undefined) {
+    throw new UnsupportedError(`${name} tidak dapat dihitung secara otomatis.`);
+  }
+  let holds: boolean;
+  if (variables.length > 0) {
+    if (relation !== "=" && relation !== "!=") {
+      throw new UnsupportedError("Perbandingan bentuk aljabar tidak dapat dihitung.");
+    }
+    const same = evaluateEquivalent({
+      type: "expression_equivalent",
+      a: expression,
+      b: value,
+      variables,
+    });
+    holds = (same.status === "pass") === (relation === "=");
+  } else {
+    const right = parseNumber(value) ?? evalNumber(safeParse(value));
+    holds = holdsNumerically(evalNumber(safeParse(expression)), relation, right);
+  }
+  const computed = `${expression} ${relation} ${value} ${holds ? "benar" : "salah"}`;
+  return holds === truth
+    ? { status: "pass" as const, detail: `${name}: ${computed}, sesuai kunci.` }
+    : {
+        status: "fail" as const,
+        detail: `${name}: ${computed}, tetapi kunci menandainya ${truth ? "benar" : "salah"}.`,
+      };
+}
+
 /** The value of a constant expression, under the same limits as a claim; null when it has none. */
 export function evaluateNumber(expression: string): number | null {
   try {
@@ -285,6 +348,8 @@ export function evaluateClaim(claim: Claim): ClaimResult {
         return { claim, ...evaluateEquationSolution(claim) };
       case "choice_matches_answer":
         return { claim, ...evaluateChoice(claim) };
+      case "statement_truth":
+        return { claim, ...evaluateStatement(claim) };
     }
   } catch (error) {
     if (error instanceof UnsupportedError) {

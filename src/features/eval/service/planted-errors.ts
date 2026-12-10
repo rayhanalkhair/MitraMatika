@@ -36,6 +36,9 @@ function corruptClaimWithOffset(claim: Claim, offset: number): Claim {
       };
     case "choice_matches_answer":
       return { ...claim, answer: corruptNumericString(claim.answer, offset) };
+    // The planted error of a statement is a wrong key.
+    case "statement_truth":
+      return { ...claim, truth: !claim.truth };
   }
 }
 

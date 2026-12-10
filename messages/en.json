@@ -597,6 +597,7 @@
       "equivalent": "Form equivalence",
       "equation": "Equation solution",
       "choice": "Key matches answer",
+      "statement": "Statement truth",
       "other": "Other check"
     },
     "checkResults": {

@@ -21,6 +21,7 @@ export interface ReviewCheck {
     | "expression_equivalent"
     | "equation_solution"
     | "choice_matches_answer"
+    | "statement_truth"
     | "other";
   status: "pass" | "fail" | "unsupported";
   detail: string;
@@ -92,6 +93,7 @@ const CHECK_TYPES = [
   "expression_equivalent",
   "equation_solution",
   "choice_matches_answer",
+  "statement_truth",
 ] as const;
 const STATUSES = [
   "terverifikasi",

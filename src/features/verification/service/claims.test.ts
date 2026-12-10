@@ -262,3 +262,73 @@ describe("choice_matches_answer mixed numeric and text", () => {
     expect(choice(["x = 4", "x = 5"], 0, "4").status).toBe("unsupported");
   });
 });
+
+describe("statement_truth", () => {
+  const claim = { type: "statement_truth", index: 0 } as const;
+
+  it("passes a true statement the numbers bear out", () => {
+    expect(
+      evaluateClaim({ ...claim, truth: true, expression: "5^2", value: "25" }).status,
+    ).toBe("pass");
+  });
+
+  it("passes a false statement the numbers disprove", () => {
+    expect(
+      evaluateClaim({ ...claim, truth: false, expression: "5^2", value: "20" }).status,
+    ).toBe("pass");
+  });
+
+  it("fails a statement keyed the wrong way, naming the statement", () => {
+    const r = evaluateClaim({ ...claim, truth: true, expression: "5^2", value: "20" });
+    expect(r.status).toBe("fail");
+    expect(r.detail).toContain("Pernyataan 1");
+  });
+
+  it("reads a comparison", () => {
+    const less = { ...claim, expression: "sqrt(10)", relation: "<", value: "4" } as const;
+    expect(evaluateClaim({ ...less, truth: true }).status).toBe("pass");
+    expect(evaluateClaim({ ...less, truth: false }).status).toBe("fail");
+    expect(
+      evaluateClaim({
+        ...claim,
+        truth: false,
+        expression: "2+2",
+        relation: ">",
+        value: "4",
+      }).status,
+    ).toBe("pass");
+    expect(
+      evaluateClaim({
+        ...claim,
+        truth: true,
+        expression: "2+2",
+        relation: ">=",
+        value: "4",
+      }).status,
+    ).toBe("pass");
+  });
+
+  it("compares expressions when the statement has variables", () => {
+    const same = { ...claim, expression: "2*x+3*x", value: "5*x", variables: ["x"] };
+    expect(evaluateClaim({ ...same, truth: true }).status).toBe("pass");
+    expect(evaluateClaim({ ...same, truth: false }).status).toBe("fail");
+    expect(evaluateClaim({ ...same, truth: false, relation: "!=" }).status).toBe("pass");
+  });
+
+  it("cannot check a statement without a computation", () => {
+    expect(evaluateClaim({ ...claim, truth: true }).status).toBe("unsupported");
+    expect(
+      evaluateClaim({ ...claim, truth: true, expression: "panjang", value: "4" }).status,
+    ).toBe("unsupported");
+    expect(
+      evaluateClaim({
+        ...claim,
+        truth: true,
+        expression: "x",
+        value: "1",
+        relation: "<",
+        variables: ["x"],
+      }).status,
+    ).toBe("unsupported");
+  });
+});

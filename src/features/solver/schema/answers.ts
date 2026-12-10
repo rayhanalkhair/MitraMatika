@@ -44,7 +44,9 @@ export const solutionAnswerSchema = z.object({
     .transform((list) =>
       list.flatMap((entry) => {
         const claim = claimSchema.safeParse(entry);
-        return claim.success && claim.data.type !== "choice_matches_answer"
+        return claim.success &&
+          claim.data.type !== "choice_matches_answer" &&
+          claim.data.type !== "statement_truth"
           ? [claim.data]
           : [];
       }),

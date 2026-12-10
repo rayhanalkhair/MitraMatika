@@ -30,12 +30,15 @@ export const shortAnswerQuestionSchema = z.object({
     .transform((forms) => forms.filter((form) => form !== "").slice(0, 6)),
   explanation_md: markdown(),
   steps: z.array(markdown()).min(1),
-  // A choice claim has nothing to check without options.
+  // A choice claim has nothing to check without options, a statement claim without statements.
   verification_claims: z
     .array(claimSchema)
     .min(1)
     .transform((claims) =>
-      claims.filter((claim) => claim.type !== "choice_matches_answer"),
+      claims.filter(
+        (claim): boolean =>
+          claim.type !== "choice_matches_answer" && claim.type !== "statement_truth",
+      ),
     ),
   metadata: metadataSchema,
   citations: citationsSchema,

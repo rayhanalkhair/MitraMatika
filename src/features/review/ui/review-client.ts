@@ -41,6 +41,7 @@ const commonQuestion = z.object({
           "expression_equivalent",
           "equation_solution",
           "choice_matches_answer",
+          "statement_truth",
           "other",
         ]),
         status: z.enum(["pass", "fail", "unsupported"]),

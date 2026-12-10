@@ -153,6 +153,7 @@ function isAboutAnswer(result: ClaimResult, answer: string): boolean {
     case "expression_equivalent":
       return same(claim.a) || same(claim.b);
     case "choice_matches_answer":
+    case "statement_truth":
       return false;
   }
 }
