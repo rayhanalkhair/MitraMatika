@@ -12,7 +12,11 @@ import {
   questionVersions,
 } from "@/lib/db/schema";
 import { buildSearchText } from "@/lib/search/search-text";
-import { questionTypes, type MultipleChoiceQuestion } from "@/features/question-types";
+import {
+  typeDef,
+  type BuiltQuestionType,
+  type GeneratedQuestion,
+} from "@/features/question-types";
 import { insertMaterialSources, type MaterialSourceRow } from "./material-sources";
 
 export type AnyDb = PgAsyncDatabase<PgQueryResultHKT, AnyRelations>;
@@ -211,7 +215,9 @@ export interface PersistDraftsInput {
     usage: AiUsage;
     latencyMs: number;
   };
-  questions: MultipleChoiceQuestion[];
+  // The type of every question in `questions`; multiple choice when not given.
+  type?: BuiltQuestionType;
+  questions: GeneratedQuestion[];
   // The batch these drafts belong to, from 1 (questions.batch_no).
   batchNo?: number;
   // Material mode: per question (same index), its material citations, or null when its citations
@@ -250,7 +256,7 @@ export async function persistDrafts(
     .returning({ id: generationRuns.id });
 
   const objectiveCodes = await loadObjectiveCodes(db, input.topicId);
-  const type = questionTypes.multiple_choice;
+  const type = typeDef(input.type ?? "multiple_choice");
   const questionIds: string[] = [];
   for (const [index, draft] of input.questions.entries()) {
     const [question] = await db

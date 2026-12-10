@@ -22,7 +22,7 @@ import type { Progress } from "@/lib/jobs/types";
 import { createCurriculumRepository } from "@/features/curriculum";
 import { AUDIT_DRAFTS_GENERATED } from "./audit";
 import { buildContextPack } from "./context-pack";
-import { generateMultipleChoiceBatch } from "./generate-mc";
+import { generateBatchOf, generationPromptVersion } from "./generate-by-type";
 import {
   countDrafts,
   countProviderDeferrals,
@@ -34,11 +34,7 @@ import {
   setRequestStatus,
   type AnyDb,
 } from "./persist";
-import {
-  materialContextBudget,
-  promptVersionOf,
-  type GenerateMcParams,
-} from "./prompts/generate-mc.id";
+import { materialContextBudget, type GenerateMcParams } from "./prompts/generate-mc.id";
 import {
   materialSelectionSchema,
   type MaterialSelection,
@@ -67,7 +63,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { questionTypes, type StructuralFinding } from "@/features/question-types";
+import { typeDef, type StructuralFinding } from "@/features/question-types";
 import { planBatches, type BatchPlan } from "./plan-batches";
 import { requestStatusCounts, verifyRequest, type StatusCounts } from "./verify-batch";
 import { logger } from "@/lib/logger";
@@ -493,7 +489,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           );
     }
     const pack = packFor(topic, material, batch);
-    const promptVersion = promptVersionOf(pack);
+    const promptVersion = generationPromptVersion(batch.type, pack);
     // What the batch may cost: its questions, its material, and (when it is verified) the one
     // regeneration it is allowed.
     const batchEstimate =
@@ -548,7 +544,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         const startedAt = now().getTime();
         let result;
         try {
-          result = await generateMultipleChoiceBatch(
+          result = await generateBatchOf(
+            batch.type,
             deps.createGateway(createGenerationBudget(spends, () => now().getTime())),
             pack,
             {
@@ -642,7 +639,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         const checked = result.value.questions.map((question, slot) => ({
           question,
           target: pack.levels?.[slot],
-          findings: questionTypes.multiple_choice.structuralChecks(question),
+          findings: typeDef(batch.type).structuralChecks(question),
         }));
         const rejectedChecks = checked.filter((item) => item.findings.length > 0);
         const findingCounts = countFindings(
@@ -662,7 +659,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           // gives the same order.
           .map(({ question, target }, index) => {
             const level = question.metadata.level ?? target;
-            return questionTypes.multiple_choice.arrangeOptions(
+            return typeDef(batch.type).arrangeOptions(
               { ...question, metadata: { ...question.metadata, level } },
               hashSeed(`${requestId}:${String(batch.start + index)}`),
             );
@@ -717,6 +714,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
                 usage: spent,
                 latencyMs,
               },
+              type: batch.type,
               questions: drafts,
               batchNo: batch.index + 1,
               ...(materialSources ? { materialSources } : {}),

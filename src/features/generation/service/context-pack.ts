@@ -13,7 +13,7 @@ export function buildContextPack(
   topic: TopicDetail,
   params: Pick<GenerationParams, "difficulty" | "quantity"> &
     Partial<Pick<GenerationParams, "style" | "levels">>,
-  batch?: { count: number; levels: CognitiveLevel[] },
+  batch?: { count: number; levels: CognitiveLevel[]; variant?: string },
 ): GenerateMcParams {
   const count = batch?.count ?? params.quantity;
   return {
@@ -23,6 +23,7 @@ export function buildContextPack(
       : params.levels
         ? { levels: levelSlots(params.levels, params.quantity) }
         : {}),
+    ...(batch?.variant ? { variant: batch.variant } : {}),
     grade: 8,
     topicTitle: topic.title,
     topicScopeNotes: topic.scopeNotes,
