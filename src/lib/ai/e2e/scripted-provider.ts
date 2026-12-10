@@ -24,8 +24,8 @@ const SOLVE_MODELS: string[] = defaultRouting.solve_independent.map(
 //  - regeneration (verify-batch.ts, one replacement question): a generate-model call whose prompt
 //    carries the correction block "Catatan perbaikan (soal sebelumnya ditolak ...", which
 //    buildGenerateMcPrompt adds only when a correctionNote is given. It has its own counter.
-//  - the requested question count: "Buat <N> soal pilihan ganda" at the start of the generate
-//    prompt.
+//  - the requested question count and type: "Buat <N> soal pilihan ganda" (or "isian singkat",
+//    "hitungan") at the start of the generate prompt.
 //  - parse_request shares the solver's model (openai/gpt-oss-20b) in the routing table, so it would
 //    be classed as a solver call; the generation pipeline never makes that call, and a prompt
 //    that does not name a "Soal: Hitung $n + n$." stem fails loudly rather than being answered.
@@ -79,11 +79,14 @@ function classify(
     return { task, context: materialContext(task, prompt) };
   }
   if (GENERATE_MODELS.includes(model)) {
-    const count = /^Buat (\d+) soal pilihan ganda/.exec(prompt)?.[1];
+    const asked = /^Buat (\d+) soal (pilihan ganda|isian singkat|hitungan)/.exec(prompt);
+    const count = asked?.[1];
+    const short = asked !== null && asked[2] !== "pilihan ganda";
     // Material mode: the passage ids the questions may cite.
     const ids = /Gunakan HANYA id berikut: ([^\n]+?)\.\n/.exec(prompt)?.[1];
     const context: AnswerContext = {
       ...(count === undefined ? {} : { count: Number(count) }),
+      ...(short ? { shortAnswer: true } : {}),
       ...(ids === undefined ? {} : { passageIds: ids.split(/,\s*/) }),
     };
     return {

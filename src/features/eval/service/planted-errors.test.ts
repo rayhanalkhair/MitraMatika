@@ -151,3 +151,14 @@ describe("plantError", () => {
     expect(evaluateClaim(mutated.verification_claims[0]).status).toBe("fail");
   });
 });
+
+describe("plantError on an isian singkat", () => {
+  it("breaks the claim about the answer so the verifier catches it", () => {
+    const mutated = plantError({
+      verification_claims: [
+        { type: "numeric_eval" as const, expression: "4*4", expected: "16" },
+      ],
+    });
+    expect(verifyClaims(mutated.verification_claims).status).toBe("ketidaksesuaian");
+  });
+});

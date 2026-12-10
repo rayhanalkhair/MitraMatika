@@ -92,6 +92,7 @@ function spec(): GoldenGenerationSpec {
     topicTitle: "Bilangan Berpangkat",
     difficulty: "mudah",
     count: 1,
+    type: "multiple_choice",
     sourceRef: "test",
   };
 }
@@ -356,5 +357,42 @@ describe("runEval", () => {
     });
 
     expect(sleeps).toEqual([]);
+  });
+});
+
+describe("scoreGenerationSpec, isian singkat", () => {
+  it("scores a hitungan by its answer: checks, planted error and cross-check", async () => {
+    const batch = JSON.stringify({
+      questions: [
+        {
+          stem_md: "Hitung $4 \\times 4$.",
+          answer: { display_md: "16", machine: "16" },
+          accepted: [],
+          explanation_md: "Kalikan.",
+          steps: ["Tulis soalnya.", "Kalikan."],
+          verification_claims: [
+            { type: "numeric_eval", expression: "4*4", expected: "16" },
+          ],
+          metadata: { difficulty: "mudah" },
+        },
+      ],
+    });
+    const solve = JSON.stringify({
+      answer: { display_md: "16", machine: "16" },
+      steps: ["Kalikan."],
+    });
+    const result = await scoreGenerationSpec(
+      gatewayWith([batch, solve]),
+      { ...spec(), type: "short_answer", variant: "hitungan" },
+      topicScopeNotes,
+      [],
+    );
+    expect(result).toMatchObject({
+      type: "short_answer",
+      structuralFindings: [],
+      keyAccuracyVerified: true,
+      plantedErrorCaught: true,
+      crossCheckAgreed: true,
+    });
   });
 });

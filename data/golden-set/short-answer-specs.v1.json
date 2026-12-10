@@ -1,0 +1,68 @@
+{
+  "version": "1",
+  "items": [
+    {
+      "id": "bilangan-berpangkat-isian-1",
+      "grade": 8,
+      "topicStableKey": "bilangan-berpangkat-dan-bentuk-akar",
+      "topicTitle": "Bilangan Berpangkat, Bentuk Akar, dan Notasi Ilmiah",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "short_answer",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik bilangan-berpangkat-dan-bentuk-akar"
+    },
+    {
+      "id": "bilangan-berpangkat-hitungan-1",
+      "grade": 8,
+      "topicStableKey": "bilangan-berpangkat-dan-bentuk-akar",
+      "topicTitle": "Bilangan Berpangkat, Bentuk Akar, dan Notasi Ilmiah",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "short_answer",
+      "variant": "hitungan",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik bilangan-berpangkat-dan-bentuk-akar"
+    },
+    {
+      "id": "spldv-isian-1",
+      "grade": 8,
+      "topicStableKey": "sistem-persamaan-linear-dua-variabel",
+      "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "short_answer",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik sistem-persamaan-linear-dua-variabel"
+    },
+    {
+      "id": "spldv-hitungan-1",
+      "grade": 8,
+      "topicStableKey": "sistem-persamaan-linear-dua-variabel",
+      "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "short_answer",
+      "variant": "hitungan",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik sistem-persamaan-linear-dua-variabel"
+    },
+    {
+      "id": "relasi-fungsi-garis-lurus-isian-1",
+      "grade": 8,
+      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
+      "topicTitle": "Relasi, Fungsi, dan Persamaan Garis Lurus",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "short_answer",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik relasi-fungsi-dan-persamaan-garis-lurus"
+    },
+    {
+      "id": "relasi-fungsi-garis-lurus-hitungan-1",
+      "grade": 8,
+      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
+      "topicTitle": "Relasi, Fungsi, dan Persamaan Garis Lurus",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "short_answer",
+      "variant": "hitungan",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik relasi-fungsi-dan-persamaan-garis-lurus"
+    }
+  ]
+}

@@ -1,4 +1,10 @@
-import { batchJson, questionJson, solverJson } from "@/features/generation";
+import {
+  batchJson,
+  questionJson,
+  shortBatchJson,
+  shortQuestionJson,
+  solverJson,
+} from "@/features/generation";
 import { AiProviderError } from "../types";
 import type { E2eMaterialTask, Scenario } from "./control";
 import {
@@ -21,6 +27,8 @@ export type E2eTask = "generate" | "regenerate" | "solver" | E2eMaterialTask;
 // options are shuffled, so it is not always B).
 export interface AnswerContext {
   count?: number;
+  // The generate prompt asked for isian singkat (or hitungan), not multiple choice.
+  shortAnswer?: boolean;
   n?: number;
   label?: "A" | "B" | "C" | "D";
   // Material mode: the passage ids the generate prompt allows ("Gunakan HANYA id berikut").
@@ -36,9 +44,9 @@ export const E2E_RATE_LIMIT_MESSAGE = "Layanan AI sedang membatasi permintaan.";
 
 // questionJson(n) with a claim that cannot hold: the version is contradicted whatever the solver
 // says, and the regeneration is scripted to be just as wrong.
-function contradicted(n: number) {
+function contradicted(n: number, shortAnswer = false) {
   return {
-    ...questionJson(n),
+    ...(shortAnswer ? shortQuestionJson(n) : questionJson(n)),
     verification_claims: [
       { type: "numeric_eval", expression: `${String(n)}+${String(n)}`, expected: "99" },
     ],
@@ -107,11 +115,12 @@ function topicAnswer(
     return JSON.stringify(solverJson(context.label ?? "B", String(2 * context.n)));
   }
 
+  const batchOf = context.shortAnswer ? shortBatchJson : batchJson;
   if (task === "regenerate") {
     if (scenario === "wrong_key_persistent") {
-      return JSON.stringify({ questions: [contradicted(1)] });
+      return JSON.stringify({ questions: [contradicted(1, context.shortAnswer)] });
     }
-    return batchJson(1);
+    return batchOf(1);
   }
 
   const count = context.count;
@@ -119,19 +128,19 @@ function topicAnswer(
   switch (scenario) {
     case "valid":
     case "invented_citation":
-      return batchJson(count);
+      return batchOf(count);
     case "malformed_repairable":
       // Call 0 is rejected, the repair (call 1) and any later call (a retried job) succeed.
-      return callIndex === 0 ? "not json" : batchJson(count);
+      return callIndex === 0 ? "not json" : batchOf(count);
     case "malformed_twice":
       // Every call is rejected: the job is retried by the queue (max_attempts 3), and each
       // attempt must end as invalid_output, so there is no index at which this recovers.
       return "not json";
     case "wrong_key_persistent": {
       // Steady state for every call: question 1 stays contradicted.
-      const questions = (JSON.parse(batchJson(count)) as { questions: unknown[] })
+      const questions = (JSON.parse(batchOf(count)) as { questions: unknown[] })
         .questions;
-      questions[0] = contradicted(1);
+      questions[0] = contradicted(1, context.shortAnswer);
       return JSON.stringify({ questions });
     }
     case "rate_limited":
@@ -141,6 +150,6 @@ function topicAnswer(
           retryAfterMs: 60_000,
         });
       }
-      return batchJson(count);
+      return batchOf(count);
   }
 }

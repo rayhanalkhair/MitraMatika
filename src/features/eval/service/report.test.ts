@@ -10,6 +10,7 @@ function sampleReport(): EvalReport {
     generation: [
       {
         specId: "spec-1",
+        type: "multiple_choice",
         ok: true,
         schemaValid: true,
         question: {
@@ -38,6 +39,7 @@ function sampleReport(): EvalReport {
       },
       {
         specId: "spec-2",
+        type: "multiple_choice",
         ok: false,
         schemaValid: false,
         error: "Keluaran tidak valid setelah perbaikan.",

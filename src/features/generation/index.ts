@@ -38,7 +38,15 @@ export {
   AUDIT_QUESTIONS_BANKED,
   AUDIT_REGENERATION_REQUESTED,
 } from "./service/audit";
-export { batchJson, questionJson, solverJson } from "./service/fixtures";
+export {
+  batchJson,
+  questionJson,
+  shortBatchJson,
+  shortQuestionJson,
+  solverJson,
+} from "./service/fixtures";
+export { generateBatchOf } from "./service/generate-by-type";
+export { solveShortAnswer } from "./service/solve-independent";
 export { loadObjectiveCodes, persistDrafts } from "./service/persist";
 export { decidingClaims } from "./service/cross-check";
 export type { AnyDb } from "./service/persist";

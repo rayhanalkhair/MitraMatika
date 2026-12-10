@@ -11,6 +11,7 @@ import { loadGrade8SeedV1 } from "@/features/curriculum";
 import {
   validateGoldenGenerationSet,
   validateGoldenSolverSet,
+  type GoldenGenerationSpec,
 } from "../schema/golden-set-schema";
 import { formatJson, formatMarkdown } from "./report";
 import { InMemoryAiCallLog, runEval } from "./run-eval";
@@ -53,10 +54,30 @@ function fakeSolveJson(): string {
   });
 }
 
-function buildFakeResponses(generationCount: number, solverCount: number): string[] {
+function fakeShortBatchJson(): string {
+  return JSON.stringify({
+    questions: [
+      {
+        stem_md: "Soal isian contoh (penyedia palsu).",
+        answer: { display_md: "2", machine: "2" },
+        accepted: [],
+        explanation_md: "Contoh penjelasan.",
+        steps: ["Langkah contoh pertama.", "Langkah contoh kedua."],
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "mudah", level: "mots" },
+      },
+    ],
+  });
+}
+
+function buildFakeResponses(
+  specs: GoldenGenerationSpec[],
+  solverCount: number,
+): string[] {
   const responses: string[] = [];
-  for (let i = 0; i < generationCount; i += 1) {
-    responses.push(fakeBatchJson(), fakeSolveJson());
+  for (const spec of specs) {
+    const batch = spec.type === "short_answer" ? fakeShortBatchJson() : fakeBatchJson();
+    responses.push(batch, fakeSolveJson());
   }
   for (let i = 0; i < solverCount; i += 1) {
     responses.push(fakeSolveJson());
@@ -85,17 +106,18 @@ const REAL_MODE_DELAY_MS = 45000;
 async function main() {
   const useReal = process.argv.includes("--real");
 
-  const generationRaw = await loadJson(
-    join(process.cwd(), "data/golden-set/generation-specs.v1.json"),
-  );
-  const generationResult = validateGoldenGenerationSet(generationRaw);
-  if (!generationResult.ok) {
-    console.error(
-      "Golden generation specs tidak valid:",
-      generationResult.errors.join("; "),
+  const specs: GoldenGenerationSpec[] = [];
+  // One file per question type family; the multiple-choice set keeps its P0-16 size.
+  for (const file of ["generation-specs.v1.json", "short-answer-specs.v1.json"]) {
+    const result = validateGoldenGenerationSet(
+      await loadJson(join(process.cwd(), "data/golden-set", file)),
     );
-    process.exitCode = 1;
-    return;
+    if (!result.ok) {
+      console.error(`${file} tidak valid:`, result.errors.join("; "));
+      process.exitCode = 1;
+      return;
+    }
+    specs.push(...result.value.items);
   }
 
   const solverRaw = await loadJson(
@@ -135,10 +157,7 @@ async function main() {
   } else {
     groq = createFakeProvider(
       "groq",
-      buildFakeResponses(
-        generationResult.value.items.length,
-        solverResult.value.items.length,
-      ),
+      buildFakeResponses(specs, solverResult.value.items.length),
     );
   }
 
@@ -149,8 +168,7 @@ async function main() {
   });
 
   if (useReal) {
-    const itemCount =
-      generationResult.value.items.length + solverResult.value.items.length;
+    const itemCount = specs.length + solverResult.value.items.length;
     const estimatedMinutes = Math.ceil((itemCount * REAL_MODE_DELAY_MS) / 60000);
     console.log(
       "Menjalankan eval dengan Groq asli (dengan jeda antar-soal untuk menghormati " +
@@ -161,7 +179,7 @@ async function main() {
   }
   const report = await runEval(
     gateway,
-    generationResult.value.items,
+    specs,
     solverResult.value.items,
     topicScopeNotes,
     callLog.entries,
