@@ -1,3 +1,4 @@
+import { shortAnswerQuestionSchema, shortAnswerType } from "@/features/question-types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asc, eq } from "drizzle-orm";
 import {
@@ -261,6 +262,55 @@ describe("restoreVersion", () => {
           ),
         );
       expect(content(restored)).toEqual(content(source));
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "restore keeps a short answer's parts and finds it by its answer",
+    async () => {
+      const { questionId } = await seed();
+      const [first] = await versionsOf(questionId);
+      const stored = shortAnswerType.toVersion(
+        shortAnswerQuestionSchema.parse({
+          stem_md: "Berapa keliling persegi itu?",
+          hitungan: true,
+          answer: { display_md: "24 cm", machine: "24", unit: "cm" },
+          accepted: ["240 mm"],
+          explanation_md: "Kalikan empat.",
+          steps: ["Tulis rumus.", "Hitung."],
+          verification_claims: [
+            { type: "numeric_eval", expression: "4*6", expected: "24" },
+          ],
+          metadata: { difficulty: "sedang" },
+        }),
+      );
+      const [source] = await database.db
+        .insert(questionVersions)
+        .values({ ...first, ...stored, id: undefined, versionNo: 3 })
+        .returning();
+      await database.db
+        .update(questions)
+        .set({ type: "short_answer" })
+        .where(eq(questions.id, questionId));
+
+      const result = await restore(questionId, source.id);
+
+      expect(result.ok).toBe(true);
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      expect(restored).toMatchObject({
+        options: [],
+        answer: source.answer,
+        parts: { hitungan: true, accepted: ["240 mm"], unit: "cm" },
+      });
+      expect((await loadQuestion(questionId)).searchText).toContain("24 cm");
+      expect(
+        await getVersionQuestion(db(), {
+          ownerId: USER_A,
+          questionId,
+          versionId: restored.id,
+        }),
+      ).toMatchObject({ type: "short_answer", hitungan: true, unit: "cm" });
     },
     DB_TEST_TIMEOUT,
   );

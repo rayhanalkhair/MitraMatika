@@ -30,6 +30,7 @@ const ITEM: EditorItem = {
     { label: "D", textMd: "4" },
   ],
   correctLabel: "B",
+  shortAnswerMd: null,
   state: "ok",
   newerVersionAvailable: false,
   canUpdate: false,
@@ -72,6 +73,14 @@ describe("ItemRow", () => {
     expect(screen.getByText("Kunci: B")).toBeTruthy();
     expect(screen.getByText("Sedang")).toBeTruthy();
     expect(screen.queryByText("Ada versi terbaru")).toBeNull();
+  });
+
+  it("shows the answer of an isian singkat in place of the options", () => {
+    renderRow({ options: [], correctLabel: null, shortAnswerMd: "16 cm" });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("Isian singkat");
+    expect(row.textContent).toContain("Jawaban akhir: 16 cm");
+    expect(screen.queryByText(/Kunci:/)).toBeNull();
   });
 
   it("always has labelled up and down buttons, 44 px wide, that move within the section", async () => {

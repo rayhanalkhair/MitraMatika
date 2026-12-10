@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { ListFilter, X } from "lucide-react";
 import { formatBankDate } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
-import { matchType } from "@/lib/match-type";
+import type { BuiltQuestionType } from "@/features/question-types";
 import { BANK_SORTS, BANK_STATUSES, type BankQuery } from "../schema/bank-query";
 import {
   BANK_PATH,
@@ -309,6 +309,7 @@ export function ActiveFilters({
 }) {
   const t = useTranslations("bank.filters");
   const tr = useTranslations("review");
+  const tTypes = useTranslations("generate.types");
   const locale = useLocale();
   // A date-only value shown as a calendar date, whatever the viewer's timezone.
   const day = (value: string) =>
@@ -338,10 +339,12 @@ export function ActiveFilters({
   if (query.to !== undefined) add("to", t("pill.to", { date: day(query.to) }));
   if (query.origin !== undefined) add("origin", t(`origins.${query.origin}`));
   if (query.type !== undefined) {
-    add(
-      "type",
-      matchType({ type: query.type }, { multiple_choice: () => t("pill.type") }),
-    );
+    // One label per built type: a new one fails the type check here.
+    const labels = {
+      multiple_choice: () => t("pill.type"),
+      short_answer: () => tTypes("short_answer"),
+    } satisfies Record<BuiltQuestionType, () => string>;
+    add("type", labels[query.type]());
   }
   if (pills.length === 0) return null;
   return (
