@@ -1,4 +1,3 @@
-import { createFormatter } from "next-intl";
 import type { ViewerFormat } from "@/lib/format-date";
 import type { Translator } from "@/lib/i18n/translator";
 import type { PublicJobStatus } from "@/lib/jobs/status";
@@ -18,11 +17,13 @@ export function formatResumeTime(
   iso: string,
   { locale, timeZone }: ViewerFormat,
 ): string {
-  return createFormatter({ locale, timeZone }).dateTime(new Date(iso), {
+  // Plain Intl: the eval CLI loads this module, and next-intl needs the browser build of React.
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  });
+  }).format(new Date(iso));
 }
 
 const isCount = (value: unknown): value is number =>
