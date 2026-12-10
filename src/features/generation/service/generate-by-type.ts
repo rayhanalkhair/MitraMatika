@@ -1,6 +1,7 @@
 // One generation call for whichever type a batch asks for: its prompt, its parser, its version.
 import type { createGateway } from "@/lib/ai";
 import {
+  readStoredBody,
   shortAnswerBatchSchema,
   type BuiltQuestionType,
   type GeneratedQuestion,
@@ -9,16 +10,24 @@ import {
 import { matchType } from "@/lib/match-type";
 import {
   generateMultipleChoiceBatch,
+  parseMultipleChoiceBatch,
   effectiveDataClass,
   type GenerateMcOptions,
 } from "./generate-mc";
 import { findInvalidMathSpans } from "./katex-check";
 import {
   buildGenerateShortAnswerPrompt,
+  buildRegenerateShortAnswerPrompt,
   HITUNGAN_VARIANT,
+  REGENERATE_SHORT_ANSWER_PROMPT_VERSION,
   shortAnswerPromptVersion,
 } from "./prompts/blocks/short-answer";
 import { promptVersionOf, type GenerateMcParams } from "./prompts/generate-mc.id";
+import {
+  buildRegenerateMcPrompt,
+  REGENERATE_MC_PROMPT_VERSION,
+  type RegenerationInput,
+} from "./prompts/regenerate-mc.id";
 
 type TypeTag = { [K in BuiltQuestionType]: { type: K } }[BuiltQuestionType];
 const tag = (type: BuiltQuestionType) => ({ type });
@@ -56,14 +65,30 @@ async function generateShortAnswerBatch(
     onUsage: options.onUsage,
     parse: parseShortAnswerBatch,
   });
-  // The variant is the teacher's choice, not the model's.
-  const hitungan = params.variant === HITUNGAN_VARIANT;
   return {
     ...result,
-    value: {
-      questions: result.value.questions.map((question) => ({ ...question, hitungan })),
-    },
+    value: { questions: withVariant(result.value, params.variant) },
   };
+}
+
+// The variant is the teacher's choice, not the model's.
+const withVariant = (batch: ShortAnswerBatch, variant: string | undefined) =>
+  batch.questions.map((question) => ({
+    ...question,
+    hitungan: variant === HITUNGAN_VARIANT,
+  }));
+
+/** The composition variant a stored version was written for (hitungan), if any. */
+export function variantOf(type: BuiltQuestionType, parts: unknown): string | undefined {
+  const body = readStoredBody(type, {
+    stemMd: "",
+    options: [],
+    answer: {},
+    explanationMd: "",
+    steps: [],
+    parts,
+  });
+  return body?.type === "short_answer" && body.hitungan ? HITUNGAN_VARIANT : undefined;
 }
 
 export function generateBatchOf(
@@ -97,5 +122,31 @@ export function generationPromptVersion(
   return matchType<TypeTag, string>(tag(type), {
     multiple_choice: () => promptVersionOf(params),
     short_answer: () => shortAnswerPromptVersion(params),
+  });
+}
+
+/** A teacher's regeneration of one question: its prompt, parser and recorded version. */
+export function regenerationOf(
+  type: BuiltQuestionType,
+  input: RegenerationInput,
+): {
+  system: string;
+  prompt: string;
+  promptVersion: string;
+  parse: (raw: unknown) => { questions: GeneratedQuestion[] };
+} {
+  return matchType<TypeTag, ReturnType<typeof regenerationOf>>(tag(type), {
+    multiple_choice: () => ({
+      ...buildRegenerateMcPrompt(input),
+      promptVersion: REGENERATE_MC_PROMPT_VERSION,
+      parse: parseMultipleChoiceBatch,
+    }),
+    short_answer: () => ({
+      ...buildRegenerateShortAnswerPrompt(input),
+      promptVersion: REGENERATE_SHORT_ANSWER_PROMPT_VERSION,
+      parse: (raw) => ({
+        questions: withVariant(parseShortAnswerBatch(raw), input.pack.variant),
+      }),
+    }),
   });
 }

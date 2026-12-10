@@ -1,5 +1,9 @@
 import { sql } from "drizzle-orm";
-import { PIPELINE_TYPE } from "./pipeline-type";
+import {
+  crossCheckPromptVersion,
+  crossCheckVersion,
+  decidingClaims,
+} from "./cross-check";
 import { z } from "zod";
 import {
   AiProviderError,
@@ -12,7 +16,6 @@ import {
 import { recordAudit } from "@/lib/events/recorders";
 import {
   CROSS_CHECK_DISAGREES,
-  crossCheckVerdict,
   decideStatus,
   evaluateClaim,
   VERIFIER_VERSION,
@@ -20,13 +23,9 @@ import {
   type QuestionStatus,
 } from "@/features/verification";
 import { AUDIT_QUESTION_REGENERATED } from "./audit";
-import { generateMultipleChoiceBatch } from "./generate-mc";
+import { generateBatchOf, generationPromptVersion, variantOf } from "./generate-by-type";
 import { countProviderDeferrals, insertAiCall, type AnyDb } from "./persist";
-import {
-  clampCorrectionNote,
-  promptVersionOf,
-  type GenerateMcParams,
-} from "./prompts/generate-mc.id";
+import { clampCorrectionNote, type GenerateMcParams } from "./prompts/generate-mc.id";
 import { validateCitations } from "./citations";
 import { estimateTokens } from "./material-context";
 import {
@@ -37,7 +36,6 @@ import {
   type MaterialPack,
   type MaterialSourceRow,
 } from "./material-sources";
-import { SOLVE_INDEPENDENT_PROMPT_VERSION } from "./prompts/solve-independent.id";
 import {
   createGenerationBudget,
   createModelBudget,
@@ -51,7 +49,6 @@ import {
 } from "./quota";
 import { claimSchema } from "@/features/question-types";
 import { hashSeed } from "@/lib/seeded-shuffle";
-import { solveIndependent } from "./solve-independent";
 import {
   lockWaitMs,
   MAX_PROVIDER_DEFERRALS,
@@ -62,7 +59,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { OPTION_LABELS, questionTypes } from "@/features/question-types";
+import { typeDef } from "@/features/question-types";
 import {
   insertRegenerationMarker,
   insertVerificationRun,
@@ -199,22 +196,6 @@ function needsWork(version: CurrentVersion): boolean {
     version.versionNo === 1 &&
     !version.regenerationRecorded
   );
-}
-
-function optionTexts(version: CurrentVersion): [string, string, string, string] {
-  const byLabel = new Map(
-    version.options.map((option) => [option.label, option.text_md]),
-  );
-  return OPTION_LABELS.map((label) => byLabel.get(label) ?? "") as [
-    string,
-    string,
-    string,
-    string,
-  ];
-}
-
-function clampText(text: string, max: number): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 /**
@@ -368,16 +349,13 @@ export async function verifyVersion(
       };
       let solved: { provider: string; model: string } | null = null;
       try {
-        const result = await solveIndependent(
+        const result = await crossCheckVersion(
           deps.createGateway(
             createModelBudget(SOLVE_QUOTA.model, spends, () => now().getTime()),
           ),
+          version,
           {
-            questionStemMd: version.stemMd,
-            optionTexts_md: optionTexts(version),
             dataClass: input.dataClass,
-          },
-          {
             maxOutputTokens: CROSS_CHECK_MAX_OUTPUT_TOKENS,
             onUsage: (usage) => {
               spent.inputTokens += usage.inputTokens;
@@ -388,18 +366,12 @@ export async function verifyVersion(
             },
           },
         );
-        verdict = crossCheckVerdict({
-          solverLabel: result.value.correctLabel,
-          solverMachine: result.value.answer.machine,
-          questionLabel: version.answer.correctLabel,
-          questionMachine: version.answer.machine,
-        });
+        verdict = result.verdict;
         crossCheck = {
           provider: result.provider,
           model: result.model,
           verdict,
-          correctLabel: result.value.correctLabel,
-          machine: clampText(result.value.answer.machine, 100),
+          ...result.details,
         };
         solved = { provider: result.provider, model: result.model };
       } catch (error) {
@@ -415,7 +387,7 @@ export async function verifyVersion(
             task: "solve_independent",
             provider: SOLVE_ROUTE.provider,
             model: SOLVE_ROUTE.model,
-            promptVersion: SOLVE_INDEPENDENT_PROMPT_VERSION,
+            promptVersion: crossCheckPromptVersion(version.type),
             usage: spent,
             latencyMs: now().getTime() - startedAt,
             outcome: "error",
@@ -439,7 +411,7 @@ export async function verifyVersion(
             task: "solve_independent",
             provider: SOLVE_ROUTE.provider,
             model: SOLVE_ROUTE.model,
-            promptVersion: SOLVE_INDEPENDENT_PROMPT_VERSION,
+            promptVersion: crossCheckPromptVersion(version.type),
             usage: spent,
             latencyMs: now().getTime() - startedAt,
             outcome: "error",
@@ -467,7 +439,7 @@ export async function verifyVersion(
           task: "solve_independent",
           provider: solved.provider,
           model: solved.model,
-          promptVersion: SOLVE_INDEPENDENT_PROMPT_VERSION,
+          promptVersion: crossCheckPromptVersion(version.type),
           usage: spent,
           latencyMs: now().getTime() - startedAt,
           outcome: "ok",
@@ -475,7 +447,10 @@ export async function verifyVersion(
         });
       }
 
-      const decision = decideStatus(claimResults, verdict);
+      const decision = decideStatus(
+        decidingClaims(version.type, claimResults, version.answer.machine),
+        verdict,
+      );
       const citationsRejected =
         input.requireCitations === true && version.materialSources === 0;
       // The worse of the two: a contradiction stays one; anything better is unverifiable.
@@ -535,7 +510,10 @@ async function regenerateQuestion(
   if (run === null) throw new Error("regenerateQuestion needs a verification run");
   const context = await input.loadContext();
   const note = correctionNoteFrom(run);
-  const promptVersion = context ? promptVersionOf(context.pack) : "";
+  // The replacement is the same type and variant as the question it replaces.
+  const variant = variantOf(version.type, version.parts);
+  const pack = context && { ...context.pack, ...(variant ? { variant } : {}) };
+  const promptVersion = pack ? generationPromptVersion(version.type, pack) : "";
   const waitMs = lockWaitMs(input.deadline, now().getTime());
 
   type Tx =
@@ -551,7 +529,7 @@ async function regenerateQuestion(
       const tx = rawTx as unknown as AnyDb;
 
       // The topic is gone: nothing to regenerate from. Recorded so it is not tried again.
-      if (!context) {
+      if (!context || !pack) {
         await insertRegenerationMarker(tx, {
           ownerId,
           versionId: version.versionId,
@@ -578,7 +556,7 @@ async function regenerateQuestion(
         spends,
         // A material replacement also carries its passages.
         estimate:
-          estimateBatchTokens(1, PIPELINE_TYPE) +
+          estimateBatchTokens(1, version.type) +
           (context.material
             ? context.material.passages.reduce(
                 (sum, passage) => sum + estimateTokens(passage.text),
@@ -615,10 +593,11 @@ async function regenerateQuestion(
 
       let result;
       try {
-        result = await generateMultipleChoiceBatch(
+        result = await generateBatchOf(
+          version.type,
           deps.createGateway(createGenerationBudget(spends, () => now().getTime())),
           {
-            ...context.pack,
+            ...pack,
             count: 1,
             levels: version.cognitiveLevel ? [version.cognitiveLevel] : [],
             correctionNote: note,
@@ -673,12 +652,11 @@ async function regenerateQuestion(
 
       // The first replacement that passes the structural checks (a batch may carry a surplus).
       const replacement = result.value.questions.find(
-        (candidate) =>
-          questionTypes.multiple_choice.structuralChecks(candidate).length === 0,
+        (candidate) => typeDef(version.type).structuralChecks(candidate).length === 0,
       );
       // Shuffled like the first version (generate-batch.ts), before it is saved.
       const question = replacement
-        ? questionTypes.multiple_choice.arrangeOptions(
+        ? typeDef(version.type).arrangeOptions(
             replacement,
             hashSeed(`${input.requestId}:regen:${version.questionId}`),
           )
@@ -721,6 +699,7 @@ async function regenerateQuestion(
               usage: spent,
               latencyMs: now().getTime() - startedAt,
             },
+            type: version.type,
             question,
             difficulty: context.pack.difficulty,
             now: now(),

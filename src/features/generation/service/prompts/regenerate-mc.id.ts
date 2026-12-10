@@ -58,11 +58,24 @@ function hintLine(hint: RegenerateHint): string | null {
  * topic, plus the earlier stem (so the model does not repeat it) and the teacher's hint. A free-text
  * hint goes inside a delimited block that the model is told to read as data only.
  */
-export function buildRegenerateMcPrompt(input: {
+export interface RegenerationInput {
   pack: GenerateMcParams;
   previousStemMd: string;
   hint: RegenerateHint;
-}): { system: string; prompt: string } {
+}
+
+export function buildRegenerateMcPrompt(input: RegenerationInput): {
+  system: string;
+  prompt: string;
+} {
+  return buildRegeneratePrompt(buildGenerateMcPrompt, input);
+}
+
+/** The same regeneration around any type's generation prompt. */
+export function buildRegeneratePrompt(
+  build: (params: GenerateMcParams) => { system: string; prompt: string },
+  input: RegenerationInput,
+): { system: string; prompt: string } {
   const previous = oneSafeLine(input.previousStemMd).slice(0, PREVIOUS_STEM_MAX);
   const lines = [
     `Ini pembuatan ulang satu soal. Soal sebelumnya (jangan diulang): ${previous}`,
@@ -82,7 +95,7 @@ export function buildRegenerateMcPrompt(input: {
     );
   }
 
-  const base = buildGenerateMcPrompt({
+  const base = build({
     ...input.pack,
     count: 1,
     difficulty: targetDifficulty(input.pack.difficulty, input.hint),

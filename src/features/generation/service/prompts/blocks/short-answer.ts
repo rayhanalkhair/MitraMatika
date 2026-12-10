@@ -5,9 +5,15 @@ import {
   TEXT_RULES,
   type GenerateMcParams,
 } from "../generate-mc.id";
+import { buildRegeneratePrompt, type RegenerationInput } from "../regenerate-mc.id";
 
 export const GENERATE_SHORT_ANSWER_PROMPT_VERSION = "generate-short-answer.id@1";
 export const GENERATE_SHORT_ANSWER_MATERIAL_PROMPT_VERSION = "generate-short-answer.id@2";
+
+export const REGENERATE_SHORT_ANSWER_PROMPT_VERSION = "regenerate-short-answer.id@1";
+
+export const buildRegenerateShortAnswerPrompt = (input: RegenerationInput) =>
+  buildRegeneratePrompt(buildGenerateShortAnswerPrompt, input);
 
 /** The composition row's variant that asks for the working. */
 export const HITUNGAN_VARIANT = "hitungan";

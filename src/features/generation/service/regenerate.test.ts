@@ -56,6 +56,7 @@ import {
   solverPicking,
   solverWrong,
 } from "./test-support";
+import { shortAnswerQuestionSchema, shortAnswerType } from "@/features/question-types";
 import { insertVerificationRun } from "./verify-persist";
 
 let database: TestDatabase;
@@ -963,4 +964,73 @@ describe("regenerate one question", () => {
     },
     DB_TEST_TIMEOUT,
   );
+});
+
+describe("regenerate a short answer", () => {
+  const shortQuestion = (n: number) => ({
+    stem_md: `Hitung $${String(n)} + ${String(n)}$.`,
+    answer: { display_md: String(2 * n), machine: String(2 * n) },
+    accepted: [],
+    explanation_md: "Jumlahkan.",
+    steps: ["Tulis soalnya.", "Jumlahkan."],
+    verification_claims: [
+      {
+        type: "numeric_eval",
+        expression: `${String(n)}+${String(n)}`,
+        expected: String(2 * n),
+      },
+    ],
+    metadata: { difficulty: "sedang" },
+  });
+
+  it("writes the next version as a short answer of the same variant", async () => {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    // The seeded question is rebuilt as a hitungan: versions are immutable, so a new one.
+    const stored = shortAnswerType.toVersion({
+      ...shortAnswerQuestionSchema.parse(shortQuestion(1)),
+      hitungan: true,
+    });
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...first,
+        ...stored,
+        id: undefined,
+        versionNo: 2,
+        verificationStatus: "belum_dapat_diverifikasi",
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "short_answer", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+
+    const asked = await request(questionId);
+    if (!asked.ok) throw new Error(asked.error.reason);
+    const { provider } = await runJob(asked.data.jobId, [
+      JSON.stringify({ questions: [shortQuestion(3)] }),
+      JSON.stringify({
+        answer: { display_md: "6", machine: "6" },
+        steps: ["Jumlahkan."],
+      }),
+    ]);
+
+    expect(JSON.stringify(provider.calls[0])).toContain("soal hitungan");
+    const versions = await versionsOf(questionId);
+    expect(versions).toHaveLength(3);
+    expect(versions[2]).toMatchObject({
+      changeKind: "regenerated",
+      options: [],
+      answer: { display_md: "6", machine: "6" },
+      parts: { hitungan: true, accepted: [], unit: null },
+    });
+    const [run] = await runsOf(versions[2].id);
+    expect(run.crossCheck).toMatchObject({ verdict: "agree", machine: "6" });
+    const prompts = await database.db.select().from(aiCalls);
+    expect(prompts.map((call) => call.promptVersion).sort()).toEqual([
+      "regenerate-short-answer.id@1",
+      "solve-short-answer.id@1",
+    ]);
+  });
 });

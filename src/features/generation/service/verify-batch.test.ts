@@ -29,7 +29,10 @@ import {
 } from "@/lib/db/test-harness";
 import { persistDrafts, type AnyDb } from "./persist";
 import { GENERATE_QUOTA, SOLVE_QUOTA } from "./quota";
-import { multipleChoiceQuestionSchema } from "@/features/question-types";
+import {
+  multipleChoiceQuestionSchema,
+  shortAnswerQuestionSchema,
+} from "@/features/question-types";
 import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
 import { correctionNoteFrom, verifyRequest, type VerifyInput } from "./verify-batch";
 
@@ -853,5 +856,106 @@ describe("correctionNoteFrom", () => {
     expect(
       correctionNoteFrom({ checks: [], crossCheck: { verdict: "disagree" } }),
     ).toContain("jawaban berbeda");
+  });
+});
+
+describe("verifyRequest, short answer", () => {
+  const shortQuestion = (patch: Record<string, unknown> = {}) => ({
+    stem_md: "Hitung $4 \\times 4$.",
+    hitungan: true,
+    answer: { display_md: "16", machine: "16" },
+    accepted: [],
+    explanation_md: "Kalikan.",
+    steps: ["Tulis soalnya.", "Hitung."],
+    verification_claims: [{ type: "numeric_eval", expression: "4*4", expected: "16" }],
+    metadata: { difficulty: "sedang" },
+    ...patch,
+  });
+  const solved = (machine: string) =>
+    JSON.stringify({
+      answer: { display_md: machine, machine },
+      steps: ["Selesaikan soalnya."],
+    });
+
+  async function seedShort(question: Record<string, unknown>) {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-short-answer.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "short_answer",
+        questions: [shortAnswerQuestionSchema.parse(question)],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+
+  it("agrees on the value, with no options shown to the second model", async () => {
+    const seeded = await seedShort(shortQuestion());
+    const { provider, deps, input } = setup([solved("16,0")]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("soal isian singkat");
+    expect(prompt).not.toContain("correctLabel");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("terverifikasi");
+  });
+
+  it("does not call a question verified by a claim about something else", async () => {
+    const seeded = await seedShort(
+      shortQuestion({
+        verification_claims: [{ type: "numeric_eval", expression: "2+2", expected: "4" }],
+      }),
+    );
+    const { deps, input } = setup([solved("16")]);
+    await verifyRequest(deps, await input(seeded));
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("dicek_silang");
+  });
+
+  it("catches a contradicted answer and replaces it with the same variant", async () => {
+    const seeded = await seedShort(
+      shortQuestion({
+        answer: { display_md: "18", machine: "18" },
+        verification_claims: [
+          { type: "numeric_eval", expression: "4*4", expected: "18" },
+        ],
+      }),
+    );
+    const { provider, deps, input } = setup([
+      solved("16"),
+      batchOf([shortQuestion({ hitungan: false })]),
+      solved("16"),
+    ]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 1 });
+    expect(JSON.stringify(provider.calls[1])).toContain("soal hitungan");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+    expect(versions[1]).toMatchObject({
+      options: [],
+      answer: { display_md: "16", machine: "16" },
+      parts: { hitungan: true, accepted: [], unit: null },
+    });
+    expect(await effectiveStatus(versions[1].id)).toBe("terverifikasi");
   });
 });
