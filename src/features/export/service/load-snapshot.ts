@@ -24,7 +24,19 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
       steps: mc.steps ?? [],
       explanationMd: mc.explanationMd,
     }),
-    short_answer: () => null,
+    short_answer: (short) =>
+      short.answerDisplayMd === null
+        ? null
+        : {
+            type: short.type,
+            stemMd: short.stemMd,
+            hitungan: short.hitungan,
+            answerDisplayMd: short.answerDisplayMd,
+            unit: short.unit,
+            accepted: short.accepted,
+            steps: short.steps ?? [],
+            explanationMd: short.explanationMd,
+          },
   });
 }
 
@@ -69,6 +81,7 @@ export async function loadVersions(
             answer: questionVersions.answer,
             steps: questionVersions.steps,
             explanationMd: questionVersions.explanationMd,
+            parts: questionVersions.parts,
           })
           .from(questionVersions)
           .innerJoin(

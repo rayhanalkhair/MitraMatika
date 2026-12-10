@@ -1134,6 +1134,7 @@
       "where": {
         "stem": "Question {number}: question text",
         "option": "Question {number}: option {label}",
+        "answer": "Question {number}: answer",
         "step": "Question {number}: step {step}",
         "sectionInstructions": "Section instructions: {section}",
         "instructions": "General instructions"

@@ -7,12 +7,14 @@ import type { PaperSize, TemplateFont } from "@/features/templates";
 import { printCss } from "../assets/print-css";
 import { matchType } from "@/lib/match-type";
 import {
-  correctOption,
+  solutionAnswer,
   keyRows,
+  type KeyRow,
   type ExportDocument,
   type ExportItem,
 } from "./document-model";
 import type { McItem } from "./layouts/mc";
+import { WORKING_LABEL, type ShortAnswerItem } from "./layouts/short-answer";
 import { katexInlineCss } from "./katex-assets";
 import {
   escapeHtml as esc,
@@ -97,11 +99,21 @@ function mcBody(item: McItem, ctx: RichContext): string {
     : "";
 }
 
+/** The isian singkat body: space for the working on hitungan, then the line to fill in. */
+function shortAnswerBody(item: ShortAnswerItem, ctx: RichContext): string {
+  ctx.where = { part: "answer", number: item.number };
+  const working = item.hitungan
+    ? `<p class="working">${WORKING_LABEL}</p><div class="working-space"></div>`
+    : "";
+  return `<div class="short-answer">${working}<p class="answer-line">${renderRich(item.answerLineMd, ctx, true)}</p></div>`;
+}
+
 function paperItem(item: ExportItem, ctx: RichContext): string {
   ctx.where = { part: "stem", number: item.number };
   const stem = renderRich(item.stemMd, ctx);
   const body = matchType<ExportItem, string>(item, {
     multiple_choice: (mc) => mcBody(mc, ctx),
+    short_answer: (short) => shortAnswerBody(short, ctx),
   });
   return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${body}</div></div>`;
 }
@@ -110,11 +122,14 @@ function solutionItem(item: ExportItem, ctx: RichContext): string {
   const n = String(item.number);
   ctx.where = { part: "stem", number: item.number };
   const stem = renderRich(item.stemMd, ctx);
-  const correct = correctOption(item);
-  let answer = `Jawaban: ${esc(item.answerMd)}`;
-  if (correct) {
-    ctx.where = { part: "option", number: item.number, label: correct.label };
-    answer += `. ${renderRich(correct.textMd, ctx, true)}`;
+  const value = solutionAnswer(item);
+  let answer = `Jawaban: ${esc(value.lead)}`;
+  if (value.markdown !== undefined) {
+    ctx.where =
+      value.label === undefined
+        ? { part: "answer", number: item.number }
+        : { part: "option", number: item.number, label: value.label };
+    answer += `${value.separator}${renderRich(value.markdown, ctx, true)}`;
   }
   const steps = item.steps
     .map((step, index) => {
@@ -127,13 +142,19 @@ function solutionItem(item: ExportItem, ctx: RichContext): string {
   }</div></div>`;
 }
 
-function keyTable(doc: ExportDocument): string {
+function keyAnswer(row: KeyRow, ctx: RichContext): string {
+  if (!row.rich) return esc(row.answer);
+  ctx.where = { part: "answer", number: row.number };
+  return renderRich(row.answer, ctx, true);
+}
+
+function keyTable(doc: ExportDocument, ctx: RichContext): string {
   const rows = keyRows(doc);
   const total = rows.reduce((sum, row) => sum + Math.round(row.points * 100), 0) / 100;
   return `<table class="key"><thead><tr><th>No</th><th>Jawaban</th><th>Skor</th></tr></thead><tbody>${rows
     .map(
       (row) =>
-        `<tr class="key-row"><td>${String(row.number)}</td><td>${esc(row.answer)}</td><td>${formatPoints(row.points)}</td></tr>`,
+        `<tr class="key-row"><td>${String(row.number)}</td><td>${keyAnswer(row, ctx)}</td><td>${formatPoints(row.points)}</td></tr>`,
     )
     .join(
       "",
@@ -143,7 +164,7 @@ function keyTable(doc: ExportDocument): string {
 function body(doc: ExportDocument, kind: DocumentKind, ctx: RichContext): string {
   const parts = [letterhead(doc), titleBlock(doc, kind)];
   if (kind === "key") {
-    parts.push(keyTable(doc));
+    parts.push(keyTable(doc, ctx));
     return parts.join("");
   }
   if (kind === "paper") {

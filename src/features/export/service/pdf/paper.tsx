@@ -5,6 +5,11 @@ import type { ReactElement } from "react";
 import { matchType } from "@/lib/match-type";
 import type { ExportDocument, ExportItem } from "../document-model";
 import type { McItem } from "../layouts/mc";
+import {
+  WORKING_LABEL,
+  WORKING_LINES,
+  type ShortAnswerItem,
+} from "../layouts/short-answer";
 import { DOCUMENT_TITLES, type DocumentKind } from "../render-html";
 import { pdfFontFamily } from "./fonts";
 import type { PdfContext, PdfLayout } from "./context";
@@ -276,6 +281,36 @@ function mcBody(
   };
 }
 
+/** The isian singkat body: space for the working on hitungan, then the line to fill in. */
+function shortAnswerBody(
+  item: ShortAnswerItem,
+  ctx: PdfContext,
+  lay: PdfLayout,
+): { node: ReactElement; heightPt: number } {
+  ctx.where = { part: "answer", number: item.number };
+  const line = richText(item.answerLineMd, ctx, {
+    font: lay.font,
+    widthPt: bodyWidth(lay),
+    inline: true,
+  });
+  const spacePt = WORKING_LINES * BODY_PT * LINE_HEIGHT;
+  const workingPt = item.hitungan ? BODY_PT * LINE_HEIGHT + spacePt : 0;
+  return {
+    node: (
+      <View key="short-answer" style={{ marginTop: PARAGRAPH_GAP }}>
+        {item.hitungan && (
+          <View>
+            {plainText(WORKING_LABEL, lay.font)}
+            <View style={{ height: spacePt }} />
+          </View>
+        )}
+        <View>{line.nodes}</View>
+      </View>
+    ),
+    heightPt: line.heightPt + workingPt + PARAGRAPH_GAP,
+  };
+}
+
 /** One numbered question: stem, then its type's body. */
 export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): PlacedItem {
   ctx.where = { part: "stem", number: item.number };
@@ -284,6 +319,7 @@ export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): Pl
   let heightPt = stem.heightPt;
   const typed = matchType<ExportItem, ReturnType<typeof mcBody>>(item, {
     multiple_choice: (mc) => mcBody(mc, ctx, lay),
+    short_answer: (short) => shortAnswerBody(short, ctx, lay),
   });
   if (typed) {
     body.push(typed.node);

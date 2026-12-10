@@ -24,6 +24,7 @@ import {
 import { buildDocumentModel, keyRows } from "./document-model";
 import { loadExportSnapshot } from "./load-snapshot";
 import { renderHtml } from "./render-html";
+import type { McItem } from "./layouts/mc";
 
 let database: TestDatabase;
 const db = () => database.db as unknown as AssessmentDb;
@@ -100,7 +101,7 @@ describe("loadExportSnapshot", () => {
             )
         )[0];
         expect(item.stemMd).toBe(row.stemMd);
-        expect(item.options).toHaveLength(4);
+        expect((item as McItem).options).toHaveLength(4);
         expect(item.answerMd).toMatch(/^[A-D]$/);
         expect(item.steps.length).toBeGreaterThan(0);
       }

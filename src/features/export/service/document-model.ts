@@ -26,11 +26,17 @@ import {
   type McExportVersion,
   type McLayout,
 } from "./layouts/mc";
+import {
+  shortAnswerBodyMarkdown,
+  shortAnswerLayout,
+  type ShortAnswerExportVersion,
+  type ShortAnswerLayout,
+} from "./layouts/short-answer";
 
 export type { OptionLabel };
 
 /** The content of one pinned question version, one member per built type. */
-export type ExportVersion = McExportVersion;
+export type ExportVersion = McExportVersion | ShortAnswerExportVersion;
 
 /** The approval snapshot (structure, order, seed, scoring) plus the content of each pinned version. */
 export interface ExportSnapshot extends ApprovalSnapshot {
@@ -38,7 +44,7 @@ export interface ExportSnapshot extends ApprovalSnapshot {
 }
 
 /** What differs between question types in a printed item. */
-export type ExportLayout = McLayout;
+export type ExportLayout = McLayout | ShortAnswerLayout;
 
 export type ExportItem = ExportLayout & {
   itemId: string;
@@ -51,18 +57,43 @@ export type ExportItem = ExportLayout & {
 };
 
 function toLayout(version: ExportVersion): ExportLayout {
-  return matchType<ExportVersion, ExportLayout>(version, { multiple_choice: mcLayout });
+  return matchType<ExportVersion, ExportLayout>(version, {
+    multiple_choice: mcLayout,
+    short_answer: shortAnswerLayout,
+  });
 }
 
-/** What the solutions print after the key, with the letter that names it; not every type has one. */
-export const correctOption = (item: ExportItem) =>
-  matchType<ExportItem, { label: OptionLabel; textMd: string } | undefined>(item, {
-    multiple_choice: mcCorrectOption,
+/** What the solutions print after "Jawaban: ". */
+export interface SolutionAnswer {
+  /** Plain text first: the letter of the correct option, or nothing. */
+  lead: string;
+  /** Between the letter and its text. */
+  separator: string;
+  /** The answer as Markdown: the option's text, or the value itself. */
+  markdown?: string;
+  /** The letter, when `markdown` is an option's text (a failed formula is named by it). */
+  label?: OptionLabel;
+}
+
+export const solutionAnswer = (item: ExportItem): SolutionAnswer =>
+  matchType<ExportItem, SolutionAnswer>(item, {
+    multiple_choice: (mc) => {
+      const correct = mcCorrectOption(mc);
+      return {
+        lead: mc.answerMd,
+        separator: ". ",
+        ...(correct ? { markdown: correct.textMd, label: correct.label } : {}),
+      };
+    },
+    short_answer: (short) => ({ lead: "", separator: "", markdown: short.answerMd }),
   });
 
 /** The Markdown an item prints under its stem. */
 export const bodyMarkdown = (item: ExportItem): string[] =>
-  matchType<ExportItem, string[]>(item, { multiple_choice: mcBodyMarkdown });
+  matchType<ExportItem, string[]>(item, {
+    multiple_choice: mcBodyMarkdown,
+    short_answer: shortAnswerBodyMarkdown,
+  });
 
 export interface ExportDocument {
   meta: {
@@ -213,12 +244,23 @@ export function buildDocumentModel(
   };
 }
 
+export interface KeyRow {
+  number: number;
+  answer: string;
+  points: number;
+  /** The answer is Markdown with math (a value), not a plain option letter. */
+  rich: boolean;
+}
+
 /** The answer key rows, in paper order: the same numbers the paper prints. */
-export function keyRows(
-  doc: ExportDocument,
-): { number: number; answer: string; points: number }[] {
+export function keyRows(doc: ExportDocument): KeyRow[] {
   return doc.sections
     .flatMap((section) => section.items)
-    .map((item) => ({ number: item.number, answer: item.answerMd, points: item.points }))
+    .map((item) => ({
+      number: item.number,
+      answer: item.answerMd,
+      points: item.points,
+      rich: item.type === "short_answer",
+    }))
     .sort((a, b) => a.number - b.number);
 }

@@ -39,12 +39,18 @@ import { splitMath } from "@/components/math/split-math";
 import type { PaperSize, TemplateFont } from "@/features/templates";
 import { matchType } from "@/lib/match-type";
 import {
-  correctOption,
+  solutionAnswer,
   keyRows,
+  type KeyRow,
   type ExportDocument,
   type ExportItem,
 } from "./document-model";
 import type { McItem } from "./layouts/mc";
+import {
+  WORKING_LABEL,
+  WORKING_LINES,
+  type ShortAnswerItem,
+} from "./layouts/short-answer";
 import { imageSize } from "./image-size";
 import { latexToOmml, LatexToOmmlError } from "./latex-to-omml";
 import { formatPoints, type DocumentKind, type RenderOptions } from "./render-html";
@@ -674,16 +680,15 @@ function optionsBlock(ctx: Ctx, item: McItem): (Paragraph | Table)[] {
 }
 
 function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
-  const correct = correctOption(item);
-  const answer: ParagraphChild[] = [
-    run(ctx, `Jawaban: ${item.answerMd}`, { bold: true }),
-  ];
-  if (correct) {
-    ctx.where = { part: "option", number: item.number, label: correct.label };
-    answer.push(
-      run(ctx, ". ", { bold: true }),
-      ...inlineChildren(ctx, correct.textMd, { bold: true }),
-    );
+  const value = solutionAnswer(item);
+  const answer: ParagraphChild[] = [run(ctx, `Jawaban: ${value.lead}`, { bold: true })];
+  if (value.markdown !== undefined) {
+    ctx.where =
+      value.label === undefined
+        ? { part: "answer", number: item.number }
+        : { part: "option", number: item.number, label: value.label };
+    if (value.separator) answer.push(run(ctx, value.separator, { bold: true }));
+    answer.push(...inlineChildren(ctx, value.markdown, { bold: true }));
   }
   const stepIndent = 360;
   return [
@@ -706,6 +711,25 @@ function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
   ];
 }
 
+/** The isian singkat body: space for the working on hitungan, then the line to fill in. */
+function shortAnswerBlock(ctx: Ctx, item: ShortAnswerItem): Paragraph[] {
+  ctx.where = { part: "answer", number: item.number };
+  const line = (children: ParagraphChild[]) =>
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 40, after: 40 },
+      children,
+    });
+  const working = item.hitungan
+    ? [
+        line([run(ctx, WORKING_LABEL)]),
+        ...Array.from({ length: WORKING_LINES }, () => line([])),
+      ]
+    : [];
+  return [...working, line(inlineChildren(ctx, item.answerLineMd))];
+}
+
 /**
  * One question kept on one page: every paragraph of it (stem, options, also inside the option
  * table, answer, steps) has keepLines and keepNext, and the question ends with an empty spacer
@@ -723,6 +747,7 @@ function itemBlocks(
           ...stemParagraphs(ctx, item),
           ...matchType<ExportItem, (Paragraph | Table)[]>(item, {
             multiple_choice: (mc) => optionsBlock(ctx, mc),
+            short_answer: (short) => shortAnswerBlock(ctx, short),
           }),
         ]
       : [...stemParagraphs(ctx, item), ...solutionParagraphs(ctx, item)];
@@ -746,6 +771,20 @@ function keyTable(ctx: Ctx, doc: ExportDocument): Table {
         }),
       ],
     });
+  // A value with math is typeset; an option letter stays plain text.
+  const answerCell = (row: KeyRow, width: number) => {
+    ctx.where = { part: "answer", number: row.number };
+    return new TableCell({
+      width: { size: width, type: WidthType.DXA },
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: TIGHT,
+          children: inlineChildren(ctx, row.answer),
+        }),
+      ],
+    });
+  };
   return new Table({
     alignment: AlignmentType.CENTER,
     width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA },
@@ -768,7 +807,7 @@ function keyTable(ctx: Ctx, doc: ExportDocument): Table {
             cantSplit: true,
             children: [
               cell(String(row.number), widths[0]),
-              cell(row.answer, widths[1]),
+              row.rich ? answerCell(row, widths[1]) : cell(row.answer, widths[1]),
               cell(formatPoints(row.points), widths[2]),
             ],
           }),

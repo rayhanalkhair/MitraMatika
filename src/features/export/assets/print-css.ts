@@ -108,6 +108,9 @@ table.key th, table.key td { border: 1px solid #000; padding: 3pt 10pt; text-ali
 table.key tr { break-inside: avoid; }
 table.key tfoot td { font-weight: 700; }
 .answer { margin: 2pt 0; font-weight: 700; }
+.short-answer { margin-top: 3pt; }
+.short-answer p { margin: 0 0 3pt; }
+.working-space { height: 64pt; }
 ol.steps { margin: 2pt 0 0; padding-left: 18pt; }
 ol.steps li { margin: 0 0 2pt; }
 .math-fallback { font-family: "Courier New", monospace; }

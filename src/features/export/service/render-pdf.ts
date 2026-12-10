@@ -16,7 +16,7 @@
 import "server-only";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { cloneElement } from "react";
-import { bodyMarkdown, correctOption, type ExportDocument } from "./document-model";
+import { bodyMarkdown, solutionAnswer, type ExportDocument } from "./document-model";
 import { createMathCache, type MathCache } from "./pdf/math-box";
 import { ExportPdfDocument } from "./pdf/document";
 import { loadPdfFonts } from "./pdf/fonts";
@@ -133,14 +133,15 @@ export function documentSize(doc: ExportDocument, kind: DocumentKind): DocumentS
     for (const item of section.items) {
       if (over()) return size;
       if (kind === "key") {
-        plainText(item.answerMd);
+        if (item.type === "short_answer") markdown(item.answerMd);
+        else plainText(item.answerMd);
         continue;
       }
       markdown(item.stemMd);
       if (kind === "paper") {
         for (const text of bodyMarkdown(item)) markdown(text);
       } else {
-        markdown(correctOption(item)?.textMd);
+        markdown(solutionAnswer(item).markdown);
         for (const step of item.steps) markdown(step);
       }
     }

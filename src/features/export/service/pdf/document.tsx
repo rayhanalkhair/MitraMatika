@@ -61,7 +61,7 @@ function body(
     letterhead(doc, ctx, lay),
     titleBlock(doc, kind, lay),
   ];
-  if (kind === "key") return [present([...head, keyTable(doc, lay)])];
+  if (kind === "key") return [present([...head, keyTable(doc, ctx, lay)])];
   if (kind === "paper") {
     head.push(studentBlock(doc, lay));
     if (doc.meta.instructionsMd !== null && doc.meta.instructionsMd !== "") {

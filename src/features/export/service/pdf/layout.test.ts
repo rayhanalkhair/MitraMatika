@@ -14,6 +14,7 @@ import {
   renderForTest,
   type PdfPage,
 } from "./test-pdf";
+import type { McItem } from "../layouts/mc";
 
 beforeAll(loadPdfFonts);
 
@@ -341,7 +342,7 @@ describe("nothing is drawn past the right margin", () => {
         { label: "D" as const, textMd: "singkat" },
       ];
       const doc = paper({}, { i1: version("Soal lebar", "A", { options }) });
-      expect(doc.sections[0].items[0].columns).toBe(1); // the text is long: the model picks 1 column...
+      expect((doc.sections[0].items[0] as McItem).columns).toBe(1); // the text is long: the model picks 1 column...
       const forced = {
         ...doc,
         sections: doc.sections.map((section) => ({

@@ -3,18 +3,14 @@
 import { isValidElement } from "react";
 import { beforeAll, describe, expect, it } from "vitest";
 import { longSnapshot, snapshot, template, version } from "../../test-support";
-import {
-  buildDocumentModel,
-  keyRows,
-  type ExportDocument,
-  type ExportItem,
-} from "../document-model";
+import { buildDocumentModel, keyRows, type ExportDocument } from "../document-model";
 import { formatPoints, type DocumentKind } from "../render-html";
 import { layoutFor, MARGIN_PT } from "./context";
 import { ExportPdfDocument, PAGE_PT } from "./document";
 import { loadPdfFonts } from "./fonts";
 import { logoImage } from "./letterhead";
 import { elementsOf, newContext, stringsOf, type LooseElement } from "./test-pdf";
+import type { McItem } from "../layouts/mc";
 
 beforeAll(loadPdfFonts);
 
@@ -32,10 +28,7 @@ const model = (overrides = {}, versions = {}) =>
   buildDocumentModel(snapshot(overrides, versions), template);
 
 /** The same model with `columns` forced on every item. */
-function withColumns(
-  doc: ExportDocument,
-  columns: ExportItem["columns"],
-): ExportDocument {
+function withColumns(doc: ExportDocument, columns: McItem["columns"]): ExportDocument {
   return {
     ...doc,
     sections: doc.sections.map((section) => ({

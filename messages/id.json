@@ -1134,6 +1134,7 @@
       "where": {
         "stem": "Soal {number}: teks soal",
         "option": "Soal {number}: pilihan {label}",
+        "answer": "Soal {number}: jawaban",
         "step": "Soal {number}: langkah {step}",
         "sectionInstructions": "Petunjuk bagian {section}",
         "instructions": "Petunjuk umum"

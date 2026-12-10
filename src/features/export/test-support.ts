@@ -1,14 +1,16 @@
 // Test fixtures for the export tests: an approval snapshot with its version content, and a template.
 import type { TemplateView } from "@/features/templates";
 import type { ExportSnapshot, ExportVersion } from "./service/document-model";
+import type { McExportVersion } from "./service/layouts/mc";
+import type { ShortAnswerExportVersion } from "./service/layouts/short-answer";
 
 type Label = "A" | "B" | "C" | "D";
 
 export function version(
   stemMd: string,
   correct: Label = "B",
-  overrides: Partial<ExportVersion> = {},
-): ExportVersion {
+  overrides: Partial<McExportVersion> = {},
+): McExportVersion {
   return {
     type: "multiple_choice",
     stemMd,
@@ -18,6 +20,23 @@ export function version(
     })),
     correctLabel: correct,
     steps: ["Langkah satu.", "Langkah dua."],
+    explanationMd: "",
+    ...overrides,
+  };
+}
+
+export function shortVersion(
+  stemMd: string,
+  overrides: Partial<ShortAnswerExportVersion> = {},
+): ShortAnswerExportVersion {
+  return {
+    type: "short_answer",
+    stemMd,
+    hitungan: false,
+    answerDisplayMd: "$\\frac{3}{4}$",
+    unit: null,
+    accepted: [],
+    steps: ["Langkah satu."],
     explanationMd: "",
     ...overrides,
   };
