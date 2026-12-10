@@ -124,3 +124,31 @@ describe("PG kompleks in the documents", () => {
     expect((await docxText("solutions")).text).toContain("Enam itu prima.: Salah");
   });
 });
+
+describe("partial credit on the key (D-053)", () => {
+  it("says what each statement is worth", () => {
+    const rows = keyRows(doc);
+    for (const row of rows.slice(1, 4)) {
+      const parts = row.number === rows[3].number ? 4 : 3;
+      const unit = parts === 4 ? "pilihan" : "pernyataan";
+      const share = String(Math.round((row.points / parts) * 100) / 100).replace(
+        ".",
+        ",",
+      );
+      expect(row.note).toBe(`${share} poin per ${unit}`);
+    }
+    expect(rows[0].note).toBeUndefined();
+  });
+
+  it(
+    "shows the split in all three keys",
+    async () => {
+      const note = /poin per pernyataan/g;
+      expect(count(htmlOf("key"), note)).toBe(2);
+      expect(htmlOf("key")).toContain("poin per pilihan");
+      expect(count((await docxText("key")).text, note)).toBe(2);
+      expect(await pdfText("key")).toContain("poin per pilihan");
+    },
+    SLOW,
+  );
+});

@@ -22,6 +22,7 @@ import type { OptionLabel } from "@/lib/question-types";
 import {
   complexChoiceBodyMarkdown,
   complexChoiceLayout,
+  complexChoiceShare,
   complexChoiceSolution,
   type ComplexChoiceExportVersion,
   type ComplexChoiceLayout,
@@ -264,6 +265,8 @@ export interface KeyRow {
   points: number;
   /** The answer is Markdown with math (a value), not a plain option letter. */
   rich: boolean;
+  /** Under the answer: what each part is worth, on a type with partial credit. */
+  note?: string;
 }
 
 /** The answer key rows, in paper order: the same numbers the paper prints. */
@@ -275,6 +278,9 @@ export function keyRows(doc: ExportDocument): KeyRow[] {
       answer: item.answerMd,
       points: item.points,
       rich: item.type === "short_answer",
+      ...(item.type === "complex_choice"
+        ? { note: complexChoiceShare(item, item.points) }
+        : {}),
     }))
     .sort((a, b) => a.number - b.number);
 }

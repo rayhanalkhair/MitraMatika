@@ -172,6 +172,7 @@ function solutionItem(item: ExportItem, ctx: RichContext): string {
 }
 
 function keyAnswer(row: KeyRow, ctx: RichContext): string {
+  if (row.note) return `${esc(row.answer)}<br><small>${esc(row.note)}</small>`;
   if (!row.rich) return esc(row.answer);
   ctx.where = { part: "answer", number: row.number };
   return renderRich(row.answer, ctx, true);

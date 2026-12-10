@@ -869,6 +869,15 @@ function keyTable(ctx: Ctx, doc: ExportDocument): Table {
           spacing: TIGHT,
           children: inlineChildren(ctx, row.answer),
         }),
+        ...(row.note
+          ? [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: TIGHT,
+                children: [run(ctx, row.note, { size: 18 })],
+              }),
+            ]
+          : []),
       ],
     });
   };
@@ -894,7 +903,9 @@ function keyTable(ctx: Ctx, doc: ExportDocument): Table {
             cantSplit: true,
             children: [
               cell(String(row.number), widths[0]),
-              row.rich ? answerCell(row, widths[1]) : cell(row.answer, widths[1]),
+              row.rich || row.note
+                ? answerCell(row, widths[1])
+                : cell(row.answer, widths[1]),
               cell(formatPoints(row.points), widths[2]),
             ],
           }),

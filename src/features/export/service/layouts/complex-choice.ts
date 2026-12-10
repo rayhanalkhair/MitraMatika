@@ -58,6 +58,13 @@ export function complexChoiceLayout(
   };
 }
 
+/** What the key says each statement is worth (partial credit, D-053): an equal share. */
+export function complexChoiceShare(item: ComplexChoiceLayout, points: number): string {
+  const share = Math.round((points / item.statements.length) * 100) / 100;
+  const unit = item.variant === "multi_select" ? "pilihan" : "pernyataan";
+  return `${String(share).replace(".", ",")} poin per ${unit}`;
+}
+
 /** The Markdown the paper prints under the stem. */
 export const complexChoiceBodyMarkdown = (item: ComplexChoiceLayout): string[] =>
   item.statements.map((statement) => statement.textMd);
