@@ -962,11 +962,11 @@ describe("verifyRequest, short answer", () => {
 });
 
 describe("verifyRequest, PG kompleks", () => {
-  const checked = (text_md: string, correct: boolean, value: string) => ({
+  const checked = (text_md: string, correct: boolean, value: string, relation = "=") => ({
     text_md,
     correct,
     ...(correct ? {} : { mistake_md: "Salah hitung." }),
-    check: { expression: "4*4", value },
+    check: { expression: "4*4", value, relation },
   });
   const complex = (statements: unknown[]) => ({
     stem_md: "Hitung $4 \\times 4$.",
@@ -979,7 +979,7 @@ describe("verifyRequest, PG kompleks", () => {
   const good = complex([
     checked("Hasilnya 16.", true, "16"),
     checked("Hasilnya 8.", false, "8"),
-    checked("Hasilnya lebih dari 10.", true, "16"),
+    checked("Hasilnya lebih dari 10.", true, "10", ">"),
   ]);
   const judged = (...truths: boolean[]) =>
     JSON.stringify({ truths, steps: ["Selesaikan soalnya."] });

@@ -26,7 +26,8 @@ export const complexVariantOf = (variant: string | undefined): ComplexVariant =>
 const CHECK_SYNTAX_RULE =
   '- PENTING ("check"): "expression" dan "value" BUKAN notasi LaTeX; gunakan sintaks matematika\n' +
   "  polos yang bisa dihitung mesin: +, -, *, /, ^, tanda kurung, dan fungsi seperti sqrt(...).\n" +
-  "  Tulis nilai presisi penuh, bukan yang dibulatkan.";
+  '  "value" ditulis sama dengan angka yang disebut pernyataan itu, dengan titik untuk desimal\n' +
+  '  dan tanpa pemisah ribuan. Bila pernyataan menyebut nilai yang dibulatkan, jangan beri "check".';
 
 const KIND: Record<ComplexVariant, string> = {
   multi_select: "pilih semua",

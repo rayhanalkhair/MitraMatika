@@ -159,3 +159,55 @@ describe("key parts and search", () => {
     expect(complexChoiceType.searchText(columns)).toContain("Kelilingnya 25 cm.");
   });
 });
+
+describe("a computation counts only when it is about its statement", () => {
+  const claimOf = (text_md: string, value: string, expression = "5+6") => {
+    const columns = complexChoiceType.toVersion(
+      parse({
+        statements: [
+          statement(text_md, true, { expression, value }),
+          ...SAMPLE.statements.slice(1),
+        ],
+      }),
+    );
+    return (columns.verificationClaims as Claim[])[0];
+  };
+
+  it("drops a value the statement does not name", () => {
+    const claim = claimOf("Hasilnya 12.", "11");
+    expect(claim).toEqual({ type: "statement_truth", index: 0, truth: true });
+    expect(evaluateClaim(claim).status).toBe("unsupported");
+  });
+
+  it.each([
+    ["Hasilnya 11.", "11", "11"],
+    ["Harganya Rp1.000.", "1.000", "1000"],
+    ["Panjangnya $1{,}125$ m.", "1.125", "1.125"],
+    ["Peluangnya $\\frac{3}{4}$.", "3/4", "3/4"],
+    ["Diskonnya 50%.", "0.5", "0.5"],
+    ["Massanya $2 \\times 10^{-3}$ kg.", "2*10^-3", "2*10^-3"],
+    ["Suhunya −4 derajat.", "-4", "-4"],
+  ])("keeps the value of %s", (text, value, stored) => {
+    expect(claimOf(text, value)).toMatchObject({ expression: "5+6", value: stored });
+  });
+});
+
+it("keeps an algebraic value the statement writes, and drops one it does not", () => {
+  const claimOf = (text_md: string) =>
+    (
+      complexChoiceType.toVersion(
+        parse({
+          statements: [
+            {
+              text_md,
+              correct: true,
+              check: { expression: "2*x+3*x", value: "5*x", variables: ["x"] },
+            },
+            ...SAMPLE.statements.slice(1),
+          ],
+        }),
+      ).verificationClaims as Claim[]
+    )[0];
+  expect(claimOf("Bentuk sederhananya $5x$.")).toMatchObject({ value: "5*x" });
+  expect(claimOf("Bentuk itu dapat disederhanakan.")).not.toHaveProperty("value");
+});

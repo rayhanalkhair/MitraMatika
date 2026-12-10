@@ -278,8 +278,40 @@ function evaluateChoice(claim: Extract<Claim, { type: "choice_matches_answer" }>
       };
 }
 
+// Relative only: 2*10^-10 and 3*10^-10 are different numbers. The floor takes float residue.
+function same(a: number, b: number): boolean {
+  return Math.abs(a - b) <= Math.max(1e-15, 1e-9 * Math.max(Math.abs(a), Math.abs(b)));
+}
+
+// A value in machine syntax, where a dot is the decimal point; a comma or a percent sign marks the
+// other way of writing it.
+function statementValue(value: string): number {
+  const written = /[,%]/.test(value) ? parseNumber(value) : null;
+  return written ?? evalNumber(safeParse(value));
+}
+
+// A claimed value that is only the rounding of the computed one (or of 22/7 or 3.14 for pi): the
+// numbers cannot say whether the statement means it.
+function isRounding(
+  computed: number,
+  expression: string,
+  value: string,
+  claimed: number,
+) {
+  if (
+    /\bpi\b/.test(expression) &&
+    Math.abs(computed - claimed) <= 1e-3 * Math.abs(computed)
+  ) {
+    return true;
+  }
+  const decimals = /^-?\d+(?:[.,](\d+))?$/.exec(value.trim());
+  if (!decimals || claimed === 0) return false;
+  const places = (decimals[1] as string | undefined)?.length ?? 0;
+  return Math.abs(computed - claimed) <= 0.5 * 10 ** -places;
+}
+
 function holdsNumerically(a: number, relation: StatementRelation, b: number): boolean {
-  const equal = close(a, b);
+  const equal = same(a, b);
   switch (relation) {
     case "=":
       return equal;
@@ -307,16 +339,21 @@ function evaluateStatement(claim: Extract<Claim, { type: "statement_truth" }>) {
     if (relation !== "=" && relation !== "!=") {
       throw new UnsupportedError("Perbandingan bentuk aljabar tidak dapat dihitung.");
     }
-    const same = evaluateEquivalent({
+    const equivalent = evaluateEquivalent({
       type: "expression_equivalent",
       a: expression,
       b: value,
       variables,
     });
-    holds = (same.status === "pass") === (relation === "=");
+    holds = (equivalent.status === "pass") === (relation === "=");
   } else {
-    const right = parseNumber(value) ?? evalNumber(safeParse(value));
-    holds = holdsNumerically(evalNumber(safeParse(expression)), relation, right);
+    const right = statementValue(value);
+    const left = evalNumber(safeParse(expression));
+    const exact = relation !== "=" && relation !== "!=";
+    if (!exact && !same(left, right) && isRounding(left, expression, value, right)) {
+      throw new UnsupportedError(`${name} memakai nilai yang dibulatkan.`);
+    }
+    holds = holdsNumerically(left, relation, right);
   }
   const computed = `${expression} ${relation} ${value} ${holds ? "benar" : "salah"}`;
   return holds === truth

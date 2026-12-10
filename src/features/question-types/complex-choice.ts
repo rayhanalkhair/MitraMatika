@@ -15,6 +15,7 @@ import {
   type ComplexChoiceQuestion,
 } from "./complex-choice-schema";
 import { LENGTH_LIMITS, sameValue, type StructuralFinding } from "./mc-checks";
+import { checkAbout } from "./statement-check";
 import type { QuestionTypeDef, StoredVersion } from "./types";
 
 export const COMPLEX_LIMITS = {
@@ -258,7 +259,7 @@ export const complexChoiceType: QuestionTypeDef<
         type: "statement_truth" as const,
         index,
         truth: s.correct,
-        ...s.check,
+        ...checkAbout(s.text_md, s.check),
       })),
     };
   },

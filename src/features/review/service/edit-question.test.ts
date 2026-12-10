@@ -704,7 +704,7 @@ describe("editQuestion, PG kompleks", () => {
     statements: [
       { textMd: "Hasilnya 2.", correct: true },
       { textMd: "Hasilnya 3.", correct: false },
-      { textMd: "Hasilnya genap.", correct: true },
+      { textMd: "Hasilnya genap, yaitu 2.", correct: true },
     ],
     explanationMd: "Jumlahkan.",
     steps: ["Jumlahkan."],
@@ -727,7 +727,7 @@ describe("editQuestion, PG kompleks", () => {
             mistake_md: "Lebih satu.",
             check: check("3"),
           },
-          { text_md: "Hasilnya genap.", correct: true, check: check("2") },
+          { text_md: "Hasilnya genap, yaitu 2.", correct: true, check: check("2") },
         ],
         explanation_md: "Jumlahkan.",
         steps: ["Jumlahkan."],

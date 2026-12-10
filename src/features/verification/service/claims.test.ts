@@ -332,3 +332,42 @@ describe("statement_truth", () => {
     ).toBe("unsupported");
   });
 });
+
+describe("statement_truth, values as a statement writes them", () => {
+  const claim = { type: "statement_truth", index: 0, truth: true } as const;
+  const status = (expression: string, value: string, truth = true) =>
+    evaluateClaim({ ...claim, truth, expression, value }).status;
+
+  it("reads a dot as the decimal point of machine syntax", () => {
+    expect(status("9/8", "1.125")).toBe("pass");
+    expect(status("49/4", "12.250")).toBe("pass");
+    expect(status("9/8", "1,125")).toBe("pass");
+  });
+
+  it("neither passes nor fails a rounded value", () => {
+    expect(status("sqrt(2)", "1.41")).toBe("unsupported");
+    expect(status("pi*1^2", "3.142")).toBe("unsupported");
+    // 22/7 and 3.14 are what the pupils use for pi.
+    expect(status("pi*7^2", "154")).toBe("unsupported");
+    expect(status("pi*70^2", "15400")).toBe("unsupported");
+  });
+
+  it("still fails a value that is not the rounding", () => {
+    expect(status("sqrt(2)", "1.42")).toBe("fail");
+    expect(status("pi*7^2", "144")).toBe("fail");
+    expect(status("4*4", "8")).toBe("fail");
+  });
+
+  it("tells very small numbers apart", () => {
+    expect(
+      evaluateClaim({
+        ...claim,
+        expression: "2*10^-10",
+        relation: "<",
+        value: "3*10^-10",
+      }).status,
+    ).toBe("pass");
+    expect(status("1*10^-12", "0")).toBe("fail");
+    expect(status("0.1+0.2-0.3", "0")).toBe("pass");
+  });
+});
