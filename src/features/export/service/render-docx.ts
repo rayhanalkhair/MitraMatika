@@ -45,6 +45,11 @@ import {
   type ExportDocument,
   type ExportItem,
 } from "./document-model";
+import {
+  CHOOSE_ALL,
+  STATEMENT_HEADING,
+  type ComplexChoiceItem,
+} from "./layouts/complex-choice";
 import type { McItem } from "./layouts/mc";
 import {
   WORKING_LABEL,
@@ -679,6 +684,87 @@ function optionsBlock(ctx: Ctx, item: McItem): (Paragraph | Table)[] {
   ];
 }
 
+// The width of a tick column: 54 pt.
+const TICK_TWIPS = 1080;
+
+/** The PG kompleks body: lettered options to choose from, or a table of statements to tick. */
+function complexChoiceBlock(ctx: Ctx, item: ComplexChoiceItem): (Paragraph | Table)[] {
+  ctx.where = { part: "stem", number: item.number };
+  const label = 425;
+  if (item.tickColumns.length === 0) {
+    return [
+      new Paragraph({
+        ...KEEP,
+        indent: { left: INDENT },
+        spacing: { before: 0, after: 0 },
+        children: [run(ctx, CHOOSE_ALL, { italics: true })],
+      }),
+      ...item.statements.map(
+        (statement) =>
+          new Paragraph({
+            ...KEEP,
+            indent: { left: INDENT + label, hanging: label },
+            tabStops: [{ type: TabStopType.LEFT, position: INDENT + label }],
+            spacing: { before: 0, after: 0 },
+            children: [
+              run(ctx, `${statement.label}.`),
+              tabRun(ctx),
+              ...inlineChildren(ctx, statement.textMd),
+            ],
+          }),
+      ),
+    ];
+  }
+  const width = ctx.contentWidth - INDENT;
+  const textWidth = width - TICK_TWIPS * item.tickColumns.length;
+  const cell = (size: number, children: ParagraphChild[], centred = false) =>
+    new TableCell({
+      width: { size, type: WidthType.DXA },
+      children: [
+        new Paragraph({
+          ...KEEP,
+          ...(centred ? { alignment: AlignmentType.CENTER } : {}),
+          spacing: TIGHT,
+          children,
+        }),
+      ],
+    });
+  const header = new TableRow({
+    cantSplit: true,
+    tableHeader: true,
+    children: [
+      cell(textWidth, [run(ctx, STATEMENT_HEADING, { bold: true })]),
+      ...item.tickColumns.map((column) =>
+        cell(TICK_TWIPS, [run(ctx, column, { bold: true })], true),
+      ),
+    ],
+  });
+  const rows = item.statements.map(
+    (statement) =>
+      new TableRow({
+        cantSplit: true,
+        children: [
+          cell(textWidth, [
+            run(ctx, `${statement.label}. `),
+            ...inlineChildren(ctx, statement.textMd),
+          ]),
+          ...item.tickColumns.map(() => cell(TICK_TWIPS, [])),
+        ],
+      }),
+  );
+  return [
+    new Table({
+      width: { size: width, type: WidthType.DXA },
+      columnWidths: [textWidth, ...item.tickColumns.map(() => TICK_TWIPS)],
+      indent: { size: INDENT, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: ALL_BORDERS,
+      margins: { left: 100, right: 100, top: 40, bottom: 40 },
+      rows: [header, ...rows],
+    }),
+  ];
+}
+
 function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
   const value = solutionAnswer(item);
   const answer: ParagraphChild[] = [run(ctx, `Jawaban: ${value.lead}`, { bold: true })];
@@ -748,6 +834,7 @@ function itemBlocks(
           ...matchType<ExportItem, (Paragraph | Table)[]>(item, {
             multiple_choice: (mc) => optionsBlock(ctx, mc),
             short_answer: (short) => shortAnswerBlock(ctx, short),
+            complex_choice: (complex) => complexChoiceBlock(ctx, complex),
           }),
         ]
       : [...stemParagraphs(ctx, item), ...solutionParagraphs(ctx, item)];

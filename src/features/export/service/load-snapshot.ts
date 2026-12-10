@@ -37,8 +37,20 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
             steps: short.steps ?? [],
             explanationMd: short.explanationMd,
           },
-    // Not printable yet: the paper is refused.
-    complex_choice: () => null,
+    complex_choice: (complex) =>
+      complex.variant === null || complex.statements === null
+        ? null
+        : {
+            type: complex.type,
+            stemMd: complex.stemMd,
+            variant: complex.variant,
+            statements: complex.statements.map(({ textMd, correct }) => ({
+              textMd,
+              correct,
+            })),
+            steps: complex.steps ?? [],
+            explanationMd: complex.explanationMd,
+          },
   });
 }
 

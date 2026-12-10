@@ -20,6 +20,13 @@ import {
 import { matchType } from "@/lib/match-type";
 import type { OptionLabel } from "@/lib/question-types";
 import {
+  complexChoiceBodyMarkdown,
+  complexChoiceLayout,
+  complexChoiceSolution,
+  type ComplexChoiceExportVersion,
+  type ComplexChoiceLayout,
+} from "./layouts/complex-choice";
+import {
   mcBodyMarkdown,
   mcCorrectOption,
   mcLayout,
@@ -36,7 +43,8 @@ import {
 export type { OptionLabel };
 
 /** The content of one pinned question version, one member per built type. */
-export type ExportVersion = McExportVersion | ShortAnswerExportVersion;
+export type ExportVersion =
+  McExportVersion | ShortAnswerExportVersion | ComplexChoiceExportVersion;
 
 /** The approval snapshot (structure, order, seed, scoring) plus the content of each pinned version. */
 export interface ExportSnapshot extends ApprovalSnapshot {
@@ -44,7 +52,7 @@ export interface ExportSnapshot extends ApprovalSnapshot {
 }
 
 /** What differs between question types in a printed item. */
-export type ExportLayout = McLayout | ShortAnswerLayout;
+export type ExportLayout = McLayout | ShortAnswerLayout | ComplexChoiceLayout;
 
 export type ExportItem = ExportLayout & {
   itemId: string;
@@ -60,6 +68,7 @@ function toLayout(version: ExportVersion): ExportLayout {
   return matchType<ExportVersion, ExportLayout>(version, {
     multiple_choice: mcLayout,
     short_answer: shortAnswerLayout,
+    complex_choice: complexChoiceLayout,
   });
 }
 
@@ -86,6 +95,10 @@ export const solutionAnswer = (item: ExportItem): SolutionAnswer =>
       };
     },
     short_answer: (short) => ({ lead: "", separator: "", markdown: short.answerMd }),
+    complex_choice: (complex) => {
+      const { lead, markdown } = complexChoiceSolution(complex);
+      return { lead, separator: "", markdown: lead ? `\n${markdown}` : markdown };
+    },
   });
 
 /** The Markdown an item prints under its stem. */
@@ -93,6 +106,7 @@ export const bodyMarkdown = (item: ExportItem): string[] =>
   matchType<ExportItem, string[]>(item, {
     multiple_choice: mcBodyMarkdown,
     short_answer: shortAnswerBodyMarkdown,
+    complex_choice: complexChoiceBodyMarkdown,
   });
 
 export interface ExportDocument {
