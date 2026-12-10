@@ -1,12 +1,20 @@
 import type { createGateway } from "@/lib/ai/gateway";
 import type { AiCallLogger, AiCallRecord } from "@/lib/ai/logging";
-import { generateMultipleChoiceBatch, solveIndependent } from "@/features/generation";
 import {
-  questionTypes,
+  decidingClaims,
+  generateBatchOf,
+  solveIndependent,
+  solveShortAnswer,
+} from "@/features/generation";
+import {
+  compareValues,
+  typeDef,
+  type BuiltQuestionType,
+  type GeneratedQuestion,
   type MultipleChoiceQuestion,
   type OptionLabel,
 } from "@/features/question-types";
-import { verifyClaims } from "@/features/verification";
+import { evaluateClaim, verifyClaims } from "@/features/verification";
 import { plantError } from "./planted-errors";
 import type {
   GoldenGenerationSpec,
@@ -26,7 +34,8 @@ export interface GenerationItemResult {
   specId: string;
   ok: boolean;
   schemaValid: boolean;
-  question?: MultipleChoiceQuestion;
+  type: BuiltQuestionType;
+  question?: GeneratedQuestion;
   // The checks a generated question must pass (D-052); empty when it passes.
   structuralFindings?: string[];
   keyAccuracyVerified?: boolean;
@@ -61,6 +70,41 @@ function optionTextByLabel(
   return found.text_md;
 }
 
+// Whether the independent solver reaches the same answer, by the type of the question.
+async function solverAgrees(
+  gateway: ReturnType<typeof createGateway>,
+  question: GeneratedQuestion,
+): Promise<boolean> {
+  if (!isMultipleChoice(question)) {
+    const solved = await solveShortAnswer(gateway, {
+      questionStemMd: question.stem_md,
+      unit: question.answer.unit ?? null,
+      dataClass: "C0",
+    });
+    const verdict = compareValues(solved.value.answer.machine, question.answer.machine, {
+      a: "machine",
+      b: "machine",
+      unit: question.answer.unit,
+    });
+    return verdict === "equal";
+  }
+  const solved = await solveIndependent(gateway, {
+    questionStemMd: question.stem_md,
+    optionTexts_md: [
+      optionTextByLabel(question.options, "A"),
+      optionTextByLabel(question.options, "B"),
+      optionTextByLabel(question.options, "C"),
+      optionTextByLabel(question.options, "D"),
+    ],
+    dataClass: "C0",
+  });
+  return solved.value.correctLabel === question.correctLabel;
+}
+
+export const isMultipleChoice = (
+  question: GeneratedQuestion,
+): question is MultipleChoiceQuestion => "options" in question;
+
 export async function scoreGenerationSpec(
   gateway: ReturnType<typeof createGateway>,
   spec: GoldenGenerationSpec,
@@ -68,9 +112,11 @@ export async function scoreGenerationSpec(
   callLog: AiCallRecord[],
 ): Promise<GenerationItemResult> {
   const scopeNotes = topicScopeNotes.get(spec.topicStableKey);
+  const type = spec.type;
   if (scopeNotes === undefined) {
     return {
       specId: spec.id,
+      type,
       ok: false,
       schemaValid: false,
       error: `Tidak ditemukan cakupan topik untuk ${spec.topicStableKey}.`,
@@ -78,9 +124,10 @@ export async function scoreGenerationSpec(
   }
 
   const before = callLog.length;
-  let question: MultipleChoiceQuestion;
+  let question: GeneratedQuestion;
   try {
-    const generated = await generateMultipleChoiceBatch(gateway, {
+    const generated = await generateBatchOf(type, gateway, {
+      ...(spec.variant ? { variant: spec.variant } : {}),
       grade: spec.grade,
       topicTitle: spec.topicTitle,
       topicScopeNotes: scopeNotes,
@@ -95,6 +142,7 @@ export async function scoreGenerationSpec(
     const totals = sumCallWindow(callLog, before);
     return {
       specId: spec.id,
+      type,
       ok: false,
       schemaValid: false,
       tokensPrompt: totals.promptTokens,
@@ -104,10 +152,16 @@ export async function scoreGenerationSpec(
     };
   }
 
-  const structuralFindings = questionTypes.multiple_choice
+  const structuralFindings = typeDef(type)
     .structuralChecks(question)
     .map((finding) => finding.code);
-  const verification = verifyClaims(question.verification_claims);
+  // The claims that decide this type's status (a short answer's must be about its answer).
+  const deciding = decidingClaims(
+    type,
+    question.verification_claims.map(evaluateClaim),
+    question.answer.machine,
+  ).map((result) => result.claim);
+  const verification = verifyClaims(deciding);
   const keyAccuracyVerified = verification.status === "terverifikasi";
 
   // A planted-error check failure (no corruption offset makes the claim fail,
@@ -119,7 +173,7 @@ export async function scoreGenerationSpec(
   let plantedErrorCheckError: string | undefined;
   if (keyAccuracyVerified) {
     try {
-      const mutated = plantError(question);
+      const mutated = plantError({ verification_claims: deciding });
       const mutatedVerification = verifyClaims(mutated.verification_claims);
       plantedErrorCaught = mutatedVerification.status === "ketidaksesuaian";
     } catch (error) {
@@ -133,17 +187,7 @@ export async function scoreGenerationSpec(
   let crossCheckAgreed: boolean | undefined;
   let crossCheckError: string | undefined;
   try {
-    const solved = await solveIndependent(gateway, {
-      questionStemMd: question.stem_md,
-      optionTexts_md: [
-        optionTextByLabel(question.options, "A"),
-        optionTextByLabel(question.options, "B"),
-        optionTextByLabel(question.options, "C"),
-        optionTextByLabel(question.options, "D"),
-      ],
-      dataClass: "C0",
-    });
-    crossCheckAgreed = solved.value.correctLabel === question.correctLabel;
+    crossCheckAgreed = await solverAgrees(gateway, question);
   } catch (error) {
     crossCheckError = error instanceof Error ? error.message : String(error);
   }
@@ -151,6 +195,7 @@ export async function scoreGenerationSpec(
   const totals = sumCallWindow(callLog, before);
   return {
     specId: spec.id,
+    type,
     ok: true,
     schemaValid: true,
     question,

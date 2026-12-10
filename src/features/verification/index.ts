@@ -1,6 +1,6 @@
 export { compareAnswers } from "./service/compare-answers";
 export type { AnswerComparison } from "./service/compare-answers";
-export { evaluateClaim } from "./service/claims";
+export { evaluateClaim, evaluateNumber } from "./service/claims";
 export type { Claim, ClaimResult } from "./service/claims";
 export { numbersEquivalent, parseNumber } from "./service/number";
 export { verifyClaims } from "./service/verify";

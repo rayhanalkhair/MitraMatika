@@ -5,7 +5,9 @@ import type { AiUsage, createGateway } from "@/lib/ai";
 import { findInvalidMathSpans } from "./katex-check";
 import {
   buildSolveIndependentPrompt,
+  buildSolveShortAnswerPrompt,
   type SolveIndependentParams,
+  type SolveShortAnswerParams,
 } from "./prompts/solve-independent.id";
 
 export type { SolveIndependentParams } from "./prompts/solve-independent.id";
@@ -14,16 +16,36 @@ const solveIndependentResultSchema = z.object({
   correctLabel: z.enum(OPTION_LABELS),
   answer: z.object({
     display_md: z.string().min(1).transform(normalizeAiText),
-    machine: z.string().min(1),
+    machine: z.string().min(1).max(300),
   }),
   steps: z.array(z.string().min(1).transform(normalizeAiText)).min(1),
 });
 
 export type SolveIndependentResult = z.infer<typeof solveIndependentResultSchema>;
 
+const solveShortAnswerResultSchema = solveIndependentResultSchema.omit({
+  correctLabel: true,
+});
+
+export type SolveShortAnswerResult = z.infer<typeof solveShortAnswerResultSchema>;
+
 export interface SolveIndependentOptions {
   maxOutputTokens?: number;
   onUsage?: (usage: AiUsage) => void;
+}
+
+// The solver's working must be readable too: unreadable math is repaired once by the gateway.
+function checkMath<T extends SolveShortAnswerResult>(result: T): T {
+  const invalidSpans = [
+    ...findInvalidMathSpans(result.answer.display_md),
+    ...result.steps.flatMap((step) => findInvalidMathSpans(step)),
+  ];
+  if (invalidSpans.length > 0) {
+    throw new Error(
+      `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
+    );
+  }
+  return result;
 }
 
 export async function solveIndependent(
@@ -40,18 +62,26 @@ export async function solveIndependent(
     prompt,
     maxOutputTokens: options.maxOutputTokens,
     onUsage: options.onUsage,
-    parse: (raw: unknown): SolveIndependentResult => {
-      const result = solveIndependentResultSchema.parse(raw);
-      const invalidSpans = [
-        ...findInvalidMathSpans(result.answer.display_md),
-        ...result.steps.flatMap((step) => findInvalidMathSpans(step)),
-      ];
-      if (invalidSpans.length > 0) {
-        throw new Error(
-          `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
-        );
-      }
-      return result;
-    },
+    parse: (raw: unknown): SolveIndependentResult =>
+      checkMath(solveIndependentResultSchema.parse(raw)),
+  });
+}
+
+export async function solveShortAnswer(
+  gateway: ReturnType<typeof createGateway>,
+  params: SolveShortAnswerParams,
+  options: SolveIndependentOptions = {},
+) {
+  const { system, prompt } = buildSolveShortAnswerPrompt(params);
+
+  return gateway.generate({
+    task: "solve_independent",
+    dataClass: params.dataClass,
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: (raw: unknown): SolveShortAnswerResult =>
+      checkMath(solveShortAnswerResultSchema.parse(raw)),
   });
 }

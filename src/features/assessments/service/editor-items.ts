@@ -24,6 +24,8 @@ export interface EditorItem {
   stemMd: string;
   options: { label: OptionLabel; textMd: string }[];
   correctLabel: OptionLabel | null;
+  // An isian singkat has no options: its answer, else null.
+  shortAnswerMd: string | null;
   /**
    * `trashed`: the question is in the trash. `unbanked`: it left the bank. `pending`: it is in the
    * bank but its newer version waits for its check.
@@ -41,18 +43,19 @@ export interface EditorSection {
   items: EditorItem[];
 }
 
-type KeyedOptions = Pick<EditorItem, "options" | "correctLabel">;
+type KeyedOptions = Pick<EditorItem, "options" | "correctLabel" | "shortAnswerMd">;
 
 // What the editor lists under the stem. Nothing for content that cannot be read or a type that is
 // not built.
 function keyedOptions(body: QuestionBody | null): KeyedOptions {
-  const none: KeyedOptions = { options: [], correctLabel: null };
+  const none: KeyedOptions = { options: [], correctLabel: null, shortAnswerMd: null };
   if (!body) return none;
   return matchType<QuestionBody, KeyedOptions>(body, {
     multiple_choice: (mc) =>
       mc.options && mc.correctLabel
-        ? { options: mc.options, correctLabel: mc.correctLabel }
+        ? { options: mc.options, correctLabel: mc.correctLabel, shortAnswerMd: null }
         : none,
+    short_answer: (short) => ({ ...none, shortAnswerMd: short.answerDisplayMd }),
   });
 }
 
@@ -77,6 +80,7 @@ export async function loadItems(
       stemMd: questionVersions.stemMd,
       options: questionVersions.options,
       answer: questionVersions.answer,
+      parts: questionVersions.parts,
       difficulty: questionVersions.difficulty,
       status: questions.status,
       bankedAt: questions.bankedAt,

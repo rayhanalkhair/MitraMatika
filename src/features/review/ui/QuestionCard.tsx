@@ -9,6 +9,7 @@ import type { DecisionAction } from "@/features/review/service/decision";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { matchType } from "@/lib/match-type";
 import { McMistakes, McOptions } from "./bodies/mc";
+import { ShortAnswerAccepted, ShortAnswerBlank } from "./bodies/short-answer";
 import { CardMenu } from "./CardMenu";
 import { DecisionBar } from "./DecisionBar";
 import { MaterialSource } from "./MaterialSource";
@@ -70,6 +71,9 @@ export function QuestionCard({
 
   const meta = [
     tTypes(question.type),
+    ...(question.type === "short_answer" && question.hitungan
+      ? [t("shortAnswer.hitungan")]
+      : []),
     ...(readOnly ? [t(`difficulty.${question.difficulty}`)] : []),
     ...(question.level ? [question.level.toUpperCase()] : []),
   ].join(" · ");
@@ -140,6 +144,7 @@ export function QuestionCard({
 
           {matchType(question, {
             multiple_choice: (mc) => <McOptions question={mc} showKey={open} />,
+            short_answer: (short) => <ShortAnswerBlank question={short} />,
           })}
 
           <div className="flex min-w-0 flex-col">
@@ -181,6 +186,7 @@ export function QuestionCard({
                   </div>
                   {matchType(question, {
                     multiple_choice: (mc) => <McMistakes question={mc} inline />,
+                    short_answer: (short) => <ShortAnswerAccepted question={short} />,
                   })}
                   {question.steps.length > 0 && (
                     <div className="flex min-w-0 flex-col gap-1">

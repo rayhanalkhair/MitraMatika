@@ -1,4 +1,4 @@
-import type { EvalReport } from "./run-eval";
+import { isMultipleChoice, type EvalReport } from "./run-eval";
 
 function pct(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
@@ -42,6 +42,19 @@ export function formatMarkdown(report: EvalReport): string {
   lines.push(`| Total token | ${String(summary.totalTokens)} | - | - |`);
   lines.push(`| Rata-rata latensi | ${summary.avgLatencyMs.toFixed(0)} ms | - | - |`, "");
 
+  lines.push("## Token per soal menurut jenis (dengan cross-check)", "");
+  lines.push("| Jenis | Soal | Rata-rata token |", "|---|---|---|");
+  for (const type of new Set(report.generation.map((item) => item.type))) {
+    const used = report.generation
+      .filter((item) => item.type === type && item.ok)
+      .map((item) => (item.tokensPrompt ?? 0) + (item.tokensCompletion ?? 0));
+    const mean = used.length
+      ? used.reduce((sum, tokens) => sum + tokens, 0) / used.length
+      : 0;
+    lines.push(`| ${type} | ${String(used.length)} | ${mean.toFixed(0)} |`);
+  }
+  lines.push("");
+
   lines.push(
     "## Soal hasil generate — lembar penilaian kualitas Bahasa Indonesia",
     "",
@@ -55,15 +68,24 @@ export function formatMarkdown(report: EvalReport): string {
       continue;
     }
     lines.push(`Soal: ${item.question.stem_md}`, "");
-    for (const option of item.question.options) {
-      lines.push(`- ${option.label}. ${option.text_md}`);
+    const question = item.question;
+    if (isMultipleChoice(question)) {
+      for (const option of question.options) {
+        lines.push(`- ${option.label}. ${option.text_md}`);
+      }
     }
     // Blank lines between each of these are required, not cosmetic: without
     // one, CommonMark's lazy-continuation rule treats the next line as part
     // of the preceding list item's paragraph, so "Jawaban ditandai" (and
     // "Penjelasan" after it) would render glued onto the last option instead
     // of as their own lines.
-    lines.push("", `Jawaban ditandai: ${item.question.correctLabel}`, "");
+    lines.push(
+      "",
+      isMultipleChoice(question)
+        ? `Jawaban ditandai: ${question.correctLabel}`
+        : `Jawaban: ${question.answer.display_md}`,
+      "",
+    );
     lines.push(`Penjelasan: ${item.question.explanation_md}`, "");
     lines.push("Skor (1-5): ____", "", "Catatan: ____", "");
   }

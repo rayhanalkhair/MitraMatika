@@ -7,7 +7,7 @@ import { AUDIT_QUESTION_EDITED } from "@/features/generation";
 import { getDb } from "@/lib/db/runtime";
 import { audit } from "@/lib/events";
 import { logger } from "@/lib/logger";
-import { editFormSchema } from "../schema/edit-input";
+import { editFormSchemaFor } from "../schema/edit-input";
 import { editQuestion } from "../service/edit-question";
 
 // The wire shape the editor reads: flat fields on success, a `reason` on failure.
@@ -75,7 +75,7 @@ export async function editQuestionAction(raw: unknown): Promise<EditQuestionResu
 
   const request = requestSchema.safeParse(raw);
   if (!request.success) return { ok: false, reason: "generic" };
-  const content = editFormSchema.safeParse(request.data.content);
+  const content = editFormSchemaFor(request.data.content).safeParse(request.data.content);
   // No field to mark (not even an object): nothing the teacher can fix on the form.
   if (!content.success) {
     const fields = invalidFields(content.error);

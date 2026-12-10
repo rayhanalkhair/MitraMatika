@@ -6,6 +6,16 @@ export interface SolveIndependentParams {
   dataClass: "C0" | "C1" | "C2" | "C3";
 }
 
+const SOLVER_ANSWER_RULES = `- Field "answer.display_md" menggunakan format angka Indonesia (misalnya "2,5").
+- Field "answer.machine" menggunakan angka desimal biasa dengan titik (misalnya "2.5").
+- Sertakan minimal 1 langkah penyelesaian (steps), gunakan LaTeX $...$ atau $$...$$ bila perlu.
+- PENTING: field ini adalah nilai string JSON, bukan teks LaTeX mentah. Setiap tanda backslash
+  pada notasi LaTeX (mis. \\frac, \\times, \\pi, \\sqrt) HARUS ditulis dua kali di dalam JSON.
+  Contoh yang benar: "\\\\frac{1}{2}". Contoh yang SALAH: "\\frac{1}{2}" (backslash tunggal akan
+  diartikan sebagai escape character JSON seperti \\f atau \\t dan merusak notasi matematika).
+- Jangan menulis dua karakter \\n (garis miring terbalik lalu n) di luar rumus untuk pindah baris. Untuk baris baru pakai baris baru JSON biasa (satu escape JSON), atau letakkan rumus blok $$...$$ pada barisnya sendiri. Di dalam rumus, perintah LaTeX seperti \\\\neq tetap ditulis dengan backslash ganda.
+`;
+
 export function buildSolveIndependentPrompt(params: SolveIndependentParams): {
   system: string;
   prompt: string;
@@ -26,16 +36,39 @@ D. ${d}
 
 Ketentuan wajib:
 - Tentukan sendiri pilihan mana yang benar (correctLabel), berdasarkan penyelesaianmu sendiri.
-- Field "answer.display_md" menggunakan format angka Indonesia (misalnya "2,5").
-- Field "answer.machine" menggunakan angka desimal biasa dengan titik (misalnya "2.5").
-- Sertakan minimal 1 langkah penyelesaian (steps), gunakan LaTeX $...$ atau $$...$$ bila perlu.
-- PENTING: field ini adalah nilai string JSON, bukan teks LaTeX mentah. Setiap tanda backslash
-  pada notasi LaTeX (mis. \\frac, \\times, \\pi, \\sqrt) HARUS ditulis dua kali di dalam JSON.
-  Contoh yang benar: "\\\\frac{1}{2}". Contoh yang SALAH: "\\frac{1}{2}" (backslash tunggal akan
-  diartikan sebagai escape character JSON seperti \\f atau \\t dan merusak notasi matematika).
-- Jangan menulis dua karakter \\n (garis miring terbalik lalu n) di luar rumus untuk pindah baris. Untuk baris baru pakai baris baru JSON biasa (satu escape JSON), atau letakkan rumus blok $$...$$ pada barisnya sendiri. Di dalam rumus, perintah LaTeX seperti \\\\neq tetap ditulis dengan backslash ganda.
-- Kembalikan objek JSON dengan bentuk persis:
+${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
   { "correctLabel": "A"|"B"|"C"|"D", "answer": { "display_md": string, "machine": string }, "steps": string[] }`;
+
+  return { system, prompt };
+}
+
+export const SOLVE_SHORT_ANSWER_PROMPT_VERSION = "solve-short-answer.id@1";
+
+export interface SolveShortAnswerParams {
+  questionStemMd: string;
+  // The unit the answer is asked in (the question states it), or null.
+  unit: string | null;
+  dataClass: "C0" | "C1" | "C2" | "C3";
+}
+
+export function buildSolveShortAnswerPrompt(params: SolveShortAnswerParams): {
+  system: string;
+  prompt: string;
+} {
+  const system =
+    "Kamu adalah asisten yang menyelesaikan soal isian singkat matematika SMP secara mandiri, " +
+    "dalam Bahasa Indonesia. Kamu TIDAK diberi tahu jawaban resmi mana pun — selesaikan sendiri " +
+    "dari nol. Kembalikan HANYA satu objek JSON sesuai skema yang diminta, tanpa teks lain.";
+  const unit = params.unit ? `\nNyatakan jawaban dalam satuan: ${params.unit}` : "";
+
+  const prompt = `Selesaikan soal isian singkat berikut secara mandiri.
+
+Soal: ${params.questionStemMd}${unit}
+
+Ketentuan wajib:
+- Jawabannya satu nilai. "answer.machine" berisi nilainya saja, tanpa satuan dan tanpa "x =".
+${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
+  { "answer": { "display_md": string, "machine": string }, "steps": string[] }`;
 
   return { system, prompt };
 }

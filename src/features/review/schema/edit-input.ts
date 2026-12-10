@@ -19,8 +19,31 @@ export const EDIT_LIMITS = {
   maxSteps: 12,
 } as const;
 
+// The same limits as SHORT_ANSWER_LIMITS of the structural checks (a test keeps them equal).
+export const SHORT_EDIT_LIMITS = {
+  answer: 300,
+  accepted: 100,
+  maxAccepted: 6,
+  unit: 40,
+} as const;
+
+/** What the teacher can change on an isian singkat. The machine answer is never typed. */
+export interface ShortAnswerEditInput {
+  type: "short_answer";
+  stemMd: string;
+  answerDisplayMd: string;
+  // "" for no unit.
+  unit: string;
+  accepted: string[];
+  explanationMd: string;
+  steps: string[];
+  level?: CognitiveLevel | null;
+}
+
+export type EditInput = McEditInput | ShortAnswerEditInput;
+
 /** What the teacher can change on a question. The machine answer and the claims are never typed. */
-export interface EditInput {
+export interface McEditInput {
   stemMd: string;
   options: { label: OptionLabel; textMd: string }[];
   correctLabel: OptionLabel;
@@ -29,6 +52,8 @@ export interface EditInput {
   steps: string[];
   // The thinking level; null for none. Left out, the stored level stays.
   level?: CognitiveLevel | null;
+  // Only the other types name theirs.
+  type?: undefined;
 }
 
 const label = z.enum(OPTION_LABELS);
@@ -52,17 +77,43 @@ const formLevel = z
   .enum(["", ...COGNITIVE_LEVELS])
   .transform((level) => (level === "" ? null : level));
 
+const level = z.enum(COGNITIVE_LEVELS).nullable().optional();
+// Blank steps are dropped before the limits are checked.
+const storedSteps = z
+  // Blank lines count here, so the cap is generous but bounded.
+  .array(z.string())
+  .max(EDIT_LIMITS.maxSteps * 4)
+  .transform((steps) => steps.map((step) => step.trim()).filter((step) => step !== ""))
+  .pipe(z.array(z.string().max(EDIT_LIMITS.step)).max(EDIT_LIMITS.maxSteps));
+const formSteps = z
+  .array(z.object({ textMd: z.string().trim().max(EDIT_LIMITS.step) }))
+  .max(EDIT_LIMITS.maxSteps * 4)
+  .transform((rows) => rows.map((row) => row.textMd).filter((step) => step !== ""))
+  .pipe(z.array(z.string()).max(EDIT_LIMITS.maxSteps));
+
+const shortFields = {
+  type: z.literal("short_answer"),
+  stemMd: fields.stemMd,
+  answerDisplayMd: text(SHORT_EDIT_LIMITS.answer),
+  unit: z.string().trim().max(SHORT_EDIT_LIMITS.unit),
+  explanationMd: fields.explanationMd,
+};
+const acceptedList = z
+  .array(z.string().max(SHORT_EDIT_LIMITS.accepted))
+  .max(SHORT_EDIT_LIMITS.maxAccepted);
+const splitAccepted = (value: string) =>
+  value
+    .split(";")
+    .map((form) => form.trim())
+    .filter((form) => form !== "");
+
 /** What the service stores: the steps are plain strings. */
-export const editInputSchema = z.object({
-  ...fields,
-  level: z.enum(COGNITIVE_LEVELS).nullable().optional(),
-  // Blank steps are dropped before the limits are checked.
-  steps: z
-    // Blank lines count here, so the cap is generous but bounded.
-    .array(z.string())
-    .max(EDIT_LIMITS.maxSteps * 4)
-    .transform((steps) => steps.map((step) => step.trim()).filter((step) => step !== ""))
-    .pipe(z.array(z.string().max(EDIT_LIMITS.step)).max(EDIT_LIMITS.maxSteps)),
+export const editInputSchema = z.object({ ...fields, level, steps: storedSteps });
+export const shortAnswerEditInputSchema = z.object({
+  ...shortFields,
+  accepted: acceptedList,
+  level,
+  steps: storedSteps,
 });
 
 /**
@@ -74,22 +125,43 @@ export const editInputSchema = z.object({
 export const editFormSchema = z.object({
   ...fields,
   level: formLevel.optional(),
-  steps: z
-    .array(z.object({ textMd: z.string().trim().max(EDIT_LIMITS.step) }))
-    .max(EDIT_LIMITS.maxSteps * 4)
-    .transform((rows) => rows.map((row) => row.textMd).filter((step) => step !== ""))
-    .pipe(z.array(z.string()).max(EDIT_LIMITS.maxSteps)),
+  steps: formSteps,
+});
+// The other accepted forms are typed in one field, separated by semicolons ("0,5; 50%").
+export const shortAnswerEditFormSchema = z.object({
+  ...shortFields,
+  accepted: z.string().transform(splitAccepted).pipe(acceptedList),
+  level: formLevel.optional(),
+  steps: formSteps,
 });
 
-/** The values of the editor form (what it holds before it is parsed). */
-export type EditFormValues = z.input<typeof editFormSchema>;
+const isShortAnswer = (raw: unknown) =>
+  (raw as { type?: unknown } | null)?.type === "short_answer";
+
+/** The form schema for what the editor sent: by the type it names, else multiple choice. */
+export const editFormSchemaFor = (raw: unknown) =>
+  isShortAnswer(raw) ? shortAnswerEditFormSchema : editFormSchema;
+
+/**
+ * The values of the editor form (what it holds before it is parsed). One shape for every type:
+ * a multiple-choice question has options and a key, an isian singkat names its type and has the
+ * accepted forms and the unit.
+ */
+export interface EditFormValues extends Omit<z.input<typeof editFormSchema>, "options"> {
+  type?: "short_answer";
+  options: { label: OptionLabel; textMd: string }[];
+  accepted?: string;
+  unit?: string;
+}
 
 export type ParsedEditInput =
   { ok: true; value: EditInput } | { ok: false; fields: string[] };
 
 /** Field paths of what is wrong, e.g. "stemMd" or "options.2.textMd"; empty when not an object. */
 export function parseEditInput(raw: unknown): ParsedEditInput {
-  const parsed = editInputSchema.safeParse(raw);
+  const parsed = (
+    isShortAnswer(raw) ? shortAnswerEditInputSchema : editInputSchema
+  ).safeParse(raw);
   if (parsed.success) return { ok: true, value: parsed.data };
   const fields = new Set<string>();
   for (const issue of parsed.error.issues) {

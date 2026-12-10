@@ -1,5 +1,5 @@
 import { evaluateClaim } from "@/features/verification";
-import type { Claim, MultipleChoiceQuestion } from "@/features/question-types";
+import type { Claim } from "@/features/question-types";
 
 // Increments the first run of digits found in a string by `offset`,
 // preserving everything else (sign, decimal point, a trailing "%", etc.) —
@@ -45,7 +45,7 @@ function corruptClaimWithOffset(claim: Claim, offset: number): Claim {
 // equation) — see the ruling in .superpowers/sdd/2026-09-26-p017-eval-harness/progress.md.
 const CORRUPTION_OFFSETS = [1, 1000, 7];
 
-export function plantError(question: MultipleChoiceQuestion): MultipleChoiceQuestion {
+export function plantError<Q extends { verification_claims: Claim[] }>(question: Q): Q {
   const claims = question.verification_claims;
   // Target a claim that actually passed: corrupting an "unsupported" claim
   // changes nothing observable, since verifyClaims ignores unsupported claims.

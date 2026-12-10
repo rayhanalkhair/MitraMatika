@@ -1,0 +1,176 @@
+// The independent second solve of one stored version, by type, and which of its claims actually
+// check its answer.
+import type { createGateway, DataClass } from "@/lib/ai";
+import {
+  compareValues,
+  OPTION_LABELS,
+  readStoredBody,
+  type BuiltQuestionType,
+} from "@/features/question-types";
+import {
+  crossCheckVerdict,
+  type ClaimResult,
+  type CrossCheckVerdict,
+} from "@/features/verification";
+import { matchType } from "@/lib/match-type";
+import {
+  SOLVE_INDEPENDENT_PROMPT_VERSION,
+  SOLVE_SHORT_ANSWER_PROMPT_VERSION,
+} from "./prompts/solve-independent.id";
+import {
+  solveIndependent,
+  solveShortAnswer,
+  type SolveIndependentOptions,
+} from "./solve-independent";
+import type { CurrentVersion } from "./verify-persist";
+
+type TypeTag = { [K in BuiltQuestionType]: { type: K } }[BuiltQuestionType];
+
+export interface CrossCheckResult {
+  provider: string;
+  model: string;
+  verdict: CrossCheckVerdict;
+  // What is stored with the verdict (never shown to the teacher beyond the verdict).
+  details: { correctLabel?: string; machine: string };
+}
+
+export function crossCheckPromptVersion(type: BuiltQuestionType): string {
+  return matchType<TypeTag, string>(
+    { type },
+    {
+      multiple_choice: () => SOLVE_INDEPENDENT_PROMPT_VERSION,
+      short_answer: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
+    },
+  );
+}
+
+const clampText = (text: string, max: number) =>
+  text.replace(/\s+/g, " ").trim().slice(0, max);
+
+function optionTexts(version: CurrentVersion): [string, string, string, string] {
+  const byLabel = new Map(
+    version.options.map((option) => [option.label, option.text_md]),
+  );
+  return OPTION_LABELS.map((label) => byLabel.get(label) ?? "") as [
+    string,
+    string,
+    string,
+    string,
+  ];
+}
+
+// The stored answer and its accepted forms. Agreement with any of them is agreement; a
+// contradiction only when the final value is proven different.
+function shortAnswerVerdict(
+  solver: string,
+  answer: string,
+  accepted: string[],
+  unit: string | null,
+): CrossCheckVerdict {
+  const final = compareValues(solver, answer, { a: "machine", b: "machine", unit });
+  if (final === "equal") return "agree";
+  const matches = (form: string) =>
+    compareValues(solver, form, { a: "machine", unit }) === "equal";
+  if (accepted.some(matches)) return "agree";
+  return final === "different" ? "disagree" : "unknown";
+}
+
+export async function crossCheckVersion(
+  gateway: ReturnType<typeof createGateway>,
+  version: CurrentVersion,
+  options: SolveIndependentOptions & { dataClass: DataClass },
+): Promise<CrossCheckResult> {
+  const { dataClass, ...call } = options;
+  return matchType<TypeTag, Promise<CrossCheckResult>>(
+    { type: version.type },
+    {
+      multiple_choice: async () => {
+        const result = await solveIndependent(
+          gateway,
+          {
+            questionStemMd: version.stemMd,
+            optionTexts_md: optionTexts(version),
+            dataClass,
+          },
+          call,
+        );
+        const { correctLabel, answer } = result.value;
+        return {
+          provider: result.provider,
+          model: result.model,
+          verdict: crossCheckVerdict({
+            solverLabel: correctLabel,
+            solverMachine: answer.machine,
+            questionLabel: version.answer.correctLabel ?? "",
+            questionMachine: version.answer.machine,
+          }),
+          details: { correctLabel, machine: clampText(answer.machine, 100) },
+        };
+      },
+      short_answer: async () => {
+        const stored = readStoredBody(version.type, {
+          stemMd: version.stemMd,
+          options: version.options,
+          answer: version.answer,
+          explanationMd: "",
+          steps: [],
+          parts: version.parts,
+        });
+        const body = stored?.type === "short_answer" ? stored : null;
+        const result = await solveShortAnswer(
+          gateway,
+          { questionStemMd: version.stemMd, unit: body?.unit ?? null, dataClass },
+          call,
+        );
+        const { machine } = result.value.answer;
+        return {
+          provider: result.provider,
+          model: result.model,
+          verdict: shortAnswerVerdict(
+            machine,
+            version.answer.machine,
+            body?.accepted ?? [],
+            body?.unit ?? null,
+          ),
+          details: { machine: clampText(machine, 100) },
+        };
+      },
+    },
+  );
+}
+
+// A passing claim of a short answer counts only when it is about the answer: it computes it, or
+// solves for it. Without options nothing else ties the claims to the key.
+function isAboutAnswer(result: ClaimResult, answer: string): boolean {
+  const { claim } = result;
+  const same = (value: string) =>
+    compareValues(value, answer, { a: "machine", b: "machine" }) === "equal";
+  switch (claim.type) {
+    case "numeric_eval":
+      return same(claim.expected);
+    case "equation_solution":
+      return claim.solutions.some(same);
+    case "expression_equivalent":
+      return same(claim.a) || same(claim.b);
+    case "choice_matches_answer":
+      return false;
+  }
+}
+
+/** The claim results that decide the status of a version of `type`. */
+export function decidingClaims(
+  type: BuiltQuestionType,
+  results: ClaimResult[],
+  answer: string,
+): ClaimResult[] {
+  return matchType<TypeTag, ClaimResult[]>(
+    { type },
+    {
+      multiple_choice: () => results,
+      short_answer: () =>
+        results.filter(
+          (result) => result.status !== "pass" || isAboutAnswer(result, answer),
+        ),
+    },
+  );
+}

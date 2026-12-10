@@ -1,7 +1,7 @@
 // The solutions: each question with "Jawaban: X. <option text>" and its numbered steps.
 import { Text, View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
-import { correctOption, type ExportItem } from "../document-model";
+import { solutionAnswer, type ExportItem } from "../document-model";
 import { parseRich, type RichBlock } from "../rich-blocks";
 import type { PdfContext, PdfLayout } from "./context";
 import { pdfFontFamily } from "./fonts";
@@ -9,24 +9,28 @@ import { bodyWidth, itemShell, type PlacedItem } from "./paper";
 import { richBlocks, richText } from "./rich";
 import { BODY_PT, STEP_INDENT, textStyle } from "./styles";
 
-/** "Jawaban: B." and the text of the correct option, as one bold paragraph. */
+/** "Jawaban: B. " and the text of the correct option, or the value, as one bold paragraph. */
 function answerBlocks(item: ExportItem, ctx: PdfContext): RichBlock[] {
-  const correct = correctOption(item);
+  const value = solutionAnswer(item);
+  const separator = value.markdown === undefined ? "" : value.separator;
   const lead: RichBlock = {
     kind: "paragraph",
     runs: [
       {
         kind: "text",
-        text: `Jawaban: ${item.answerMd}${correct === undefined ? "" : ". "}`,
+        text: `Jawaban: ${value.lead}${separator}`,
         bold: true,
         italic: false,
         sup: false,
       },
     ],
   };
-  if (correct === undefined) return [lead];
-  ctx.where = { part: "option", number: item.number, label: correct.label };
-  const first = parseRich(correct.textMd, true).at(0);
+  if (value.markdown === undefined) return [lead];
+  ctx.where =
+    value.label === undefined
+      ? { part: "answer", number: item.number }
+      : { part: "option", number: item.number, label: value.label };
+  const first = parseRich(value.markdown, true).at(0);
   if (first?.kind !== "paragraph") return [lead];
   return [{ kind: "paragraph", runs: [...lead.runs, ...first.runs] }];
 }

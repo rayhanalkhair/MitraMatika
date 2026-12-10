@@ -41,19 +41,13 @@ import {
 } from "../schema/regenerate-input";
 import { AUDIT_QUESTION_REGENERATED } from "./audit";
 import { buildContextPack } from "./context-pack";
-import { parseMultipleChoiceBatch } from "./generate-mc";
 import {
   countProviderDeferrals,
   countRepairDeferrals,
   insertAiCall,
   type AnyDb,
 } from "./persist";
-import {
-  buildRegenerateMcPrompt,
-  REGENERATE_MC_PROMPT_VERSION,
-  sanitizeHintText,
-  targetDifficulty,
-} from "./prompts/regenerate-mc.id";
+import { sanitizeHintText, targetDifficulty } from "./prompts/regenerate-mc.id";
 import {
   createGenerationBudget,
   estimateBatchTokens,
@@ -65,7 +59,8 @@ import {
   USER_DAILY_QUESTION_LIMIT,
 } from "./quota";
 import { hashSeed } from "@/lib/seeded-shuffle";
-import { PIPELINE_TYPE } from "./pipeline-type";
+import { pipelineTypeOf } from "./pipeline-type";
+import { regenerationOf, variantOf } from "./generate-by-type";
 import {
   aiErrorCode,
   lockWaitMs,
@@ -77,7 +72,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { questionTypes } from "@/features/question-types";
+import { typeDef } from "@/features/question-types";
 import { verifyVersion } from "./verify-batch";
 import type { GenerationStyle } from "../schema/quality";
 import { generationParamsSchema } from "./request-params";
@@ -244,7 +239,8 @@ export async function requestRegeneration(
         .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)))
         .limit(1)
     ).at(0);
-    if (!question?.currentVersionId || question.type !== PIPELINE_TYPE) {
+    const type = question ? pipelineTypeOf(question.type) : null;
+    if (!question?.currentVersionId || !type) {
       return err<RegenerateRequestFailure>({ reason: "not_found" });
     }
     if (question.deletedAt !== null) {
@@ -288,7 +284,7 @@ export async function requestRegeneration(
 
     const plan = planQuota({
       spends: await readRecentSpends(tx, GENERATE_QUOTA.model, now),
-      estimate: estimateBatchTokens(1, PIPELINE_TYPE),
+      estimate: estimateBatchTokens(1, type),
       perDay: GENERATE_QUOTA.perDay,
       now,
     });
@@ -798,8 +794,9 @@ async function generateVersion(
         }
       : {}),
   };
-  const { system, prompt } = buildRegenerateMcPrompt({
-    pack,
+  const variant = variantOf(previous.type, previous.parts);
+  const { system, prompt, promptVersion, parse } = regenerationOf(previous.type, {
+    pack: { ...pack, ...(variant ? { variant } : {}) },
     previousStemMd: previous.stemMd,
     hint,
   });
@@ -824,7 +821,7 @@ async function generateVersion(
       const spends = await readRecentSpends(tx, GENERATE_QUOTA.model, now());
       const plan = planQuota({
         spends,
-        estimate: estimateBatchTokens(1, PIPELINE_TYPE),
+        estimate: estimateBatchTokens(1, previous.type),
         perDay: GENERATE_QUOTA.perDay,
         now: now(),
       });
@@ -846,7 +843,7 @@ async function generateVersion(
           task: TASK,
           provider,
           model,
-          promptVersion: REGENERATE_MC_PROMPT_VERSION,
+          promptVersion,
           usage: spent,
           latencyMs: now().getTime() - startedAt,
           outcome,
@@ -871,7 +868,7 @@ async function generateVersion(
                 spent.cachedTokens = (spent.cachedTokens ?? 0) + usage.cachedTokens;
               }
             },
-            parse: parseMultipleChoiceBatch,
+            parse,
           });
       } catch (error) {
         const paid = spent.inputTokens + spent.outputTokens > 0;
@@ -911,14 +908,14 @@ async function generateVersion(
 
       // The first returned question that passes the structural checks.
       const candidate = result.value.questions.find(
-        (item) => questionTypes.multiple_choice.structuralChecks(item).length === 0,
+        (item) => typeDef(previous.type).structuralChecks(item).length === 0,
       );
       if (!candidate) {
         await record("error", "structural_failed", result.provider, result.model);
         return { kind: "failed", error: new StructuralFailedError() };
       }
       // Shuffled before it is saved (versions are immutable), seeded by the job so a retry agrees.
-      const question = questionTypes.multiple_choice.arrangeOptions(
+      const question = typeDef(previous.type).arrangeOptions(
         candidate,
         hashSeed(`regen:${job.id}`),
       );
@@ -976,11 +973,12 @@ async function generateVersion(
               run: {
                 provider: result.provider,
                 model: result.model,
-                promptVersion: REGENERATE_MC_PROMPT_VERSION,
+                promptVersion,
                 curriculumVersionId: topic.version.id,
                 usage: spent,
                 latencyMs: now().getTime() - startedAt,
               },
+              type: previous.type,
               question,
               difficulty,
               now: now(),

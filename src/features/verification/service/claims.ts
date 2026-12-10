@@ -264,6 +264,16 @@ function evaluateChoice(claim: Extract<Claim, { type: "choice_matches_answer" }>
       };
 }
 
+/** The value of a constant expression, under the same limits as a claim; null when it has none. */
+export function evaluateNumber(expression: string): number | null {
+  try {
+    return evalNumber(safeParse(expression));
+  } catch (error) {
+    if (error instanceof UnsupportedError) return null;
+    throw error;
+  }
+}
+
 export function evaluateClaim(claim: Claim): ClaimResult {
   try {
     switch (claim.type) {

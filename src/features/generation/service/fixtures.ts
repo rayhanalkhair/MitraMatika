@@ -32,6 +32,38 @@ export function batchJson(count: number, difficulty = "sedang"): string {
   });
 }
 
+// The isian singkat twin of questionJson. Numbered from 101 so a mixed request never repeats a
+// multiple-choice stem; the stem has the same shape, which the fake solver reads.
+export const SHORT_FIXTURE_BASE = 100;
+
+export function shortQuestionJson(n: number, difficulty = "sedang") {
+  const m = SHORT_FIXTURE_BASE + n;
+  const answer = 2 * m;
+  return {
+    stem_md: `Hitung $${String(m)} + ${String(m)}$.`,
+    answer: { display_md: String(answer), machine: String(answer) },
+    accepted: [],
+    explanation_md: "Jumlahkan kedua bilangan.",
+    steps: ["Tulis soalnya.", "Jumlahkan kedua bilangan."],
+    verification_claims: [
+      {
+        type: "numeric_eval",
+        expression: `${String(m)}+${String(m)}`,
+        expected: String(answer),
+      },
+    ],
+    metadata: { difficulty },
+  };
+}
+
+export function shortBatchJson(count: number, difficulty = "sedang"): string {
+  return JSON.stringify({
+    questions: Array.from({ length: count }, (_, i) =>
+      shortQuestionJson(i + 1, difficulty),
+    ),
+  });
+}
+
 // A scripted answer for the solve_independent task: the solver's own pick and working.
 export function solverJson(label: "A" | "B" | "C" | "D", machine: string) {
   return {

@@ -5,6 +5,7 @@ import {
   ENABLED_QUESTION_TYPES,
   questionTypes,
   type BuiltQuestionType,
+  typeDef,
   versionSearchTexts,
 } from "./index";
 
@@ -47,6 +48,24 @@ const SAMPLES = {
       },
     },
   },
+  short_answer: {
+    ai: {
+      stem_md: "Hitung $3 + 3$.",
+      answer: { display_md: "6", machine: "6" },
+      accepted: ["6,0"],
+      explanation_md: "Jumlahkan kedua bilangan.",
+      steps: ["Tulis soalnya.", "Jumlahkan."],
+      verification_claims: [{ type: "numeric_eval", expression: "3+3", expected: "6" }],
+      metadata: { difficulty: "sedang" },
+    },
+    faults: {
+      key_not_final_answer: { answer: { display_md: "7", machine: "6" } },
+      accepted_not_equal: { accepted: ["7"] },
+      answer_not_evaluable: { answer: { display_md: "enam", machine: "enam" } },
+      steps_missing: { hitungan: true, steps: ["Jumlahkan."] },
+      length_out_of_bounds: { stem_md: "x".repeat(2_000) },
+    },
+  },
 } satisfies Record<
   BuiltQuestionType,
   { ai: unknown; faults: Record<string, Record<string, unknown>> }
@@ -55,7 +74,7 @@ const SAMPLES = {
 const built = Object.keys(questionTypes) as BuiltQuestionType[];
 
 describe.each(built)("question type %s", (type) => {
-  const def = questionTypes[type];
+  const def = typeDef(type);
   const sample = SAMPLES[type];
 
   it("is registered under one of the stored ids", () => {
@@ -99,8 +118,8 @@ describe.each(built)("question type %s", (type) => {
 });
 
 describe("registry", () => {
-  it("enables only multiple choice, and every enabled type is built", () => {
-    expect(ENABLED_QUESTION_TYPES).toEqual(["multiple_choice"]);
+  it("enables multiple choice and isian singkat, and every enabled type is built", () => {
+    expect(ENABLED_QUESTION_TYPES).toEqual(["multiple_choice", "short_answer"]);
     expect(built.filter((type) => questionTypes[type].enabled)).toEqual(
       ENABLED_QUESTION_TYPES,
     );

@@ -13,9 +13,13 @@ import {
 import type { QuestionStatus } from "@/features/verification";
 import { buildSearchText } from "@/lib/search/search-text";
 import { loadObjectiveCodes, type AnyDb } from "./persist";
-import { questionTypes, type MultipleChoiceQuestion } from "@/features/question-types";
+import {
+  typeDef,
+  type BuiltQuestionType,
+  type GeneratedQuestion,
+} from "@/features/question-types";
 import type { CognitiveLevel } from "@/lib/question-types";
-import { PIPELINE_TYPE } from "./pipeline-type";
+import { PIPELINE_TYPES } from "./pipeline-type";
 import { fromDbStatus, isRegenerationMarker, toDbStatus } from "./verification-status";
 import {
   DELETED_MATERIAL_ANCHOR,
@@ -35,11 +39,15 @@ export interface CurrentVersion {
   questionId: string;
   versionId: string;
   versionNo: number;
+  type: BuiltQuestionType;
+  // The type's own data (accepted forms, the hitungan flag).
+  parts: unknown;
   // The question's thinking level: a regeneration is written for it.
   cognitiveLevel: CognitiveLevel | null;
   stemMd: string;
   options: { label: string; text_md: string }[];
-  answer: { display_md: string; machine: string; correctLabel: string };
+  // `correctLabel` only on a type with options.
+  answer: { display_md: string; machine: string; correctLabel?: string };
   claims: unknown;
   // Effective status: that of the latest real run, or the column's creation value before any run.
   status: string;
@@ -97,6 +105,8 @@ async function currentVersionsWhere(
   const rows = await db
     .select({
       questionId: questions.id,
+      type: questions.type,
+      parts: questionVersions.parts,
       cognitiveLevel: questions.cognitiveLevel,
       versionId: questionVersions.id,
       versionNo: questionVersions.versionNo,
@@ -114,7 +124,9 @@ async function currentVersionsWhere(
         eq(questionVersions.ownerId, questions.ownerId),
       ),
     )
-    .where(and(where, eq(questions.ownerId, ownerId), eq(questions.type, PIPELINE_TYPE)))
+    .where(
+      and(where, eq(questions.ownerId, ownerId), inArray(questions.type, PIPELINE_TYPES)),
+    )
     .orderBy(asc(questions.createdAt), asc(questions.id));
   if (rows.length === 0) return [];
 
@@ -179,6 +191,9 @@ async function currentVersionsWhere(
     const latest = real.at(-1);
     return {
       questionId: row.questionId,
+      // The query keeps pipeline types only.
+      type: row.type as BuiltQuestionType,
+      parts: row.parts,
       versionId: row.versionId,
       versionNo: row.versionNo,
       cognitiveLevel: row.cognitiveLevel as CognitiveLevel | null,
@@ -257,7 +272,9 @@ export interface PersistRegeneratedInput {
     usage: AiUsage;
     latencyMs: number;
   };
-  question: MultipleChoiceQuestion;
+  // The type of `question`; multiple choice when not given.
+  type?: BuiltQuestionType;
+  question: GeneratedQuestion;
   // The difficulty the new version was written for (stored on the version, R13).
   difficulty: "mudah" | "sedang" | "sulit";
   now: Date;
@@ -300,7 +317,8 @@ export async function persistRegeneratedVersion(
           })
           .returning({ id: generationRuns.id });
 
-  const content = questionTypes.multiple_choice.toVersion(input.question);
+  const type = typeDef(input.type ?? "multiple_choice");
+  const content = type.toVersion(input.question);
   // A question of a stimulus set stays in it. The figure is not carried: it describes the content
   // being replaced.
   const replaced = (
@@ -359,7 +377,7 @@ export async function persistRegeneratedVersion(
       currentVersionId: version.id,
       updatedAt: input.now,
       searchText: buildSearchText({
-        texts: questionTypes.multiple_choice.searchText(content),
+        texts: type.searchText(content),
         objectiveCodes: await loadObjectiveCodes(db, input.topicId),
       }),
     })

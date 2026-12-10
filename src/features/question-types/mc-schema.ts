@@ -53,6 +53,32 @@ const optionsSchema = z
     message: "Setiap label pilihan (A-D) harus muncul tepat satu kali.",
   });
 
+export const metadataSchema = z.object({
+  difficulty: z.enum(["mudah", "sedang", "sulit"]),
+  // The thinking level the model says it wrote. A bad value is no value, never a refusal.
+  level: z
+    .preprocess(
+      (value) => (typeof value === "string" ? value.trim().toLowerCase() : value),
+      z.enum(COGNITIVE_LEVELS),
+    )
+    .optional()
+    .catch(undefined),
+  estimatedMinutes: z.number().positive().optional(),
+  tags: z.array(z.string().min(1)).optional(),
+});
+
+// Material mode only: the passage ids the question is based on. Never refused here (one bad
+// entry would fail the whole batch); validateCitations judges them per question, and an entry
+// that is not a string becomes "" so it cannot pass.
+export const citationsSchema = z
+  .array(z.unknown())
+  .transform((list) =>
+    list
+      .slice(0, 20)
+      .map((entry) => (typeof entry === "string" ? entry.slice(0, 40) : "")),
+  )
+  .optional();
+
 export const multipleChoiceQuestionSchema = z.object({
   stem_md: markdown(),
   options: optionsSchema,
@@ -64,30 +90,8 @@ export const multipleChoiceQuestionSchema = z.object({
   explanation_md: markdown(),
   steps: z.array(markdown()).min(2),
   verification_claims: z.array(claimSchema).min(1),
-  metadata: z.object({
-    difficulty: z.enum(["mudah", "sedang", "sulit"]),
-    // The thinking level the model says it wrote. A bad value is no value, never a refusal.
-    level: z
-      .preprocess(
-        (value) => (typeof value === "string" ? value.trim().toLowerCase() : value),
-        z.enum(COGNITIVE_LEVELS),
-      )
-      .optional()
-      .catch(undefined),
-    estimatedMinutes: z.number().positive().optional(),
-    tags: z.array(z.string().min(1)).optional(),
-  }),
-  // Material mode only: the passage ids the question is based on. Never refused here (one bad
-  // entry would fail the whole batch); validateCitations judges them per question, and an entry
-  // that is not a string becomes "" so it cannot pass.
-  citations: z
-    .array(z.unknown())
-    .transform((list) =>
-      list
-        .slice(0, 20)
-        .map((entry) => (typeof entry === "string" ? entry.slice(0, 40) : "")),
-    )
-    .optional(),
+  metadata: metadataSchema,
+  citations: citationsSchema,
 });
 
 export const multipleChoiceBatchSchema = z.object({

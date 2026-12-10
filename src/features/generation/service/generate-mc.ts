@@ -50,7 +50,9 @@ const CLASS_RANK = { C0: 0, C1: 1, C2: 2, C3: 3 } as const;
 // A prompt that carries the teacher's material is C2 whatever the caller said (the same rule the
 // gateway applies to images), so a future caller that forgets to label it cannot send material to
 // a route that is not allowed to receive it. A higher class is never lowered.
-function effectiveDataClass(params: GenerateMcParams): GenerateMcParams["dataClass"] {
+export function effectiveDataClass(
+  params: GenerateMcParams,
+): GenerateMcParams["dataClass"] {
   const carriesMaterial = (params.passages?.length ?? 0) > 0;
   if (!carriesMaterial || CLASS_RANK[params.dataClass] >= CLASS_RANK.C2) {
     return params.dataClass;

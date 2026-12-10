@@ -78,6 +78,13 @@ describe("BankList", () => {
     expect(link.querySelector(".katex")).not.toBeNull();
   });
 
+  it("tags an isian singkat with its type", () => {
+    renderWithIntl(<BankList items={[item({ type: "short_answer" })]} bankTotal={1} />);
+    const text = screen.getByRole("link").textContent;
+    expect(text).toContain("Isian singkat");
+    expect(text).not.toContain("Pilihan ganda");
+  });
+
   it("shows the TP code once when the code already starts with TP-", () => {
     renderWithIntl(
       <BankList items={[item({ objectiveCode: "TP-08-GEO-01" })]} bankTotal={1} />,

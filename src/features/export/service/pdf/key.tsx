@@ -1,20 +1,24 @@
 // The answer key: a bordered table No / Jawaban / Skor with a Total row (render-html.ts is the model).
 import { View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
-import { keyRows, type ExportDocument } from "../document-model";
+import { keyRows, type ExportDocument, type KeyRow } from "../document-model";
 import { formatPoints } from "../render-html";
-import type { PdfLayout } from "./context";
-import { plainText } from "./rich";
+import type { PdfContext, PdfLayout } from "./context";
+import { plainText, richText } from "./rich";
 
 const BORDER = 0.75;
 const COLUMNS = [0.25, 0.4, 0.35] as const;
 
-export function keyTable(doc: ExportDocument, lay: PdfLayout): ReactElement {
+export function keyTable(
+  doc: ExportDocument,
+  ctx: PdfContext,
+  lay: PdfLayout,
+): ReactElement {
   const rows = keyRows(doc);
   const total = rows.reduce((sum, row) => sum + Math.round(row.points * 100), 0) / 100;
   const tableWidth = lay.contentWidth * 0.7;
   const [no, answer, score] = COLUMNS.map((share) => tableWidth * share);
-  const cell = (text: string, width: number, key: string, bold = false): ReactElement => (
+  const cellOf = (content: ReactElement, width: number, key: string): ReactElement => (
     <View
       key={key}
       style={{
@@ -26,9 +30,30 @@ export function keyTable(doc: ExportDocument, lay: PdfLayout): ReactElement {
         borderColor: "#000000",
       }}
     >
-      {plainText(text, lay.font, { bold, style: { textAlign: "center" } })}
+      {content}
     </View>
   );
+  const cell = (text: string, width: number, key: string, bold = false): ReactElement =>
+    cellOf(
+      plainText(text, lay.font, { bold, style: { textAlign: "center" } }),
+      width,
+      key,
+    );
+  // A value with math is typeset; an option letter stays plain text.
+  const answerCell = (row: KeyRow): ReactElement => {
+    if (!row.rich) return cell(row.answer, answer, "answer");
+    ctx.where = { part: "answer", number: row.number };
+    const rich = richText(row.answer, ctx, {
+      font: lay.font,
+      widthPt: answer - 20,
+      inline: true,
+    });
+    return cellOf(
+      <View style={{ alignItems: "center" }}>{rich.nodes}</View>,
+      answer,
+      "answer",
+    );
+  };
   const line = (cells: ReactElement[], key: string): ReactElement => (
     <View key={key} wrap={false} style={{ flexDirection: "row" }}>
       {cells}
@@ -58,7 +83,7 @@ export function keyTable(doc: ExportDocument, lay: PdfLayout): ReactElement {
         line(
           [
             cell(String(row.number), no, "no"),
-            cell(row.answer, answer, "answer"),
+            answerCell(row),
             cell(formatPoints(row.points), score, "score"),
           ],
           `row-${String(row.number)}`,

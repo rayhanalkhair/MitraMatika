@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { ChevronDown, CircleCheck } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
-import type { ReviewQuestion } from "../../service/review";
+import type { ReviewMcQuestion } from "../../service/review";
 
 // Options this short sit two to a row on the card ("A 12   B 15"), so a folded card stays short.
 const SHORT_OPTION = 14;
@@ -13,7 +13,7 @@ export function McOptions({
   compact = false,
   showKey = true,
 }: {
-  question: Pick<ReviewQuestion, "options" | "correctLabel">;
+  question: Pick<ReviewMcQuestion, "options" | "correctLabel">;
   compact?: boolean;
   // The review card hides the key until "Kunci dan pembahasan" is opened.
   showKey?: boolean;
@@ -80,7 +80,7 @@ export function McMistakes({
   question,
   inline = false,
 }: {
-  question: Pick<ReviewQuestion, "options" | "correctLabel">;
+  question: Pick<ReviewMcQuestion, "options" | "correctLabel">;
   // Inside the card's key fold: a labelled list, not a second fold.
   inline?: boolean;
 }) {

@@ -1,0 +1,165 @@
+// One generation call for whichever type a batch asks for: its prompt, its parser, its version.
+import type { createGateway } from "@/lib/ai";
+import {
+  compareValues,
+  readStoredBody,
+  shortAnswerBatchSchema,
+  type BuiltQuestionType,
+  type GeneratedQuestion,
+  type ShortAnswerBatch,
+} from "@/features/question-types";
+import { matchType } from "@/lib/match-type";
+import {
+  generateMultipleChoiceBatch,
+  parseMultipleChoiceBatch,
+  effectiveDataClass,
+  type GenerateMcOptions,
+} from "./generate-mc";
+import { findInvalidMathSpans } from "./katex-check";
+import {
+  buildGenerateShortAnswerPrompt,
+  buildRegenerateShortAnswerPrompt,
+  HITUNGAN_VARIANT,
+  REGENERATE_SHORT_ANSWER_PROMPT_VERSION,
+  shortAnswerPromptVersion,
+} from "./prompts/blocks/short-answer";
+import { promptVersionOf, type GenerateMcParams } from "./prompts/generate-mc.id";
+import {
+  buildRegenerateMcPrompt,
+  REGENERATE_MC_PROMPT_VERSION,
+  type RegenerationInput,
+} from "./prompts/regenerate-mc.id";
+
+type TypeTag = { [K in BuiltQuestionType]: { type: K } }[BuiltQuestionType];
+const tag = (type: BuiltQuestionType) => ({ type });
+
+export function parseShortAnswerBatch(raw: unknown): ShortAnswerBatch {
+  const batch = shortAnswerBatchSchema.parse(raw);
+  const invalidSpans = batch.questions.flatMap((question) =>
+    [
+      question.stem_md,
+      question.explanation_md,
+      question.answer.display_md,
+      ...question.steps,
+    ].flatMap((text) => findInvalidMathSpans(text)),
+  );
+  if (invalidSpans.length > 0) {
+    throw new Error(
+      `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
+    );
+  }
+  // An accepted form or a unit that cannot be read is dropped, not repaired: the answer itself
+  // is still good.
+  const readable = (text: string) => findInvalidMathSpans(text).length === 0;
+  for (const question of batch.questions) {
+    const { machine, unit } = question.answer;
+    if (unit !== undefined && !readable(unit)) delete question.answer.unit;
+    question.accepted = question.accepted.filter(
+      (form) =>
+        readable(form) &&
+        compareValues(form, machine, { b: "machine", unit }) !== "unknown",
+    );
+  }
+  return batch;
+}
+
+async function generateShortAnswerBatch(
+  gateway: ReturnType<typeof createGateway>,
+  params: GenerateMcParams,
+  options: GenerateMcOptions,
+) {
+  const { system, prompt } = buildGenerateShortAnswerPrompt(params);
+  const result = await gateway.generate({
+    task: "generate_questions",
+    dataClass: effectiveDataClass(params),
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: parseShortAnswerBatch,
+  });
+  return {
+    ...result,
+    value: { questions: withVariant(result.value, params.variant) },
+  };
+}
+
+// The variant is the teacher's choice, not the model's.
+const withVariant = (batch: ShortAnswerBatch, variant: string | undefined) =>
+  batch.questions.map((question) => ({
+    ...question,
+    hitungan: variant === HITUNGAN_VARIANT,
+  }));
+
+/** The composition variant a stored version was written for (hitungan), if any. */
+export function variantOf(type: BuiltQuestionType, parts: unknown): string | undefined {
+  const body = readStoredBody(type, {
+    stemMd: "",
+    options: [],
+    answer: {},
+    explanationMd: "",
+    steps: [],
+    parts,
+  });
+  return body?.type === "short_answer" && body.hitungan ? HITUNGAN_VARIANT : undefined;
+}
+
+export function generateBatchOf(
+  type: BuiltQuestionType,
+  gateway: ReturnType<typeof createGateway>,
+  params: GenerateMcParams,
+  options: GenerateMcOptions = {},
+): Promise<{
+  provider: string;
+  model: string;
+  value: { questions: GeneratedQuestion[] };
+}> {
+  return matchType<
+    TypeTag,
+    Promise<{
+      provider: string;
+      model: string;
+      value: { questions: GeneratedQuestion[] };
+    }>
+  >(tag(type), {
+    multiple_choice: () => generateMultipleChoiceBatch(gateway, params, options),
+    short_answer: () => generateShortAnswerBatch(gateway, params, options),
+  });
+}
+
+/** The version a generation prompt of this type is recorded under. */
+export function generationPromptVersion(
+  type: BuiltQuestionType,
+  params: GenerateMcParams,
+): string {
+  return matchType<TypeTag, string>(tag(type), {
+    multiple_choice: () => promptVersionOf(params),
+    short_answer: () => shortAnswerPromptVersion(params),
+  });
+}
+
+/** A teacher's regeneration of one question: its prompt, parser and recorded version. */
+export function regenerationOf(
+  type: BuiltQuestionType,
+  input: RegenerationInput,
+): {
+  system: string;
+  prompt: string;
+  promptVersion: string;
+  parse: (raw: unknown) => { questions: GeneratedQuestion[] };
+} {
+  return matchType<TypeTag, ReturnType<typeof regenerationOf>>(tag(type), {
+    multiple_choice: () => ({
+      ...buildRegenerateMcPrompt(input),
+      promptVersion: REGENERATE_MC_PROMPT_VERSION,
+      parse: parseMultipleChoiceBatch,
+    }),
+    short_answer: () => ({
+      ...buildRegenerateShortAnswerPrompt(input),
+      promptVersion: REGENERATE_SHORT_ANSWER_PROMPT_VERSION,
+      parse: (raw) => ({
+        questions: withVariant(parseShortAnswerBatch(raw), input.pack.variant),
+      }),
+    }),
+  });
+}

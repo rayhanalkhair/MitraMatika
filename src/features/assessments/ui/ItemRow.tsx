@@ -49,6 +49,7 @@ export function ItemRow({
 }) {
   const t = useTranslations("assessments");
   const tr = useTranslations("review");
+  const tTypes = useTranslations("generate.types");
   const off = locked || busy;
   const id = (control: "up" | "down" | "move") => itemControlId(item.itemId, control);
 
@@ -68,6 +69,9 @@ export function ItemRow({
         <span className="text-sm text-muted-foreground">
           {t("item.version", { no: item.versionNo })}
         </span>
+        {item.shortAnswerMd !== null && (
+          <span className="text-sm text-muted-foreground">{tTypes("short_answer")}</span>
+        )}
         {item.correctLabel && (
           <span className="text-sm text-muted-foreground">
             {t("item.correct", { label: item.correctLabel })}
@@ -85,6 +89,12 @@ export function ItemRow({
         text={item.stemMd}
         className="block min-w-0 overflow-x-auto text-sm break-words"
       />
+      {item.shortAnswerMd !== null && (
+        <p className="min-w-0 text-sm break-words text-muted-foreground">
+          <span className="font-semibold">{tr("answerLabel")}: </span>
+          <MathText text={item.shortAnswerMd} />
+        </p>
+      )}
       {item.options.length > 0 && (
         <ol className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 text-sm text-muted-foreground sm:grid-cols-2">
           {item.options.map((option) => (

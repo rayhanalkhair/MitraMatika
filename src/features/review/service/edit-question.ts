@@ -5,6 +5,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import {
   claimSchema,
+  decidingClaims,
   findPendingRegeneration,
   isRegenerationMarker,
   findInvalidMathSpans,
@@ -13,13 +14,18 @@ import {
   toDbStatus,
   type AnyDb,
   type Claim,
-  type MultipleChoiceQuestion,
 } from "@/features/generation";
 import {
   isReviewableMcBody,
-  questionTypes,
+  isReviewableShortAnswerBody,
+  machineValueOf,
   readStoredBody,
+  typeDef,
   versionSearchTexts,
+  type GeneratedQuestion,
+  type QuestionBody,
+  type ReviewableMcBody,
+  type ReviewableShortAnswerBody,
 } from "@/features/question-types";
 import {
   decideStatus,
@@ -39,7 +45,7 @@ import {
 import { COGNITIVE_LEVELS } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
-import type { EditInput } from "../schema/edit-input";
+import type { EditInput, McEditInput, ShortAnswerEditInput } from "../schema/edit-input";
 
 export type EditFailure =
   | { code: "notFound" | "stale" | "trashed" | "notReady" | "regenerating" }
@@ -60,11 +66,16 @@ const TERMINAL_JOB_STATUSES = ["succeeded", "failed", "cancelled"];
 function mathFields(content: EditInput): [string, string][] {
   return [
     ["stemMd", content.stemMd],
-    ...content.options.map((option, i): [string, string] => [
-      `options.${String(i)}.textMd`,
-      option.textMd,
-    ]),
+    ...(content.type === "short_answer" ? [] : content.options).map(
+      (option, i): [string, string] => [`options.${String(i)}.textMd`, option.textMd],
+    ),
     ["answerDisplayMd", content.answerDisplayMd],
+    ...(content.type === "short_answer"
+      ? [
+          ["unit", content.unit] satisfies [string, string],
+          ["accepted", content.accepted.join("; ")] satisfies [string, string],
+        ]
+      : []),
     ["explanationMd", content.explanationMd],
     ...content.steps.map((step, i): [string, string] => [`steps.${String(i)}`, step]),
   ];
@@ -79,6 +90,139 @@ export function findInvalidEditFields(content: EditInput): string[] {
 
 const keyText = (options: { label: string; textMd: string }[], key: string) =>
   options.find((option) => option.label === key)?.textMd.trim();
+
+interface DraftedEdit {
+  question: GeneratedQuestion;
+  // The question's math changed: its claims and the second solve no longer describe it.
+  mathChanged: boolean;
+  machine: string;
+  claims: Claim[];
+}
+
+type CurrentRow = typeof questionVersions.$inferSelect;
+type Difficulty = "mudah" | "sedang" | "sulit";
+
+const storedClaims = (raw: unknown): Claim[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((claim: unknown) => {
+    const parsed = claimSchema.safeParse(claim);
+    return parsed.success ? [parsed.data] : [];
+  });
+
+function draftMc(
+  stored: ReviewableMcBody & { answerMachine: string },
+  current: CurrentRow,
+  content: McEditInput,
+  difficulty: Difficulty,
+): DraftedEdit {
+  const newKeyText = keyText(content.options, content.correctLabel);
+  const mathChanged =
+    content.stemMd !== current.stemMd.trim() ||
+    content.answerDisplayMd !== stored.answerDisplayMd.trim() ||
+    newKeyText !== keyText(stored.options, stored.correctLabel);
+
+  // The machine answer is never typed: it stays while the math stays, else it follows the key.
+  const machine = mathChanged ? (newKeyText ?? "") : stored.answerMachine;
+  const keyIndex = content.options.findIndex(
+    (option) => option.label === content.correctLabel,
+  );
+  const claims = mathChanged
+    ? []
+    : storedClaims(current.verificationClaims).map((claim) =>
+        claim.type === "choice_matches_answer"
+          ? {
+              ...claim,
+              options: content.options.map((option) => option.textMd),
+              markedIndex: keyIndex,
+              answer: machine,
+            }
+          : claim,
+      );
+  return {
+    mathChanged,
+    machine,
+    claims,
+    question: {
+      stem_md: content.stemMd,
+      // A note describes the value it was written for, so it follows that text; a rewritten
+      // option has none, and the key never does (toVersion drops it).
+      options: content.options.map((o) => {
+        const note = stored.options.find(
+          (old) => old.textMd.trim() === o.textMd,
+        )?.mistakeMd;
+        return {
+          label: o.label,
+          text_md: o.textMd,
+          ...(note ? { mistake_md: note } : {}),
+        };
+      }),
+      correctLabel: content.correctLabel,
+      answer: { display_md: content.answerDisplayMd, machine },
+      explanation_md: content.explanationMd,
+      steps: content.steps,
+      verification_claims: claims,
+      metadata: { difficulty },
+    },
+  };
+}
+
+function draftShortAnswer(
+  stored: ReviewableShortAnswerBody & { answerMachine: string },
+  current: CurrentRow,
+  content: ShortAnswerEditInput,
+  difficulty: Difficulty,
+): DraftedEdit {
+  // The unit is part of the answer: "12 cm" and "12 m" are different questions' answers.
+  const displayChanged = content.answerDisplayMd !== stored.answerDisplayMd.trim();
+  const mathChanged =
+    content.stemMd !== current.stemMd.trim() ||
+    displayChanged ||
+    content.unit !== (stored.unit ?? "").trim();
+  // The machine answer is never typed: it stays while the answer text stays, so a fix to the
+  // stem or the unit cannot replace a value such as 10*pi with its rounded writing.
+  const machine = displayChanged
+    ? machineValueOf(content.answerDisplayMd, content.unit)
+    : stored.answerMachine;
+  const claims = (mathChanged ? [] : storedClaims(current.verificationClaims)).filter(
+    (claim) => claim.type !== "choice_matches_answer",
+  );
+  return {
+    mathChanged,
+    machine,
+    claims,
+    question: {
+      stem_md: content.stemMd,
+      hitungan: stored.hitungan,
+      answer: {
+        display_md: content.answerDisplayMd,
+        machine,
+        unit: content.unit === "" ? undefined : content.unit,
+      },
+      accepted: content.accepted,
+      explanation_md: content.explanationMd,
+      steps: content.steps,
+      verification_claims: claims,
+      metadata: { difficulty },
+    },
+  };
+}
+
+function draftEdit(
+  stored: QuestionBody,
+  current: CurrentRow,
+  content: EditInput,
+  difficulty: Difficulty,
+): DraftedEdit | null {
+  const { answerMachine } = stored;
+  if (answerMachine === null) return null;
+  if (stored.type === "short_answer") {
+    return content.type === "short_answer" && isReviewableShortAnswerBody(stored)
+      ? draftShortAnswer({ ...stored, answerMachine }, current, content, difficulty)
+      : null;
+  }
+  return content.type === undefined && isReviewableMcBody(stored)
+    ? draftMc({ ...stored, answerMachine }, current, content, difficulty)
+    : null;
+}
 
 /**
  * Saves `content` as the next version of the question and re-checks it: the stored claims are kept
@@ -170,14 +314,14 @@ export async function editQuestion(
           .limit(1)
       ).at(0);
       const stored = current ? readStoredBody(question.type, current) : null;
-      if (
-        !current ||
-        !stored ||
-        !isReviewableMcBody(stored) ||
-        stored.answerMachine === null
-      ) {
-        return err<EditFailure>({ code: "notFound" });
-      }
+      const difficulty =
+        (["mudah", "sedang", "sulit"] as const).find(
+          (value) => value === question.difficulty,
+        ) ?? "sedang";
+      // The edit as a question of its own type; null when the content is not of that type.
+      const edit =
+        current && stored ? draftEdit(stored, current, content, difficulty) : null;
+      if (!current || !stored || !edit) return err<EditFailure>({ code: "notFound" });
 
       const nextNo =
         ((
@@ -192,62 +336,9 @@ export async function editQuestion(
             )
         ).at(0)?.n ?? current.versionNo) + 1;
 
-      const newKeyText = keyText(content.options, content.correctLabel);
-      const mathChanged =
-        content.stemMd !== current.stemMd.trim() ||
-        content.answerDisplayMd !== stored.answerDisplayMd.trim() ||
-        newKeyText !== keyText(stored.options, stored.correctLabel);
-
-      // The machine answer is never typed: it stays while the math stays, else it follows the key.
-      const machine = mathChanged ? (newKeyText ?? "") : stored.answerMachine;
-      const keyIndex = content.options.findIndex(
-        (option) => option.label === content.correctLabel,
-      );
-      const claims: Claim[] = mathChanged
-        ? []
-        : (Array.isArray(current.verificationClaims) ? current.verificationClaims : [])
-            .flatMap((raw: unknown) => {
-              const parsed = claimSchema.safeParse(raw);
-              return parsed.success ? [parsed.data] : [];
-            })
-            .map((claim) =>
-              claim.type === "choice_matches_answer"
-                ? {
-                    ...claim,
-                    options: content.options.map((option) => option.textMd),
-                    markedIndex: keyIndex,
-                    answer: machine,
-                  }
-                : claim,
-            );
-
-      const asQuestion: MultipleChoiceQuestion = {
-        stem_md: content.stemMd,
-        // A note describes the value it was written for, so it follows that text; a rewritten
-        // option has none, and the key never does (toVersion drops it).
-        options: content.options.map((o) => {
-          const note = stored.options.find(
-            (old) => old.textMd.trim() === o.textMd,
-          )?.mistakeMd;
-          return {
-            label: o.label,
-            text_md: o.textMd,
-            ...(note ? { mistake_md: note } : {}),
-          };
-        }),
-        correctLabel: content.correctLabel,
-        answer: { display_md: content.answerDisplayMd, machine },
-        explanation_md: content.explanationMd,
-        steps: content.steps,
-        verification_claims: claims,
-        metadata: {
-          difficulty:
-            (["mudah", "sedang", "sulit"] as const).find(
-              (value) => value === question.difficulty,
-            ) ?? "sedang",
-        },
-      };
-      const findings = questionTypes.multiple_choice.contentChecks(asQuestion);
+      const { mathChanged, claims } = edit;
+      const type = typeDef(stored.type);
+      const findings = type.contentChecks(edit.question);
       const verdict = verifyClaims(claims);
 
       // The independent solver's verdict belongs to the math it solved: carried while the math is
@@ -279,9 +370,12 @@ export async function editQuestion(
       const status: QuestionStatus =
         findings.length > 0
           ? "ketidaksesuaian"
-          : decideStatus(verdict.results, crossVerdict).status;
+          : decideStatus(
+              decidingClaims(stored.type, verdict.results, edit.machine),
+              crossVerdict,
+            ).status;
 
-      const columns = questionTypes.multiple_choice.toVersion(asQuestion);
+      const columns = type.toVersion(edit.question);
       const [version] = await tx
         .insert(questionVersions)
         .values({
@@ -442,9 +536,8 @@ export async function getEditableQuestion(
       .limit(1)
   ).at(0);
   const stored = row ? readStoredBody(row.type, row.version) : null;
-  if (!row || !stored || !isReviewableMcBody(stored) || stored.answerMachine === null) {
-    return null;
-  }
+  const content = row && stored ? editableContent(stored, row) : null;
+  if (!row || !content) return null;
   return {
     questionId: input.questionId,
     versionId: row.version.id,
@@ -452,15 +545,41 @@ export async function getEditableQuestion(
     rowVersion: row.rowVersion,
     approved: row.status === "approved",
     banked: row.status === "approved" && row.bankedAt !== null,
-    content: {
-      stemMd: row.version.stemMd,
-      // The editor works on label and text; a save carries the mistake notes over itself.
-      options: stored.options.map(({ label, textMd }) => ({ label, textMd })),
-      correctLabel: stored.correctLabel,
-      answerDisplayMd: stored.answerDisplayMd,
-      explanationMd: row.version.explanationMd,
-      steps: stored.steps,
-      level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
-    },
+    content,
   };
+}
+
+// The stored version in the shape the editor of its type works on; null when it cannot be edited.
+function editableContent(
+  stored: QuestionBody,
+  row: { version: CurrentRow; cognitiveLevel: string | null },
+): EditInput | null {
+  if (stored.answerMachine === null) return null;
+  const common = {
+    stemMd: row.version.stemMd,
+    explanationMd: row.version.explanationMd,
+    level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
+  };
+  if (stored.type === "short_answer") {
+    return isReviewableShortAnswerBody(stored)
+      ? {
+          ...common,
+          type: stored.type,
+          answerDisplayMd: stored.answerDisplayMd,
+          unit: stored.unit ?? "",
+          accepted: stored.accepted,
+          steps: stored.steps,
+        }
+      : null;
+  }
+  return isReviewableMcBody(stored)
+    ? {
+        ...common,
+        // The editor works on label and text; a save carries the mistake notes over itself.
+        options: stored.options.map(({ label, textMd }) => ({ label, textMd })),
+        correctLabel: stored.correctLabel,
+        answerDisplayMd: stored.answerDisplayMd,
+        steps: stored.steps,
+      }
+    : null;
 }

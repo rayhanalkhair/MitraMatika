@@ -1,9 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  GENERATION_WAIT,
   NAVIGATION_TIMEOUT,
   T,
   createRequest,
   expectAllPassed,
+  expectNoAxeViolations,
+  expectNoHorizontalScroll,
+  pickTopic,
   questionCards,
   resetScenario,
   saveButton,
@@ -92,5 +96,111 @@ test.describe("happy path", () => {
     ).toBeVisible();
     await expect(pending).toBeVisible();
     await expect(pending).toContainText("3 dari 5 belum diputuskan");
+  });
+});
+
+test.describe("multiple choice and isian singkat together", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test.beforeEach(async ({ request }) => {
+    await resetScenario(request);
+    await setScenario(request, "valid");
+  });
+  // The assessment and its export are this test's own: leave none behind.
+  test.afterEach(async ({ request }) => {
+    await resetScenario(request);
+  });
+
+  test("a mixed request is reviewed, edited, banked and exported", async ({ page }) => {
+    await page.goto("/generate");
+    await pickTopic(page);
+    const fewer = page.getByRole("button", { name: "Kurangi Pilihan ganda" });
+    for (let i = 0; i < 3; i += 1) await fewer.click();
+    await page.getByRole("button", { name: "Tambah Isian singkat" }).click();
+    await page.getByRole("button", { name: "Tambah Hitungan" }).click();
+    await expect(page.getByText("Total 4 soal")).toBeVisible();
+    await expectNoAxeViolations(page, "the composition");
+    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
+
+    await waitForReviewReady(page, 4);
+    await expectAllPassed(page);
+    const card = (n: number) =>
+      page.getByRole("article", { name: `Soal ${String(n)}`, exact: true });
+    await expect(card(1)).toContainText("Pilihan ganda");
+    const short = card(3);
+    await expect(short).toContainText("Isian singkat");
+    await expect(short).toContainText("Jawaban:");
+    await expect(card(4)).toContainText("Tulis cara pengerjaannya.");
+    await short.getByRole("button", { name: "Kunci dan pembahasan" }).click();
+    await expect(short.getByText("Pembahasan", { exact: true })).toBeVisible();
+    await expectNoAxeViolations(page, "a review with isian singkat");
+    await expectNoHorizontalScroll(page, "a review with isian singkat");
+
+    // An edit of the isian singkat saves a new version.
+    await short.getByRole("button", { name: "Lainnya untuk soal 3" }).click();
+    await page.getByRole("menuitem", { name: "Ubah soal" }).click();
+    const accepted = page.getByLabel("Bentuk jawaban lain");
+    await expect(accepted).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await expectNoAxeViolations(page, "the isian singkat editor");
+    await accepted.fill("202,0");
+    await page.getByRole("button", { name: "Simpan versi baru" }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
+    await waitForReviewReady(page, 4);
+    await short.getByRole("button", { name: "Kunci dan pembahasan" }).click();
+    await expect(short.getByText("202,0", { exact: true })).toBeVisible();
+
+    for (const n of [1, 2, 3, 4]) {
+      await card(n).getByRole("button", { name: "Setujui", exact: true }).click();
+      await expect(card(n).getByText("Disetujui", { exact: true })).toBeVisible();
+    }
+    await saveButton(page).click();
+    await expect(page.getByText("4 soal tersimpan", { exact: true })).toBeVisible();
+
+    // Into an assessment: the picker lists the newest first, the four just saved.
+    await page.goto("/assessment-builder");
+    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await form
+      .getByLabel("Judul", { exact: true })
+      .fill(`Campuran ${String(Date.now())}`);
+    await form.getByRole("button", { name: "Buat asesmen" }).click();
+    await expect(page).toHaveURL(/\/assessment-builder\/[0-9a-f-]{36}$/, {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
+    const picker = page.getByRole("region", { name: /^Tambah soal ke / });
+    await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    for (const n of [1, 2, 3, 4]) {
+      await picker
+        .getByRole("checkbox", { name: `Pilih soal ${String(n)}`, exact: true })
+        .check();
+    }
+    await picker.getByRole("button", { name: "Tambahkan 4 soal" }).click();
+    await expect(page.getByText("4 soal dalam 1 bagian", { exact: true })).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    // Both isian singkat show their answer in place of options.
+    await expect(page.getByText("Jawaban akhir:")).toHaveCount(2);
+
+    const approval = page.getByRole("region", { name: "Persetujuan" });
+    await approval.getByRole("button", { name: "Setujui asesmen" }).click();
+    const exports = page.getByRole("region", { name: "Ekspor dokumen" });
+    await expect(exports).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await exports.getByRole("button", { name: "Ekspor dokumen" }).click();
+    const files = page.getByRole("list", { name: "Berkas ekspor" });
+    for (const name of ["Unduh Naskah soal (PDF)", "Unduh Naskah soal (Word)"]) {
+      await expect(files.getByRole("link", { name, exact: true })).toBeVisible({
+        timeout: 180_000,
+      });
+    }
+    // Nothing was written as plain text or left out of the documents.
+    await expect(exports.getByText(/^Soal \d+: /)).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Pratinjau dokumen" }).click();
+    await expect(page.locator("iframe")).toHaveAttribute("srcdoc", /Jawaban: \.{10,}/, {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(page.locator("iframe")).toHaveAttribute("srcdoc", /Cara:/);
   });
 });

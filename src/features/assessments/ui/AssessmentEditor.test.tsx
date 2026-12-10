@@ -64,6 +64,7 @@ function item(n: number, sectionId: string, extra: Partial<EditorItem> = {}): Ed
     stemMd: `Soal nomor ${String(n)}`,
     options: [],
     correctLabel: "A",
+    shortAnswerMd: null,
     state: "ok",
     newerVersionAvailable: false,
     canUpdate: false,

@@ -44,6 +44,8 @@ function whereLabel(nav: Translate, where: WarningWhere): string {
       return nav("where.stem", { number: where.number ?? 0 });
     case "option":
       return nav("where.option", { number: where.number, label: where.label });
+    case "answer":
+      return nav("where.answer", { number: where.number });
     case "step":
       return nav("where.step", { number: where.number, step: where.step });
     case "sectionInstructions":

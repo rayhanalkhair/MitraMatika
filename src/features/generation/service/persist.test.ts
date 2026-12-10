@@ -30,7 +30,10 @@ import {
   setRequestStatus,
   type AnyDb,
 } from "./persist";
-import { multipleChoiceQuestionSchema } from "@/features/question-types";
+import {
+  multipleChoiceQuestionSchema,
+  shortAnswerQuestionSchema,
+} from "@/features/question-types";
 import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
 
 let database: TestDatabase;
@@ -354,5 +357,36 @@ describe("persistDrafts", () => {
     expect(await database.db.select().from(questions)).toHaveLength(0);
     expect(await database.db.select().from(questionVersions)).toHaveLength(0);
     expect(await database.db.select().from(generationRuns)).toHaveLength(0);
+  });
+
+  it("saves a short answer without options, with its parts and search text", async () => {
+    const { args } = await input(1);
+    const draft = shortAnswerQuestionSchema.parse({
+      stem_md: "Hitung luas persegi bersisi 4 cm.",
+      hitungan: true,
+      answer: { display_md: "16 cm persegi", machine: "16", unit: "cm" },
+      accepted: ["16,0"],
+      explanation_md: "Kalikan sisinya.",
+      steps: ["Tulis rumusnya.", "Hitung."],
+      verification_claims: [{ type: "numeric_eval", expression: "4*4", expected: "16" }],
+      metadata: { difficulty: "sedang", level: "lots" },
+    });
+    await database.db.transaction((tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ...args,
+        type: "short_answer",
+        questions: [draft],
+      }),
+    );
+    const [question] = await database.db.select().from(questions);
+    expect(question).toMatchObject({ type: "short_answer", cognitiveLevel: "lots" });
+    expect(question.searchText).toContain("16 cm persegi");
+    const [version] = await database.db.select().from(questionVersions);
+    expect(version).toMatchObject({
+      options: [],
+      answer: { display_md: "16 cm persegi", machine: "16" },
+      parts: { hitungan: true, accepted: ["16,0"], unit: "cm" },
+      verificationClaims: draft.verification_claims,
+    });
   });
 });

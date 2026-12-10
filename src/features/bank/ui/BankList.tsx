@@ -26,6 +26,7 @@ export function BankList({
   resetHref?: string;
 }) {
   const t = useTranslations();
+  const tTypes = useTranslations("generate.types");
   const view = { locale: useLocale(), timeZone: useTimeZone() ?? DEFAULT_TIMEZONE };
   if (items.length === 0 && bankTotal === 0) {
     return (
@@ -112,7 +113,10 @@ export function BankList({
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                   <span>{t(`review.difficulty.${item.difficulty}`)}</span>
                   <span>
-                    {matchType(item, { multiple_choice: () => t("bank.type") })}
+                    {matchType(item, {
+                      multiple_choice: () => t("bank.type"),
+                      short_answer: () => tTypes("short_answer"),
+                    })}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <CalendarDays aria-hidden="true" className="size-4" />

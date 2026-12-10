@@ -12,6 +12,7 @@ import { readPages, type TextItem } from "./pdf/test-pdf";
 import { formatPoints, renderDocument, type DocumentKind } from "./render-html";
 import { renderPdf } from "./render-pdf";
 import { KATEX_EXPORT_OPTIONS } from "./rich-text";
+import type { McItem } from "./layouts/mc";
 
 const SLOW = 90_000;
 
@@ -182,7 +183,7 @@ describe("option columns", () => {
         snapshot({ sections: [{ ...base.sections[0], items }], versions }),
         template,
       );
-      const columns = doc.sections[0].items.map((item) => item.columns);
+      const columns = doc.sections[0].items.map((item) => (item as McItem).columns);
       expect(columns).toEqual([4, 2, 1]);
 
       expect(

@@ -52,6 +52,8 @@ function whereText(t: TranslateWhere, where: WarningWhere): string {
       return t("where.stem", { number: where.number ?? 0 });
     case "option":
       return t("where.option", { number: where.number, label: where.label });
+    case "answer":
+      return t("where.answer", { number: where.number });
     case "step":
       return t("where.step", { number: where.number, step: where.step });
     case "sectionInstructions":

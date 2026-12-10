@@ -7,8 +7,11 @@ import type { EnabledQuestionType } from "@/lib/question-types";
 /** The most questions one request holds (D-050). */
 export const MAX_REQUEST_TOTAL = 20;
 
+/** What a row counts: an enabled type, or the hitungan variant of isian singkat. */
+export type CompositionKind = EnabledQuestionType | "hitungan";
+
 export interface CompositionRow {
-  type: EnabledQuestionType;
+  type: CompositionKind;
 }
 
 /** What the teacher may still ask for today; null when it could not be read. */
@@ -32,7 +35,7 @@ export function CompositionRows({
 }: {
   rows: readonly CompositionRow[];
   counts: Readonly<Record<string, number | undefined>>;
-  onChange: (type: EnabledQuestionType, count: number) => void;
+  onChange: (type: CompositionKind, count: number) => void;
   quota: DailyQuota | null;
 }) {
   const t = useTranslations("generate");

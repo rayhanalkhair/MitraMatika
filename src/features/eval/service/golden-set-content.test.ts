@@ -48,6 +48,23 @@ describe("generation-specs.v1.json", () => {
   });
 });
 
+describe("short-answer-specs.v1.json", () => {
+  it("is well-formed, with isian singkat and hitungan on known topics", async () => {
+    const result = validateGoldenGenerationSet(
+      await readJson(goldenSetDir, "short-answer-specs.v1.json"),
+    );
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const known = await knownTopicKeys();
+    for (const item of result.value.items) {
+      expect(item.type).toBe("short_answer");
+      expect(known.has(item.topicStableKey), item.topicStableKey).toBe(true);
+    }
+    expect(new Set(result.value.items.map((item) => item.variant))).toEqual(
+      new Set([undefined, "hitungan"]),
+    );
+  });
+});
+
 describe("solver-problems.v1.json", () => {
   it("is well-formed with unique ids", async () => {
     const raw = await readJson(goldenSetDir, "solver-problems.v1.json");

@@ -8,10 +8,15 @@ import { createGenerationRequestAction } from "@/features/generation/actions/cre
 import { FormError } from "@/components/forms/FormError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { formDataOf } from "@/lib/forms/form-data";
-import { ENABLED_QUESTION_TYPES, type EnabledQuestionType } from "@/lib/question-types";
+import { ENABLED_QUESTION_TYPES } from "@/lib/question-types";
+import type { AnswerRows } from "@/lib/navigation/generate-href";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { choiceClass } from "./choice-class";
-import { CompositionRows, type DailyQuota } from "./CompositionRows";
+import {
+  CompositionRows,
+  type CompositionKind,
+  type DailyQuota,
+} from "./CompositionRows";
 import { LevelPicker } from "./LevelPicker";
 import { SourcePicker } from "./SourcePicker";
 import { StepCard } from "./StepCard";
@@ -28,8 +33,17 @@ import {
   generationFormSchema,
 } from "@/features/generation/schema/request-input";
 
-// The types a request may hold rows of (the registry's enabled ones; one for now).
-const COMPOSITION_ROWS = ENABLED_QUESTION_TYPES.map((type) => ({ type }));
+// The rows a request may hold: the enabled types, with hitungan next to isian singkat.
+const COMPOSITION_ROWS = ENABLED_QUESTION_TYPES.flatMap(
+  (type): { type: CompositionKind }[] =>
+    type === "short_answer" ? [{ type }, { type: "hitungan" }] : [{ type }],
+);
+
+// The answer rows cut to a total: what the daily remainder no longer fits is left out.
+function fittedRows(rows: AnswerRows, total: number): AnswerRows {
+  const shortAnswer = Math.min(rows.shortAnswer, total);
+  return { shortAnswer, hitungan: Math.min(rows.hitungan, total - shortAnswer) };
+}
 
 // A change to any "Dari materi" field (or the source itself) re-checks the one material error,
 // once the form was submitted; going back to the topic drops it.
@@ -55,6 +69,7 @@ export function GenerationForm({
   gradeSlot,
   selectedTopic,
   selectedCount = null,
+  selectedRows,
   returnTo,
   materials,
   materialsTruncated = false,
@@ -66,6 +81,8 @@ export function GenerationForm({
   selectedTopic: string | null;
   // The count in the URL, from "Buat n soal lagi" on the review page.
   selectedCount?: number | null;
+  // The isian singkat rows in the URL, from the same links.
+  selectedRows?: AnswerRows;
   // The teacher's materials ready for "Dari materi"; without it the form has no source step.
   materials?: GenerationMaterial[];
   // More materials exist than the picker lists.
@@ -84,7 +101,11 @@ export function GenerationForm({
   if (returnTo !== undefined && returnTo !== back) setBack(returnTo);
   const { form, formRef, state, pending, onSubmit } = useActionForm({
     schema: generationFormSchema,
-    defaultValues: generationFormDefaults(selectedTopic, selectedCount),
+    defaultValues: generationFormDefaults(
+      selectedTopic,
+      selectedCount,
+      selectedRows && fittedRows(selectedRows, selectedCount ?? 5),
+    ),
     action: createGenerationRequestAction,
     initialState: initialGenerationState,
     // What the browser would post: the picker's hidden topic, returnTo and the visible branch only.
@@ -95,19 +116,31 @@ export function GenerationForm({
   const { register } = form;
   const { errors, defaultValues: initial } = form.formState;
 
-  // The composition: a count per enabled type. Today there is one row, so the total is that row,
-  // posted as `count`. The start value is the form's default, kept inside what is left today.
+  // The composition: a count per row. The total is posted as `count`, the isian singkat rows as
+  // fields of their own, and the rest is multiple choice. The start value is the form's default,
+  // kept inside what is left today.
   const [counts, setCounts] = useState<Record<string, number | undefined>>(() => {
     const wanted = Number(initial?.count) || 5;
     const start = quota ? Math.min(wanted, Math.max(0, quota.remaining)) : wanted;
-    return { multiple_choice: start };
+    const asked = {
+      shortAnswer: Number(initial?.shortAnswer) || 0,
+      hitungan: Number(initial?.hitungan) || 0,
+    };
+    const rows = fittedRows(asked, start);
+    return {
+      multiple_choice: start - rows.shortAnswer - rows.hitungan,
+      short_answer: rows.shortAnswer,
+      hitungan: rows.hitungan,
+    };
   });
   const total = COMPOSITION_ROWS.reduce((sum, row) => sum + (counts[row.type] ?? 0), 0);
   const overRemainder = quota !== null && total > quota.remaining;
-  const changeCount = (type: EnabledQuestionType, count: number) => {
+  const changeCount = (type: CompositionKind, count: number) => {
     const next: Record<string, number | undefined> = { ...counts, [type]: count };
     setCounts(next);
     const sum = COMPOSITION_ROWS.reduce((acc, row) => acc + (next[row.type] ?? 0), 0);
+    form.setValue("shortAnswer", String(next.short_answer ?? 0));
+    form.setValue("hitungan", String(next.hitungan ?? 0));
     form.setValue("count", String(sum), { shouldValidate: form.formState.isSubmitted });
   };
 
@@ -177,12 +210,25 @@ export function GenerationForm({
             <legend className="sr-only">{t("quantityLegend")}</legend>
             {/* The total is what the Server Action reads; the rows only change it. */}
             <input type="hidden" {...register("count")} value={String(total)} />
+            <input
+              type="hidden"
+              {...register("shortAnswer")}
+              value={String(counts.short_answer ?? 0)}
+            />
+            <input
+              type="hidden"
+              {...register("hitungan")}
+              value={String(counts.hitungan ?? 0)}
+            />
             <CompositionRows
               rows={COMPOSITION_ROWS}
               counts={counts}
               onChange={changeCount}
               quota={quota}
             />
+            <p className="text-sm text-muted-foreground">
+              {t("composition.hitunganHint")}
+            </p>
             {countError && (
               <p id="error-count" role="alert" className="text-sm text-destructive">
                 {countError}
@@ -221,7 +267,6 @@ export function GenerationForm({
               </p>
             )}
           </fieldset>
-          <p className="text-sm text-muted-foreground">{t("typeNote")}</p>
         </StepCard>
 
         <StepCard step={5 + offset} title={t("steps.level")}>

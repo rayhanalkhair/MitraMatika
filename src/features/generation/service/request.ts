@@ -38,6 +38,8 @@ export interface CreateRequestInput {
   // The quality choices (D-052); the defaults when the caller has none.
   style?: GenerationStyle;
   levels?: LevelMix;
+  // The rows of a mixed request, adding up to `quantity`; multiple choice only when not given.
+  composition?: GenerationParams["composition"];
   // Material mode: the material and the part of it the questions are written from.
   material?: MaterialSelection;
   now: Date;
@@ -88,6 +90,15 @@ export async function createGenerationRequest<
     throw new RangeError(
       `quantity must be an integer from ${String(MIN_REQUEST_QUANTITY)} to ${String(MAX_REQUEST_QUANTITY)}`,
     );
+  }
+  const composition = input.composition ?? [
+    { type: "multiple_choice" as const, count: input.quantity },
+  ];
+  if (
+    composition.some((row) => !Number.isInteger(row.count) || row.count < 1) ||
+    composition.reduce((sum, row) => sum + row.count, 0) !== input.quantity
+  ) {
+    throw new RangeError("composition rows must add up to the quantity");
   }
   return db.transaction(async (tx) => {
     // Relies on READ COMMITTED (each later statement takes a fresh snapshot after the lock wait), so
@@ -152,8 +163,6 @@ export async function createGenerationRequest<
       } as const);
     }
 
-    // One row of multiple choice until the form offers more types (P3.11).
-    const composition = [{ type: "multiple_choice" as const, count: input.quantity }];
     const spends = await readRecentSpends(tx, GENERATE_QUOTA.model, input.now);
     const plan = planQuota({
       spends,

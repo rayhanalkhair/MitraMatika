@@ -11,7 +11,14 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { get, useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
+import {
+  get,
+  useFieldArray,
+  useForm,
+  useWatch,
+  type FieldPath,
+  type Resolver,
+} from "react-hook-form";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { Field } from "@/components/forms/Field";
@@ -24,19 +31,40 @@ import { editQuestionAction, type EditQuestionResult } from "../actions/edit-que
 import {
   EDIT_LIMITS,
   editFormSchema,
+  shortAnswerEditFormSchema,
   type EditFormValues,
   type EditInput,
 } from "../schema/edit-input";
+import { ShortAnswerFields } from "./editors/short-answer";
 
-const toForm = (input: EditInput): EditFormValues => ({
-  stemMd: input.stemMd,
-  options: input.options,
-  correctLabel: input.correctLabel,
-  answerDisplayMd: input.answerDisplayMd,
-  explanationMd: input.explanationMd,
-  steps: input.steps.map((textMd) => ({ textMd })),
-  level: input.level ?? "",
-});
+// The keys are in the draft schema's order: a draft is compared with this as JSON.
+const toForm = (input: EditInput): EditFormValues => {
+  const steps = input.steps.map((textMd) => ({ textMd }));
+  const level = input.level ?? "";
+  // An isian singkat has no options; the form's key field is then unused.
+  return input.type === "short_answer"
+    ? {
+        type: input.type,
+        accepted: input.accepted.join("; "),
+        unit: input.unit,
+        stemMd: input.stemMd,
+        options: [],
+        correctLabel: "A",
+        answerDisplayMd: input.answerDisplayMd,
+        explanationMd: input.explanationMd,
+        steps,
+        level,
+      }
+    : {
+        stemMd: input.stemMd,
+        options: input.options,
+        correctLabel: input.correctLabel,
+        answerDisplayMd: input.answerDisplayMd,
+        explanationMd: input.explanationMd,
+        steps,
+        level,
+      };
+};
 
 const sameForm = (a: EditFormValues, b: EditFormValues) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -57,8 +85,11 @@ function readRawDraft(questionId: string): string | null {
 
 const label = z.enum(["A", "B", "C", "D"]);
 const draftSchema = z.object({
+  type: z.literal("short_answer").optional(),
+  accepted: z.string().optional(),
+  unit: z.string().optional(),
   stemMd: z.string(),
-  options: z.array(z.object({ label, textMd: z.string() })).length(4),
+  options: z.array(z.object({ label, textMd: z.string() })),
   correctLabel: label,
   answerDisplayMd: z.string(),
   explanationMd: z.string(),
@@ -153,8 +184,12 @@ export function QuestionEditor({
   const [saved] = useState(() => toForm(initial));
   // The server render and the first browser render show the saved question; an unsaved draft of
   // an earlier visit is applied right after hydration (see the effect below).
+  const short = saved.type === "short_answer";
   const form = useForm<EditFormValues, unknown, EditInput>({
-    resolver: zodResolver(editFormSchema),
+    // One form shape for every type; the schema of the saved question's type parses it.
+    resolver: zodResolver(
+      short ? shortAnswerEditFormSchema : editFormSchema,
+    ) as unknown as Resolver<EditFormValues, unknown, EditInput>,
     defaultValues: saved,
     mode: "onSubmit",
     reValidateMode: "onChange",
@@ -197,7 +232,10 @@ export function QuestionEditor({
       form: { ...parsedDraft.form, level: parsedDraft.form.level ?? saved.level },
     };
     setDraftNotice(
-      !draft || sameForm(draft.form, saved)
+      !draft ||
+        draft.form.type !== saved.type ||
+        draft.form.options.length !== saved.options.length ||
+        sameForm(draft.form, saved)
         ? null
         : // A draft started on another version is never applied silently, only offered.
           { kind: draft.base === rowVersion ? "restored" : "older", form: draft.form },
@@ -414,52 +452,54 @@ export function QuestionEditor({
         </Preview>
       </div>
 
-      <fieldset className="flex min-w-0 flex-col gap-4">
-        <legend className="mb-1 font-heading text-sm font-semibold">
-          {t("options")}
-        </legend>
-        {saved.options.map((option, index) => {
-          const id = `${base}-option-${option.label}`;
-          return (
-            <div key={option.label} className="flex min-w-0 items-start gap-3">
-              <input
-                type="radio"
-                {...register("correctLabel")}
-                value={option.label}
-                defaultChecked={saved.correctLabel === option.label}
-                aria-label={t("keyOption", { label: option.label })}
-                className="mt-3 size-6 shrink-0 accent-primary"
-              />
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <Field
-                  id={id}
-                  label={t("optionLabel", { label: option.label })}
-                  error={errorText(
-                    optionPath(index),
-                    EDIT_LIMITS.option,
-                    t("fieldRequiredOption", { label: option.label }),
-                  )}
-                >
-                  {(a11y) => (
-                    <input
-                      id={id}
-                      type="text"
-                      {...register(optionPath(index))}
-                      defaultValue={option.textMd}
-                      maxLength={EDIT_LIMITS.option}
-                      {...a11y}
-                      className={inputClass}
-                    />
-                  )}
-                </Field>
-                <Preview>
-                  <MathText text={optionTexts[index]?.textMd ?? ""} />
-                </Preview>
+      {!short && (
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className="mb-1 font-heading text-sm font-semibold">
+            {t("options")}
+          </legend>
+          {saved.options.map((option, index) => {
+            const id = `${base}-option-${option.label}`;
+            return (
+              <div key={option.label} className="flex min-w-0 items-start gap-3">
+                <input
+                  type="radio"
+                  {...register("correctLabel")}
+                  value={option.label}
+                  defaultChecked={saved.correctLabel === option.label}
+                  aria-label={t("keyOption", { label: option.label })}
+                  className="mt-3 size-6 shrink-0 accent-primary"
+                />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <Field
+                    id={id}
+                    label={t("optionLabel", { label: option.label })}
+                    error={errorText(
+                      optionPath(index),
+                      EDIT_LIMITS.option,
+                      t("fieldRequiredOption", { label: option.label }),
+                    )}
+                  >
+                    {(a11y) => (
+                      <input
+                        id={id}
+                        type="text"
+                        {...register(optionPath(index))}
+                        defaultValue={option.textMd}
+                        maxLength={EDIT_LIMITS.option}
+                        {...a11y}
+                        className={inputClass}
+                      />
+                    )}
+                  </Field>
+                  <Preview>
+                    <MathText text={optionTexts[index]?.textMd ?? ""} />
+                  </Preview>
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </fieldset>
+            );
+          })}
+        </fieldset>
+      )}
 
       <div className="flex min-w-0 flex-col gap-2">
         <Field
@@ -487,6 +527,10 @@ export function QuestionEditor({
           <MathText text={values.answerDisplayMd ?? ""} />
         </Preview>
       </div>
+
+      {short && (
+        <ShortAnswerFields register={register} saved={saved} errorText={errorText} />
+      )}
 
       <div className="flex min-w-0 flex-col gap-2">
         <Field

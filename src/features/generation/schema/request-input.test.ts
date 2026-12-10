@@ -209,6 +209,8 @@ describe("generationFormSchema: client and server agree", () => {
       grade: "",
       topic: "spldv",
       count: "5",
+      shortAnswer: "0",
+      hitungan: "0",
       difficulty: "sedang",
       level: "mix",
       style: "kontekstual",
@@ -217,6 +219,61 @@ describe("generationFormSchema: client and server agree", () => {
       materialScope: "all",
       sectionIds: [],
       pages: "",
+    });
+  });
+});
+
+describe("composition", () => {
+  const posted = (entries: [string, string][]) => {
+    const data = new FormData();
+    for (const [key, value] of entries) data.append(key, value);
+    return data;
+  };
+  const post = (extra: [string, string][]) =>
+    parseGenerationInput(posted([["grade", "8"], ["topic", "spldv"], ...extra]));
+
+  it("makes the rest of the count multiple choice", () => {
+    expect(
+      post([
+        ["count", "10"],
+        ["shortAnswer", "3"],
+        ["hitungan", "2"],
+      ]),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        count: 10,
+        composition: [
+          { type: "multiple_choice", count: 5 },
+          { type: "short_answer", count: 3 },
+          { type: "short_answer", variant: "hitungan", count: 2 },
+        ],
+      },
+    });
+  });
+
+  it("leaves out empty rows, and the composition when all are multiple choice", () => {
+    expect(
+      post([
+        ["count", "2"],
+        ["hitungan", "2"],
+      ]),
+    ).toMatchObject({
+      value: { composition: [{ type: "short_answer", variant: "hitungan", count: 2 }] },
+    });
+    const plain = post([["count", "4"]]);
+    expect(plain.ok && plain.value.composition).toBeUndefined();
+  });
+
+  it.each([["3"], ["x"], ["-1"]])("refuses %s answer lines in a count of 2", (rows) => {
+    expect(
+      post([
+        ["count", "2"],
+        ["shortAnswer", rows],
+      ]),
+    ).toEqual({
+      ok: false,
+      errors: { count: "jumlah" },
     });
   });
 });

@@ -12,10 +12,21 @@ export type { OptionLabel } from "@/lib/question-types";
 export { isReviewableMcBody, multipleChoiceType } from "./mc";
 export type { McBody, McOption, ReviewableMcBody } from "./mc";
 export {
+  isReviewableShortAnswerBody,
+  SHORT_ANSWER_LIMITS,
+  shortAnswerType,
+} from "./short-answer";
+export type { ReviewableShortAnswerBody, ShortAnswerBody } from "./short-answer";
+export { shortAnswerBatchSchema, shortAnswerQuestionSchema } from "./short-answer-schema";
+export type { ShortAnswerBatch, ShortAnswerQuestion } from "./short-answer-schema";
+export { compareValues, isEvaluable, machineValueOf } from "./short-answer-value";
+export type { CompareOptions, ValueComparison, ValueFormat } from "./short-answer-value";
+export {
   builtQuestionType,
   questionTypes,
   readStoredBody,
+  typeDef,
   versionSearchTexts,
 } from "./registry";
-export type { BuiltQuestionType, QuestionBody } from "./registry";
+export type { BuiltQuestionType, GeneratedQuestion, QuestionBody } from "./registry";
 export type { KeyPart, QuestionTypeDef, StoredVersion, VersionColumns } from "./types";

@@ -23,7 +23,13 @@ export {
   projectReviewQuestion,
   toReviewStatus,
 } from "./service/review";
-export type { RequestReview, ReviewCheck, ReviewQuestion } from "./service/review";
+export type {
+  RequestReview,
+  ReviewCheck,
+  ReviewMcQuestion,
+  ReviewQuestion,
+  ReviewShortAnswerQuestion,
+} from "./service/review";
 export { handleReviewRequest } from "./service/review-route";
 export { parseEditInput } from "./schema/edit-input";
 export type { EditInput, OptionLabel } from "./schema/edit-input";

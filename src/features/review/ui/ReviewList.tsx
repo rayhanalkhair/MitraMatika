@@ -1,5 +1,7 @@
 "use client";
 
+import { generateHref, type AnswerRows } from "@/lib/navigation/generate-href";
+import type { RequestReview } from "../service/review";
 import { memo, useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -89,15 +91,28 @@ const ReviewItem = memo(function ReviewItem({
   );
 });
 
+// What was asked for and not written, per answer row.
+function missingRows(asked: AnswerRows, written: RequestReview["questions"]): AnswerRows {
+  const short = written.filter((question) => question.type === "short_answer");
+  const hitungan = short.filter((question) => question.hitungan).length;
+  return {
+    shortAnswer: Math.max(0, asked.shortAnswer - (short.length - hitungan)),
+    hitungan: Math.max(0, asked.hitungan - hitungan),
+  };
+}
+
 export function ReviewList({
   requestId,
   jobId,
   topicKey,
+  rows,
 }: {
   requestId: string;
   jobId: string | null;
   // The request's topic, for "Buat n soal lagi" when fewer questions came than asked for.
   topicKey?: string;
+  // The isian singkat rows asked for, so the missing questions keep their types.
+  rows?: AnswerRows;
 }) {
   const job = useJobStatus(jobId);
 
@@ -199,7 +214,11 @@ export function ReviewList({
               })}
               {topicKey && (
                 <Link
-                  href={`/generate?topic=${encodeURIComponent(topicKey)}&count=${String(review.requested - review.questions.length)}`}
+                  href={generateHref(
+                    topicKey,
+                    review.requested - review.questions.length,
+                    rows && missingRows(rows, review.questions),
+                  )}
                   className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
                 >
                   {t("makeMore", { count: review.requested - review.questions.length })}

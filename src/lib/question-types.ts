@@ -12,7 +12,7 @@ export const QUESTION_TYPES = [
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
 /** The types that may be requested, filtered or shown. Light, so client code can read it. */
-export const ENABLED_QUESTION_TYPES = ["multiple_choice"] as const;
+export const ENABLED_QUESTION_TYPES = ["multiple_choice", "short_answer"] as const;
 export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
 
 /** The option letters of a multiple-choice question. */
@@ -21,3 +21,6 @@ export type OptionLabel = (typeof OPTION_LABELS)[number];
 
 export const COGNITIVE_LEVELS = ["lots", "mots", "hots"] as const;
 export type CognitiveLevel = (typeof COGNITIVE_LEVELS)[number];
+
+/** The isian singkat variant where the student writes the working. */
+export const HITUNGAN_VARIANT = "hitungan";

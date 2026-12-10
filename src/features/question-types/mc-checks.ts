@@ -6,7 +6,10 @@ export type StructuralFindingCode =
   | "options_not_distinct"
   | "key_not_final_answer"
   | "length_out_of_bounds"
-  | "mistake_note_missing";
+  | "mistake_note_missing"
+  | "answer_not_evaluable"
+  | "accepted_not_equal"
+  | "steps_missing";
 
 export interface StructuralFinding {
   code: StructuralFindingCode;
