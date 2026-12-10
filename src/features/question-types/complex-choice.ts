@@ -9,6 +9,7 @@ import {
   statementWord,
   type ComplexVariant,
 } from "@/lib/question-types";
+import { arrangeStatements } from "./arrange-options";
 import {
   complexChoiceQuestionSchema,
   type ComplexChoiceQuestion,
@@ -265,7 +266,7 @@ export const complexChoiceType: QuestionTypeDef<
   structuralChecks,
   contentChecks,
   claimKinds: ["statement_truth"],
-  arrangeOptions: (ai) => ai,
+  arrangeOptions: arrangeStatements,
   // Partial credit (D-053): an equal share for every statement.
   keyParts: (body, points) => {
     const statements = body.statements ?? [];
