@@ -140,6 +140,7 @@ export function QuestionCard({
 
           {matchType(question, {
             multiple_choice: (mc) => <McOptions question={mc} showKey={open} />,
+            short_answer: () => null,
           })}
 
           <div className="flex min-w-0 flex-col">
@@ -181,6 +182,7 @@ export function QuestionCard({
                   </div>
                   {matchType(question, {
                     multiple_choice: (mc) => <McMistakes question={mc} inline />,
+                    short_answer: () => null,
                   })}
                   {question.steps.length > 0 && (
                     <div className="flex min-w-0 flex-col gap-1">

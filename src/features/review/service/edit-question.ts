@@ -172,7 +172,7 @@ export async function editQuestion(
       const stored = current ? readStoredBody(question.type, current) : null;
       if (
         !current ||
-        !stored ||
+        stored?.type !== "multiple_choice" ||
         !isReviewableMcBody(stored) ||
         stored.answerMachine === null
       ) {
@@ -442,7 +442,12 @@ export async function getEditableQuestion(
       .limit(1)
   ).at(0);
   const stored = row ? readStoredBody(row.type, row.version) : null;
-  if (!row || !stored || !isReviewableMcBody(stored) || stored.answerMachine === null) {
+  if (
+    !row ||
+    stored?.type !== "multiple_choice" ||
+    !isReviewableMcBody(stored) ||
+    stored.answerMachine === null
+  ) {
     return null;
   }
   return {

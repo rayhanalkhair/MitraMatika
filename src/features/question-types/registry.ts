@@ -1,5 +1,9 @@
 import { multipleChoiceType, type McBody } from "./mc";
-import type { StoredVersion } from "./types";
+import { shortAnswerType, type ShortAnswerBody } from "./short-answer";
+import type { StructuralFinding } from "./mc-checks";
+import type { MultipleChoiceQuestion } from "./mc-schema";
+import type { ShortAnswerQuestion } from "./short-answer-schema";
+import type { QuestionTypeDef, StoredVersion } from "./types";
 
 /**
  * One entry per built type. A new entry widens BuiltQuestionType, so every `switch` on the type
@@ -7,16 +11,33 @@ import type { StoredVersion } from "./types";
  */
 export const questionTypes = {
   multiple_choice: multipleChoiceType,
+  short_answer: shortAnswerType,
 } as const;
 
 export type BuiltQuestionType = keyof typeof questionTypes;
+
+/** One generated question of any built type. */
+export type GeneratedQuestion = MultipleChoiceQuestion | ShortAnswerQuestion;
+
+/**
+ * An entry seen as "some built type", for code that handles whichever type it was given. Only ever
+ * pass it the AI output or the body of that same type.
+ */
+export function typeDef(type: BuiltQuestionType) {
+  return questionTypes[type] as unknown as QuestionTypeDef<
+    BuiltQuestionType,
+    GeneratedQuestion,
+    QuestionBody,
+    StructuralFinding
+  >;
+}
 
 export function builtQuestionType(type: string): BuiltQuestionType | null {
   return Object.hasOwn(questionTypes, type) ? (type as BuiltQuestionType) : null;
 }
 
 /** The typed body of a stored version, one member per built type. */
-export type QuestionBody = McBody;
+export type QuestionBody = McBody | ShortAnswerBody;
 
 /** Null for a stored type that is not built: such a row is skipped, never read as another type. */
 export function readStoredBody(

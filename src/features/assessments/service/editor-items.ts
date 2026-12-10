@@ -53,6 +53,7 @@ function keyedOptions(body: QuestionBody | null): KeyedOptions {
       mc.options && mc.correctLabel
         ? { options: mc.options, correctLabel: mc.correctLabel }
         : none,
+    short_answer: () => none,
   });
 }
 

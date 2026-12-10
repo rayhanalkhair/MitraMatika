@@ -1,0 +1,196 @@
+// Isian singkat: no options, one value as the answer. With `hitungan` the student shows the working.
+import { z } from "zod";
+import { ENABLED_QUESTION_TYPES } from "@/lib/question-types";
+import { LENGTH_LIMITS, type StructuralFinding } from "./mc-checks";
+import {
+  shortAnswerQuestionSchema,
+  type ShortAnswerQuestion,
+} from "./short-answer-schema";
+import { compareValues, isEvaluable } from "./short-answer-value";
+import type { QuestionTypeDef, StoredVersion } from "./types";
+
+export const SHORT_ANSWER_LIMITS = {
+  answer: LENGTH_LIMITS.option,
+  accepted: 100,
+  maxAccepted: 6,
+  unit: 40,
+} as const;
+
+/** A short-answer version as stored. A field the stored row does not hold readably is null. */
+export interface ShortAnswerBody {
+  type: "short_answer";
+  stemMd: string;
+  hitungan: boolean;
+  answerDisplayMd: string | null;
+  answerMachine: string | null;
+  unit: string | null;
+  accepted: string[];
+  explanationMd: string;
+  steps: string[] | null;
+}
+
+export type ReviewableShortAnswerBody = ShortAnswerBody & {
+  answerDisplayMd: string;
+  steps: string[];
+};
+
+export function isReviewableShortAnswerBody(
+  body: ShortAnswerBody,
+): body is ReviewableShortAnswerBody {
+  return body.answerDisplayMd !== null && body.steps !== null;
+}
+
+const answerSchema = z
+  .object({
+    display_md: z.string().nullable().catch(null),
+    machine: z.string().nullable().catch(null),
+  })
+  .catch({ display_md: null, machine: null });
+const partsSchema = z
+  .object({
+    hitungan: z.boolean().catch(false),
+    accepted: z.array(z.string()).catch([]),
+    unit: z.string().nullable().catch(null),
+  })
+  .catch({ hitungan: false, accepted: [], unit: null });
+const stepsSchema = z.array(z.string());
+
+function fromVersion(row: StoredVersion): ShortAnswerBody {
+  const answer = answerSchema.parse(row.answer);
+  const parts = partsSchema.parse(row.parts);
+  const steps = stepsSchema.safeParse(row.steps);
+  return {
+    type: "short_answer",
+    stemMd: row.stemMd,
+    hitungan: parts.hitungan,
+    answerDisplayMd: answer.display_md,
+    answerMachine: answer.machine,
+    unit: parts.unit,
+    accepted: parts.accepted,
+    explanationMd: row.explanationMd,
+    steps: steps.success ? steps.data : null,
+  };
+}
+
+const outOfBounds = (message: string): StructuralFinding => ({
+  code: "length_out_of_bounds",
+  message,
+});
+
+// What any content must pass, a teacher's edit included: only what is proven wrong.
+function contentChecks(question: ShortAnswerQuestion): StructuralFinding[] {
+  const findings: StructuralFinding[] = [];
+  const { display_md: display, machine, unit } = question.answer;
+
+  if (compareValues(display, machine) === "different") {
+    findings.push({
+      code: "key_not_final_answer",
+      message: "Jawaban yang ditampilkan tidak sama dengan jawaban akhir.",
+    });
+  }
+  const unequal = question.accepted.filter(
+    (form) => compareValues(form, machine) === "different",
+  );
+  if (unequal.length > 0) {
+    findings.push({
+      code: "accepted_not_equal",
+      message: `Bentuk jawaban lain tidak sama nilainya: ${unequal.join("; ")}.`,
+    });
+  }
+
+  if (question.stem_md.length > LENGTH_LIMITS.stem) {
+    findings.push(
+      outOfBounds(`Teks soal melebihi ${String(LENGTH_LIMITS.stem)} karakter.`),
+    );
+  }
+  if (
+    display.length > SHORT_ANSWER_LIMITS.answer ||
+    (unit?.length ?? 0) > SHORT_ANSWER_LIMITS.unit ||
+    question.accepted.length > SHORT_ANSWER_LIMITS.maxAccepted ||
+    question.accepted.some((form) => form.length > SHORT_ANSWER_LIMITS.accepted)
+  ) {
+    findings.push(outOfBounds("Jawaban melebihi batas panjang."));
+  }
+  if (question.explanation_md.length > LENGTH_LIMITS.explanation) {
+    findings.push(
+      outOfBounds(`Pembahasan melebihi ${String(LENGTH_LIMITS.explanation)} karakter.`),
+    );
+  }
+  if (
+    question.steps.length > LENGTH_LIMITS.maxSteps ||
+    question.steps.some((step) => step.length > LENGTH_LIMITS.step)
+  ) {
+    findings.push(
+      outOfBounds(
+        `Langkah penyelesaian melebihi batas (${String(LENGTH_LIMITS.maxSteps)} langkah, ${String(LENGTH_LIMITS.step)} karakter per langkah).`,
+      ),
+    );
+  }
+  return findings;
+}
+
+// The rules for a freshly generated question: also that the machine can work out the answer and
+// every accepted form.
+function structuralChecks(question: ShortAnswerQuestion): StructuralFinding[] {
+  const findings = contentChecks(question);
+  const { machine } = question.answer;
+  if (!isEvaluable(machine)) {
+    findings.push({
+      code: "answer_not_evaluable",
+      message: "Jawaban akhir bukan bilangan atau ekspresi yang bisa dihitung.",
+    });
+  }
+  const unchecked = question.accepted.filter(
+    (form) => compareValues(form, machine) === "unknown",
+  );
+  if (unchecked.length > 0) {
+    findings.push({
+      code: "accepted_not_equal",
+      message: `Bentuk jawaban lain tidak dapat diperiksa: ${unchecked.join("; ")}.`,
+    });
+  }
+  if (question.hitungan === true && question.steps.length < 2) {
+    findings.push({
+      code: "steps_missing",
+      message: "Soal hitungan memerlukan minimal 2 langkah penyelesaian.",
+    });
+  }
+  return findings;
+}
+
+export const shortAnswerType: QuestionTypeDef<
+  "short_answer",
+  ShortAnswerQuestion,
+  ShortAnswerBody,
+  StructuralFinding
+> = {
+  id: "short_answer",
+  enabled: (ENABLED_QUESTION_TYPES as readonly string[]).includes("short_answer"),
+  aiSchema: shortAnswerQuestionSchema,
+  toVersion: (ai) => ({
+    stemMd: ai.stem_md,
+    options: [],
+    answer: { display_md: ai.answer.display_md, machine: ai.answer.machine },
+    explanationMd: ai.explanation_md,
+    steps: ai.steps,
+    parts: {
+      hitungan: ai.hitungan === true,
+      accepted: ai.accepted,
+      unit: ai.answer.unit ?? null,
+    },
+    verificationClaims: ai.verification_claims,
+  }),
+  fromVersion,
+  structuralChecks,
+  contentChecks,
+  claimKinds: ["numeric_eval", "expression_equivalent", "equation_solution"],
+  // No options to order.
+  arrangeOptions: (ai) => ai,
+  keyParts: (body, points) => [{ answerMd: body.answerDisplayMd ?? "", points }],
+  searchText: (version) => {
+    const answer = answerSchema.parse(version.answer).display_md;
+    return [version.stemMd, ...(answer ? [answer] : []), version.explanationMd];
+  },
+  // Not measured yet: the same estimate as multiple choice until the owner eval.
+  tokensPerQuestion: 1_600,
+};

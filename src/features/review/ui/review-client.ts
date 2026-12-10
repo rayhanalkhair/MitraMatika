@@ -9,6 +9,7 @@ const label = z.enum(OPTION_LABELS);
 // failing the whole list at run time.
 const typeSchemas = {
   multiple_choice: z.literal("multiple_choice"),
+  short_answer: z.literal("short_answer"),
 } satisfies Record<ReviewQuestion["type"], z.ZodType>;
 
 const reviewSchema = z.object({

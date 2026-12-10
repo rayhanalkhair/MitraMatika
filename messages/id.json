@@ -97,7 +97,8 @@
     },
     "typeNote": "Jenis soal: pilihan ganda",
     "types": {
-      "multiple_choice": "Pilihan ganda"
+      "multiple_choice": "Pilihan ganda",
+      "short_answer": "Isian singkat"
     },
     "composition": {
       "decrease": "Kurangi {type}",

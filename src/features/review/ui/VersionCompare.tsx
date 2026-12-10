@@ -35,6 +35,7 @@ export function VersionColumn({
       <MathText text={version.stemMd} className="block min-w-0 break-words" />
       {matchType(version, {
         multiple_choice: (mc) => <McOptions question={mc} compact />,
+        short_answer: () => null,
       })}
       <p className="text-sm">
         <span className="font-medium text-muted-foreground">{t("answerLabel")}: </span>

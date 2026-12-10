@@ -97,7 +97,8 @@
     },
     "typeNote": "Question type: multiple choice",
     "types": {
-      "multiple_choice": "Multiple choice"
+      "multiple_choice": "Multiple choice",
+      "short_answer": "Short answer"
     },
     "composition": {
       "decrease": "Fewer {type}",

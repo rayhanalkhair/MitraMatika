@@ -5,6 +5,7 @@ import type { BuiltQuestionType } from "@/features/question-types";
 // generate-batch for it before listing it.
 const PIPELINE_TYPES = {
   multiple_choice: "multiple_choice",
+  short_answer: "multiple_choice",
 } as const satisfies Record<BuiltQuestionType, "multiple_choice">;
 
 /** The only stored type those steps may touch; a question of another type is left alone. */

@@ -14,8 +14,8 @@ import { questions, questionVersions } from "@/lib/db/schema";
 import { matchType } from "@/lib/match-type";
 import type { ExportSnapshot, ExportVersion } from "./document-model";
 
-function toExportVersion(body: QuestionBody): ExportVersion {
-  return matchType<QuestionBody, ExportVersion>(body, {
+function toExportVersion(body: QuestionBody): ExportVersion | null {
+  return matchType<QuestionBody, ExportVersion | null>(body, {
     multiple_choice: (mc) => ({
       type: mc.type,
       stemMd: mc.stemMd,
@@ -24,6 +24,7 @@ function toExportVersion(body: QuestionBody): ExportVersion {
       steps: mc.steps ?? [],
       explanationMd: mc.explanationMd,
     }),
+    short_answer: () => null,
   });
 }
 
@@ -87,7 +88,8 @@ export async function loadVersions(
   for (const row of rows) {
     // A type that is not built stays out, so the count below refuses the whole paper.
     const body = readStoredBody(row.type, row);
-    if (body) versions.set(row.id, toExportVersion(body));
+    const version = body ? toExportVersion(body) : null;
+    if (version) versions.set(row.id, version);
   }
   if (versions.size !== versionIds.length) return err("missingVersion");
   return ok({ ...snapshot, versions });

@@ -217,6 +217,7 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             steps: mc.steps,
           }
         : null,
+    short_answer: () => null,
   });
 }
 
