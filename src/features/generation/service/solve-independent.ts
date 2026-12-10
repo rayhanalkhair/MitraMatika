@@ -4,8 +4,10 @@ import { normalizeAiText } from "@/lib/normalize-ai-text";
 import type { AiUsage, createGateway } from "@/lib/ai";
 import { findInvalidMathSpans } from "./katex-check";
 import {
+  buildSolveComplexChoicePrompt,
   buildSolveIndependentPrompt,
   buildSolveShortAnswerPrompt,
+  type SolveComplexChoiceParams,
   type SolveIndependentParams,
   type SolveShortAnswerParams,
 } from "./prompts/solve-independent.id";
@@ -28,6 +30,17 @@ const solveShortAnswerResultSchema = solveIndependentResultSchema.omit({
 });
 
 export type SolveShortAnswerResult = z.infer<typeof solveShortAnswerResultSchema>;
+
+// One judgement for each statement, in order: a list of another length is unusable.
+const solveComplexChoiceResultSchema = (count: number) =>
+  z.object({
+    truths: z.array(z.boolean()).length(count),
+    steps: z.array(z.string().min(1).transform(normalizeAiText)).min(1),
+  });
+
+export type SolveComplexChoiceResult = z.infer<
+  ReturnType<typeof solveComplexChoiceResultSchema>
+>;
 
 export interface SolveIndependentOptions {
   maxOutputTokens?: number;
@@ -64,6 +77,34 @@ export async function solveIndependent(
     onUsage: options.onUsage,
     parse: (raw: unknown): SolveIndependentResult =>
       checkMath(solveIndependentResultSchema.parse(raw)),
+  });
+}
+
+export async function solveComplexChoice(
+  gateway: ReturnType<typeof createGateway>,
+  params: SolveComplexChoiceParams,
+  options: SolveIndependentOptions = {},
+) {
+  const { system, prompt } = buildSolveComplexChoicePrompt(params);
+  const schema = solveComplexChoiceResultSchema(params.statementTexts_md.length);
+
+  return gateway.generate({
+    task: "solve_independent",
+    dataClass: params.dataClass,
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: (raw: unknown): SolveComplexChoiceResult => {
+      const result = schema.parse(raw);
+      const invalid = result.steps.flatMap((step) => findInvalidMathSpans(step));
+      if (invalid.length > 0) {
+        throw new Error(
+          `Ditemukan notasi matematika yang tidak valid: ${invalid.join(", ")}`,
+        );
+      }
+      return result;
+    },
   });
 }
 

@@ -31,6 +31,7 @@ import { persistDrafts, type AnyDb } from "./persist";
 import { GENERATE_QUOTA, SOLVE_QUOTA } from "./quota";
 import {
   multipleChoiceQuestionSchema,
+  complexChoiceQuestionSchema,
   shortAnswerQuestionSchema,
 } from "@/features/question-types";
 import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
@@ -957,5 +958,117 @@ describe("verifyRequest, short answer", () => {
       parts: { hitungan: true, accepted: [], unit: null },
     });
     expect(await effectiveStatus(versions[1].id)).toBe("terverifikasi");
+  });
+});
+
+describe("verifyRequest, PG kompleks", () => {
+  const checked = (text_md: string, correct: boolean, value: string) => ({
+    text_md,
+    correct,
+    ...(correct ? {} : { mistake_md: "Salah hitung." }),
+    check: { expression: "4*4", value },
+  });
+  const complex = (statements: unknown[]) => ({
+    stem_md: "Hitung $4 \\times 4$.",
+    variant: "true_false",
+    statements,
+    explanation_md: "Kalikan.",
+    steps: ["Hitung."],
+    metadata: { difficulty: "sedang" },
+  });
+  const good = complex([
+    checked("Hasilnya 16.", true, "16"),
+    checked("Hasilnya 8.", false, "8"),
+    checked("Hasilnya lebih dari 10.", true, "16"),
+  ]);
+  const judged = (...truths: boolean[]) =>
+    JSON.stringify({ truths, steps: ["Selesaikan soalnya."] });
+
+  async function seedComplex(question: unknown) {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-complex-choice.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "complex_choice",
+        questions: [complexChoiceQuestionSchema.parse(question)],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+  const statusOfFirst = async () => {
+    const { versions } = await versionsOf();
+    return effectiveStatus(versions[0].id);
+  };
+
+  it("shows the second model the statements and no key", async () => {
+    const seeded = await seedComplex(good);
+    const { provider, deps, input } = setup([judged(true, false, true)]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("2. Hasilnya 8.");
+    expect(prompt).not.toContain("correct");
+    expect(prompt).not.toContain("Salah hitung");
+    expect(await statusOfFirst()).toBe("terverifikasi");
+  });
+
+  it("needs every statement checked before the numbers alone count", async () => {
+    const seeded = await seedComplex(
+      complex([
+        checked("Hasilnya 16.", true, "16"),
+        { text_md: "Hasilnya genap.", correct: true },
+        checked("Hasilnya 8.", false, "8"),
+      ]),
+    );
+    const { deps, input } = setup(["bukan json", "bukan json"]);
+    await verifyRequest(deps, await input(seeded));
+    expect(await statusOfFirst()).toBe("belum_dapat_diverifikasi");
+  });
+
+  it("catches a statement keyed the wrong way and replaces the question", async () => {
+    const seeded = await seedComplex(
+      complex([checked("Hasilnya 8.", true, "8"), ...good.statements.slice(1)]),
+    );
+    const { provider, deps, input } = setup([
+      judged(false, false, true),
+      batchOf([{ ...good, variant: "agree" }]),
+      judged(true, false, true),
+    ]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 1 });
+    expect(JSON.stringify(provider.calls[1])).toContain("PG kompleks (benar-salah)");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+    expect(versions[1]).toMatchObject({
+      options: [],
+      answer: { machine: "benar,salah,benar" },
+    });
+    expect(await effectiveStatus(versions[1].id)).toBe("terverifikasi");
+  });
+
+  it("treats a disagreement on any one statement as a contradiction", async () => {
+    const seeded = await seedComplex(good);
+    const { deps, input } = setup([judged(true, true, true), "bukan json", "bukan json"]);
+    await verifyRequest(deps, await input(seeded));
+    expect(await statusOfFirst()).toBe("ketidaksesuaian");
   });
 });
