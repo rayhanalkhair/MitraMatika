@@ -1,12 +1,65 @@
 // Whether two ways of writing a short answer mean the same value: numbers (Indonesian formats,
-// fractions, percent, with a unit) and plain expressions. It says "different" only when proven.
+// fractions, mixed numbers, percent, with a unit) and plain expressions. It says "different" only
+// when that is proven.
 import { parse } from "mathjs";
-import { evaluateClaim, numbersEquivalent } from "@/features/verification";
-import { parseQuantity, type Quantity } from "./quantity";
+import { evaluateClaim, evaluateNumber, parseNumber } from "@/features/verification";
+import { MAX_VALUE_LENGTH, plain } from "./quantity";
 
 export type ValueComparison = "equal" | "different" | "unknown";
 
+/**
+ * How a text writes numbers: "written" is Indonesian (comma decimal, dot thousands), "machine" is
+ * the model's machine field (dot decimal).
+ */
+export type ValueFormat = "written" | "machine";
+
+export interface CompareOptions {
+  a?: ValueFormat;
+  b?: ValueFormat;
+  /** The unit the question asks for: either side may carry it or leave it out. */
+  unit?: string | null;
+}
+
+interface Value {
+  // The number it stands for; null for algebra with variables.
+  number: number | null;
+  // The text in machine syntax when it is not a plain number ("5 pi", "(x+1)/(2)").
+  expression: string | null;
+  unit: string;
+  // Decimals it is written with; Infinity for an exact value (a fraction or an expression).
+  places: number;
+}
+
 const CONSTANTS = new Set(["pi", "e"]);
+
+// Units that may be left out. A closed list: a letter or pi must never pass as a unit.
+const WORD_UNITS =
+  "mm|cm|dm|km|hm|dam|kg|mg|ml|ton|ons|liter|detik|menit|jam|hari|minggu|bulan|tahun|orang|buah|derajat|persen|satuan";
+const LETTER_UNITS = "m|g|L|s";
+const PER = `(?:/(?:${WORD_UNITS}|${LETTER_UNITS})(?:\\^[23])?)?`;
+const UNIT_SUFFIX = new RegExp(
+  // A one-letter unit needs a space, so "5s" stays algebra.
+  `(?:(%|°C?)|(?<=[\\d) ])((?:${WORD_UNITS})(?:\\^[23])?${PER})|(?<= )((?:${LETTER_UNITS})(?:\\^[23])?${PER}))$`,
+);
+
+const unitName = (unit: string) =>
+  unit === "persen" ? "%" : unit === "derajat" ? "°" : unit;
+
+// LaTeX that carries structure, rewritten before the shared clean-up drops the braces.
+function structured(text: string): string {
+  return text
+    .replace(/\s+/g, " ")
+    .replace(
+      /\\[dt]?frac ?\{([^{}]*)\} ?\{([^{}]*)\}/g,
+      (_, top: string, bottom: string) => {
+        const [a, b] = [top.trim(), bottom.trim()];
+        // Two numbers keep the space form, so "1\frac{1}{2}" is a mixed number.
+        return /^\d+$/.test(a) && /^\d+$/.test(b) ? ` ${a}/${b}` : `(${a})/(${b})`;
+      },
+    )
+    .replace(/\\sqrt ?\{([^{}]*)\}/g, " sqrt($1)")
+    .replace(/\\(?:cdot|times)/g, "*");
+}
 
 // The one-letter variables of an expression; null when it names anything longer (a word is not
 // algebra) or does not parse.
@@ -28,80 +81,146 @@ function variablesOf(expression: string): string[] | null {
   }
 }
 
-function plainExpression(text: string): string {
-  return text.replace(/\$/g, "").replace(/−/g, "-").trim();
+function placesOf(text: string, format: ValueFormat): number {
+  if (text.includes("/")) return Number.POSITIVE_INFINITY;
+  if (format === "written") {
+    if (text.includes(",")) return /,(\d+)/.exec(text)?.[1].length ?? 0;
+    if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(text)) return 0;
+  }
+  return /\.(\d+)/.exec(text)?.[1].length ?? 0;
+}
+
+function numberOf(text: string, format: ValueFormat): number | null {
+  const mixed = /^(-?) ?(\d+) (\d+)\/(\d+)$/.exec(text);
+  if (mixed) {
+    const [, sign, whole, top, bottom] = mixed;
+    if (Number(bottom) === 0) return null;
+    return (sign ? -1 : 1) * (Number(whole) + Number(top) / Number(bottom));
+  }
+  // "1 000" or "2 3" is not one number.
+  if (/\d \d/.test(text)) return null;
+  if (format === "machine" && /^-?\d+(\.\d+)?$/.test(text)) return Number(text);
+  return parseNumber(text);
+}
+
+function read(text: string, format: ValueFormat, asked?: string | null): Value | null {
+  if (text.length > MAX_VALUE_LENGTH) return null;
+  let rest = plain(structured(text)).replace(/π/g, " pi ").replace(/\s+/g, " ").trim();
+  let unit = "";
+  const wanted = asked ? plain(asked) : "";
+  if (wanted && rest.toLowerCase().endsWith(wanted.toLowerCase())) {
+    rest = rest.slice(0, -wanted.length).trim();
+    unit = unitName(wanted);
+  }
+  const currency = /^Rp\.? ?/i.exec(rest);
+  if (currency) {
+    rest = rest.slice(currency[0].length).replace(/,-$/, "");
+    unit = "rp";
+  }
+  const suffix = UNIT_SUFFIX.exec(rest);
+  if (suffix && suffix.index > 0) {
+    unit = unitName(suffix[0]);
+    rest = rest.slice(0, suffix.index).trim();
+  }
+  if (rest === "") return null;
+  const percent = unit === "%";
+  const scaled = (number: number, places: number) => ({
+    number: percent ? number / 100 : number,
+    places: percent ? places + 2 : places,
+  });
+  const number = numberOf(rest, format);
+  if (number !== null) {
+    const places = / \d+\//.test(rest)
+      ? Number.POSITIVE_INFINITY
+      : placesOf(rest, format);
+    return { ...scaled(number, places), expression: null, unit };
+  }
+  const expression = format === "written" ? rest.replace(/(\d),(\d)/g, "$1.$2") : rest;
+  const variables = variablesOf(expression);
+  if (variables === null) return null;
+  if (variables.length > 0) {
+    return { number: null, expression, unit, places: Number.POSITIVE_INFINITY };
+  }
+  const constant = evaluateNumber(expression);
+  return constant === null
+    ? null
+    : { ...scaled(constant, Number.POSITIVE_INFINITY), expression, unit };
+}
+
+// Equal, or one is the other rounded to at least two decimals ("7,33" for 7*pi/3).
+function close(x: number, y: number, a: number, b: number): boolean {
+  // Compared as numbers: written out again, "3.142" would read as three thousand.
+  if (Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y))) return true;
+  const places = Math.min(a, b);
+  return places >= 2 && a !== b && Math.abs(x - y) <= 0.5 * 10 ** -places + 1e-12;
 }
 
 function compareExpressions(a: string, b: string): ValueComparison {
-  const left = plainExpression(a);
-  const right = plainExpression(b);
-  const first = variablesOf(left);
-  const second = variablesOf(right);
+  const first = variablesOf(a);
+  const second = variablesOf(b);
   if (first === null || second === null) return "unknown";
   const { status } = evaluateClaim({
     type: "expression_equivalent",
-    a: left,
-    b: right,
+    a,
+    b,
     variables: [...new Set([...first, ...second])],
   });
   return status === "pass" ? "equal" : status === "fail" ? "different" : "unknown";
 }
 
-// Decimals written in the text ("7,33" has 2). Thousands separators are not decimals.
-function decimals(text: string): number {
-  if (/\d{1,3}(\.\d{3})+(?!\d)/.test(text) && !text.includes(",")) return 0;
-  return /\d[.,](\d+)/.exec(text)?.[1].length ?? 0;
-}
+const sameWords = (a: string, b: string) =>
+  a.length <= MAX_VALUE_LENGTH &&
+  a
+    .replace(/[$\s]+/g, " ")
+    .trim()
+    .toLowerCase() ===
+    b
+      .replace(/[$\s]+/g, " ")
+      .trim()
+      .toLowerCase();
 
-// Equal, or one is the other rounded to at least two decimals ("7,33" for 7.330382858).
-function closeNumbers(x: number, y: number, a: string, b: string): boolean {
-  if (numbersEquivalent(String(x), String(y))) return true;
-  const places = Math.min(decimals(a), decimals(b));
-  return (
-    places >= 2 &&
-    decimals(a) !== decimals(b) &&
-    Math.abs(x - y) <= 0.5 * 10 ** -places + 1e-12
-  );
-}
-
-function compareQuantities(
-  x: Quantity,
-  y: Quantity,
+export function compareValues(
   a: string,
   b: string,
+  options: CompareOptions = {},
 ): ValueComparison {
-  // "25%" is 0.25, and is also what "25" means when the question asks for a percentage.
+  const x = read(a, options.a ?? "written", options.unit);
+  const y = read(b, options.b ?? "written", options.unit);
+  if (!x || !y) return sameWords(a, b) ? "equal" : "unknown";
   const percent = (x.unit === "%") !== (y.unit === "%");
-  const units = percent
-    ? [x.unit, y.unit].every((unit) => unit === "" || unit === "%")
-    : x.unit === "" || y.unit === "" || x.unit === y.unit;
-  const same =
-    closeNumbers(x.value, y.value, a, b) ||
-    (percent &&
-      numbersEquivalent(
-        String(x.unit === "%" ? x.value * 100 : x.value),
-        String(y.unit === "%" ? y.value * 100 : y.value),
-      ));
-  if (!units) return "unknown";
-  return same ? "equal" : "different";
-}
-
-export function compareValues(a: string, b: string): ValueComparison {
-  const x = parseQuantity(a);
-  const y = parseQuantity(b);
-  if (x && y) return compareQuantities(x, y, a, b);
-  return compareExpressions(a, b);
+  // Different units ("5 cm", "5 m") cannot be told apart from a conversion.
+  if (x.unit !== "" && y.unit !== "" && x.unit !== y.unit) return "unknown";
+  if (x.number === null || y.number === null) {
+    return compareExpressions(
+      x.expression ?? String(x.number),
+      y.expression ?? String(y.number),
+    );
+  }
+  if (close(x.number, y.number, x.places, y.places)) return "equal";
+  // "25%" is 0.25, and is also what "25" means when the question asks for a percentage.
+  if (percent) {
+    const whole = (value: Value) =>
+      value.unit === "%"
+        ? { number: (value.number ?? 0) * 100, places: value.places - 2 }
+        : { number: value.number ?? 0, places: value.places };
+    const [p, q] = [whole(x), whole(y)];
+    if (close(p.number, q.number, p.places, q.places)) return "equal";
+  }
+  return "different";
 }
 
 /** Whether a machine answer is a value the app can work with: a number or an expression. */
 export function isEvaluable(machine: string): boolean {
-  return (
-    parseQuantity(machine) !== null || compareExpressions(machine, machine) === "equal"
-  );
+  const value = read(machine, "machine");
+  if (!value) return false;
+  if (value.number !== null) return true;
+  const expression = value.expression ?? "";
+  return compareExpressions(expression, expression) === "equal";
 }
 
-/** The machine form of an answer a teacher typed: its number, else the text without math marks. */
-export function machineValueOf(display: string): string {
-  const quantity = parseQuantity(display);
-  return quantity ? String(quantity.value) : plainExpression(display);
+/** The machine form of an answer a teacher typed: its number or expression. */
+export function machineValueOf(display: string, unit?: string | null): string {
+  const value = read(display, "written", unit);
+  if (!value) return display.replace(/\$/g, "").trim();
+  return value.expression ?? String(value.number);
 }

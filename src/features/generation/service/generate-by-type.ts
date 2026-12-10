@@ -1,6 +1,7 @@
 // One generation call for whichever type a batch asks for: its prompt, its parser, its version.
 import type { createGateway } from "@/lib/ai";
 import {
+  compareValues,
   readStoredBody,
   shortAnswerBatchSchema,
   type BuiltQuestionType,
@@ -45,6 +46,18 @@ export function parseShortAnswerBatch(raw: unknown): ShortAnswerBatch {
   if (invalidSpans.length > 0) {
     throw new Error(
       `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
+    );
+  }
+  // An accepted form or a unit that cannot be read is dropped, not repaired: the answer itself
+  // is still good.
+  const readable = (text: string) => findInvalidMathSpans(text).length === 0;
+  for (const question of batch.questions) {
+    const { machine, unit } = question.answer;
+    if (unit !== undefined && !readable(unit)) delete question.answer.unit;
+    question.accepted = question.accepted.filter(
+      (form) =>
+        readable(form) &&
+        compareValues(form, machine, { b: "machine", unit }) !== "unknown",
     );
   }
   return batch;

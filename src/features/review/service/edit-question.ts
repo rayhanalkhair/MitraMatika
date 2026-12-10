@@ -70,6 +70,12 @@ function mathFields(content: EditInput): [string, string][] {
       (option, i): [string, string] => [`options.${String(i)}.textMd`, option.textMd],
     ),
     ["answerDisplayMd", content.answerDisplayMd],
+    ...(content.type === "short_answer"
+      ? [
+          ["unit", content.unit] satisfies [string, string],
+          ["accepted", content.accepted.join("; ")] satisfies [string, string],
+        ]
+      : []),
     ["explanationMd", content.explanationMd],
     ...content.steps.map((step, i): [string, string] => [`steps.${String(i)}`, step]),
   ];
@@ -165,11 +171,15 @@ function draftShortAnswer(
   content: ShortAnswerEditInput,
   difficulty: Difficulty,
 ): DraftedEdit {
-  const mathChanged =
-    content.stemMd !== current.stemMd.trim() ||
-    content.answerDisplayMd !== stored.answerDisplayMd.trim();
-  const machine = mathChanged
-    ? machineValueOf(content.answerDisplayMd)
+  // The unit is part of the answer: "12 cm" and "12 m" are different questions' answers.
+  const answerChanged =
+    content.answerDisplayMd !== stored.answerDisplayMd.trim() ||
+    content.unit !== (stored.unit ?? "").trim();
+  const mathChanged = content.stemMd !== current.stemMd.trim() || answerChanged;
+  // The machine answer is never typed: it stays while the answer text stays, so a fix to the
+  // stem cannot rewrite a value such as 10*pi.
+  const machine = answerChanged
+    ? machineValueOf(content.answerDisplayMd, content.unit)
     : stored.answerMachine;
   const claims = (mathChanged ? [] : storedClaims(current.verificationClaims)).filter(
     (claim) => claim.type !== "choice_matches_answer",

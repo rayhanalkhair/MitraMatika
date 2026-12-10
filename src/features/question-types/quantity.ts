@@ -9,23 +9,34 @@ export interface Quantity {
   unit: string;
 }
 
+// The longest text read as a value: an option's own limit. It also bounds the patterns below,
+// which run on model output.
+export const MAX_VALUE_LENGTH = 300;
+
 // LaTeX and typography that do not change the value or the unit.
-function plain(text: string): string {
-  return text
-    .replace(/\$|\\[()[\]]/g, "")
-    .replace(/\\(?:text|mathrm|textrm)\s*\{([^{}]*)\}/g, " $1 ")
-    .replace(/\\[dt]?frac\s*\{\s*([^{}]*?)\s*\}\s*\{\s*([^{}]*?)\s*\}/g, " $1/$2") // the space keeps "1\frac{1}{2}" a mixed number, not "11/2"
-    .replace(/\\(?:left|right)\b/g, "")
-    .replace(/\\[,;:! ]|~/g, " ")
-    .replace(/\\%/g, "%")
-    .replace(/\^\s*\{?\s*\\circ\s*\}?|\\circ/g, "°")
-    .replace(/\\pi\b/g, "π")
-    .replace(/\s*\^\s*\{?\s*([23])\s*\}?/g, "^$1")
-    .replace(/²/g, "^2")
-    .replace(/³/g, "^3")
-    .replace(/−/g, "-")
-    .replace(/\s+/g, " ")
-    .trim();
+export function plain(text: string): string {
+  return (
+    text
+      .replace(/\s+/g, " ")
+      .replace(/\$|\\[()[\]]/g, "")
+      .replace(/\\(?:text|mathrm|textrm)\s*\{([^{}]*)\}/g, " $1 ")
+      // The space keeps "1\frac{1}{2}" a mixed number, not "11/2".
+      .replace(
+        /\\[dt]?frac ?\{([^{}]*)\} ?\{([^{}]*)\}/g,
+        (_, top: string, bottom: string) => ` ${top.trim()}/${bottom.trim()}`,
+      )
+      .replace(/\\(?:left|right)\b/g, "")
+      .replace(/\\[,;:! ]|~/g, " ")
+      .replace(/\\%/g, "%")
+      .replace(/\^\s*\{?\s*\\circ\s*\}?|\\circ/g, "°")
+      .replace(/\\pi\b/g, "π")
+      .replace(/\s*\^\s*\{?\s*([23])\s*\}?/g, "^$1")
+      .replace(/²/g, "^2")
+      .replace(/³/g, "^3")
+      .replace(/−/g, "-")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 // currency, number (it ends in a digit, so a trailing ",-" is not part of it), unit.
@@ -36,6 +47,7 @@ const UNIT = new RegExp(String.raw`^(?:%|°C?|π)?(?:${WORD}(?:/${WORD})?)?$`);
 const VARIABLE = /(?:^|[π/])(?![mgl](?:\^|\/|$))[a-z](?:\^|\/|$)/i;
 
 export function parseQuantity(text: string): Quantity | null {
+  if (text.length > MAX_VALUE_LENGTH) return null;
   const match = PARTS.exec(plain(text));
   if (!match) return null;
   const [, currency, number, rest] = match;

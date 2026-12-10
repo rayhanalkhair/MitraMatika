@@ -65,10 +65,13 @@ function shortAnswerVerdict(
   solver: string,
   answer: string,
   accepted: string[],
+  unit: string | null,
 ): CrossCheckVerdict {
-  const final = compareValues(solver, answer);
+  const final = compareValues(solver, answer, { a: "machine", b: "machine", unit });
   if (final === "equal") return "agree";
-  if (accepted.some((form) => compareValues(solver, form) === "equal")) return "agree";
+  const matches = (form: string) =>
+    compareValues(solver, form, { a: "machine", unit }) === "equal";
+  if (accepted.some(matches)) return "agree";
   return final === "different" ? "disagree" : "unknown";
 }
 
@@ -127,6 +130,7 @@ export async function crossCheckVersion(
             machine,
             version.answer.machine,
             body?.accepted ?? [],
+            body?.unit ?? null,
           ),
           details: { machine: clampText(machine, 100) },
         };
@@ -139,7 +143,8 @@ export async function crossCheckVersion(
 // solves for it. Without options nothing else ties the claims to the key.
 function isAboutAnswer(result: ClaimResult, answer: string): boolean {
   const { claim } = result;
-  const same = (value: string) => compareValues(value, answer) === "equal";
+  const same = (value: string) =>
+    compareValues(value, answer, { a: "machine", b: "machine" }) === "equal";
   switch (claim.type) {
     case "numeric_eval":
       return same(claim.expected);

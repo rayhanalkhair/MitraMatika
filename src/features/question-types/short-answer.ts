@@ -82,14 +82,16 @@ function contentChecks(question: ShortAnswerQuestion): StructuralFinding[] {
   const findings: StructuralFinding[] = [];
   const { display_md: display, machine, unit } = question.answer;
 
-  if (compareValues(display, machine) === "different") {
+  const against = { b: "machine", unit } as const;
+
+  if (compareValues(display, machine, against) === "different") {
     findings.push({
       code: "key_not_final_answer",
       message: "Jawaban yang ditampilkan tidak sama dengan jawaban akhir.",
     });
   }
   const unequal = question.accepted.filter(
-    (form) => compareValues(form, machine) === "different",
+    (form) => compareValues(form, machine, against) === "different",
   );
   if (unequal.length > 0) {
     findings.push({
@@ -106,7 +108,6 @@ function contentChecks(question: ShortAnswerQuestion): StructuralFinding[] {
   if (
     display.length > SHORT_ANSWER_LIMITS.answer ||
     (unit?.length ?? 0) > SHORT_ANSWER_LIMITS.unit ||
-    question.accepted.length > SHORT_ANSWER_LIMITS.maxAccepted ||
     question.accepted.some((form) => form.length > SHORT_ANSWER_LIMITS.accepted)
   ) {
     findings.push(outOfBounds("Jawaban melebihi batas panjang."));
@@ -129,8 +130,8 @@ function contentChecks(question: ShortAnswerQuestion): StructuralFinding[] {
   return findings;
 }
 
-// The rules for a freshly generated question: also that the machine can work out the answer and
-// every accepted form.
+// The rules for a freshly generated question: also that the machine can work out the answer.
+// An accepted form it cannot read was already dropped by the batch parser.
 function structuralChecks(question: ShortAnswerQuestion): StructuralFinding[] {
   const findings = contentChecks(question);
   const { machine } = question.answer;
@@ -138,15 +139,6 @@ function structuralChecks(question: ShortAnswerQuestion): StructuralFinding[] {
     findings.push({
       code: "answer_not_evaluable",
       message: "Jawaban akhir bukan bilangan atau ekspresi yang bisa dihitung.",
-    });
-  }
-  const unchecked = question.accepted.filter(
-    (form) => compareValues(form, machine) === "unknown",
-  );
-  if (unchecked.length > 0) {
-    findings.push({
-      code: "accepted_not_equal",
-      message: `Bentuk jawaban lain tidak dapat diperiksa: ${unchecked.join("; ")}.`,
     });
   }
   if (question.hitungan === true && question.steps.length < 2) {

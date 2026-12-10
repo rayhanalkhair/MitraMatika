@@ -648,6 +648,23 @@ describe("editQuestion, short answer", () => {
     });
   });
 
+  it("keeps the machine value when only the stem is fixed", async () => {
+    const questionId = await seedShort();
+    await save(questionId, { ...CONTENT, stemMd: "Hitunglah $1 + 1$." });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({
+      answer: { display_md: "2", machine: "2" },
+      verificationClaims: [],
+    });
+  });
+
+  it("treats a new unit as a new answer", async () => {
+    const questionId = await seedShort();
+    await save(questionId, { ...CONTENT, unit: "m" });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({ verificationClaims: [], answerRules: null });
+  });
+
   it("flags an accepted form with another value", async () => {
     const questionId = await seedShort();
     const result = await save(questionId, { ...CONTENT, accepted: ["5"] });

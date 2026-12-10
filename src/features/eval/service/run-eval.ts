@@ -81,9 +81,12 @@ async function solverAgrees(
       unit: question.answer.unit ?? null,
       dataClass: "C0",
     });
-    return (
-      compareValues(solved.value.answer.machine, question.answer.machine) === "equal"
-    );
+    const verdict = compareValues(solved.value.answer.machine, question.answer.machine, {
+      a: "machine",
+      b: "machine",
+      unit: question.answer.unit,
+    });
+    return verdict === "equal";
   }
   const solved = await solveIndependent(gateway, {
     questionStemMd: question.stem_md,

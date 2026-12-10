@@ -16,7 +16,7 @@ const solveIndependentResultSchema = z.object({
   correctLabel: z.enum(OPTION_LABELS),
   answer: z.object({
     display_md: z.string().min(1).transform(normalizeAiText),
-    machine: z.string().min(1),
+    machine: z.string().min(1).max(300),
   }),
   steps: z.array(z.string().min(1).transform(normalizeAiText)).min(1),
 });

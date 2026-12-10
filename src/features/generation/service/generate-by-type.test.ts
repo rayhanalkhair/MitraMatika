@@ -47,6 +47,20 @@ describe("generation by type", () => {
     expect(generationPromptVersion("multiple_choice", params)).toMatch(/^generate-mc/);
   });
 
+  it("drops an accepted form or a unit it cannot read, and keeps the question", () => {
+    const [parsed] = parseShortAnswerBatch({
+      questions: [
+        {
+          ...question,
+          answer: { display_md: "16", machine: "16", unit: "$\\frac{1$" },
+          accepted: ["16,0", "enam belas", "$\\frac{1$", "x".repeat(200)],
+        },
+      ],
+    }).questions;
+    expect(parsed.accepted).toEqual(["16,0"]);
+    expect(parsed.answer.unit).toBeUndefined();
+  });
+
   it("refuses unreadable math", () => {
     expect(() =>
       parseShortAnswerBatch({

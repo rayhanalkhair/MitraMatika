@@ -20,7 +20,7 @@ export type { ReviewableShortAnswerBody, ShortAnswerBody } from "./short-answer"
 export { shortAnswerBatchSchema, shortAnswerQuestionSchema } from "./short-answer-schema";
 export type { ShortAnswerBatch, ShortAnswerQuestion } from "./short-answer-schema";
 export { compareValues, isEvaluable, machineValueOf } from "./short-answer-value";
-export type { ValueComparison } from "./short-answer-value";
+export type { CompareOptions, ValueComparison, ValueFormat } from "./short-answer-value";
 export {
   builtQuestionType,
   questionTypes,

@@ -27,7 +27,7 @@ describe("compareValues", () => {
     ["50%", "0.5", "equal"],
     ["25%", "25", "equal"],
     ["10 cm", "10", "equal"],
-    ["7,33", "7.330382858", "equal"],
+    ["7,33", "7,330382858", "equal"],
     ["7", "7.33", "different"],
     ["12", "10", "different"],
     ["2*x + 3", "3 + 2*x", "equal"],
@@ -120,7 +120,8 @@ describe("short answer entry", () => {
       "key_not_final_answer",
     );
     expect(codes({ accepted: ["12"] })).toContain("accepted_not_equal");
-    expect(codes({ accepted: ["sepuluh"] })).toContain("accepted_not_equal");
+    // A form nothing can read is the batch parser's to drop, not a fault of the question.
+    expect(codes({ accepted: ["sepuluh"] })).toEqual([]);
     expect(codes({ hitungan: true, steps: ["Langsung."] })).toContain("steps_missing");
     expect(codes({ stem_md: "x".repeat(2_000) })).toContain("length_out_of_bounds");
   });

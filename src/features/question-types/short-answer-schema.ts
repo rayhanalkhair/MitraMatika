@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
 import { claimSchema, metadataSchema, citationsSchema } from "./mc-schema";
+import { MAX_VALUE_LENGTH } from "./quantity";
 
 const markdown = () => z.string().min(1).transform(normalizeAiText);
 
@@ -15,11 +16,15 @@ export const shortAnswerQuestionSchema = z.object({
   hitungan: z.boolean().optional().catch(undefined),
   answer: z.object({
     display_md: markdown(),
-    machine: z.string().min(1),
+    machine: z.string().min(1).max(MAX_VALUE_LENGTH),
     unit,
   }),
   // Other plain-text ways to write the same value that a teacher should accept.
-  accepted: z.array(z.string().trim().min(1)).catch([]),
+  // A form that is empty or too long is dropped, never a reason to refuse the question.
+  accepted: z
+    .array(z.string().trim().min(1).max(100).catch(""))
+    .catch([])
+    .transform((forms) => forms.filter((form) => form !== "").slice(0, 6)),
   explanation_md: markdown(),
   steps: z.array(markdown()).min(1),
   // A choice claim has nothing to check without options.
