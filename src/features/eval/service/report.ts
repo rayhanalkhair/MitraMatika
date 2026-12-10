@@ -1,4 +1,4 @@
-import { isMultipleChoice, type EvalReport } from "./run-eval";
+import { isMultipleChoice, storedKey, type EvalReport } from "./run-eval";
 
 function pct(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
@@ -83,7 +83,7 @@ export function formatMarkdown(report: EvalReport): string {
       "",
       isMultipleChoice(question)
         ? `Jawaban ditandai: ${question.correctLabel}`
-        : `Jawaban: ${question.answer.display_md}`,
+        : `Jawaban: ${storedKey(item.type, question).answer.display_md}`,
       "",
     );
     lines.push(`Penjelasan: ${item.question.explanation_md}`, "");

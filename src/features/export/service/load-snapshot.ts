@@ -37,6 +37,8 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
             steps: short.steps ?? [],
             explanationMd: short.explanationMd,
           },
+    // Not printable yet: the paper is refused.
+    complex_choice: () => null,
   });
 }
 

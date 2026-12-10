@@ -56,6 +56,7 @@ function keyedOptions(body: QuestionBody | null): KeyedOptions {
         ? { options: mc.options, correctLabel: mc.correctLabel, shortAnswerMd: null }
         : none,
     short_answer: (short) => ({ ...none, shortAnswerMd: short.answerDisplayMd }),
+    complex_choice: () => none,
   });
 }
 

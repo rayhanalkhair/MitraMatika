@@ -40,6 +40,7 @@ export function crossCheckPromptVersion(type: BuiltQuestionType): string {
     {
       multiple_choice: () => SOLVE_INDEPENDENT_PROMPT_VERSION,
       short_answer: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
+      complex_choice: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
     },
   );
 }
@@ -135,6 +136,7 @@ export async function crossCheckVersion(
           details: { machine: clampText(machine, 100) },
         };
       },
+      complex_choice: () => Promise.reject(new Error("PG kompleks: no second solve yet")),
     },
   );
 }
@@ -172,6 +174,7 @@ export function decidingClaims(
         results.filter(
           (result) => result.status !== "pass" || isAboutAnswer(result, answer),
         ),
+      complex_choice: () => results,
     },
   );
 }

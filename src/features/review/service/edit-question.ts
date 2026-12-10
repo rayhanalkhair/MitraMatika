@@ -214,6 +214,7 @@ function draftEdit(
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
+  if (stored.type === "complex_choice") return null;
   if (stored.type === "short_answer") {
     return content.type === "short_answer" && isReviewableShortAnswerBody(stored)
       ? draftShortAnswer({ ...stored, answerMachine }, current, content, difficulty)
@@ -560,6 +561,7 @@ function editableContent(
     explanationMd: row.version.explanationMd,
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
   };
+  if (stored.type === "complex_choice") return null;
   if (stored.type === "short_answer") {
     return isReviewableShortAnswerBody(stored)
       ? {

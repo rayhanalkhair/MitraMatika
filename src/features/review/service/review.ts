@@ -243,6 +243,8 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             steps: short.steps,
           }
         : null,
+    // Not reviewable yet.
+    complex_choice: () => null,
   });
 }
 

@@ -98,6 +98,7 @@
     "types": {
       "multiple_choice": "Pilihan ganda",
       "short_answer": "Isian singkat",
+      "complex_choice": "PG kompleks",
       "hitungan": "Hitungan"
     },
     "composition": {

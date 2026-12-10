@@ -124,6 +124,7 @@ export function generateBatchOf(
   >(tag(type), {
     multiple_choice: () => generateMultipleChoiceBatch(gateway, params, options),
     short_answer: () => generateShortAnswerBatch(gateway, params, options),
+    complex_choice: () => Promise.reject(new Error("PG kompleks: no prompt yet")),
   });
 }
 
@@ -135,6 +136,7 @@ export function generationPromptVersion(
   return matchType<TypeTag, string>(tag(type), {
     multiple_choice: () => promptVersionOf(params),
     short_answer: () => shortAnswerPromptVersion(params),
+    complex_choice: () => shortAnswerPromptVersion(params),
   });
 }
 
@@ -161,5 +163,8 @@ export function regenerationOf(
         questions: withVariant(parseShortAnswerBatch(raw), input.pack.variant),
       }),
     }),
+    complex_choice: () => {
+      throw new Error("PG kompleks: no prompt yet");
+    },
   });
 }

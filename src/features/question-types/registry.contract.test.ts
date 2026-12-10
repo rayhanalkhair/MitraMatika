@@ -66,6 +66,51 @@ const SAMPLES = {
       length_out_of_bounds: { stem_md: "x".repeat(2_000) },
     },
   },
+  complex_choice: {
+    ai: {
+      stem_md: "Perhatikan operasi berikut.",
+      variant: "true_false",
+      statements: [
+        {
+          text_md: "$3 + 3 = 6$",
+          correct: true,
+          check: { expression: "3+3", value: "6" },
+        },
+        { text_md: "$3 + 3 = 7$", correct: false, mistake_md: "Lebih satu." },
+        { text_md: "$3 + 3$ genap.", correct: true },
+      ],
+      explanation_md: "Jumlahkan kedua bilangan.",
+      steps: ["Jumlahkan."],
+      metadata: { difficulty: "sedang" },
+    },
+    faults: {
+      options_not_distinct: {
+        statements: [
+          { text_md: "6", correct: true },
+          { text_md: "6", correct: true },
+          { text_md: "7", correct: true },
+        ],
+      },
+      mistake_note_missing: {
+        statements: [
+          { text_md: "Satu.", correct: false },
+          { text_md: "Dua.", correct: true },
+          { text_md: "Tiga.", correct: true },
+        ],
+      },
+      statement_count: { variant: "multi_select" },
+      correct_count: {
+        variant: "multi_select",
+        statements: [
+          { text_md: "Satu.", correct: true },
+          { text_md: "Dua.", correct: true },
+          { text_md: "Tiga.", correct: true },
+          { text_md: "Empat.", correct: true },
+        ],
+      },
+      length_out_of_bounds: { stem_md: "x".repeat(2_000) },
+    },
+  },
 } satisfies Record<
   BuiltQuestionType,
   { ai: unknown; faults: Record<string, Record<string, unknown>> }

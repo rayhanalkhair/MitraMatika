@@ -6,7 +6,9 @@ import {
   solveIndependent,
   solveShortAnswer,
 } from "@/features/generation";
+import { z } from "zod";
 import {
+  claimSchema,
   compareValues,
   typeDef,
   type BuiltQuestionType,
@@ -75,6 +77,8 @@ async function solverAgrees(
   gateway: ReturnType<typeof createGateway>,
   question: GeneratedQuestion,
 ): Promise<boolean> {
+  // Not in the golden set yet.
+  if ("statements" in question) throw new Error("PG kompleks: no second solve yet");
   if (!isMultipleChoice(question)) {
     const solved = await solveShortAnswer(gateway, {
       questionStemMd: question.stem_md,
@@ -99,6 +103,15 @@ async function solverAgrees(
     dataClass: "C0",
   });
   return solved.value.correctLabel === question.correctLabel;
+}
+
+/** The claims and the answer as they would be stored, whatever the type calls them. */
+export function storedKey(type: BuiltQuestionType, question: GeneratedQuestion) {
+  const columns = typeDef(type).toVersion(question);
+  return {
+    claims: z.array(claimSchema).parse(columns.verificationClaims),
+    answer: columns.answer as { display_md: string; machine: string },
+  };
 }
 
 export const isMultipleChoice = (
@@ -156,11 +169,10 @@ export async function scoreGenerationSpec(
     .structuralChecks(question)
     .map((finding) => finding.code);
   // The claims that decide this type's status (a short answer's must be about its answer).
-  const deciding = decidingClaims(
-    type,
-    question.verification_claims.map(evaluateClaim),
-    question.answer.machine,
-  ).map((result) => result.claim);
+  const { claims, answer } = storedKey(type, question);
+  const deciding = decidingClaims(type, claims.map(evaluateClaim), answer.machine).map(
+    (result) => result.claim,
+  );
   const verification = verifyClaims(deciding);
   const keyAccuracyVerified = verification.status === "terverifikasi";
 

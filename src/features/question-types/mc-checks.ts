@@ -9,7 +9,9 @@ export type StructuralFindingCode =
   | "mistake_note_missing"
   | "answer_not_evaluable"
   | "accepted_not_equal"
-  | "steps_missing";
+  | "steps_missing"
+  | "statement_count"
+  | "correct_count";
 
 export interface StructuralFinding {
   code: StructuralFindingCode;
@@ -80,6 +82,11 @@ function sameQuantity(a: string, b: string): boolean {
   );
 }
 
+/** Two texts that say the same value, however they are written. */
+export function sameValue(a: string, b: string): boolean {
+  return compareAnswers(stripMath(a), stripMath(b)) === "match" || sameQuantity(a, b);
+}
+
 // The rules for a freshly generated question (D-052). A teacher's edit and the rows written before
 // them are held to checkMultipleChoice only.
 export function checkGeneratedMultipleChoice(
@@ -117,10 +124,7 @@ export function checkMultipleChoice(
   const collisions: string[] = [];
   for (let i = 0; i < options.length; i += 1) {
     for (let j = i + 1; j < options.length; j += 1) {
-      if (
-        compareAnswers(options[i].text, options[j].text) === "match" ||
-        sameQuantity(question.options[i].text_md, question.options[j].text_md)
-      ) {
+      if (sameValue(question.options[i].text_md, question.options[j].text_md)) {
         collisions.push(`${options[i].label} dan ${options[j].label}`);
       }
     }
