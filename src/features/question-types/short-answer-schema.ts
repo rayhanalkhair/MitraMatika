@@ -6,7 +6,10 @@ import { MAX_VALUE_LENGTH } from "./quantity";
 const markdown = () => z.string().min(1).transform(normalizeAiText);
 
 const unit = z.preprocess(
-  (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined),
+  (value) =>
+    typeof value === "string" && value.trim() !== "" && value.length <= 40
+      ? value
+      : undefined,
   z.string().trim().optional(),
 );
 

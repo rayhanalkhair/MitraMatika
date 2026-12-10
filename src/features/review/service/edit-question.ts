@@ -172,13 +172,14 @@ function draftShortAnswer(
   difficulty: Difficulty,
 ): DraftedEdit {
   // The unit is part of the answer: "12 cm" and "12 m" are different questions' answers.
-  const answerChanged =
-    content.answerDisplayMd !== stored.answerDisplayMd.trim() ||
+  const displayChanged = content.answerDisplayMd !== stored.answerDisplayMd.trim();
+  const mathChanged =
+    content.stemMd !== current.stemMd.trim() ||
+    displayChanged ||
     content.unit !== (stored.unit ?? "").trim();
-  const mathChanged = content.stemMd !== current.stemMd.trim() || answerChanged;
   // The machine answer is never typed: it stays while the answer text stays, so a fix to the
-  // stem cannot rewrite a value such as 10*pi.
-  const machine = answerChanged
+  // stem or the unit cannot replace a value such as 10*pi with its rounded writing.
+  const machine = displayChanged
     ? machineValueOf(content.answerDisplayMd, content.unit)
     : stored.answerMachine;
   const claims = (mathChanged ? [] : storedClaims(current.verificationClaims)).filter(

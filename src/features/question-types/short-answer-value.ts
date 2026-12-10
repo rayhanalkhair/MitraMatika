@@ -34,31 +34,47 @@ const CONSTANTS = new Set(["pi", "e"]);
 
 // Units that may be left out. A closed list: a letter or pi must never pass as a unit.
 const WORD_UNITS =
-  "mm|cm|dm|km|hm|dam|kg|mg|ml|ton|ons|liter|detik|menit|jam|hari|minggu|bulan|tahun|orang|buah|derajat|persen|satuan";
-const LETTER_UNITS = "m|g|L|s";
+  "mm|cm|dm|km|hm|dam|kg|mg|ml|ton|ons|meter|gram|liter|detik|menit|jam|hari|minggu|bulan|tahun|orang|buah|derajat|persen|satuan";
+const LETTER_UNITS = "m|g|L|l|s";
+// The longest unit read: a model's unit field has no business being longer.
+const MAX_UNIT_LENGTH = 40;
 const PER = `(?:/(?:${WORD_UNITS}|${LETTER_UNITS})(?:\\^[23])?)?`;
 const UNIT_SUFFIX = new RegExp(
   // A one-letter unit needs a space, so "5s" stays algebra.
   `(?:(%|°C?)|(?<=[\\d) ])((?:${WORD_UNITS})(?:\\^[23])?${PER})|(?<= )((?:${LETTER_UNITS})(?:\\^[23])?${PER}))$`,
 );
 
-const unitName = (unit: string) =>
-  unit === "persen" ? "%" : unit === "derajat" ? "°" : unit;
+// One name per unit, so "5 liter" and "5 l" carry the same one.
+const UNIT_NAMES: Record<string, string> = {
+  persen: "%",
+  derajat: "°",
+  meter: "m",
+  gram: "g",
+  liter: "L",
+  l: "L",
+  Rp: "rp",
+  rupiah: "rp",
+};
+const unitName = (unit: string) => UNIT_NAMES[unit] ?? unit;
 
 // LaTeX that carries structure, rewritten before the shared clean-up drops the braces.
 function structured(text: string): string {
-  return text
-    .replace(/\s+/g, " ")
-    .replace(
-      /\\[dt]?frac ?\{([^{}]*)\} ?\{([^{}]*)\}/g,
-      (_, top: string, bottom: string) => {
-        const [a, b] = [top.trim(), bottom.trim()];
-        // Two numbers keep the space form, so "1\frac{1}{2}" is a mixed number.
-        return /^\d+$/.test(a) && /^\d+$/.test(b) ? ` ${a}/${b}` : `(${a})/(${b})`;
-      },
-    )
-    .replace(/\\sqrt ?\{([^{}]*)\}/g, " sqrt($1)")
-    .replace(/\\(?:cdot|times)/g, "*");
+  return (
+    text
+      .replace(/\s+/g, " ")
+      .replace(
+        /\\[dt]?frac ?\{([^{}]*)\} ?\{([^{}]*)\}/g,
+        (_, top: string, bottom: string) => {
+          const [a, b] = [top.trim(), bottom.trim()];
+          // Two numbers keep the space form, so "1\frac{1}{2}" is a mixed number.
+          return /^\d+$/.test(a) && /^\d+$/.test(b) ? ` ${a}/${b}` : `(${a})/(${b})`;
+        },
+      )
+      .replace(/\\sqrt ?\{([^{}]*)\}/g, " sqrt($1)")
+      .replace(/\\(?:cdot|times)|×/g, "*")
+      // "1,5 x 10^3": an x before a power of ten is a times sign, not a variable.
+      .replace(/(\d) ?x ?(?=10 ?\^)/g, "$1*")
+  );
 }
 
 // The one-letter variables of an expression; null when it names anything longer (a word is not
@@ -97,18 +113,30 @@ function numberOf(text: string, format: ValueFormat): number | null {
     if (Number(bottom) === 0) return null;
     return (sign ? -1 : 1) * (Number(whole) + Number(top) / Number(bottom));
   }
-  // "1 000" or "2 3" is not one number.
-  if (/\d \d/.test(text)) return null;
+  // "1 000", "2 3" and "2, 3" are not one number.
+  if (/\d \d|[,;] /.test(text)) return null;
   if (format === "machine" && /^-?\d+(\.\d+)?$/.test(text)) return Number(text);
   return parseNumber(text);
 }
+
+const askedUnit = (unit?: string | null) =>
+  unit && unit.length <= MAX_UNIT_LENGTH ? plain(unit) : "";
+
+// Algebra that may just be a number with its unit written against it ("100m").
+const maybeUnit = (value: Value) =>
+  value.number === null && /^-?[\d.]+ ?[mgLls]$/.test(value.expression ?? "");
 
 function read(text: string, format: ValueFormat, asked?: string | null): Value | null {
   if (text.length > MAX_VALUE_LENGTH) return null;
   let rest = plain(structured(text)).replace(/π/g, " pi ").replace(/\s+/g, " ").trim();
   let unit = "";
-  const wanted = asked ? plain(asked) : "";
-  if (wanted && rest.toLowerCase().endsWith(wanted.toLowerCase())) {
+  const wanted = askedUnit(asked);
+  // Only a whole unit: "m" is not the end of "cm".
+  if (
+    wanted &&
+    rest.toLowerCase().endsWith(wanted.toLowerCase()) &&
+    /[\d) ]$/.test(rest.slice(0, -wanted.length))
+  ) {
     rest = rest.slice(0, -wanted.length).trim();
     unit = unitName(wanted);
   }
@@ -122,7 +150,8 @@ function read(text: string, format: ValueFormat, asked?: string | null): Value |
     unit = unitName(suffix[0]);
     rest = rest.slice(0, suffix.index).trim();
   }
-  if (rest === "") return null;
+  // A pair such as "(2,3)" is a point, not a number.
+  if (rest === "" || /^\([^()]*[,;][^()]*\)$/.test(rest)) return null;
   const percent = unit === "%";
   const scaled = (number: number, places: number) => ({
     number: percent ? number / 100 : number,
@@ -188,8 +217,14 @@ export function compareValues(
   const y = read(b, options.b ?? "written", options.unit);
   if (!x || !y) return sameWords(a, b) ? "equal" : "unknown";
   const percent = (x.unit === "%") !== (y.unit === "%");
-  // Different units ("5 cm", "5 m") cannot be told apart from a conversion.
-  if (x.unit !== "" && y.unit !== "" && x.unit !== y.unit) return "unknown";
+  // Different units ("5 cm", "5 m") cannot be told apart from a conversion, and neither can a
+  // unit other than the one asked for.
+  const asked = unitName(askedUnit(options.unit));
+  const units = [x.unit, y.unit, asked].filter((unit) => unit !== "");
+  if (new Set(units.map((unit) => unit.toLowerCase())).size > 1 && !percent) {
+    return "unknown";
+  }
+  if (maybeUnit(x) || maybeUnit(y)) return "unknown";
   if (x.number === null || y.number === null) {
     return compareExpressions(
       x.expression ?? String(x.number),

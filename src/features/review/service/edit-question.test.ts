@@ -658,6 +658,13 @@ describe("editQuestion, short answer", () => {
     });
   });
 
+  it("keeps the machine value when only the unit changes", async () => {
+    const questionId = await seedShort();
+    await save(questionId, { ...CONTENT, unit: "cm" });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({ answer: { machine: "2" } });
+  });
+
   it("treats a new unit as a new answer", async () => {
     const questionId = await seedShort();
     await save(questionId, { ...CONTENT, unit: "m" });

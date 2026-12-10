@@ -40,6 +40,31 @@ describe("compareValues, what a review found", () => {
     expect(compareValues("12 kelereng", "12", machine)).toBe("unknown");
   });
 
+  it.each([
+    // the asked unit is a whole unit, not the end of another
+    ["500 cm", "5", "m", "unknown"],
+    ["5000 mm", "5", "m", "unknown"],
+    ["5 cm", "5", "m", "unknown"],
+    ["100m", "100", "m", "equal"],
+    ["100m", "100", undefined, "unknown"],
+    ["250g", "250", "g", "equal"],
+    ["5 l", "5", "liter", "equal"],
+    ["5 meter", "5", "m", "equal"],
+    // scientific notation as a teacher writes it
+    ["1,5 \u00d7 10^3", "1500", undefined, "equal"],
+    ["1,5 x 10^3", "1500", undefined, "equal"],
+    // a list or a point is not a decimal
+    ["2, 3", "2.3", undefined, "unknown"],
+    ["(2,3)", "2.3", undefined, "unknown"],
+  ])("%s against %s in unit %s is %s", (written, value, unit, expected) => {
+    expect(compareValues(written, value, { b: "machine", unit })).toBe(expected);
+  });
+
+  it("keeps a point as written when a teacher types it", () => {
+    expect(machineValueOf("(2,3)")).toBe("(2,3)");
+    expect(isEvaluable("(2,3)")).toBe(false);
+  });
+
   it("stays quick on long input", () => {
     const long = `\\frac{${" ".repeat(20_000)}`;
     const started = performance.now();
