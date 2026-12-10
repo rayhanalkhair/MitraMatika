@@ -7,8 +7,15 @@ export type { Claim, MultipleChoiceBatch, MultipleChoiceQuestion } from "./mc-sc
 export { checkMultipleChoice, LENGTH_LIMITS } from "./mc-checks";
 export type { StructuralFinding, StructuralFindingCode } from "./mc-checks";
 export { shuffleQuestionOptions } from "./mc-shuffle";
-export { ENABLED_QUESTION_TYPES, OPTION_LABELS } from "@/lib/question-types";
-export type { OptionLabel } from "@/lib/question-types";
+export {
+  complexAnswer,
+  COMPLEX_VARIANTS,
+  ENABLED_QUESTION_TYPES,
+  OPTION_LABELS,
+  statementLabel,
+  statementWord,
+} from "@/lib/question-types";
+export type { ComplexVariant, OptionLabel } from "@/lib/question-types";
 export { isReviewableMcBody, multipleChoiceType } from "./mc";
 export type { McBody, McOption, ReviewableMcBody } from "./mc";
 export {
