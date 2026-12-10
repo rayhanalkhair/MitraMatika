@@ -679,7 +679,21 @@
       "accepted": "Other accepted forms",
       "acceptedHint": "Separate with semicolons, for example 0,5; 50%. At most {limit} forms.",
       "unit": "Unit",
-      "unitHint": "Leave empty when the answer has no unit."
+      "unitHint": "Leave empty when the answer has no unit.",
+      "statements": "Statements",
+      "statementLabel": "Statement {number}",
+      "fieldRequiredStatement": "Fill in this statement.",
+      "fieldCorrectCount": "Mark at least {min} choices as the key.",
+      "keyStatement": {
+        "multi_select": "Choice {name} is part of the key",
+        "true_false": "Statement {name} is true",
+        "agree": "Statement {name} agrees"
+      },
+      "keyShort": {
+        "multi_select": "part of the key",
+        "true_false": "is true",
+        "agree": "agrees"
+      }
     },
     "regenerate": {
       "action": "Regenerate",
@@ -771,6 +785,23 @@
       "working": "Show your working.",
       "accepted": "Also accepted",
       "hitungan": "Calculation"
+    },
+    "complexChoice": {
+      "statement": "Statement",
+      "option": "Choice",
+      "chosen": "Chosen",
+      "instruction": "Choose every correct answer.",
+      "true": "True",
+      "false": "False",
+      "agree": "Agrees",
+      "disagree": "Does not agree",
+      "key": "Key",
+      "mistakes": "Mistakes behind the wrong statements",
+      "variant": {
+        "multi_select": "More than one answer",
+        "true_false": "True/False",
+        "agree": "Agrees/Does not agree"
+      }
     }
   },
   "approval": {

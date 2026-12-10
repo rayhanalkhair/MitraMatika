@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { RequestReview, ReviewQuestion } from "@/features/review/service/review";
 import { isTerminal } from "@/lib/jobs/client/status";
 import type { JobStatusValue } from "@/lib/jobs/status";
-import { COGNITIVE_LEVELS, OPTION_LABELS } from "@/lib/question-types";
+import { COGNITIVE_LEVELS, COMPLEX_VARIANTS, OPTION_LABELS } from "@/lib/question-types";
 
 const label = z.enum(OPTION_LABELS);
 const commonQuestion = z.object({
@@ -69,6 +69,17 @@ const questionSchemas = {
     hitungan: z.boolean(),
     unit: z.string().nullable(),
     accepted: z.array(z.string()),
+  }),
+  complex_choice: commonQuestion.extend({
+    type: z.literal("complex_choice"),
+    variant: z.enum(COMPLEX_VARIANTS),
+    statements: z.array(
+      z.object({
+        textMd: z.string(),
+        correct: z.boolean(),
+        mistakeMd: z.string().optional(),
+      }),
+    ),
   }),
 } satisfies Record<ReviewQuestion["type"], z.ZodType>;
 

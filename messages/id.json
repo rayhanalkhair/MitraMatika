@@ -679,7 +679,21 @@
       "accepted": "Bentuk jawaban lain",
       "acceptedHint": "Pisahkan dengan titik koma, misalnya 0,5; 50%. Paling banyak {limit} bentuk.",
       "unit": "Satuan",
-      "unitHint": "Kosongkan bila jawabannya tanpa satuan."
+      "unitHint": "Kosongkan bila jawabannya tanpa satuan.",
+      "statements": "Pernyataan",
+      "statementLabel": "Pernyataan {number}",
+      "fieldRequiredStatement": "Isi pernyataan ini.",
+      "fieldCorrectCount": "Pilih minimal {min} pilihan sebagai kunci.",
+      "keyStatement": {
+        "multi_select": "Pilihan {name} termasuk kunci",
+        "true_false": "Pernyataan {name} benar",
+        "agree": "Pernyataan {name} sesuai"
+      },
+      "keyShort": {
+        "multi_select": "Termasuk kunci",
+        "true_false": "Benar",
+        "agree": "Sesuai"
+      }
     },
     "regenerate": {
       "action": "Buat ulang",
@@ -771,6 +785,23 @@
       "working": "Tulis cara pengerjaannya.",
       "accepted": "Juga diterima",
       "hitungan": "Hitungan"
+    },
+    "complexChoice": {
+      "statement": "Pernyataan",
+      "option": "Pilihan",
+      "chosen": "Dipilih",
+      "instruction": "Pilih semua jawaban yang benar.",
+      "true": "Benar",
+      "false": "Salah",
+      "agree": "Sesuai",
+      "disagree": "Tidak sesuai",
+      "key": "Kunci",
+      "mistakes": "Kesalahan di balik pernyataan yang salah",
+      "variant": {
+        "multi_select": "Lebih dari satu jawaban",
+        "true_false": "Benar/Salah",
+        "agree": "Sesuai/Tidak sesuai"
+      }
     }
   },
   "approval": {

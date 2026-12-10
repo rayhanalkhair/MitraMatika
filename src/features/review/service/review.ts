@@ -1,9 +1,12 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { teacherSourceAnchor } from "@/features/curriculum";
 import {
+  isReviewableComplexChoiceBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
   readStoredBody,
+  type ComplexBodyStatement,
+  type ComplexVariant,
   type McOption,
   type OptionLabel,
   type QuestionBody,
@@ -37,11 +40,21 @@ export type ReviewTypeContent =
       unit: string | null;
       // Other ways to write the answer that count.
       accepted: string[];
+    }
+  | {
+      type: "complex_choice";
+      variant: ComplexVariant;
+      // The options of a multi_select, the statements of the other variants.
+      statements: ComplexBodyStatement[];
     };
 
 export type ReviewQuestion = ReviewCommon & ReviewTypeContent;
 export type ReviewMcQuestion = Extract<ReviewQuestion, { type: "multiple_choice" }>;
 export type ReviewShortAnswerQuestion = Extract<ReviewQuestion, { type: "short_answer" }>;
+export type ReviewComplexChoiceQuestion = Extract<
+  ReviewQuestion,
+  { type: "complex_choice" }
+>;
 
 interface ReviewCommon {
   questionId: string;
@@ -243,8 +256,17 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             steps: short.steps,
           }
         : null,
-    // Not reviewable yet.
-    complex_choice: () => null,
+    complex_choice: (complex) =>
+      isReviewableComplexChoiceBody(complex)
+        ? {
+            type: complex.type,
+            variant: complex.variant,
+            statements: complex.statements,
+            answerDisplayMd: complex.answerDisplayMd,
+            explanationMd: complex.explanationMd,
+            steps: complex.steps,
+          }
+        : null,
   });
 }
 

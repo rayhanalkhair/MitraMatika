@@ -8,6 +8,7 @@ import { MathText } from "@/components/math/MathText";
 import type { DecisionAction } from "@/features/review/service/decision";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { matchType } from "@/lib/match-type";
+import { ComplexMistakes, ComplexStatements } from "./bodies/complex-choice";
 import { McMistakes, McOptions } from "./bodies/mc";
 import { ShortAnswerAccepted, ShortAnswerBlank } from "./bodies/short-answer";
 import { CardMenu } from "./CardMenu";
@@ -73,6 +74,9 @@ export function QuestionCard({
     tTypes(question.type),
     ...(question.type === "short_answer" && question.hitungan
       ? [t("shortAnswer.hitungan")]
+      : []),
+    ...(question.type === "complex_choice"
+      ? [t(`complexChoice.variant.${question.variant}`)]
       : []),
     ...(readOnly ? [t(`difficulty.${question.difficulty}`)] : []),
     ...(question.level ? [question.level.toUpperCase()] : []),
@@ -145,6 +149,9 @@ export function QuestionCard({
           {matchType(question, {
             multiple_choice: (mc) => <McOptions question={mc} showKey={open} />,
             short_answer: (short) => <ShortAnswerBlank question={short} />,
+            complex_choice: (complex) => (
+              <ComplexStatements question={complex} showKey={open} />
+            ),
           })}
 
           <div className="flex min-w-0 flex-col">
@@ -187,6 +194,9 @@ export function QuestionCard({
                   {matchType(question, {
                     multiple_choice: (mc) => <McMistakes question={mc} inline />,
                     short_answer: (short) => <ShortAnswerAccepted question={short} />,
+                    complex_choice: (complex) => (
+                      <ComplexMistakes question={complex} inline />
+                    ),
                   })}
                   {question.steps.length > 0 && (
                     <div className="flex min-w-0 flex-col gap-1">

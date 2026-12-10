@@ -5,6 +5,7 @@ import { Undo2 } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
 import { matchType } from "@/lib/match-type";
 import type { ReviewQuestion } from "../service/review";
+import { ComplexStatements } from "./bodies/complex-choice";
 import { McOptions } from "./bodies/mc";
 import { ShortAnswerAccepted } from "./bodies/short-answer";
 
@@ -37,6 +38,7 @@ export function VersionColumn({
       {matchType(version, {
         multiple_choice: (mc) => <McOptions question={mc} compact />,
         short_answer: (short) => <ShortAnswerAccepted question={short} />,
+        complex_choice: (complex) => <ComplexStatements question={complex} compact />,
       })}
       <p className="text-sm">
         <span className="font-medium text-muted-foreground">{t("answerLabel")}: </span>

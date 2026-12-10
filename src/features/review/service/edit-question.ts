@@ -16,6 +16,8 @@ import {
   type Claim,
 } from "@/features/generation";
 import {
+  complexAnswer,
+  isReviewableComplexChoiceBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
   machineValueOf,
@@ -24,6 +26,7 @@ import {
   versionSearchTexts,
   type GeneratedQuestion,
   type QuestionBody,
+  type ReviewableComplexChoiceBody,
   type ReviewableMcBody,
   type ReviewableShortAnswerBody,
 } from "@/features/question-types";
@@ -45,7 +48,12 @@ import {
 import { COGNITIVE_LEVELS } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
-import type { EditInput, McEditInput, ShortAnswerEditInput } from "../schema/edit-input";
+import type {
+  ComplexChoiceEditInput,
+  EditInput,
+  McEditInput,
+  ShortAnswerEditInput,
+} from "../schema/edit-input";
 
 export type EditFailure =
   | { code: "notFound" | "stale" | "trashed" | "notReady" | "regenerating" }
@@ -64,12 +72,14 @@ const TERMINAL_JOB_STATUSES = ["succeeded", "failed", "cancelled"];
 
 // Every field that holds math, in the order the form lists them, as the path the form uses.
 function mathFields(content: EditInput): [string, string][] {
+  const rows = (name: string, list: { textMd: string }[]) =>
+    list.map((row, i): [string, string] => [`${name}.${String(i)}.textMd`, row.textMd]);
   return [
     ["stemMd", content.stemMd],
-    ...(content.type === "short_answer" ? [] : content.options).map(
-      (option, i): [string, string] => [`options.${String(i)}.textMd`, option.textMd],
-    ),
-    ["answerDisplayMd", content.answerDisplayMd],
+    ...(content.type === undefined ? rows("options", content.options) : []),
+    ...(content.type === "complex_choice"
+      ? rows("statements", content.statements)
+      : [["answerDisplayMd", content.answerDisplayMd] satisfies [string, string]]),
     ...(content.type === "short_answer"
       ? [
           ["unit", content.unit] satisfies [string, string],
@@ -206,6 +216,62 @@ function draftShortAnswer(
   };
 }
 
+function draftComplexChoice(
+  stored: ReviewableComplexChoiceBody,
+  current: CurrentRow,
+  content: ComplexChoiceEditInput,
+  difficulty: Difficulty,
+): DraftedEdit {
+  const mathChanged =
+    content.stemMd !== current.stemMd.trim() ||
+    content.statements.length !== stored.statements.length ||
+    content.statements.some((s, i) => {
+      const old = stored.statements[i];
+      return s.textMd !== old.textMd.trim() || s.correct !== old.correct;
+    });
+  const claims = (mathChanged ? [] : storedClaims(current.verificationClaims)).filter(
+    (claim) => claim.type === "statement_truth",
+  );
+  const statements = content.statements.map((s, index) => {
+    // A note describes the statement it was written for, so it follows that text.
+    const note = stored.statements.find(
+      (old) => old.textMd.trim() === s.textMd,
+    )?.mistakeMd;
+    const claim = claims.find((candidate) => candidate.index === index);
+    const check =
+      claim?.expression !== undefined && claim.value !== undefined
+        ? {
+            expression: claim.expression,
+            value: claim.value,
+            ...(claim.relation ? { relation: claim.relation } : {}),
+            ...(claim.variables ? { variables: claim.variables } : {}),
+          }
+        : undefined;
+    return {
+      text_md: s.textMd,
+      correct: s.correct,
+      ...(note ? { mistake_md: note } : {}),
+      check,
+    };
+  });
+  return {
+    mathChanged,
+    machine: complexAnswer(
+      stored.variant,
+      content.statements.map((s) => s.correct),
+    ).machine,
+    claims,
+    question: {
+      stem_md: content.stemMd,
+      variant: stored.variant,
+      statements,
+      explanation_md: content.explanationMd,
+      steps: content.steps,
+      metadata: { difficulty },
+    },
+  };
+}
+
 function draftEdit(
   stored: QuestionBody,
   current: CurrentRow,
@@ -214,7 +280,13 @@ function draftEdit(
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
-  if (stored.type === "complex_choice") return null;
+  if (stored.type === "complex_choice") {
+    return content.type === "complex_choice" &&
+      content.variant === stored.variant &&
+      isReviewableComplexChoiceBody(stored)
+      ? draftComplexChoice(stored, current, content, difficulty)
+      : null;
+  }
   if (stored.type === "short_answer") {
     return content.type === "short_answer" && isReviewableShortAnswerBody(stored)
       ? draftShortAnswer({ ...stored, answerMachine }, current, content, difficulty)
@@ -561,7 +633,20 @@ function editableContent(
     explanationMd: row.version.explanationMd,
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
   };
-  if (stored.type === "complex_choice") return null;
+  if (stored.type === "complex_choice") {
+    return isReviewableComplexChoiceBody(stored)
+      ? {
+          ...common,
+          type: stored.type,
+          variant: stored.variant,
+          statements: stored.statements.map(({ textMd, correct }) => ({
+            textMd,
+            correct,
+          })),
+          steps: stored.steps,
+        }
+      : null;
+  }
   if (stored.type === "short_answer") {
     return isReviewableShortAnswerBody(stored)
       ? {

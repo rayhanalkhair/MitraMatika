@@ -1,8 +1,10 @@
 import { z } from "zod";
 import {
   COGNITIVE_LEVELS,
+  COMPLEX_VARIANTS,
   OPTION_LABELS,
   type CognitiveLevel,
+  type ComplexVariant,
   type OptionLabel,
 } from "@/lib/question-types";
 
@@ -40,7 +42,18 @@ export interface ShortAnswerEditInput {
   level?: CognitiveLevel | null;
 }
 
-export type EditInput = McEditInput | ShortAnswerEditInput;
+/** What the teacher can change on a PG kompleks. The answer follows from the keys. */
+export interface ComplexChoiceEditInput {
+  type: "complex_choice";
+  variant: ComplexVariant;
+  stemMd: string;
+  statements: { textMd: string; correct: boolean }[];
+  explanationMd: string;
+  steps: string[];
+  level?: CognitiveLevel | null;
+}
+
+export type EditInput = McEditInput | ShortAnswerEditInput | ComplexChoiceEditInput;
 
 /** What the teacher can change on a question. The machine answer and the claims are never typed. */
 export interface McEditInput {
@@ -107,6 +120,40 @@ const splitAccepted = (value: string) =>
     .map((form) => form.trim())
     .filter((form) => form !== "");
 
+// The same limits as COMPLEX_LIMITS of the structural checks (a test keeps them equal).
+export const COMPLEX_EDIT_LIMITS = {
+  max: 5,
+  minOptions: 4,
+  minStatements: 3,
+  minCorrect: 2,
+} as const;
+
+const complexFields = {
+  type: z.literal("complex_choice"),
+  variant: z.enum(COMPLEX_VARIANTS),
+  stemMd: fields.stemMd,
+  statements: z
+    .array(z.object({ textMd: text(EDIT_LIMITS.option), correct: z.boolean() }))
+    .max(COMPLEX_EDIT_LIMITS.max),
+  explanationMd: fields.explanationMd,
+};
+
+// The count of the variant, and two right options to choose on a multi_select.
+function checkStatements(
+  value: { variant: ComplexVariant; statements: { correct: boolean }[] },
+  ctx: z.RefinementCtx,
+) {
+  const multi = value.variant === "multi_select";
+  const min = multi ? COMPLEX_EDIT_LIMITS.minOptions : COMPLEX_EDIT_LIMITS.minStatements;
+  const right = value.statements.filter((s) => s.correct).length;
+  if (
+    value.statements.length < min ||
+    (multi && right < COMPLEX_EDIT_LIMITS.minCorrect)
+  ) {
+    ctx.addIssue({ code: "custom", path: ["statements"], message: "count" });
+  }
+}
+
 /** What the service stores: the steps are plain strings. */
 export const editInputSchema = z.object({ ...fields, level, steps: storedSteps });
 export const shortAnswerEditInputSchema = z.object({
@@ -115,6 +162,10 @@ export const shortAnswerEditInputSchema = z.object({
   level,
   steps: storedSteps,
 });
+
+export const complexChoiceEditInputSchema = z
+  .object({ ...complexFields, level, steps: storedSteps })
+  .superRefine(checkStatements);
 
 /**
  * What the editor form holds: the same fields with the steps as rows (`{ textMd }`, so each row
@@ -135,12 +186,19 @@ export const shortAnswerEditFormSchema = z.object({
   steps: formSteps,
 });
 
-const isShortAnswer = (raw: unknown) =>
-  (raw as { type?: unknown } | null)?.type === "short_answer";
+export const complexChoiceEditFormSchema = z
+  .object({ ...complexFields, level: formLevel.optional(), steps: formSteps })
+  .superRefine(checkStatements);
+
+const typeNamed = (raw: unknown) => (raw as { type?: unknown } | null)?.type;
 
 /** The form schema for what the editor sent: by the type it names, else multiple choice. */
 export const editFormSchemaFor = (raw: unknown) =>
-  isShortAnswer(raw) ? shortAnswerEditFormSchema : editFormSchema;
+  typeNamed(raw) === "short_answer"
+    ? shortAnswerEditFormSchema
+    : typeNamed(raw) === "complex_choice"
+      ? complexChoiceEditFormSchema
+      : editFormSchema;
 
 /**
  * The values of the editor form (what it holds before it is parsed). One shape for every type:
@@ -148,7 +206,9 @@ export const editFormSchemaFor = (raw: unknown) =>
  * accepted forms and the unit.
  */
 export interface EditFormValues extends Omit<z.input<typeof editFormSchema>, "options"> {
-  type?: "short_answer";
+  type?: "short_answer" | "complex_choice";
+  variant?: ComplexVariant;
+  statements?: { textMd: string; correct: boolean }[];
   options: { label: OptionLabel; textMd: string }[];
   accepted?: string;
   unit?: string;
@@ -159,9 +219,13 @@ export type ParsedEditInput =
 
 /** Field paths of what is wrong, e.g. "stemMd" or "options.2.textMd"; empty when not an object. */
 export function parseEditInput(raw: unknown): ParsedEditInput {
-  const parsed = (
-    isShortAnswer(raw) ? shortAnswerEditInputSchema : editInputSchema
-  ).safeParse(raw);
+  const schema =
+    typeNamed(raw) === "short_answer"
+      ? shortAnswerEditInputSchema
+      : typeNamed(raw) === "complex_choice"
+        ? complexChoiceEditInputSchema
+        : editInputSchema;
+  const parsed = schema.safeParse(raw);
   if (parsed.success) return { ok: true, value: parsed.data };
   const fields = new Set<string>();
   for (const issue of parsed.error.issues) {
