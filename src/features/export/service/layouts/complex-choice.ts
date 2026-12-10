@@ -73,13 +73,13 @@ export const complexChoiceBodyMarkdown = (item: ComplexChoiceLayout): string[] =
  * The solutions print no paper body, so each statement is listed again with its verdict (after the
  * letters on a multi_select).
  */
-export function complexChoiceSolution(item: ComplexChoiceLayout): {
-  lead: string;
-  markdown: string;
-} {
+export function complexChoiceSolution(item: ComplexChoiceLayout): string {
   const mark = (label: string) =>
     item.variant === "multi_select" ? `${label}.` : `(${label})`;
-  const lines = item.statements.map((s) => `${mark(s.label)} ${s.textMd}: ${s.verdict}`);
-  const lead = item.variant === "multi_select" ? item.answerMd : "";
-  return { lead, markdown: lines.join("\n") };
+  // The verdict follows the statement: its own full stop would print as ".:".
+  const lines = item.statements.map(
+    (s) => `${mark(s.label)} ${s.textMd.replace(/\.\s*$/, "")}: ${s.verdict}`,
+  );
+  const letters = item.variant === "multi_select" ? [item.answerMd] : [];
+  return [...letters, ...lines].join("\n");
 }

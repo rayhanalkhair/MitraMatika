@@ -96,10 +96,11 @@ export const solutionAnswer = (item: ExportItem): SolutionAnswer =>
       };
     },
     short_answer: (short) => ({ lead: "", separator: "", markdown: short.answerMd }),
-    complex_choice: (complex) => {
-      const { lead, markdown } = complexChoiceSolution(complex);
-      return { lead, separator: "", markdown: lead ? `\n${markdown}` : markdown };
-    },
+    complex_choice: (complex) => ({
+      lead: "",
+      separator: "",
+      markdown: complexChoiceSolution(complex),
+    }),
   });
 
 /** The Markdown an item prints under its stem. */

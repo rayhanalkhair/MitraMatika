@@ -93,9 +93,11 @@ describe("PG kompleks in the documents", () => {
     expect(paper).not.toMatch(VERDICT);
     expect(htmlOf("key")).toContain("(1) Sesuai, (2) Tidak sesuai");
     const solutions = htmlOf("solutions");
-    expect(solutions).toContain("Enam itu prima.: Salah");
-    expect(solutions).toContain("Harga naik.: Tidak sesuai");
-    expect(solutions).toContain("Jawaban: A dan C");
+    expect(solutions).toContain("Enam itu prima: Salah");
+    expect(solutions).toContain("Harga naik: Tidak sesuai");
+    // The letters, then each option on a line of its own, with no doubled punctuation.
+    expect(solutions).toContain("Jawaban: A dan C<br>A. Dua: Benar<br>B. Tiga: Salah");
+    expect(solutions).not.toContain(".:");
   });
 
   it(
@@ -108,7 +110,7 @@ describe("PG kompleks in the documents", () => {
       expect(paper).toContain("Enam itu prima.");
       expect(paper).not.toMatch(VERDICT);
       expect(await pdfText("key")).toContain("A dan C");
-      expect(await pdfText("solutions")).toContain("Enam itu prima.: Salah");
+      expect(await pdfText("solutions")).toContain("Enam itu prima: Salah");
     },
     SLOW,
   );
@@ -121,7 +123,7 @@ describe("PG kompleks in the documents", () => {
     expect(paper.text).toContain("Pilih semua jawaban yang benar.");
     expect(paper.text).not.toMatch(VERDICT);
     expect((await docxText("key")).text).toContain("A dan C");
-    expect((await docxText("solutions")).text).toContain("Enam itu prima.: Salah");
+    expect((await docxText("solutions")).text).toContain("Enam itu prima: Salah");
   });
 });
 
