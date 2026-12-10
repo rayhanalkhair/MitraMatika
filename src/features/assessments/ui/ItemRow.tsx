@@ -72,6 +72,11 @@ export function ItemRow({
         {item.shortAnswerMd !== null && (
           <span className="text-sm text-muted-foreground">{tTypes("short_answer")}</span>
         )}
+        {item.complex && (
+          <span className="text-sm text-muted-foreground">
+            {tTypes("complex_choice")}
+          </span>
+        )}
         {item.correctLabel && (
           <span className="text-sm text-muted-foreground">
             {t("item.correct", { label: item.correctLabel })}
@@ -94,6 +99,22 @@ export function ItemRow({
           <span className="font-semibold">{tr("answerLabel")}: </span>
           <MathText text={item.shortAnswerMd} />
         </p>
+      )}
+      {item.complex && (
+        <>
+          <ul className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
+            {item.complex.statements.map((statement) => (
+              <li key={statement.label} className="min-w-0 break-words">
+                <span className="font-semibold">{statement.label}. </span>
+                <MathText text={statement.textMd} />
+              </li>
+            ))}
+          </ul>
+          <p className="min-w-0 text-sm break-words text-muted-foreground">
+            <span className="font-semibold">{tr("answerLabel")}: </span>
+            <MathText text={item.complex.answerMd} />
+          </p>
+        </>
       )}
       {item.options.length > 0 && (
         <ol className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 text-sm text-muted-foreground sm:grid-cols-2">

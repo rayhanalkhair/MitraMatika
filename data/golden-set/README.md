@@ -15,6 +15,7 @@ set was scoped from.
 |---|---|---|
 | `generation-specs.v1.json` | yes | 20 input specs (grade/topic/difficulty) for `generate_questions`. No expected content — generation produces new questions each run; P0-17 scores the *output* (schema validity, key accuracy via the verifier, Indonesian quality). |
 | `short-answer-specs.v1.json` | yes | 6 input specs for isian singkat and hitungan, three topics. Same shape as the generation specs, with `type` and `variant`. |
+| `complex-choice-specs.v1.json` | yes | 6 input specs for PG kompleks, two for each of `multi_select`, `true_false` and `agree`. The key rate counts a question only when the machine can compute every statement, so read it beside the second-solve agreement. |
 | `solver-problems.v1.json` | yes | 10 complete multiple-choice questions (stem + 4 options + known correct answer), shaped to match `SolveIndependentParams` — these test `solve_independent` (`src/features/generation/service/solve-independent.ts`) against a known-correct answer, not a free-form word problem. |
 | `ocr-pages-manifest.v1.json` | yes | Ids, kind, page number, a SHA-256 of the real transcription, and a citation for 10 OCR fixtures — **no real content**. |
 | *(local only, gitignored)* `.spikes-output/fixtures/ocr-pages/ocr-pages.v1.json` | **no** | The real page images and their ground-truth transcriptions. Regenerate by re-running the extraction against the source PDF below; the manifest's `sha256` is `sha256(expectedText_md)` per item, so a content edit there is detectable even though the content itself isn't in git. |

@@ -70,12 +70,44 @@ function fakeShortBatchJson(): string {
   });
 }
 
+function fakeComplexBatchJson(): string {
+  const statement = (value: string, correct: boolean) => ({
+    text_md: `Hasil 1 + 1 adalah ${value}.`,
+    correct,
+    ...(correct ? {} : { mistake_md: "Contoh kesalahan." }),
+    check: { expression: "1+1", value },
+  });
+  return JSON.stringify({
+    questions: [
+      {
+        stem_md: "Soal PG kompleks contoh (penyedia palsu).",
+        statements: [
+          statement("2", true),
+          statement("3", false),
+          statement("2,0", true),
+          statement("4", false),
+        ],
+        explanation_md: "Contoh penjelasan.",
+        steps: ["Langkah contoh pertama."],
+        metadata: { difficulty: "mudah", level: "mots" },
+      },
+    ],
+  });
+}
+
+const fakeComplexSolveJson = (): string =>
+  JSON.stringify({ truths: [true, false, true, false], steps: ["Langkah contoh."] });
+
 function buildFakeResponses(
   specs: GoldenGenerationSpec[],
   solverCount: number,
 ): string[] {
   const responses: string[] = [];
   for (const spec of specs) {
+    if (spec.type === "complex_choice") {
+      responses.push(fakeComplexBatchJson(), fakeComplexSolveJson());
+      continue;
+    }
     const batch = spec.type === "short_answer" ? fakeShortBatchJson() : fakeBatchJson();
     responses.push(batch, fakeSolveJson());
   }
@@ -108,7 +140,11 @@ async function main() {
 
   const specs: GoldenGenerationSpec[] = [];
   // One file per question type family; the multiple-choice set keeps its P0-16 size.
-  for (const file of ["generation-specs.v1.json", "short-answer-specs.v1.json"]) {
+  for (const file of [
+    "generation-specs.v1.json",
+    "short-answer-specs.v1.json",
+    "complex-choice-specs.v1.json",
+  ]) {
     const result = validateGoldenGenerationSet(
       await loadJson(join(process.cwd(), "data/golden-set", file)),
     );

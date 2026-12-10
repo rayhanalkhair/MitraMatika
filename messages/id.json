@@ -99,7 +99,10 @@
       "multiple_choice": "Pilihan ganda",
       "short_answer": "Isian singkat",
       "complex_choice": "PG kompleks",
-      "hitungan": "Hitungan"
+      "hitungan": "Hitungan",
+      "multi_select": "PG kompleks: pilih semua",
+      "true_false": "PG kompleks: Benar/Salah",
+      "agree": "PG kompleks: Sesuai/Tidak sesuai"
     },
     "composition": {
       "decrease": "Kurangi {type}",

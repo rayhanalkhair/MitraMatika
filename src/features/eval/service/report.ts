@@ -73,6 +73,10 @@ export function formatMarkdown(report: EvalReport): string {
       for (const option of question.options) {
         lines.push(`- ${option.label}. ${option.text_md}`);
       }
+    } else if ("statements" in question) {
+      question.statements.forEach((statement, i) => {
+        lines.push(`- ${String(i + 1)}. ${statement.text_md}`);
+      });
     }
     // Blank lines between each of these are required, not cosmetic: without
     // one, CommonMark's lazy-continuation rule treats the next line as part

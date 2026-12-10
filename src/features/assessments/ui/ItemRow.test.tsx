@@ -83,6 +83,25 @@ describe("ItemRow", () => {
     expect(screen.queryByText(/Kunci:/)).toBeNull();
   });
 
+  it("shows the statements and the key of a PG kompleks", () => {
+    renderRow({
+      options: [],
+      correctLabel: null,
+      complex: {
+        answerMd: "(1) Benar, (2) Salah",
+        statements: [
+          { label: "1", textMd: "Enam genap." },
+          { label: "2", textMd: "Enam prima." },
+        ],
+      },
+    });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("PG kompleks");
+    expect(row.textContent).toContain("1. Enam genap.");
+    expect(row.textContent).toContain("Jawaban akhir: (1) Benar, (2) Salah");
+    expect(screen.queryByText(/Kunci:/)).toBeNull();
+  });
+
   it("always has labelled up and down buttons, 44 px wide, that move within the section", async () => {
     renderRow();
     const up = screen.getByRole("button", { name: "Naikkan soal 3" });

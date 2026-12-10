@@ -133,3 +133,20 @@ describe("ocr-pages-manifest.v1.json", () => {
     expect(kinds.has("phone_photo")).toBe(true);
   });
 });
+
+describe("complex-choice-specs.v1.json", () => {
+  it("is well-formed, with every variant on known topics", async () => {
+    const result = validateGoldenGenerationSet(
+      await readJson(goldenSetDir, "complex-choice-specs.v1.json"),
+    );
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const known = await knownTopicKeys();
+    for (const item of result.value.items) {
+      expect(item.type).toBe("complex_choice");
+      expect(known.has(item.topicStableKey), item.topicStableKey).toBe(true);
+    }
+    expect(new Set(result.value.items.map((item) => item.variant))).toEqual(
+      new Set(["multi_select", "true_false", "agree"]),
+    );
+  });
+});

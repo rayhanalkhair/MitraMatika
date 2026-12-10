@@ -211,6 +211,9 @@ describe("generationFormSchema: client and server agree", () => {
       count: "5",
       shortAnswer: "0",
       hitungan: "0",
+      multiSelect: "0",
+      trueFalse: "0",
+      agree: "0",
       difficulty: "sedang",
       level: "mix",
       style: "kontekstual",
@@ -275,5 +278,32 @@ describe("composition", () => {
       ok: false,
       errors: { count: "jumlah" },
     });
+  });
+});
+
+describe("PG kompleks rows of a request", () => {
+  const values = (patch: Record<string, string>) => ({
+    ...generationFormDefaults("spldv", 5),
+    ...patch,
+  });
+
+  it("writes one row per variant, after multiple choice and isian singkat", () => {
+    const parsed = generationFormSchema.parse(
+      values({ shortAnswer: "1", multiSelect: "1", trueFalse: "1", agree: "1" }),
+    );
+    expect(parsed.composition).toEqual([
+      { type: "multiple_choice", count: 1 },
+      { type: "short_answer", count: 1 },
+      { type: "complex_choice", variant: "multi_select", count: 1 },
+      { type: "complex_choice", variant: "true_false", count: 1 },
+      { type: "complex_choice", variant: "agree", count: 1 },
+    ]);
+  });
+
+  it("refuses rows over the total", () => {
+    const parsed = generationFormSchema.safeParse(
+      values({ multiSelect: "3", trueFalse: "3" }),
+    );
+    expect(parsed.error?.issues.map((issue) => issue.path.join("."))).toEqual(["count"]);
   });
 });

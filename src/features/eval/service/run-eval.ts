@@ -3,6 +3,7 @@ import type { AiCallLogger, AiCallRecord } from "@/lib/ai/logging";
 import {
   decidingClaims,
   generateBatchOf,
+  solveComplexChoice,
   solveIndependent,
   solveShortAnswer,
 } from "@/features/generation";
@@ -77,8 +78,15 @@ async function solverAgrees(
   gateway: ReturnType<typeof createGateway>,
   question: GeneratedQuestion,
 ): Promise<boolean> {
-  // Not in the golden set yet.
-  if ("statements" in question) throw new Error("PG kompleks: no second solve yet");
+  if ("statements" in question) {
+    const solved = await solveComplexChoice(gateway, {
+      questionStemMd: question.stem_md,
+      multiSelect: question.variant === "multi_select",
+      statementTexts_md: question.statements.map((s) => s.text_md),
+      dataClass: "C0",
+    });
+    return question.statements.every((s, i) => solved.value.truths[i] === s.correct);
+  }
   if (!isMultipleChoice(question)) {
     const solved = await solveShortAnswer(gateway, {
       questionStemMd: question.stem_md,

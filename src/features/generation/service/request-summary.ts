@@ -1,4 +1,4 @@
-import { HITUNGAN_VARIANT } from "@/lib/question-types";
+import { answerRowOf } from "@/lib/question-types";
 import type { AnswerRows } from "@/lib/navigation/generate-href";
 import { DIFFICULTIES } from "../schema/request-input";
 
@@ -8,18 +8,21 @@ export interface RequestSummary {
   topicTitle: string;
   quantity: number;
   difficulty: (typeof DIFFICULTIES)[number];
-  // The isian singkat rows of a mixed request; absent when all are multiple choice.
+  // The rows of a mixed request beside multiple choice; absent when all are multiple choice.
   rows?: AnswerRows;
 }
 
 function answerRows(composition: unknown): AnswerRows | undefined {
-  const rows = { shortAnswer: 0, hitungan: 0 };
+  const rows: AnswerRows = { shortAnswer: 0, hitungan: 0 };
+  let total = 0;
   for (const row of Array.isArray(composition) ? composition : []) {
     const { type, variant, count } = (row ?? {}) as Record<string, unknown>;
-    if (type !== "short_answer" || typeof count !== "number") continue;
-    rows[variant === HITUNGAN_VARIANT ? "hitungan" : "shortAnswer"] += count;
+    const key = answerRowOf(type, variant);
+    if (key === null || typeof count !== "number") continue;
+    rows[key] = (rows[key] ?? 0) + count;
+    total += count;
   }
-  return rows.shortAnswer + rows.hitungan > 0 ? rows : undefined;
+  return total > 0 ? rows : undefined;
 }
 
 // Reads the display fields out of the stored request params, defensively: the params are jsonb.

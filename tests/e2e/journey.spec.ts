@@ -99,7 +99,7 @@ test.describe("happy path", () => {
   });
 });
 
-test.describe("multiple choice and isian singkat together", () => {
+test.describe("multiple choice, isian singkat and PG kompleks together", () => {
   test.describe.configure({ mode: "serial" });
 
   test.beforeEach(async ({ request }) => {
@@ -118,12 +118,14 @@ test.describe("multiple choice and isian singkat together", () => {
     for (let i = 0; i < 3; i += 1) await fewer.click();
     await page.getByRole("button", { name: "Tambah Isian singkat" }).click();
     await page.getByRole("button", { name: "Tambah Hitungan" }).click();
-    await expect(page.getByText("Total 4 soal")).toBeVisible();
+    await page.getByRole("button", { name: "Tambah PG kompleks: pilih semua" }).click();
+    await page.getByRole("button", { name: "Tambah PG kompleks: Benar/Salah" }).click();
+    await expect(page.getByText("Total 6 soal")).toBeVisible();
     await expectNoAxeViolations(page, "the composition");
     await page.getByRole("button", { name: T.submit, exact: true }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
 
-    await waitForReviewReady(page, 4);
+    await waitForReviewReady(page, 6);
     await expectAllPassed(page);
     const card = (n: number) =>
       page.getByRole("article", { name: `Soal ${String(n)}`, exact: true });
@@ -132,6 +134,14 @@ test.describe("multiple choice and isian singkat together", () => {
     await expect(short).toContainText("Isian singkat");
     await expect(short).toContainText("Jawaban:");
     await expect(card(4)).toContainText("Tulis cara pengerjaannya.");
+    const chooseAll = card(5);
+    await expect(chooseAll).toContainText("Pilih semua jawaban yang benar.");
+    await expect(chooseAll.getByRole("columnheader", { name: "Dipilih" })).toBeVisible();
+    const statements = card(6);
+    await expect(statements.getByRole("columnheader", { name: "Salah" })).toBeVisible();
+    await expect(statements.getByText("Kunci", { exact: true })).toHaveCount(0);
+    await statements.getByRole("button", { name: "Kunci dan pembahasan" }).click();
+    await expect(statements.getByText("Kunci", { exact: true })).toHaveCount(4);
     await short.getByRole("button", { name: "Kunci dan pembahasan" }).click();
     await expect(short.getByText("Pembahasan", { exact: true })).toBeVisible();
     await expectNoAxeViolations(page, "a review with isian singkat");
@@ -146,18 +156,31 @@ test.describe("multiple choice and isian singkat together", () => {
     await accepted.fill("202,0");
     await page.getByRole("button", { name: "Simpan versi baru" }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
-    await waitForReviewReady(page, 4);
+    await waitForReviewReady(page, 6);
     await short.getByRole("button", { name: "Kunci dan pembahasan" }).click();
     await expect(short.getByText("202,0", { exact: true })).toBeVisible();
 
-    for (const n of [1, 2, 3, 4]) {
+    // An edit of a statement of a PG kompleks does the same.
+    await statements.getByRole("button", { name: "Lainnya untuk soal 6" }).click();
+    await page.getByRole("menuitem", { name: "Ubah soal" }).click();
+    const first = page.getByLabel("Pernyataan 1", { exact: true });
+    await expect(first).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await expectNoAxeViolations(page, "the PG kompleks editor");
+    await expectNoHorizontalScroll(page, "the PG kompleks editor");
+    await first.fill(`${await first.inputValue()} Benar adanya.`);
+    await page.getByRole("button", { name: "Simpan versi baru" }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
+    await waitForReviewReady(page, 6);
+    await expect(statements).toContainText("Benar adanya.");
+
+    for (const n of [1, 2, 3, 4, 5, 6]) {
       await card(n).getByRole("button", { name: "Setujui", exact: true }).click();
       await expect(card(n).getByText("Disetujui", { exact: true })).toBeVisible();
     }
     await saveButton(page).click();
-    await expect(page.getByText("4 soal tersimpan", { exact: true })).toBeVisible();
+    await expect(page.getByText("6 soal tersimpan", { exact: true })).toBeVisible();
 
-    // Into an assessment: the picker lists the newest first, the four just saved.
+    // Into an assessment: the picker lists the newest first, the six just saved.
     await page.goto("/assessment-builder");
     const form = page.getByRole("region", { name: "Asesmen baru" });
     await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
@@ -171,17 +194,17 @@ test.describe("multiple choice and isian singkat together", () => {
     await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
     const picker = page.getByRole("region", { name: /^Tambah soal ke / });
     await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
-    for (const n of [1, 2, 3, 4]) {
+    for (const n of [1, 2, 3, 4, 5, 6]) {
       await picker
         .getByRole("checkbox", { name: `Pilih soal ${String(n)}`, exact: true })
         .check();
     }
-    await picker.getByRole("button", { name: "Tambahkan 4 soal" }).click();
-    await expect(page.getByText("4 soal dalam 1 bagian", { exact: true })).toBeVisible({
+    await picker.getByRole("button", { name: "Tambahkan 6 soal" }).click();
+    await expect(page.getByText("6 soal dalam 1 bagian", { exact: true })).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
-    // Both isian singkat show their answer in place of options.
-    await expect(page.getByText("Jawaban akhir:")).toHaveCount(2);
+    // The isian singkat and PG kompleks items show their answer in place of options.
+    await expect(page.getByText("Jawaban akhir:")).toHaveCount(4);
 
     const approval = page.getByRole("region", { name: "Persetujuan" });
     await approval.getByRole("button", { name: "Setujui asesmen" }).click();
@@ -202,5 +225,13 @@ test.describe("multiple choice and isian singkat together", () => {
       timeout: NAVIGATION_TIMEOUT,
     });
     await expect(page.locator("iframe")).toHaveAttribute("srcdoc", /Cara:/);
+    await expect(page.locator("iframe")).toHaveAttribute(
+      "srcdoc",
+      /Pilih semua jawaban yang benar\./,
+    );
+    await expect(page.locator("iframe")).toHaveAttribute(
+      "srcdoc",
+      /<th>Pernyataan<\/th><th>Benar<\/th>/,
+    );
   });
 });

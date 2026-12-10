@@ -1,5 +1,7 @@
 import {
   batchJson,
+  complexBatchJson,
+  complexQuestionJson,
   questionJson,
   shortBatchJson,
   shortQuestionJson,
@@ -29,6 +31,10 @@ export interface AnswerContext {
   count?: number;
   // The generate prompt asked for isian singkat (or hitungan), not multiple choice.
   shortAnswer?: boolean;
+  // The generate prompt asked for PG kompleks.
+  complex?: boolean;
+  // The solver of a PG kompleks: which of the statements are right.
+  truths?: boolean[];
   n?: number;
   label?: "A" | "B" | "C" | "D";
   // Material mode: the passage ids the generate prompt allows ("Gunakan HANYA id berikut").
@@ -44,7 +50,16 @@ export const E2E_RATE_LIMIT_MESSAGE = "Layanan AI sedang membatasi permintaan.";
 
 // questionJson(n) with a claim that cannot hold: the version is contradicted whatever the solver
 // says, and the regeneration is scripted to be just as wrong.
-function contradicted(n: number, shortAnswer = false) {
+function contradicted(n: number, shortAnswer = false, complex = false) {
+  if (complex) {
+    // A computation that disagrees with the key of the first statement.
+    const question = complexQuestionJson(n);
+    const [first, ...rest] = question.statements;
+    return {
+      ...question,
+      statements: [{ ...first, check: { expression: "1+1", value: "99" } }, ...rest],
+    };
+  }
   return {
     ...(shortAnswer ? shortQuestionJson(n) : questionJson(n)),
     verification_claims: [
@@ -110,15 +125,23 @@ function topicAnswer(
   missing: Error,
 ): string | Error {
   if (task === "solver") {
+    if (context.truths) {
+      return JSON.stringify({ truths: context.truths, steps: ["Hitung hasilnya."] });
+    }
     if (context.n === undefined) return missing;
     // Agrees with the marked key and value of question n (B when the prompt shows no options).
     return JSON.stringify(solverJson(context.label ?? "B", String(2 * context.n)));
   }
 
-  const batchOf = context.shortAnswer ? shortBatchJson : batchJson;
+  const batchOf = context.complex
+    ? complexBatchJson
+    : context.shortAnswer
+      ? shortBatchJson
+      : batchJson;
+  const wrong = (n: number) => contradicted(n, context.shortAnswer, context.complex);
   if (task === "regenerate") {
     if (scenario === "wrong_key_persistent") {
-      return JSON.stringify({ questions: [contradicted(1, context.shortAnswer)] });
+      return JSON.stringify({ questions: [wrong(1)] });
     }
     return batchOf(1);
   }
@@ -140,7 +163,7 @@ function topicAnswer(
       // Steady state for every call: question 1 stays contradicted.
       const questions = (JSON.parse(batchOf(count)) as { questions: unknown[] })
         .questions;
-      questions[0] = contradicted(1, context.shortAnswer);
+      questions[0] = wrong(1);
       return JSON.stringify({ questions });
     }
     case "rate_limited":

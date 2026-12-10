@@ -99,7 +99,10 @@
       "multiple_choice": "Multiple choice",
       "short_answer": "Short answer",
       "complex_choice": "Complex multiple choice",
-      "hitungan": "Calculation"
+      "hitungan": "Calculation",
+      "multi_select": "Complex: choose all",
+      "true_false": "Complex: True/False",
+      "agree": "Complex: agrees or not"
     },
     "composition": {
       "decrease": "Fewer {type}",

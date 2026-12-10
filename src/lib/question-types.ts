@@ -12,7 +12,11 @@ export const QUESTION_TYPES = [
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
 /** The types that may be requested, filtered or shown. Light, so client code can read it. */
-export const ENABLED_QUESTION_TYPES = ["multiple_choice", "short_answer"] as const;
+export const ENABLED_QUESTION_TYPES = [
+  "multiple_choice",
+  "short_answer",
+  "complex_choice",
+] as const;
 export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
 
 /** The option letters of a multiple-choice question. */
@@ -64,3 +68,53 @@ export type CognitiveLevel = (typeof COGNITIVE_LEVELS)[number];
 
 /** The isian singkat variant where the student writes the working. */
 export const HITUNGAN_VARIANT = "hitungan";
+
+/**
+ * The composition rows of a request beside multiple choice, which takes what is left of the total.
+ * `key` is the form field, `kind` the row's label, `param` its name in a Buat Soal link.
+ */
+export const ANSWER_ROWS = [
+  { key: "shortAnswer", kind: "short_answer", type: "short_answer", param: "isian" },
+  {
+    key: "hitungan",
+    kind: "hitungan",
+    type: "short_answer",
+    variant: HITUNGAN_VARIANT,
+    param: "hitungan",
+  },
+  {
+    key: "multiSelect",
+    kind: "multi_select",
+    type: "complex_choice",
+    variant: "multi_select",
+    param: "pgk",
+  },
+  {
+    key: "trueFalse",
+    kind: "true_false",
+    type: "complex_choice",
+    variant: "true_false",
+    param: "bs",
+  },
+  {
+    key: "agree",
+    kind: "agree",
+    type: "complex_choice",
+    variant: "agree",
+    param: "sesuai",
+  },
+] as const;
+
+export type AnswerRowKey = (typeof ANSWER_ROWS)[number]["key"];
+export type AnswerRowKind = (typeof ANSWER_ROWS)[number]["kind"];
+/** How many questions each of those rows asks for; a row left out asks for none. */
+export type AnswerRows = Partial<Record<AnswerRowKey, number>>;
+
+/** The row a question of this type and variant belongs to; null for multiple choice. */
+export function answerRowOf(type: unknown, variant: unknown): AnswerRowKey | null {
+  const rows = ANSWER_ROWS.filter((row) => row.type === type);
+  const named = rows.find((row) => "variant" in row && row.variant === variant);
+  if (named) return named.key;
+  if (type === "short_answer") return "shortAnswer";
+  return type === "complex_choice" ? "trueFalse" : null;
+}

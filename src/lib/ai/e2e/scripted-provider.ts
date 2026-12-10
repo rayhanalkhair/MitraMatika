@@ -79,14 +79,17 @@ function classify(
     return { task, context: materialContext(task, prompt) };
   }
   if (GENERATE_MODELS.includes(model)) {
-    const asked = /^Buat (\d+) soal (pilihan ganda|isian singkat|hitungan)/.exec(prompt);
+    const asked =
+      /^Buat (\d+) soal (pilihan ganda|isian singkat|hitungan|PG kompleks)/.exec(prompt);
     const count = asked?.[1];
-    const short = asked !== null && asked[2] !== "pilihan ganda";
+    const complex = asked?.[2] === "PG kompleks";
+    const short = asked !== null && !complex && asked[2] !== "pilihan ganda";
     // Material mode: the passage ids the questions may cite.
     const ids = /Gunakan HANYA id berikut: ([^\n]+?)\.\n/.exec(prompt)?.[1];
     const context: AnswerContext = {
       ...(count === undefined ? {} : { count: Number(count) }),
       ...(short ? { shortAnswer: true } : {}),
+      ...(complex ? { complex: true } : {}),
       ...(ids === undefined ? {} : { passageIds: ids.split(/,\s*/) }),
     };
     return {
@@ -97,6 +100,14 @@ function classify(
   if (SOLVE_MODELS.includes(model)) {
     const n = /Soal: Hitung \$(\d+) \+ \1\$/.exec(prompt)?.[1];
     if (n === undefined) return { task: "solver", context: {} };
+    // A PG kompleks lists numbered statements: those that say 2n, or "more than n", are right.
+    if (prompt.includes('"truths"')) {
+      const truths = [...prompt.matchAll(/^\d+\. (.+)$/gm)].map(
+        ([, text]) =>
+          text === `Hasilnya ${String(2 * Number(n))}.` || text.includes("lebih dari"),
+      );
+      return { task: "solver", context: { truths } };
+    }
     // The saved options are shuffled: find the one that holds 2n.
     const label = new RegExp(`^([A-D])\\. ${String(2 * Number(n))}$`, "m").exec(
       prompt,
