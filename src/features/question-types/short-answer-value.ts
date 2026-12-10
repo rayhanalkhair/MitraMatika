@@ -99,3 +99,9 @@ export function isEvaluable(machine: string): boolean {
     parseQuantity(machine) !== null || compareExpressions(machine, machine) === "equal"
   );
 }
+
+/** The machine form of an answer a teacher typed: its number, else the text without math marks. */
+export function machineValueOf(display: string): string {
+  const quantity = parseQuantity(display);
+  return quantity ? String(quantity.value) : plainExpression(display);
+}

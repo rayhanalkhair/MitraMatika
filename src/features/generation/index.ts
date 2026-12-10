@@ -40,6 +40,7 @@ export {
 } from "./service/audit";
 export { batchJson, questionJson, solverJson } from "./service/fixtures";
 export { loadObjectiveCodes, persistDrafts } from "./service/persist";
+export { decidingClaims } from "./service/cross-check";
 export type { AnyDb } from "./service/persist";
 export { registerGenerationHandlers } from "./service/register";
 export { parseRequestSummary } from "./service/request-summary";

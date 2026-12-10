@@ -672,7 +672,11 @@
         "regenerating": "Soal ini sedang dibuat ulang. Tunggu sampai selesai."
       },
       "draftOlder": "Draf ini dibuat pada versi soal yang lebih lama. Soal yang tampil sudah diperbarui.",
-      "useDraft": "Pakai draf"
+      "useDraft": "Pakai draf",
+      "accepted": "Bentuk jawaban lain",
+      "acceptedHint": "Pisahkan dengan titik koma, misalnya 0,5; 50%. Paling banyak {limit} bentuk.",
+      "unit": "Satuan",
+      "unitHint": "Kosongkan bila jawabannya tanpa satuan."
     },
     "regenerate": {
       "action": "Buat ulang",
@@ -758,7 +762,13 @@
       "close": "Tutup"
     },
     "partial": "{shown, number, ::group-off} dari {requested, number, ::group-off} soal berhasil dibuat.",
-    "makeMore": "Buat {count, number, ::group-off} soal lagi"
+    "makeMore": "Buat {count, number, ::group-off} soal lagi",
+    "shortAnswer": {
+      "blank": "Jawaban",
+      "working": "Tulis cara pengerjaannya.",
+      "accepted": "Juga diterima",
+      "hitungan": "Hitungan"
+    }
   },
   "approval": {
     "title": "Menunggu persetujuan admin",

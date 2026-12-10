@@ -1,3 +1,4 @@
+import { shortAnswerQuestionSchema, shortAnswerType } from "@/features/question-types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, asc, eq } from "drizzle-orm";
 import {
@@ -34,7 +35,7 @@ import {
   type AnyDb,
 } from "@/features/generation";
 import { getBankQuestion } from "@/features/bank";
-import type { EditInput } from "../schema/edit-input";
+import type { McEditInput, ShortAnswerEditInput } from "../schema/edit-input";
 import { editQuestion, getEditableQuestion } from "./edit-question";
 
 let database: TestDatabase;
@@ -63,7 +64,7 @@ beforeEach(async () => {
 });
 
 // The seeded question: "Hitung $1 + 1$.", options 1/2/3/4, key B, claim 1+1 = 2.
-const BASE: EditInput = {
+const BASE: McEditInput = {
   stemMd: "Hitung $1 + 1$.",
   options: [
     { label: "A", textMd: "1" },
@@ -120,7 +121,7 @@ const versionsOf = (questionId: string) =>
 
 async function edit(
   questionId: string,
-  content: Partial<EditInput> = {},
+  content: Partial<McEditInput> = {},
   overrides: Partial<Parameters<typeof editQuestion>[1]> = {},
 ) {
   const q = await loadQuestion(questionId);
@@ -569,5 +570,95 @@ describe("getEditableQuestion", () => {
       .set({ deletedAt: NOW, purgeAfter: LATER })
       .where(eq(questions.id, questionId));
     expect(await getEditableQuestion(db(), { ownerId: USER_A, questionId })).toBeNull();
+  });
+});
+
+describe("editQuestion, short answer", () => {
+  const CONTENT: ShortAnswerEditInput = {
+    type: "short_answer",
+    stemMd: "Hitung $1 + 1$.",
+    answerDisplayMd: "2",
+    unit: "",
+    accepted: [],
+    explanationMd: "Jumlahkan.",
+    steps: ["Jumlahkan."],
+  };
+
+  // The seeded question as an isian singkat: a new version, since versions are immutable.
+  async function seedShort() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const stored = shortAnswerType.toVersion(
+      shortAnswerQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        hitungan: true,
+        answer: { display_md: "2", machine: "2" },
+        accepted: ["2,0"],
+        explanation_md: "Jumlahkan.",
+        steps: ["Jumlahkan.", "Selesai."],
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "short_answer", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  const save = async (questionId: string, content: ShortAnswerEditInput) =>
+    edit(questionId, {}, { content });
+
+  it("opens in the editor of its type", async () => {
+    const questionId = await seedShort();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject({
+      type: "short_answer",
+      answerDisplayMd: "2",
+      unit: "",
+      accepted: ["2,0"],
+    });
+  });
+
+  it("keeps the claims while the math is unchanged, and the hitungan flag", async () => {
+    const questionId = await seedShort();
+    const result = await save(questionId, { ...CONTENT, accepted: ["2,00"] });
+    expect(result).toMatchObject({ ok: true, data: { status: "terverifikasi" } });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({
+      options: [],
+      answer: { display_md: "2", machine: "2" },
+      parts: { hitungan: true, accepted: ["2,00"], unit: null },
+    });
+  });
+
+  it("drops the claims when the answer changes and works out the new value", async () => {
+    const questionId = await seedShort();
+    await save(questionId, { ...CONTENT, answerDisplayMd: "3 cm", unit: "cm" });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({
+      answer: { display_md: "3 cm", machine: "3" },
+      parts: { unit: "cm" },
+      verificationClaims: [],
+    });
+  });
+
+  it("flags an accepted form with another value", async () => {
+    const questionId = await seedShort();
+    const result = await save(questionId, { ...CONTENT, accepted: ["5"] });
+    expect(result).toMatchObject({ ok: true, data: { status: "ketidaksesuaian" } });
+  });
+
+  it("refuses multiple-choice content for an isian singkat", async () => {
+    const questionId = await seedShort();
+    expect(await edit(questionId)).toMatchObject({
+      ok: false,
+      error: { code: "notFound" },
+    });
   });
 });

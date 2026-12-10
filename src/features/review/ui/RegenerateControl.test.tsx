@@ -23,12 +23,12 @@ vi.mock("@/lib/jobs/client/use-job-status", () => ({
   },
 }));
 
-import type { ReviewQuestion } from "../service/review";
+import type { ReviewMcQuestion } from "../service/review";
 import { RegenerateControl } from "./RegenerateControl";
 
 const JOB_ID = "33333333-3333-4333-8333-333333333333";
 
-const question = (n: number, over: Partial<ReviewQuestion> = {}): ReviewQuestion => ({
+const question = (n: number, over: Partial<ReviewMcQuestion> = {}): ReviewMcQuestion => ({
   type: "multiple_choice",
   questionId: "q1",
   versionId: `v${String(n)}`,

@@ -672,7 +672,11 @@
         "regenerating": "This question is being regenerated. Wait until it finishes."
       },
       "draftOlder": "This draft was made on an older version of the question. The question shown is the latest.",
-      "useDraft": "Use draft"
+      "useDraft": "Use draft",
+      "accepted": "Other accepted forms",
+      "acceptedHint": "Separate with semicolons, for example 0,5; 50%. At most {limit} forms.",
+      "unit": "Unit",
+      "unitHint": "Leave empty when the answer has no unit."
     },
     "regenerate": {
       "action": "Regenerate",
@@ -758,7 +762,13 @@
       "close": "Close"
     },
     "partial": "{shown, number, ::group-off} of {requested, number, ::group-off} questions were written.",
-    "makeMore": "{count, plural, one {Write # more question} other {Write # more questions}}"
+    "makeMore": "{count, plural, one {Write # more question} other {Write # more questions}}",
+    "shortAnswer": {
+      "blank": "Answer",
+      "working": "Show your working.",
+      "accepted": "Also accepted",
+      "hitungan": "Calculation"
+    }
   },
   "approval": {
     "title": "Waiting for admin approval",

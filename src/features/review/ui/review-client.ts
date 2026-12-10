@@ -5,11 +5,70 @@ import type { JobStatusValue } from "@/lib/jobs/status";
 import { COGNITIVE_LEVELS, OPTION_LABELS } from "@/lib/question-types";
 
 const label = z.enum(OPTION_LABELS);
-// One entry per type the list can parse: a new built type fails the type check here, instead of
+const commonQuestion = z.object({
+  questionId: z.string(),
+  versionId: z.string(),
+  versionNo: z.number(),
+  rowVersion: z.number(),
+  decision: z.enum(["draft", "approved", "rejected"]),
+  override: z.boolean(),
+  banked: z.boolean(),
+  difficulty: z.enum(["mudah", "sedang", "sulit"]),
+  level: z.enum(COGNITIVE_LEVELS).nullable().optional(),
+  stemMd: z.string(),
+  answerDisplayMd: z.string(),
+  explanationMd: z.string(),
+  steps: z.array(z.string()),
+  sources: z.array(
+    z.object({
+      title: z.string().nullable(),
+      page: z.number().nullable(),
+      href: z.string().nullable(),
+    }),
+  ),
+  verification: z.object({
+    status: z.enum([
+      "terverifikasi",
+      "dicek_silang",
+      "belum_dapat_diverifikasi",
+      "ketidaksesuaian",
+    ]),
+    checked: z.boolean(),
+    checks: z.array(
+      z.object({
+        type: z.enum([
+          "numeric_eval",
+          "expression_equivalent",
+          "equation_solution",
+          "choice_matches_answer",
+          "other",
+        ]),
+        status: z.enum(["pass", "fail", "unsupported"]),
+        detail: z.string(),
+      }),
+    ),
+    crossCheck: z.enum(["agree", "disagree", "unknown"]).nullable(),
+    regenerated: z.boolean(),
+    regenerationFailed: z.boolean(),
+  }),
+});
+
+// One schema per type the list can parse: a new built type fails the type check here, instead of
 // failing the whole list at run time.
-const typeSchemas = {
-  multiple_choice: z.literal("multiple_choice"),
-  short_answer: z.literal("short_answer"),
+const questionSchemas = {
+  multiple_choice: commonQuestion.extend({
+    type: z.literal("multiple_choice"),
+    options: z.array(
+      z.object({ label, textMd: z.string(), mistakeMd: z.string().optional() }),
+    ),
+    correctLabel: label,
+  }),
+  short_answer: commonQuestion.extend({
+    type: z.literal("short_answer"),
+    hitungan: z.boolean(),
+    unit: z.string().nullable(),
+    accepted: z.array(z.string()),
+  }),
 } satisfies Record<ReviewQuestion["type"], z.ZodType>;
 
 const reviewSchema = z.object({
@@ -25,60 +84,7 @@ const reviewSchema = z.object({
       sourceAnchor: z.string().nullable(),
     })
     .nullable(),
-  questions: z.array(
-    z.object({
-      type: z.union(Object.values(typeSchemas)),
-      questionId: z.string(),
-      versionId: z.string(),
-      versionNo: z.number(),
-      rowVersion: z.number(),
-      decision: z.enum(["draft", "approved", "rejected"]),
-      override: z.boolean(),
-      banked: z.boolean(),
-      difficulty: z.enum(["mudah", "sedang", "sulit"]),
-      level: z.enum(COGNITIVE_LEVELS).nullable().optional(),
-      stemMd: z.string(),
-      options: z.array(
-        z.object({ label, textMd: z.string(), mistakeMd: z.string().optional() }),
-      ),
-      correctLabel: label,
-      answerDisplayMd: z.string(),
-      explanationMd: z.string(),
-      steps: z.array(z.string()),
-      sources: z.array(
-        z.object({
-          title: z.string().nullable(),
-          page: z.number().nullable(),
-          href: z.string().nullable(),
-        }),
-      ),
-      verification: z.object({
-        status: z.enum([
-          "terverifikasi",
-          "dicek_silang",
-          "belum_dapat_diverifikasi",
-          "ketidaksesuaian",
-        ]),
-        checked: z.boolean(),
-        checks: z.array(
-          z.object({
-            type: z.enum([
-              "numeric_eval",
-              "expression_equivalent",
-              "equation_solution",
-              "choice_matches_answer",
-              "other",
-            ]),
-            status: z.enum(["pass", "fail", "unsupported"]),
-            detail: z.string(),
-          }),
-        ),
-        crossCheck: z.enum(["agree", "disagree", "unknown"]).nullable(),
-        regenerated: z.boolean(),
-        regenerationFailed: z.boolean(),
-      }),
-    }),
-  ),
+  questions: z.array(z.union(Object.values(questionSchemas))),
 });
 
 export type ReviewResult =

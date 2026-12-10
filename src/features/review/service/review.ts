@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { teacherSourceAnchor } from "@/features/curriculum";
 import {
   isReviewableMcBody,
-  type BuiltQuestionType,
+  isReviewableShortAnswerBody,
   readStoredBody,
   type McOption,
   type OptionLabel,
@@ -26,8 +26,23 @@ export interface ReviewCheck {
   detail: string;
 }
 
-export interface ReviewQuestion {
-  type: BuiltQuestionType;
+/** The part of a question that depends on its type. */
+export type ReviewTypeContent =
+  | { type: "multiple_choice"; options: McOption[]; correctLabel: OptionLabel }
+  | {
+      type: "short_answer";
+      // The student writes the working.
+      hitungan: boolean;
+      unit: string | null;
+      // Other ways to write the answer that count.
+      accepted: string[];
+    };
+
+export type ReviewQuestion = ReviewCommon & ReviewTypeContent;
+export type ReviewMcQuestion = Extract<ReviewQuestion, { type: "multiple_choice" }>;
+export type ReviewShortAnswerQuestion = Extract<ReviewQuestion, { type: "short_answer" }>;
+
+interface ReviewCommon {
   questionId: string;
   versionId: string;
   versionNo: number;
@@ -41,8 +56,6 @@ export interface ReviewQuestion {
   // The thinking level; none on questions written before levels.
   level?: CognitiveLevel | null;
   stemMd: string;
-  options: McOption[];
-  correctLabel: OptionLabel;
   answerDisplayMd: string;
   explanationMd: string;
   steps: string[];
@@ -148,6 +161,7 @@ export async function loadVersionContent(
       answer: questionVersions.answer,
       explanationMd: questionVersions.explanationMd,
       steps: questionVersions.steps,
+      parts: questionVersions.parts,
       difficulty: questions.difficulty,
       cognitiveLevel: questions.cognitiveLevel,
       status: questions.status,
@@ -197,10 +211,8 @@ export function projectCurriculum(
   );
 }
 
-type ProjectedBody = Pick<
-  ReviewQuestion,
-  "type" | "options" | "correctLabel" | "answerDisplayMd" | "explanationMd" | "steps"
->;
+type ProjectedBody = ReviewTypeContent &
+  Pick<ReviewCommon, "answerDisplayMd" | "explanationMd" | "steps">;
 
 // The type-specific part of what the teacher sees (never the machine answer); null when the
 // stored content is not complete enough to review.
@@ -217,7 +229,18 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             steps: mc.steps,
           }
         : null,
-    short_answer: () => null,
+    short_answer: (short) =>
+      isReviewableShortAnswerBody(short)
+        ? {
+            type: short.type,
+            hitungan: short.hitungan,
+            unit: short.unit,
+            accepted: short.accepted,
+            answerDisplayMd: short.answerDisplayMd,
+            explanationMd: short.explanationMd,
+            steps: short.steps,
+          }
+        : null,
   });
 }
 

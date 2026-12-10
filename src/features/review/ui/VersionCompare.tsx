@@ -6,6 +6,7 @@ import { MathText } from "@/components/math/MathText";
 import { matchType } from "@/lib/match-type";
 import type { ReviewQuestion } from "../service/review";
 import { McOptions } from "./bodies/mc";
+import { ShortAnswerAccepted } from "./bodies/short-answer";
 
 const BUTTON =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60";
@@ -35,7 +36,7 @@ export function VersionColumn({
       <MathText text={version.stemMd} className="block min-w-0 break-words" />
       {matchType(version, {
         multiple_choice: (mc) => <McOptions question={mc} compact />,
-        short_answer: () => null,
+        short_answer: (short) => <ShortAnswerAccepted question={short} />,
       })}
       <p className="text-sm">
         <span className="font-medium text-muted-foreground">{t("answerLabel")}: </span>
