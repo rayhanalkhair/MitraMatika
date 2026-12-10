@@ -24,48 +24,42 @@ export function ShortAnswerFields({
   const acceptedLength = SHORT_EDIT_LIMITS.maxAccepted * (SHORT_EDIT_LIMITS.accepted + 2);
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex min-w-0 flex-col gap-1">
-        <Field
-          id={acceptedId}
-          label={t("accepted")}
-          error={errorText("accepted", acceptedLength)}
-        >
-          {(a11y) => (
-            <input
-              id={acceptedId}
-              type="text"
-              {...register("accepted")}
-              defaultValue={saved.accepted}
-              maxLength={acceptedLength}
-              {...a11y}
-              className={inputClass}
-            />
-          )}
-        </Field>
-        <p className="text-sm text-muted-foreground">
-          {t("acceptedHint", { limit: SHORT_EDIT_LIMITS.maxAccepted })}
-        </p>
-      </div>
-      <div className="flex min-w-0 flex-col gap-1">
-        <Field
-          id={unitId}
-          label={t("unit")}
-          error={errorText("unit", SHORT_EDIT_LIMITS.unit)}
-        >
-          {(a11y) => (
-            <input
-              id={unitId}
-              type="text"
-              {...register("unit")}
-              defaultValue={saved.unit}
-              maxLength={SHORT_EDIT_LIMITS.unit}
-              {...a11y}
-              className={inputClass}
-            />
-          )}
-        </Field>
-        <p className="text-sm text-muted-foreground">{t("unitHint")}</p>
-      </div>
+      <Field
+        id={acceptedId}
+        label={t("accepted")}
+        hint={t("acceptedHint", { limit: SHORT_EDIT_LIMITS.maxAccepted })}
+        error={errorText("accepted", acceptedLength)}
+      >
+        {(a11y) => (
+          <input
+            id={acceptedId}
+            type="text"
+            {...register("accepted")}
+            defaultValue={saved.accepted}
+            maxLength={acceptedLength}
+            {...a11y}
+            className={inputClass}
+          />
+        )}
+      </Field>
+      <Field
+        id={unitId}
+        label={t("unit")}
+        hint={t("unitHint")}
+        error={errorText("unit", SHORT_EDIT_LIMITS.unit)}
+      >
+        {(a11y) => (
+          <input
+            id={unitId}
+            type="text"
+            {...register("unit")}
+            defaultValue={saved.unit}
+            maxLength={SHORT_EDIT_LIMITS.unit}
+            {...a11y}
+            className={inputClass}
+          />
+        )}
+      </Field>
     </div>
   );
 }

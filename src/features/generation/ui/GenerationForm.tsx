@@ -9,6 +9,7 @@ import { FormError } from "@/components/forms/FormError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { formDataOf } from "@/lib/forms/form-data";
 import { ENABLED_QUESTION_TYPES } from "@/lib/question-types";
+import type { AnswerRows } from "@/lib/navigation/generate-href";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { choiceClass } from "./choice-class";
 import {
@@ -38,6 +39,12 @@ const COMPOSITION_ROWS = ENABLED_QUESTION_TYPES.flatMap(
     type === "short_answer" ? [{ type }, { type: "hitungan" }] : [{ type }],
 );
 
+// The answer rows cut to a total: what the daily remainder no longer fits is left out.
+function fittedRows(rows: AnswerRows, total: number): AnswerRows {
+  const shortAnswer = Math.min(rows.shortAnswer, total);
+  return { shortAnswer, hitungan: Math.min(rows.hitungan, total - shortAnswer) };
+}
+
 // A change to any "Dari materi" field (or the source itself) re-checks the one material error,
 // once the form was submitted; going back to the topic drops it.
 const MATERIAL_ERROR = ["material"] as const;
@@ -62,6 +69,7 @@ export function GenerationForm({
   gradeSlot,
   selectedTopic,
   selectedCount = null,
+  selectedRows,
   returnTo,
   materials,
   materialsTruncated = false,
@@ -73,6 +81,8 @@ export function GenerationForm({
   selectedTopic: string | null;
   // The count in the URL, from "Buat n soal lagi" on the review page.
   selectedCount?: number | null;
+  // The isian singkat rows in the URL, from the same links.
+  selectedRows?: AnswerRows;
   // The teacher's materials ready for "Dari materi"; without it the form has no source step.
   materials?: GenerationMaterial[];
   // More materials exist than the picker lists.
@@ -91,7 +101,11 @@ export function GenerationForm({
   if (returnTo !== undefined && returnTo !== back) setBack(returnTo);
   const { form, formRef, state, pending, onSubmit } = useActionForm({
     schema: generationFormSchema,
-    defaultValues: generationFormDefaults(selectedTopic, selectedCount),
+    defaultValues: generationFormDefaults(
+      selectedTopic,
+      selectedCount,
+      selectedRows && fittedRows(selectedRows, selectedCount ?? 5),
+    ),
     action: createGenerationRequestAction,
     initialState: initialGenerationState,
     // What the browser would post: the picker's hidden topic, returnTo and the visible branch only.
@@ -108,7 +122,16 @@ export function GenerationForm({
   const [counts, setCounts] = useState<Record<string, number | undefined>>(() => {
     const wanted = Number(initial?.count) || 5;
     const start = quota ? Math.min(wanted, Math.max(0, quota.remaining)) : wanted;
-    return { multiple_choice: start };
+    const asked = {
+      shortAnswer: Number(initial?.shortAnswer) || 0,
+      hitungan: Number(initial?.hitungan) || 0,
+    };
+    const rows = fittedRows(asked, start);
+    return {
+      multiple_choice: start - rows.shortAnswer - rows.hitungan,
+      short_answer: rows.shortAnswer,
+      hitungan: rows.hitungan,
+    };
   });
   const total = COMPOSITION_ROWS.reduce((sum, row) => sum + (counts[row.type] ?? 0), 0);
   const overRemainder = quota !== null && total > quota.remaining;

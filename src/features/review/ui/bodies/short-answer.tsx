@@ -18,7 +18,7 @@ export function ShortAnswerBlank({
       <p className="flex min-w-0 items-baseline gap-2 text-sm">
         <span className="font-medium text-muted-foreground">{t("blank")}:</span>
         <span aria-hidden="true" className="h-5 w-40 border-b border-input" />
-        {question.unit && <span>{question.unit}</span>}
+        {question.unit && <MathText text={question.unit} />}
       </p>
     </div>
   );

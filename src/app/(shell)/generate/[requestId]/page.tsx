@@ -9,6 +9,7 @@ import { RequestStatus } from "@/features/generation/ui/RequestStatus";
 import { ReviewList } from "@/features/review/ui/ReviewList";
 import { assessmentReturnTo } from "@/lib/navigation/return-to";
 import { parseRequestSummary } from "@/features/generation";
+import { generateHref } from "@/lib/navigation/generate-href";
 import { requireAllowedUser } from "@/features/auth";
 import { runAsUser } from "@/lib/db/client";
 import { getDb } from "@/lib/db/runtime";
@@ -50,7 +51,7 @@ export default async function RequestPage({
 
   // Buat Soal again with the same topic and count, for "Coba lagi" after a failure.
   const retryHref = summary?.topicKey
-    ? `/generate?topic=${encodeURIComponent(summary.topicKey)}&count=${String(summary.quantity)}`
+    ? generateHref(summary.topicKey, summary.quantity, summary.rows)
     : undefined;
 
   return (
@@ -77,6 +78,7 @@ export default async function RequestPage({
           requestId={requestId}
           jobId={request.jobId}
           topicKey={summary?.topicKey}
+          rows={summary?.rows}
         />
         {returnTo && (
           <div className="flex flex-col gap-1 rounded-lg border border-primary/30 bg-card p-4 shadow-card">

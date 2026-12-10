@@ -1,3 +1,5 @@
+import { HITUNGAN_VARIANT } from "@/lib/question-types";
+import type { AnswerRows } from "@/lib/navigation/generate-href";
 import { DIFFICULTIES } from "../schema/request-input";
 
 export interface RequestSummary {
@@ -6,6 +8,18 @@ export interface RequestSummary {
   topicTitle: string;
   quantity: number;
   difficulty: (typeof DIFFICULTIES)[number];
+  // The isian singkat rows of a mixed request; absent when all are multiple choice.
+  rows?: AnswerRows;
+}
+
+function answerRows(composition: unknown): AnswerRows | undefined {
+  const rows = { shortAnswer: 0, hitungan: 0 };
+  for (const row of Array.isArray(composition) ? composition : []) {
+    const { type, variant, count } = (row ?? {}) as Record<string, unknown>;
+    if (type !== "short_answer" || typeof count !== "number") continue;
+    rows[variant === HITUNGAN_VARIANT ? "hitungan" : "shortAnswer"] += count;
+  }
+  return rows.shortAnswer + rows.hitungan > 0 ? rows : undefined;
 }
 
 // Reads the display fields out of the stored request params, defensively: the params are jsonb.
@@ -23,7 +37,9 @@ export function parseRequestSummary(params: unknown): RequestSummary | null {
     return null;
   }
   if (!DIFFICULTIES.includes(difficulty as RequestSummary["difficulty"])) return null;
+  const rows = answerRows(record.composition);
   return {
+    ...(rows ? { rows } : {}),
     ...(typeof topicStableKey === "string" && topicStableKey !== ""
       ? { topicKey: topicStableKey }
       : {}),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { text, texts } from "@/lib/forms/form-data";
+import type { AnswerRows } from "@/lib/navigation/generate-href";
 import { HITUNGAN_VARIANT, type EnabledQuestionType } from "@/lib/question-types";
 import type {
   GenerationErrorKey,
@@ -228,13 +229,14 @@ export function parseCountParam(value: string | string[] | undefined): number | 
 export function generationFormDefaults(
   topic: string | null,
   count: number | null = null,
+  rows: AnswerRows = { shortAnswer: 0, hitungan: 0 },
 ): GenerationFormValues {
   return {
     grade: "8",
     topic: topic ?? "",
     count: String(count ?? 5),
-    shortAnswer: "0",
-    hitungan: "0",
+    shortAnswer: String(rows.shortAnswer),
+    hitungan: String(rows.hitungan),
     difficulty: "sedang",
     level: "mix",
     style: "kontekstual",

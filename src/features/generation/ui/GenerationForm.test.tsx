@@ -92,6 +92,24 @@ describe("GenerationForm", () => {
     expect(data.get("hitungan")).toBe("1");
   });
 
+  it("starts from the isian singkat rows in the link", async () => {
+    renderWithIntl(
+      <GenerationForm
+        selectedTopic="spldv"
+        selectedCount={4}
+        selectedRows={{ shortAnswer: 1, hitungan: 2 }}
+      >
+        {null}
+      </GenerationForm>,
+    );
+    expect(screen.getByText("Total 4 soal")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    const data = actionMock.fn.mock.calls[0][1];
+    expect(data.get("count")).toBe("4");
+    expect(data.get("shortAnswer")).toBe("1");
+    expect(data.get("hitungan")).toBe("2");
+  });
+
   it("posts the chosen quantity, difficulty and the fixed grade", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     await fewer(2);

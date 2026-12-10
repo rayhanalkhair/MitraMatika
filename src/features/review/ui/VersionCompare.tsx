@@ -41,6 +41,9 @@ export function VersionColumn({
       <p className="text-sm">
         <span className="font-medium text-muted-foreground">{t("answerLabel")}: </span>
         <MathText text={version.answerDisplayMd} />
+        {version.type === "short_answer" && version.unit && (
+          <span className="text-muted-foreground"> ({version.unit})</span>
+        )}
       </p>
     </div>
   );

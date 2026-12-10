@@ -127,6 +127,10 @@ export default async function BuatSoalPage({
           gradeSlot={gradeSlot}
           selectedTopic={params.topicKey}
           selectedCount={parseCountParam(raw.count)}
+          selectedRows={{
+            shortAnswer: parseCountParam(raw.isian) ?? 0,
+            hitungan: parseCountParam(raw.hitungan) ?? 0,
+          }}
           returnTo={returnTo}
           materials={materials.materials}
           materialsTruncated={materials.truncated}
