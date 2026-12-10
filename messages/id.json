@@ -95,10 +95,10 @@
       "sedang": "Sedang",
       "sulit": "Sulit"
     },
-    "typeNote": "Jenis soal: pilihan ganda",
     "types": {
       "multiple_choice": "Pilihan ganda",
-      "short_answer": "Isian singkat"
+      "short_answer": "Isian singkat",
+      "hitungan": "Hitungan"
     },
     "composition": {
       "decrease": "Kurangi {type}",
@@ -106,7 +106,8 @@
       "total": "Total {total, number} soal",
       "remainder": "Sisa hari ini: {remaining, number} dari {limit, number} soal",
       "overRemainder": "Sisa Anda hari ini hanya {remaining, number} soal. Kurangi jumlahnya.",
-      "noneLeft": "Batas harian sudah terpakai. Coba lagi besok."
+      "noneLeft": "Batas harian sudah terpakai. Coba lagi besok.",
+      "hitunganHint": "Hitungan: siswa menuliskan cara pengerjaannya."
     },
     "submit": "Buat soal",
     "submitting": "Membuat…",

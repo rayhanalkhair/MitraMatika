@@ -118,8 +118,8 @@ describe.each(built)("question type %s", (type) => {
 });
 
 describe("registry", () => {
-  it("enables only multiple choice, and every enabled type is built", () => {
-    expect(ENABLED_QUESTION_TYPES).toEqual(["multiple_choice"]);
+  it("enables multiple choice and isian singkat, and every enabled type is built", () => {
+    expect(ENABLED_QUESTION_TYPES).toEqual(["multiple_choice", "short_answer"]);
     expect(built.filter((type) => questionTypes[type].enabled)).toEqual(
       ENABLED_QUESTION_TYPES,
     );

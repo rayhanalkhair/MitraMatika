@@ -50,9 +50,9 @@ describe("compareValues", () => {
 });
 
 describe("short answer entry", () => {
-  it("is built but not yet offered", () => {
+  it("is offered", () => {
     expect(shortAnswerType.id).toBe("short_answer");
-    expect(shortAnswerType.enabled).toBe(false);
+    expect(shortAnswerType.enabled).toBe(true);
   });
 
   it("stores no options, the answer, and the accepted forms in parts", () => {

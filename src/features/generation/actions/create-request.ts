@@ -67,7 +67,15 @@ export async function createGenerationRequestAction(
     }
     return { fieldErrors: parsed.errors };
   }
-  const { topic: topicKey, count, difficulty, level, style, material } = parsed.value;
+  const {
+    topic: topicKey,
+    count,
+    composition,
+    difficulty,
+    level,
+    style,
+    material,
+  } = parsed.value;
 
   let created: Awaited<ReturnType<typeof createGenerationRequest>>;
   try {
@@ -88,6 +96,7 @@ export async function createGenerationRequestAction(
       topic: { id: topic.id, stableKey: topic.stableKey, title: topic.title },
       curriculumVersionId: topic.version.id,
       quantity: count,
+      ...(composition ? { composition } : {}),
       difficulty,
       levels: levelMixOf(level),
       style,

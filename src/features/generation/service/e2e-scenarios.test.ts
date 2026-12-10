@@ -281,3 +281,57 @@ describe("e2e scenarios against the real generate_batch pipeline", () => {
     expect(await requestStatus(requestId)).toBe("succeeded");
   });
 });
+
+describe("a mixed request through the pipeline", () => {
+  it("writes multiple choice, isian singkat and hitungan, all checked", async () => {
+    const { requestId, jobId, handler } = await start("valid", 4);
+    const [request] = await database.db
+      .select({ params: generationRequests.params })
+      .from(generationRequests)
+      .where(eq(generationRequests.id, requestId));
+    await database.db
+      .update(generationRequests)
+      .set({
+        params: {
+          ...(request.params as Record<string, unknown>),
+          version: 2,
+          style: "kontekstual",
+          figures: "off",
+          type: undefined,
+          levels: { lots: 20, mots: 40, hots: 40 },
+          composition: [
+            { type: "multiple_choice", count: 2 },
+            { type: "short_answer", count: 1 },
+            { type: "short_answer", variant: "hitungan", count: 1 },
+          ],
+        },
+      })
+      .where(eq(generationRequests.id, requestId));
+
+    // One batch a step: each defers to the next until the request is complete.
+    let result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    for (let step = 0; step < 4 && result.kind === "defer"; step += 1) {
+      result = await handler({
+        ...(await buildContext(database.db, jobId, { now: NOW })),
+        progress: result.progress ?? null,
+      });
+    }
+
+    expect(result.kind).toBe("done");
+    expect(await requestStatus(requestId)).toBe("succeeded");
+    const rows = await database.db.select().from(questions);
+    expect(rows.map((row) => row.type).sort()).toEqual([
+      "multiple_choice",
+      "multiple_choice",
+      "short_answer",
+      "short_answer",
+    ]);
+    const parts = (await database.db.select().from(questionVersions))
+      .map((version) => version.parts as { hitungan?: boolean } | null)
+      .filter((value) => value !== null);
+    expect(parts.map((value) => value.hitungan).sort()).toEqual([false, true]);
+    expect((await currentStatuses()).map((s) => s.status)).toEqual(
+      Array(4).fill("terverifikasi"),
+    );
+  });
+});

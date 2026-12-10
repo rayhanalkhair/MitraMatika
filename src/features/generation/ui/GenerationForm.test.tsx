@@ -79,6 +79,19 @@ describe("GenerationForm", () => {
     }
   });
 
+  it("posts the isian singkat and hitungan rows beside the total", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah Isian singkat" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tambah Isian singkat" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tambah Hitungan" }));
+    expect(screen.getByText("Total 8 soal")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    const data = actionMock.fn.mock.calls[0][1];
+    expect(data.get("count")).toBe("8");
+    expect(data.get("shortAnswer")).toBe("2");
+    expect(data.get("hitungan")).toBe("1");
+  });
+
   it("posts the chosen quantity, difficulty and the fixed grade", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     await fewer(2);

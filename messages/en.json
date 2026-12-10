@@ -95,10 +95,10 @@
       "sedang": "Medium",
       "sulit": "Hard"
     },
-    "typeNote": "Question type: multiple choice",
     "types": {
       "multiple_choice": "Multiple choice",
-      "short_answer": "Short answer"
+      "short_answer": "Short answer",
+      "hitungan": "Calculation"
     },
     "composition": {
       "decrease": "Fewer {type}",
@@ -106,7 +106,8 @@
       "total": "Total {total, number} questions",
       "remainder": "Left today: {remaining, number} of {limit, number} questions",
       "overRemainder": "You only have {remaining, number} questions left today. Lower the number.",
-      "noneLeft": "Today's limit is used up. Try again tomorrow."
+      "noneLeft": "Today's limit is used up. Try again tomorrow.",
+      "hitunganHint": "Calculation: students show their working."
     },
     "submit": "Create questions",
     "submitting": "Creating…",

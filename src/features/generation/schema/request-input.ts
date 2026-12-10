@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { text, texts } from "@/lib/forms/form-data";
+import { HITUNGAN_VARIANT, type EnabledQuestionType } from "@/lib/question-types";
 import type {
   GenerationErrorKey,
   GenerationFieldErrors,
@@ -21,9 +22,17 @@ import {
 export const DIFFICULTIES = ["mudah", "sedang", "sulit"] as const;
 export const GENERATION_SOURCES = ["topic", "material"] as const;
 
+export interface CompositionInput {
+  type: EnabledQuestionType;
+  variant?: string;
+  count: number;
+}
+
 export interface GenerationInput {
   topic: string;
   count: number;
+  // The rows of a mixed request; none when every question is multiple choice.
+  composition?: CompositionInput[];
   difficulty: (typeof DIFFICULTIES)[number];
   level: LevelPreset;
   style: GenerationStyle;
@@ -92,6 +101,21 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const stringOr = (value: unknown, fallback: string): string =>
   typeof value === "string" ? value : fallback;
 
+// The rows in the order they are written: multiple choice first, then the two answer lines.
+function compositionOf(
+  count: number,
+  short: number,
+  hitungan: number,
+): CompositionInput[] | undefined {
+  if (short + hitungan === 0) return undefined;
+  const rows: CompositionInput[] = [
+    { type: "multiple_choice", count: count - short - hitungan },
+    { type: "short_answer", count: short },
+    { type: "short_answer", variant: HITUNGAN_VARIANT, count: hitungan },
+  ];
+  return rows.filter((row) => row.count > 0);
+}
+
 /**
  * The generation form (decision 5 of the stack-alignment plan): the raw form values in (strings,
  * the chapter checkboxes as a list), the service input out. React Hook Form's resolver validates
@@ -120,6 +144,10 @@ export const generationFormSchema = z
     difficulty: z
       .string({ message: "kesulitan" })
       .pipe(z.enum(DIFFICULTIES, { message: "kesulitan" })),
+    // How many of `count` are isian singkat and hitungan; the rest are multiple choice. Their
+    // errors show on the count.
+    shortAnswer: z.string().default("0"),
+    hitungan: z.string().default("0"),
     // Radios with a default and no error of their own: an unknown value is the default.
     level: z.string().transform((v) => LEVEL_PRESETS.find((p) => p === v) ?? "mix"),
     style: z
@@ -130,6 +158,12 @@ export const generationFormSchema = z
     materialScope: z.enum(MATERIAL_SCOPES),
     sectionIds: z.array(z.string()),
     pages: z.string(),
+  })
+  .superRefine((values, ctx) => {
+    const rows = [values.shortAnswer, values.hitungan];
+    const sum = rows.reduce((total, value) => total + Number(value), 0);
+    const valid = rows.every((value) => /^\d{1,2}$/.test(value)) && !(sum > values.count);
+    if (!valid) ctx.addIssue({ code: "custom", path: ["count"], message: "jumlah" });
   })
   .superRefine(
     (values, ctx) => {
@@ -153,7 +187,19 @@ export const generationFormSchema = z
   )
   .transform((values, ctx): GenerationInput => {
     const { topic, count, difficulty, level, style } = values;
-    const input = { topic, count, difficulty, level, style };
+    const composition = compositionOf(
+      count,
+      Number(values.shortAnswer),
+      Number(values.hitungan),
+    );
+    const input = {
+      topic,
+      count,
+      difficulty,
+      level,
+      style,
+      ...(composition ? { composition } : {}),
+    };
     if (values.source !== "material") return input;
     const material = materialSelectionOf(values);
     if (!material.ok) {
@@ -187,6 +233,8 @@ export function generationFormDefaults(
     grade: "8",
     topic: topic ?? "",
     count: String(count ?? 5),
+    shortAnswer: "0",
+    hitungan: "0",
     difficulty: "sedang",
     level: "mix",
     style: "kontekstual",
@@ -208,6 +256,8 @@ export function generationFormValues(data: FormData): GenerationFormValues {
     grade: text(data, "grade"),
     topic: text(data, "topic"),
     count: stringOr(data.get("count"), "5"),
+    shortAnswer: stringOr(data.get("shortAnswer"), "0"),
+    hitungan: stringOr(data.get("hitungan"), "0"),
     difficulty: stringOr(data.get("difficulty"), "sedang"),
     level: stringOr(data.get("level"), "mix"),
     style: stringOr(data.get("style"), "kontekstual"),

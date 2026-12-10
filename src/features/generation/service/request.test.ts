@@ -63,6 +63,24 @@ describe("createGenerationRequest", () => {
     expect(request.params).toMatchObject({ style: "langsung", levels });
   });
 
+  it("stores a mixed composition, and refuses rows that do not add up", async () => {
+    const composition = [
+      { type: "multiple_choice" as const, count: 3 },
+      { type: "short_answer" as const, variant: "hitungan", count: 2 },
+    ];
+    const result = await createGenerationRequest(database.db, input({ composition }));
+    if (!result.ok) throw new Error("expected ok");
+    const [request] = await database.db
+      .select({ params: generationRequests.params })
+      .from(generationRequests)
+      .where(eq(generationRequests.id, result.data.requestId));
+    expect(request.params).toMatchObject({ quantity: 5, composition });
+    expect(generationParamsSchema.safeParse(request.params).success).toBe(true);
+    await expect(
+      createGenerationRequest(database.db, input({ composition: composition.slice(1) })),
+    ).rejects.toThrow(RangeError);
+  });
+
   it("creates the request and a linked generate_batch job", async () => {
     const result = await createGenerationRequest(database.db, input());
     expect(result).toMatchObject({ ok: true, data: { deferredUntil: null } });
