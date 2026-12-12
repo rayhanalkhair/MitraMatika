@@ -4,12 +4,14 @@ import {
   compareValues,
   complexChoiceBatchSchema,
   essayBatchSchema,
+  matchingBatchSchema,
   twoTierBatchSchema,
   readStoredBody,
   shortAnswerBatchSchema,
   type BuiltQuestionType,
   type ComplexChoiceBatch,
   type EssayBatch,
+  type MatchingBatch,
   type TwoTierBatch,
   type GeneratedQuestion,
   type ShortAnswerBatch,
@@ -36,6 +38,12 @@ import {
   REGENERATE_COMPLEX_CHOICE_PROMPT_VERSION,
 } from "./prompts/blocks/complex-choice";
 import {
+  buildGenerateMatchingPrompt,
+  buildRegenerateMatchingPrompt,
+  matchingPromptVersion,
+  REGENERATE_MATCHING_PROMPT_VERSION,
+} from "./prompts/blocks/matching";
+import {
   buildGenerateShortAnswerPrompt,
   buildRegenerateShortAnswerPrompt,
   HITUNGAN_VARIANT,
@@ -57,9 +65,6 @@ import {
 
 type TypeTag = { [K in BuiltQuestionType]: { type: K } }[BuiltQuestionType];
 const tag = (type: BuiltQuestionType) => ({ type });
-const notBuilt = (): never => {
-  throw new Error("menjodohkan is not generated yet");
-};
 
 export function parseShortAnswerBatch(raw: unknown): ShortAnswerBatch {
   const batch = shortAnswerBatchSchema.parse(raw);
@@ -207,6 +212,42 @@ async function generateEssayBatch(
   });
 }
 
+export function parseMatchingBatch(raw: unknown): MatchingBatch {
+  const batch = matchingBatchSchema.parse(raw);
+  const invalidSpans = batch.questions.flatMap((question) =>
+    [
+      question.stem_md,
+      question.explanation_md,
+      ...question.premises.map((p) => p.text_md),
+      ...question.responses,
+      ...question.steps,
+    ].flatMap((text) => findInvalidMathSpans(text)),
+  );
+  if (invalidSpans.length > 0) {
+    throw new Error(
+      `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
+    );
+  }
+  return batch;
+}
+
+async function generateMatchingBatch(
+  gateway: ReturnType<typeof createGateway>,
+  params: GenerateMcParams,
+  options: GenerateMcOptions,
+) {
+  const { system, prompt } = buildGenerateMatchingPrompt(params);
+  return gateway.generate({
+    task: "generate_questions",
+    dataClass: effectiveDataClass(params),
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: parseMatchingBatch,
+  });
+}
+
 export function parseTwoTierBatch(raw: unknown): TwoTierBatch {
   const batch = twoTierBatchSchema.parse(raw);
   const invalidSpans = batch.questions.flatMap((question) =>
@@ -282,7 +323,7 @@ export function generateBatchOf(
     short_answer: () => generateShortAnswerBatch(gateway, params, options),
     complex_choice: () => generateComplexChoiceBatch(gateway, params, options),
     essay: () => generateEssayBatch(gateway, params, options),
-    matching: () => notBuilt(),
+    matching: () => generateMatchingBatch(gateway, params, options),
     two_tier: () => generateTwoTierBatch(gateway, params, options),
   });
 }
@@ -297,7 +338,7 @@ export function generationPromptVersion(
     short_answer: () => shortAnswerPromptVersion(params),
     complex_choice: () => complexChoicePromptVersion(params),
     essay: () => essayPromptVersion(params),
-    matching: () => notBuilt(),
+    matching: () => matchingPromptVersion(params),
     two_tier: () => twoTierPromptVersion(params),
   });
 }
@@ -330,7 +371,11 @@ export function regenerationOf(
       promptVersion: REGENERATE_TWO_TIER_PROMPT_VERSION,
       parse: parseTwoTierBatch,
     }),
-    matching: () => notBuilt(),
+    matching: () => ({
+      ...buildRegenerateMatchingPrompt(input),
+      promptVersion: REGENERATE_MATCHING_PROMPT_VERSION,
+      parse: parseMatchingBatch,
+    }),
     essay: () => ({
       ...buildRegenerateEssayPrompt(input),
       promptVersion: REGENERATE_ESSAY_PROMPT_VERSION,

@@ -1297,6 +1297,36 @@ describe("verifyRequest, menjodohkan", () => {
     expect(await statusOfFirst()).toBe("terverifikasi");
   });
 
+  it("catches a wrong pair and replaces the question", async () => {
+    const seeded = await seedMatching(
+      matching([
+        pair("$4 \\times 4$", "8", "4*4"),
+        pair("$3 + 3$", "6", "3+3"),
+        pair("$9 - 7$", "2", "9-7"),
+      ]),
+    );
+    const { provider, deps, input } = setup([
+      picked("D", "B", "C"),
+      batchOf([good]),
+      // The replacement comes back with its responses in order: 2, 6, 16, 99.
+      "bukan json",
+      "bukan json",
+    ]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 1 });
+    expect(JSON.stringify(provider.calls[1])).toContain("menjodohkan");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+    expect(versions[1]).toMatchObject({ options: [] });
+  });
+
+  it("treats another pair for any one premise as a contradiction", async () => {
+    const seeded = await seedMatching(good);
+    const { deps, input } = setup([picked("A", "B", "D"), "bukan json", "bukan json"]);
+    await verifyRequest(deps, await input(seeded));
+    expect(await statusOfFirst()).toBe("ketidaksesuaian");
+  });
+
   it("leaves a pair no computation covers to the second solve", async () => {
     const seeded = await seedMatching(
       matching([
