@@ -39,7 +39,7 @@ export async function seedBankedQuestions(
     count: number;
     curriculum: Curriculum;
     bankedAt?: Date;
-    figure?: unknown;
+    figure?: (index: number) => unknown;
   },
 ): Promise<string[]> {
   const { db } = database;
@@ -67,7 +67,7 @@ export async function seedBankedQuestions(
       questions: Array.from({ length: input.count }, (_, i) =>
         multipleChoiceQuestionSchema.parse({
           ...questionJson(i + 1),
-          figure: input.figure,
+          figure: input.figure?.(i),
         }),
       ),
       now: NOW,

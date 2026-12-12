@@ -10,6 +10,7 @@ import {
   USER_B,
   type TestDatabase,
 } from "@/lib/db/test-harness";
+import { FIGURE_SAMPLES } from "@/features/figures/samples";
 import { PermanentJobError, type JobContext } from "@/lib/jobs/handler";
 import { createJobQueue } from "@/lib/jobs/queue";
 import { logger } from "@/lib/logger";
@@ -26,6 +27,7 @@ import {
 } from "../db-test-support";
 import {
   createRenderExportHandler,
+  EXPORT_BUDGET_MS,
   EXPORT_JOB_TYPE,
   EXPORT_TTL_MS,
   exportRowId,
@@ -899,4 +901,70 @@ describe("render_export with React-PDF", () => {
       expect(await exportRows(job.id)).toHaveLength(0);
     }
   }, 180_000);
+});
+
+// The real renderers, nothing faked: what a long ulangan with figures costs.
+describe("render_export with figures", () => {
+  // The kinds with the most to draw, and one table.
+  const figures = [
+    FIGURE_SAMPLES.coordinate,
+    FIGURE_SAMPLES.line_chart,
+    FIGURE_SAMPLES.grouped_bars,
+    FIGURE_SAMPLES.pie_chart,
+    FIGURE_SAMPLES.table,
+    FIGURE_SAMPLES.number_line,
+    FIGURE_SAMPLES.pyramid,
+    FIGURE_SAMPLES.sector,
+    FIGURE_SAMPLES.shaded,
+    FIGURE_SAMPLES.triangle,
+  ];
+
+  it.each(["A4", "F4"] as const)(
+    "40 questions with 10 figures stay inside the page cap and the job budget (%s)",
+    async (paperSize) => {
+      const seeded = await seedApprovedAssessment(database, {
+        ownerId: USER_A,
+        count: 40,
+        paperSize,
+        figure: (i) => (i % 4 === 0 ? figures[i / 4] : undefined),
+      });
+      const job = await enqueueAndClaim({
+        assessmentId: seeded.assessmentId,
+        snapshotHash: seeded.hash,
+      });
+      const store = recordingStore();
+      const handler = createRenderExportHandler({ db: db(), store, now: () => NOW });
+
+      const started = performance.now();
+      const result = await handler(context(job));
+      const elapsed = performance.now() - started;
+
+      expect(result.kind).toBe("done");
+      expect(elapsed).toBeLessThan(EXPORT_BUDGET_MS);
+      const sizes: Record<string, string> = {};
+      for (const key of store.keys()) {
+        const data = await store.get(key);
+        if (!data) throw new Error(key);
+        const name = key.split("/").at(-1) ?? key;
+        sizes[name] = `${String(Math.round(data.byteLength / 1024))} kB`;
+        if (name.endsWith(".pdf")) {
+          const pages = countPdfPages(data);
+          sizes[name] += `, ${String(pages)} pages`;
+          expect(pages).toBeGreaterThan(0);
+          expect(pages).toBeLessThanOrEqual(MAX_PDF_PAGES);
+        }
+        if (name === "paper.docx") {
+          const zip = await JSZip.loadAsync(data);
+          // Nine drawings; the tenth figure is a table.
+          expect(
+            Object.keys(zip.files).filter((file) => file.endsWith(".png")),
+          ).toHaveLength(9);
+        }
+      }
+      const rows = await exportRows(job.id);
+      expect(rows.flatMap((row) => row.warnings as unknown[])).toEqual([]);
+      console.log(paperSize, `${String(Math.round(elapsed))} ms`, sizes);
+    },
+    EXPORT_BUDGET_MS,
+  );
 });

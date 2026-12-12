@@ -31,7 +31,7 @@ const db = () => database.db as unknown as AssessmentDb;
 const asUser = <T>(userId: string, fn: (tx: AssessmentDb) => Promise<T>) =>
   runAsUser(db(), userId, (tx) => fn(tx as unknown as AssessmentDb));
 
-async function seed(figure?: unknown) {
+async function seed(figure?: () => unknown) {
   const curriculum = await seedCurriculum(database.db);
   const questionIds = await seedBankedQuestions(database, {
     ownerId: USER_A,
@@ -72,11 +72,11 @@ describe("loadExportSnapshot", () => {
   it(
     "carries the pinned version's figure into the printed item",
     async () => {
-      const { assessmentId } = await seed({
+      const { assessmentId } = await seed(() => ({
         kind: "solid",
         shape: "cube",
         side: { label: "5 cm" },
-      });
+      }));
       const loaded = await asUser(USER_A, (tx) =>
         loadExportSnapshot(tx, { ownerId: USER_A, assessmentId }),
       );
