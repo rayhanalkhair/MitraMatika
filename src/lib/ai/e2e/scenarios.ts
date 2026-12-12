@@ -2,6 +2,10 @@ import {
   batchJson,
   complexBatchJson,
   complexQuestionJson,
+  essayBatchJson,
+  essayQuestionJson,
+  twoTierBatchJson,
+  twoTierQuestionJson,
   questionJson,
   shortBatchJson,
   shortQuestionJson,
@@ -31,8 +35,12 @@ export interface AnswerContext {
   count?: number;
   // The generate prompt asked for isian singkat (or hitungan), not multiple choice.
   shortAnswer?: boolean;
-  // The generate prompt asked for PG kompleks.
+  // The generate prompt asked for PG kompleks, uraian or pilihan ganda beralasan.
   complex?: boolean;
+  essay?: boolean;
+  twoTier?: boolean;
+  // The solver of a two-tier question: the letter of its right reason.
+  reasonLabel?: "A" | "B" | "C" | "D";
   // The solver of a PG kompleks: which of the statements are right.
   truths?: boolean[];
   n?: number;
@@ -50,7 +58,8 @@ export const E2E_RATE_LIMIT_MESSAGE = "Layanan AI sedang membatasi permintaan.";
 
 // questionJson(n) with a claim that cannot hold: the version is contradicted whatever the solver
 // says, and the regeneration is scripted to be just as wrong.
-function contradicted(n: number, shortAnswer = false, complex = false) {
+function contradicted(n: number, context: AnswerContext = {}) {
+  const { shortAnswer, complex, essay, twoTier } = context;
   if (complex) {
     // A computation that disagrees with the key of the first statement.
     const question = complexQuestionJson(n);
@@ -60,8 +69,15 @@ function contradicted(n: number, shortAnswer = false, complex = false) {
       statements: [{ ...first, check: { expression: "1+1", value: "99" } }, ...rest],
     };
   }
+  const base = essay
+    ? essayQuestionJson(n)
+    : twoTier
+      ? twoTierQuestionJson(n)
+      : shortAnswer
+        ? shortQuestionJson(n)
+        : questionJson(n);
   return {
-    ...(shortAnswer ? shortQuestionJson(n) : questionJson(n)),
+    ...base,
     verification_claims: [
       { type: "numeric_eval", expression: `${String(n)}+${String(n)}`, expected: "99" },
     ],
@@ -130,15 +146,22 @@ function topicAnswer(
     }
     if (context.n === undefined) return missing;
     // Agrees with the marked key and value of question n (B when the prompt shows no options).
-    return JSON.stringify(solverJson(context.label ?? "B", String(2 * context.n)));
+    const solved = solverJson(context.label ?? "B", String(2 * context.n));
+    return JSON.stringify(
+      context.reasonLabel ? { ...solved, reasonLabel: context.reasonLabel } : solved,
+    );
   }
 
   const batchOf = context.complex
     ? complexBatchJson
-    : context.shortAnswer
-      ? shortBatchJson
-      : batchJson;
-  const wrong = (n: number) => contradicted(n, context.shortAnswer, context.complex);
+    : context.essay
+      ? essayBatchJson
+      : context.twoTier
+        ? twoTierBatchJson
+        : context.shortAnswer
+          ? shortBatchJson
+          : batchJson;
+  const wrong = (n: number) => contradicted(n, context);
   if (task === "regenerate") {
     if (scenario === "wrong_key_persistent") {
       return JSON.stringify({ questions: [wrong(1)] });

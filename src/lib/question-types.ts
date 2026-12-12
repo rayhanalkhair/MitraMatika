@@ -16,6 +16,8 @@ export const ENABLED_QUESTION_TYPES = [
   "multiple_choice",
   "short_answer",
   "complex_choice",
+  "essay",
+  "two_tier",
 ] as const;
 export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
 
@@ -111,6 +113,8 @@ export const ANSWER_ROWS = [
     variant: "agree",
     param: "sesuai",
   },
+  { key: "essay", kind: "essay", type: "essay", param: "uraian" },
+  { key: "twoTier", kind: "two_tier", type: "two_tier", param: "beralasan" },
 ] as const;
 
 export type AnswerRowKey = (typeof ANSWER_ROWS)[number]["key"];
@@ -124,5 +128,6 @@ export function answerRowOf(type: unknown, variant: unknown): AnswerRowKey | nul
   const named = rows.find((row) => "variant" in row && row.variant === variant);
   if (named) return named.key;
   if (type === "short_answer") return "shortAnswer";
-  return type === "complex_choice" ? "trueFalse" : null;
+  if (type === "complex_choice") return "trueFalse";
+  return rows.at(0)?.key ?? null;
 }

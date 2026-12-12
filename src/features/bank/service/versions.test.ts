@@ -1,4 +1,11 @@
 import {
+  essayQuestionSchema,
+  essayType,
+  twoTierQuestionSchema,
+  twoTierType,
+} from "@/features/question-types";
+import { twoTierQuestionJson } from "@/features/generation";
+import {
   complexChoiceQuestionSchema,
   complexChoiceType,
 } from "@/features/question-types";
@@ -368,6 +375,68 @@ describe("restoreVersion", () => {
     DB_TEST_TIMEOUT,
   );
 
+  it.each([
+    [
+      "essay",
+      essayType.toVersion(
+        essayQuestionSchema.parse({
+          stem_md: "Hitung diagonalnya.",
+          answer: { display_md: "Sepuluh.", machine: "10" },
+          key_points: ["Menulis rumus Pythagoras.", "Menghitung akarnya."],
+          explanation_md: "Gunakan rumus.",
+          steps: ["Hitung."],
+          verification_claims: [
+            { type: "numeric_eval", expression: "10", expected: "10" },
+          ],
+          metadata: { difficulty: "sedang" },
+        }),
+      ),
+      "menulis rumus pythagoras.",
+    ],
+    [
+      "two_tier",
+      twoTierType.toVersion(
+        twoTierQuestionSchema.parse({
+          ...twoTierQuestionJson(1),
+          metadata: { difficulty: "sedang" },
+        }),
+      ),
+      "karena dijumlahkan.",
+    ],
+  ])(
+    "restore keeps the parts of a %s question and finds it by them",
+    async (type, stored, found) => {
+      const { questionId } = await seed();
+      const [first] = await versionsOf(questionId);
+      const [source] = await database.db
+        .insert(questionVersions)
+        .values({ ...first, ...stored, id: undefined, versionNo: 3 })
+        .returning();
+      await database.db
+        .update(questions)
+        .set({ type })
+        .where(eq(questions.id, questionId));
+
+      const result = await restore(questionId, source.id);
+
+      expect(result.ok).toBe(true);
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      expect(restored).toMatchObject({
+        options: source.options,
+        answer: source.answer,
+        parts: source.parts,
+      });
+      expect((await loadQuestion(questionId)).searchText).toContain(found);
+      expect(
+        await getVersionQuestion(db(), {
+          ownerId: USER_A,
+          questionId,
+          versionId: restored.id,
+        }),
+      ).toMatchObject({ type });
+    },
+    DB_TEST_TIMEOUT,
+  );
   it(
     "a regeneration keeps the stimulus and takes no figure from the old content",
     async () => {

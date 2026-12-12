@@ -150,3 +150,19 @@ describe("complex-choice-specs.v1.json", () => {
     );
   });
 });
+
+describe.each([
+  ["essay-specs.v1.json", "essay"],
+  ["two-tier-specs.v1.json", "two_tier"],
+])("%s", (file, type) => {
+  it("is well-formed, on known topics", async () => {
+    const result = validateGoldenGenerationSet(await readJson(goldenSetDir, file));
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const known = await knownTopicKeys();
+    expect(result.value.items).toHaveLength(6);
+    for (const item of result.value.items) {
+      expect(item.type).toBe(type);
+      expect(known.has(item.topicStableKey), item.topicStableKey).toBe(true);
+    }
+  });
+});

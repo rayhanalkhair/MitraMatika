@@ -215,6 +215,8 @@ describe("registry", () => {
       "multiple_choice",
       "short_answer",
       "complex_choice",
+      "essay",
+      "two_tier",
     ]);
     expect(built.filter((type) => questionTypes[type].enabled)).toEqual(
       ENABLED_QUESTION_TYPES,

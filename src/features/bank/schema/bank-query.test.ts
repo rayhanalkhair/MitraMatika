@@ -9,7 +9,7 @@ describe("bankQuerySchema", () => {
   });
 
   it("accepts only enabled types and the three levels", () => {
-    expect(bankQuerySchema.parse({ type: "essay" }).type).toBeUndefined();
+    expect(bankQuerySchema.parse({ type: "matching" }).type).toBeUndefined();
     expect(bankQuerySchema.parse({ type: "x" }).type).toBeUndefined();
     expect(bankQuerySchema.parse({ level: "hots" }).level).toBe("hots");
     expect(bankQuerySchema.parse({ level: ["lots", "hots"] }).level).toBe("lots");

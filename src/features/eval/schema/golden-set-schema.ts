@@ -14,7 +14,7 @@ export const goldenGenerationSpecSchema = z.object({
   difficulty: difficultySchema,
   count: z.number().int().positive(),
   type: z
-    .enum(["multiple_choice", "short_answer", "complex_choice"])
+    .enum(["multiple_choice", "short_answer", "complex_choice", "essay", "two_tier"])
     .default("multiple_choice"),
   // The composition row's variant, e.g. "hitungan" or "agree".
   variant: z.string().min(1).optional(),

@@ -26,3 +26,11 @@ describe("generateHref with PG kompleks rows", () => {
     );
   });
 });
+
+describe("generateHref with uraian and two-tier rows", () => {
+  it("carries each under its own name", () => {
+    expect(generateHref("spldv", 4, { essay: 1, twoTier: 2 })).toBe(
+      "/generate?topic=spldv&count=4&uraian=1&beralasan=2",
+    );
+  });
+});

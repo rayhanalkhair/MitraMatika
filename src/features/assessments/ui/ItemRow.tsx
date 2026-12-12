@@ -77,6 +77,12 @@ export function ItemRow({
             {tTypes("complex_choice")}
           </span>
         )}
+        {item.essayAnswerMd !== undefined && (
+          <span className="text-sm text-muted-foreground">{tTypes("essay")}</span>
+        )}
+        {item.reason && (
+          <span className="text-sm text-muted-foreground">{tTypes("two_tier")}</span>
+        )}
         {item.correctLabel && (
           <span className="text-sm text-muted-foreground">
             {t("item.correct", { label: item.correctLabel })}
@@ -125,6 +131,28 @@ export function ItemRow({
             </li>
           ))}
         </ol>
+      )}
+
+      {item.essayAnswerMd !== undefined && (
+        <p className="min-w-0 text-sm break-words text-muted-foreground">
+          <span className="font-semibold">{tr("essay.modelAnswer")}: </span>
+          <MathText text={item.essayAnswerMd} />
+        </p>
+      )}
+      {item.reason && (
+        <>
+          <p className="text-sm font-semibold text-muted-foreground">
+            {tr("twoTier.reason")}: {item.reason.correctLabel}
+          </p>
+          <ol className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
+            {item.reason.options.map((option) => (
+              <li key={option.label} className="min-w-0 break-words">
+                <span className="font-semibold">{option.label}. </span>
+                <MathText text={option.textMd} />
+              </li>
+            ))}
+          </ol>
+        </>
       )}
 
       {item.state === "trashed" && (

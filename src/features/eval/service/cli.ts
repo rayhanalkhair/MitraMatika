@@ -98,6 +98,38 @@ function fakeComplexBatchJson(): string {
 const fakeComplexSolveJson = (): string =>
   JSON.stringify({ truths: [true, false, true, false], steps: ["Langkah contoh."] });
 
+function fakeEssayBatchJson(): string {
+  return JSON.stringify({
+    questions: [
+      {
+        stem_md: "Soal uraian contoh (penyedia palsu).",
+        answer: { display_md: "$1 + 1 = 2$", machine: "2" },
+        key_points: ["Poin contoh pertama.", "Poin contoh kedua."],
+        explanation_md: "Contoh penjelasan.",
+        steps: ["Langkah contoh pertama.", "Langkah contoh kedua."],
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "mudah", level: "mots" },
+      },
+    ],
+  });
+}
+
+function fakeTwoTierBatchJson(): string {
+  const { questions } = JSON.parse(fakeBatchJson()) as { questions: object[] };
+  const reason = {
+    options: ["A", "B", "C", "D"].map((label) => ({
+      label,
+      text_md: `Alasan contoh ${label}.`,
+      ...(label === "B" ? {} : { mistake_md: "Contoh kesalahan." }),
+    })),
+    correctLabel: "B",
+  };
+  return JSON.stringify({ questions: [{ ...questions[0], reason }] });
+}
+
+const fakeTwoTierSolveJson = (): string =>
+  JSON.stringify({ ...(JSON.parse(fakeSolveJson()) as object), reasonLabel: "B" });
+
 function buildFakeResponses(
   specs: GoldenGenerationSpec[],
   solverCount: number,
@@ -108,7 +140,16 @@ function buildFakeResponses(
       responses.push(fakeComplexBatchJson(), fakeComplexSolveJson());
       continue;
     }
-    const batch = spec.type === "short_answer" ? fakeShortBatchJson() : fakeBatchJson();
+    if (spec.type === "two_tier") {
+      responses.push(fakeTwoTierBatchJson(), fakeTwoTierSolveJson());
+      continue;
+    }
+    const batch =
+      spec.type === "short_answer"
+        ? fakeShortBatchJson()
+        : spec.type === "essay"
+          ? fakeEssayBatchJson()
+          : fakeBatchJson();
     responses.push(batch, fakeSolveJson());
   }
   for (let i = 0; i < solverCount; i += 1) {
@@ -144,6 +185,8 @@ async function main() {
     "generation-specs.v1.json",
     "short-answer-specs.v1.json",
     "complex-choice-specs.v1.json",
+    "essay-specs.v1.json",
+    "two-tier-specs.v1.json",
   ]) {
     const result = validateGoldenGenerationSet(
       await loadJson(join(process.cwd(), "data/golden-set", file)),
