@@ -66,6 +66,30 @@ describe("QuestionEditor, menjodohkan", () => {
     ).toEqual(["A. 2", "B. 6", "C. 10", "D. 12"]);
   });
 
+  it("writes simple maths plainly in the picker", () => {
+    renderWithIntl(
+      <QuestionEditor
+        questionId="q2"
+        rowVersion={1}
+        initial={{
+          ...initial,
+          responses: [
+            { textMd: "$\\frac{1}{2}$" },
+            { textMd: "$2{,}5\\text{ cm}$" },
+            { textMd: "$3 \\times 4$" },
+            { textMd: "12" },
+          ],
+        }}
+        approved={false}
+        banked={false}
+        returnTo="/back"
+      />,
+    );
+    expect(
+      [...(picker(1) as HTMLSelectElement).options].map((o) => o.textContent),
+    ).toEqual(["A. 1/2", "B. 2,5 cm", "C. 3 × 4", "D. 12"]);
+  });
+
   it("pairs with the keyboard and saves", async () => {
     const user = userEvent.setup();
     open();

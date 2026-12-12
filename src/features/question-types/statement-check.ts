@@ -66,7 +66,8 @@ export function checkGives(text: string, check: Check | undefined): Check | unde
   if (kept.variables !== undefined) {
     return squeeze(text) === squeeze(kept.value) ? kept : undefined;
   }
-  const quantity = parseQuantity(text);
+  // "{,}" is the LaTeX decimal comma.
+  const quantity = parseQuantity(text.replace(/\{,\}/g, ","));
   const value = /[,%]/.test(kept.value)
     ? parseNumber(kept.value)
     : evaluateNumber(kept.value);

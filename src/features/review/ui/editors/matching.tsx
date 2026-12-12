@@ -8,6 +8,15 @@ import { inputClass } from "@/components/forms/field-styles";
 import { responseLabel } from "@/lib/question-types";
 import { EDIT_LIMITS, type EditFormValues } from "../../schema/edit-input";
 
+// A select shows plain text only: the common LaTeX of an SMP answer is written out.
+const plainOption = (text: string) =>
+  text
+    .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2")
+    .replace(/\\(?:text|mathrm|textrm)\s*\{([^{}]*)\}/g, "$1")
+    .replace(/\\times/g, "×")
+    .replace(/\{,\}/g, ",")
+    .replace(/\$/g, "");
+
 export function MatchingFields({
   register,
   saved,
@@ -82,7 +91,7 @@ export function MatchingFields({
                 >
                   {responses.map((_, option) => (
                     <option key={option} value={responseLabel(option)}>
-                      {`${responseLabel(option)}. ${(texts[option]?.textMd ?? "").replace(/\$/g, "")}`}
+                      {`${responseLabel(option)}. ${plainOption(texts[option]?.textMd ?? "")}`}
                     </option>
                   ))}
                 </select>

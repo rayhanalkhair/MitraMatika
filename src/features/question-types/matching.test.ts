@@ -243,6 +243,69 @@ describe("menjodohkan entry", () => {
     ]);
   });
 
+  const picked = (question: ReturnType<typeof parse>) =>
+    question.premises.map((p) => p.response).join("");
+
+  it.each([
+    "Kursi pada baris ke-3 lebih banyak.",
+    "Titik A (2, 3) dan titik B (4, 5).",
+    "Suhunya 30 °C.",
+  ])("still shuffles the premises for ordinary wording: %s", (explanation_md) => {
+    const question = parse({ explanation_md });
+    const arranged = matchingType.arrangeOptions(question, 3);
+    expect(picked(arranged)).not.toBe("012");
+    expect(matched(arranged)).toEqual(matched(question));
+  });
+
+  it("never leaves the key running A, B, C when the premises must stay", () => {
+    const question = parse({ explanation_md: "Pernyataan 1 dihitung dahulu." });
+    // The pairs are given smallest first, so sorted responses would run A, B, C.
+    const sorted = parse({
+      explanation_md: question.explanation_md,
+      pairs: [pair("a", "1"), pair("b", "2"), pair("c", "3")],
+      extras: ["4"],
+    });
+    const arranged = matchingType.arrangeOptions(sorted, 3);
+    expect(arranged.responses).toEqual(["4", "3", "2", "1"]);
+    expect(matched(arranged)).toEqual(matched(sorted));
+  });
+
+  it.each([
+    "Jadi $2+3 \\to \\text{A}$.",
+    "Yang tersisa $\\text{F}$.",
+    "Yang tersisa $F$.",
+  ])("keeps the responses in place for a letter inside maths: %s", (explanation_md) => {
+    const question = parse({ explanation_md });
+    expect(matchingType.arrangeOptions(question, 3).responses).toEqual(
+      question.responses,
+    );
+  });
+
+  it.each(["Kalimat 2 salah.", "Pertanyaan 2 mudah.", "Lihat no 2.", "Pernyataan $2$."])(
+    "keeps the premises in place for the reference %s",
+    (explanation_md) => {
+      const question = parse({ explanation_md });
+      const arranged = matchingType.arrangeOptions(question, 3);
+      expect(arranged.premises.map((p) => p.text_md)).toEqual(
+        question.premises.map((p) => p.text_md),
+      );
+    },
+  );
+
+  it.each([
+    ["$2{,}5$", "2.5"],
+    ["$12{,}5\\text{ cm}$", "12.5"],
+  ])("counts a computation for the LaTeX decimal %s", (response_md, value) => {
+    const question = parse({
+      pairs: [
+        { premise_md: "Soal", response_md, check: { expression: value, value } },
+        ...SAMPLE.pairs.slice(1),
+      ],
+    });
+    const claims = matchingType.toVersion(question).verificationClaims as Claim[];
+    expect(verifyClaims(claims).results[0].status).toBe("pass");
+  });
+
   it("gives each pair an equal share of the points (D-053)", () => {
     const body = matchingType.fromVersion(matchingType.toVersion(parse()));
     expect(matchingType.keyParts(body, 6)).toEqual([

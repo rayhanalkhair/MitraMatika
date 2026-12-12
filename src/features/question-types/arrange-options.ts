@@ -33,14 +33,24 @@ export function arrangeOptions<Q extends MultipleChoiceQuestion>(
 // "Pernyataan 2", "soal kedua", "(1)", "untuk 2)": the premises stay where a text counts on
 // their numbers or places.
 const NAMES_A_NUMBER =
-  /\b(?:pernyataan|premis|nomor|no\.|soal|pasangan|baris|butir|poin)\s*(?:yang\s+)?(?:ke\s*-?\s*)?(?:\(?\d|(?:pertama|kedua|ketiga|keempat|kelima|keenam|terakhir)\b)|(?<![\p{L}\p{N}_])\([1-6]\)|(?:^|[;:,.]\s+|untuk\s+)[1-6]\)/iu;
+  /\b(?:pernyataan|premis|nomor|no\.?|soal|pertanyaan|kalimat|pasangan|butir|poin)\s*(?:yang\s+)?(?:ke\s*-?\s*)?(?:\(?\d|(?:pertama|kedua|ketiga|keempat|kelima|keenam|terakhir)\b)|(?<![\p{L}\p{N}_])\([1-6]\)|(?:^|[;:.]\s+|untuk\s+)[1-6]\)/iu;
 // A lone capital A to H in the working names a response: "→ F". "A(1, 2)" and "A = 10" do not.
-const NAMES_A_LETTER = /(?<![\p{L}\p{N}_'])[A-H](?![\p{L}\p{N}_'(]|\s*=)/u;
+const NAMES_A_LETTER = /(?<![\p{L}\p{N}_'°])[A-H](?![\p{L}\p{N}_'(]|\s*=)/u;
+// The same letter written as maths: "$F$", "\text{A}".
+const LETTER_IN_MATHS =
+  /\$\s*[A-H]\s*\$|\\(?:text|mathrm|mathbf|textbf|mathit)\s*\{\s*[A-H]\s*\}/u;
+
+const namesALetter = (text: string) =>
+  LETTER_IN_MATHS.test(text) || NAMES_A_LETTER.test(prose(text));
+// "$2$" is the number 2 to a reader.
+const namesANumber = (text: string) =>
+  NAMES_A_NUMBER.test(prose(text.replace(/\$\s*(\d)\s*\$/g, "$1")));
 
 /**
  * The responses of a menjodohkan in the same order rule, then the premises shuffled, so the key
  * does not run A, B, C down the page. A text that names a letter keeps the responses as written,
- * one that names a number keeps the premises.
+ * one that names a number keeps the premises; the responses then run the other way if the key
+ * would read A, B, C.
  */
 export function arrangePairs<Q extends MatchingQuestion>(question: Q, seed: number): Q {
   const options = question.responses.map((text_md, from) => ({
@@ -49,7 +59,8 @@ export function arrangePairs<Q extends MatchingQuestion>(question: Q, seed: numb
     from,
   }));
   const working = [question.explanation_md, ...question.steps];
-  const arranged = working.some((text) => NAMES_A_LETTER.test(prose(text)))
+  const lettered = working.some(namesALetter);
+  const arranged = lettered
     ? { options }
     : reorderOptions(
         {
@@ -73,17 +84,26 @@ export function arrangePairs<Q extends MatchingQuestion>(question: Q, seed: numb
     ...question.responses,
     ...question.premises.map((premise) => premise.text_md),
   ];
-  if (texts.some((text) => NAMES_A_NUMBER.test(prose(text)))) {
-    return { ...question, responses, premises };
+  const diagonal = (list: typeof premises) =>
+    list.every((premise, i) => i === 0 || list[i - 1].response < premise.response);
+  if (texts.some(namesANumber)) {
+    if (lettered || !diagonal(premises)) return { ...question, responses, premises };
+    return {
+      ...question,
+      responses: [...responses].reverse(),
+      premises: premises.map((premise) => ({
+        ...premise,
+        response: responses.length - 1 - premise.response,
+      })),
+    };
   }
   const shuffled = seededShuffle(premises, seed + 1);
-  const diagonal = shuffled.every(
-    (premise, i) => i === 0 || shuffled[i - 1].response < premise.response,
-  );
   return {
     ...question,
     responses,
-    premises: diagonal ? [...shuffled.slice(1), ...shuffled.slice(0, 1)] : shuffled,
+    premises: diagonal(shuffled)
+      ? [...shuffled.slice(1), ...shuffled.slice(0, 1)]
+      : shuffled,
   };
 }
 
