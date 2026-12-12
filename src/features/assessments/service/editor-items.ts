@@ -82,6 +82,7 @@ function keyedOptions(body: QuestionBody | null): KeyedOptions {
             reason: tiers.reason,
           }
         : none,
+    matching: () => none,
     complex_choice: (complex) => {
       const { variant, statements, answerDisplayMd } = complex;
       if (variant === null || statements === null || answerDisplayMd === null)

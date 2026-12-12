@@ -97,6 +97,7 @@ async function solverAgrees(
     });
     return question.statements.every((s, i) => solved.value.truths[i] === s.correct);
   }
+  if ("premises" in question) throw new Error("menjodohkan is not scored yet");
   if ("reason" in question) {
     const solved = await solveTwoTier(gateway, {
       questionStemMd: question.stem_md,

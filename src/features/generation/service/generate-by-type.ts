@@ -57,6 +57,9 @@ import {
 
 type TypeTag = { [K in BuiltQuestionType]: { type: K } }[BuiltQuestionType];
 const tag = (type: BuiltQuestionType) => ({ type });
+const notBuilt = (): never => {
+  throw new Error("menjodohkan is not generated yet");
+};
 
 export function parseShortAnswerBatch(raw: unknown): ShortAnswerBatch {
   const batch = shortAnswerBatchSchema.parse(raw);
@@ -279,6 +282,7 @@ export function generateBatchOf(
     short_answer: () => generateShortAnswerBatch(gateway, params, options),
     complex_choice: () => generateComplexChoiceBatch(gateway, params, options),
     essay: () => generateEssayBatch(gateway, params, options),
+    matching: () => notBuilt(),
     two_tier: () => generateTwoTierBatch(gateway, params, options),
   });
 }
@@ -293,6 +297,7 @@ export function generationPromptVersion(
     short_answer: () => shortAnswerPromptVersion(params),
     complex_choice: () => complexChoicePromptVersion(params),
     essay: () => essayPromptVersion(params),
+    matching: () => notBuilt(),
     two_tier: () => twoTierPromptVersion(params),
   });
 }
@@ -325,6 +330,7 @@ export function regenerationOf(
       promptVersion: REGENERATE_TWO_TIER_PROMPT_VERSION,
       parse: parseTwoTierBatch,
     }),
+    matching: () => notBuilt(),
     essay: () => ({
       ...buildRegenerateEssayPrompt(input),
       promptVersion: REGENERATE_ESSAY_PROMPT_VERSION,

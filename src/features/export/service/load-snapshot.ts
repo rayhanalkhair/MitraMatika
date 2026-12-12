@@ -60,6 +60,8 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
             steps: short.steps ?? [],
             explanationMd: short.explanationMd,
           },
+    // Not printable yet: the item counts as missing.
+    matching: () => null,
     complex_choice: (complex) =>
       complex.variant === null || complex.statements === null
         ? null

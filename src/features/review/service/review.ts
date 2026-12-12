@@ -280,6 +280,8 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             steps: essay.steps,
           }
         : null,
+    // Not reviewable yet: the question is left out of the list.
+    matching: () => null,
     short_answer: (short) =>
       isReviewableShortAnswerBody(short)
         ? {

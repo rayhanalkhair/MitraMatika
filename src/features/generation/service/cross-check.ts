@@ -48,10 +48,15 @@ export function crossCheckPromptVersion(type: BuiltQuestionType): string {
       short_answer: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
       complex_choice: () => SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
       essay: () => SOLVE_ESSAY_PROMPT_VERSION,
+      matching: () => notBuilt(),
       two_tier: () => SOLVE_TWO_TIER_PROMPT_VERSION,
     },
   );
 }
+
+const notBuilt = (): never => {
+  throw new Error("menjodohkan is not checked yet");
+};
 
 const clampText = (text: string, max: number) =>
   text.replace(/\s+/g, " ").trim().slice(0, max);
@@ -159,6 +164,7 @@ export async function crossCheckVersion(
           },
         };
       },
+      matching: () => notBuilt(),
       // The final result only: the key points are the teacher's to judge.
       essay: async () => {
         const stored = readStoredBody(version.type, {
@@ -286,6 +292,7 @@ export function decidingClaims(
       short_answer: aboutAnswer,
       // The same rule: without options only a claim about the answer counts.
       essay: aboutAnswer,
+      matching: () => notBuilt(),
       // The numbers decide only when they settle every statement; one left open and the
       // second solve has the say.
       complex_choice: () =>

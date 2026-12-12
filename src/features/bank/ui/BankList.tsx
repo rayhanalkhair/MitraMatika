@@ -118,6 +118,7 @@ export function BankList({
                       short_answer: () => tTypes("short_answer"),
                       complex_choice: () => tTypes("complex_choice"),
                       essay: () => tTypes("essay"),
+                      matching: () => tTypes("matching"),
                       two_tier: () => tTypes("two_tier"),
                     })}
                   </span>

@@ -2,6 +2,8 @@ import { complexChoiceType, type ComplexChoiceBody } from "./complex-choice";
 import { essayType, type EssayBody } from "./essay";
 import type { EssayQuestion } from "./essay-schema";
 import type { ComplexChoiceQuestion } from "./complex-choice-schema";
+import { matchingType, type MatchingBody } from "./matching";
+import type { MatchingQuestion } from "./matching-schema";
 import { multipleChoiceType, type McBody } from "./mc";
 import { shortAnswerType, type ShortAnswerBody } from "./short-answer";
 import type { StructuralFinding } from "./mc-checks";
@@ -20,6 +22,7 @@ export const questionTypes = {
   short_answer: shortAnswerType,
   complex_choice: complexChoiceType,
   essay: essayType,
+  matching: matchingType,
   two_tier: twoTierType,
 } as const;
 
@@ -31,6 +34,7 @@ export type GeneratedQuestion =
   | ShortAnswerQuestion
   | ComplexChoiceQuestion
   | EssayQuestion
+  | MatchingQuestion
   | TwoTierQuestion;
 
 /**
@@ -52,7 +56,7 @@ export function builtQuestionType(type: string): BuiltQuestionType | null {
 
 /** The typed body of a stored version, one member per built type. */
 export type QuestionBody =
-  McBody | ShortAnswerBody | ComplexChoiceBody | EssayBody | TwoTierBody;
+  McBody | ShortAnswerBody | ComplexChoiceBody | EssayBody | MatchingBody | TwoTierBody;
 
 /** Null for a stored type that is not built: such a row is skipped, never read as another type. */
 export function readStoredBody(

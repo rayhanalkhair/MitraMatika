@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+import { matchingQuestionSchema, matchingType } from "./index";
+
+const SAMPLE = {
+  stem_md: "Jodohkan setiap operasi dengan hasilnya.",
+  pairs: [
+    {
+      premise_md: "$3 + 3$",
+      response_md: "6",
+      check: { expression: "3+3", value: "6" },
+    },
+    {
+      premise_md: "$2 \\times 5$",
+      response_md: "10",
+      check: { expression: "2*5", value: "10" },
+    },
+    {
+      premise_md: "$9 - 7$",
+      response_md: "2",
+      check: { expression: "9-7", value: "2" },
+    },
+  ],
+  extras: ["8"],
+  explanation_md: "Hitung satu per satu.",
+  steps: ["Hitung setiap operasi."],
+  metadata: { difficulty: "sedang" },
+};
+
+const parse = (patch: object = {}) =>
+  matchingQuestionSchema.parse({ ...SAMPLE, ...patch });
+const codes = (question: ReturnType<typeof parse>) =>
+  matchingType.structuralChecks(question).map((finding) => finding.code);
+const pair = (premise: string, response: string) => ({
+  premise_md: premise,
+  response_md: response,
+});
+
+// What each premise is matched with, as texts: the order of either side does not matter.
+const matched = (question: ReturnType<typeof parse>) =>
+  new Map(question.premises.map((p) => [p.text_md, question.responses[p.response]]));
+
+describe("menjodohkan entry", () => {
+  it("reads the model's pairs and extras as premises and responses", () => {
+    const question = parse();
+    expect(question.premises.map((p) => p.text_md)).toEqual([
+      "$3 + 3$",
+      "$2 \\times 5$",
+      "$9 - 7$",
+    ]);
+    expect(question.responses).toEqual(["6", "10", "2", "8"]);
+    expect(question.premises.map((p) => p.response)).toEqual([0, 1, 2]);
+    expect(codes(question)).toEqual([]);
+  });
+
+  it("stores letters for the pairs and works the key out from them", () => {
+    const columns = matchingType.toVersion(parse());
+    expect(columns.options).toEqual([]);
+    expect(columns.answer).toEqual({
+      display_md: "(1) A, (2) B, (3) C",
+      machine: "A,B,C",
+    });
+    expect(columns.parts).toEqual({
+      premises: [
+        { text_md: "$3 + 3$", response: "A" },
+        { text_md: "$2 \\times 5$", response: "B" },
+        { text_md: "$9 - 7$", response: "C" },
+      ],
+      responses: ["6", "10", "2", "8"],
+    });
+    const body = matchingType.fromVersion(columns);
+    expect(body.premises).toEqual([
+      { textMd: "$3 + 3$", response: "A" },
+      { textMd: "$2 \\times 5$", response: "B" },
+      { textMd: "$9 - 7$", response: "C" },
+    ]);
+    expect(body.responses).toEqual(["6", "10", "2", "8"]);
+  });
+
+  it("reads a damaged row as incomplete, never throwing", () => {
+    const body = matchingType.fromVersion({
+      stemMd: "Soal",
+      options: null,
+      answer: null,
+      explanationMd: "",
+      steps: null,
+      parts: { premises: "x", responses: [1] },
+    });
+    expect(body).toMatchObject({ premises: null, responses: null, steps: null });
+  });
+
+  it("asks for 3 to 6 premises", () => {
+    const two = [pair("a1", "1"), pair("a2", "2")];
+    const seven = Array.from({ length: 7 }, (_, i) =>
+      pair(`p${String(i)}`, String(i + 20)),
+    );
+    expect(codes(parse({ pairs: two }))).toContain("statement_count");
+    expect(codes(parse({ pairs: seven }))).toContain("statement_count");
+  });
+
+  it("asks for one or two extra responses", () => {
+    expect(codes(parse({ extras: [] }))).toContain("response_count");
+    expect(codes(parse({ extras: ["8", "9", "11"] }))).toContain("response_count");
+    expect(codes(parse({ extras: ["8", "9"] }))).toEqual([]);
+  });
+
+  it("refuses a pairing that is not one-to-one", () => {
+    const question = parse();
+    const shared = {
+      ...question,
+      premises: question.premises.map((p) => ({ ...p, response: 0 })),
+    };
+    expect(codes(shared)).toContain("pairing_not_one_to_one");
+    const outside = {
+      ...question,
+      premises: question.premises.map((p, i) => ({ ...p, response: i + 7 })),
+    };
+    expect(codes(outside)).toContain("pairing_not_one_to_one");
+  });
+
+  it("refuses two responses or two premises of one value", () => {
+    expect(codes(parse({ extras: ["6,0"] }))).toContain("options_not_distinct");
+    const twice = [pair("x", "1"), pair("x", "2"), pair("y", "3")];
+    expect(codes(parse({ pairs: twice }))).toContain("options_not_distinct");
+  });
+
+  it("gives each pair an equal share of the points (D-053)", () => {
+    const body = matchingType.fromVersion(matchingType.toVersion(parse()));
+    expect(matchingType.keyParts(body, 6)).toEqual([
+      { answerMd: "(1) A", points: 2 },
+      { answerMd: "(2) B", points: 2 },
+      { answerMd: "(3) C", points: 2 },
+    ]);
+  });
+
+  it("searches the premises and the responses", () => {
+    expect(matchingType.searchText(matchingType.toVersion(parse()))).toEqual([
+      "Jodohkan setiap operasi dengan hasilnya.",
+      "$3 + 3$",
+      "$2 \\times 5$",
+      "$9 - 7$",
+      "6",
+      "10",
+      "2",
+      "8",
+      "Hitung satu per satu.",
+    ]);
+  });
+
+  it("puts numeric responses in order and keeps every pair", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const question = parse();
+      const arranged = matchingType.arrangeOptions(question, seed);
+      expect(arranged.responses).toEqual(["2", "6", "8", "10"]);
+      expect(matched(arranged)).toEqual(matched(question));
+      // The key never runs A, B, C down the page.
+      const picked = arranged.premises.map((p) => p.response);
+      expect(picked).not.toEqual([...picked].sort((a, b) => a - b));
+    }
+  });
+
+  it("shuffles responses that are not numbers", () => {
+    const words = parse({
+      pairs: [pair("p1", "kubus"), pair("p2", "balok"), pair("p3", "prisma")],
+      extras: ["limas"],
+    });
+    const orders = new Set(
+      [1, 2, 3, 4, 5, 6].map((seed) =>
+        matchingType.arrangeOptions(words, seed).responses.join(),
+      ),
+    );
+    expect(orders.size).toBeGreaterThan(1);
+    expect(matched(matchingType.arrangeOptions(words, 9))).toEqual(matched(words));
+  });
+
+  it("keeps the order when a text names a letter or a number of the lists", () => {
+    const named = parse({ explanation_md: "Pernyataan 2 cocok dengan pilihan B." });
+    expect(matchingType.arrangeOptions(named, 3)).toEqual(named);
+  });
+});
