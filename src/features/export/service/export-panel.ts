@@ -20,11 +20,12 @@ import type { WarningWhere } from "./rich-text";
 
 /**
  * A warning as the panel shows it: where a formula fell back to text or is too wide for the page,
- * the logo Word cannot show, or a template logo whose file was missing.
+ * the logo Word cannot show, a template logo whose file was missing, or a figure Word lacks.
  */
 export type PanelWarning =
   | { code: "mathFailed" | "mathTooWide"; where: WarningWhere }
-  | { code: "logoOmitted" | "logoMissing" };
+  | { code: "logoOmitted" | "logoMissing" }
+  | { code: "figureOmitted"; where: WarningWhere };
 
 export interface ExportPanelFile {
   id: string;
@@ -53,7 +54,10 @@ const whereSchema: z.ZodType<WarningWhere> = z.union([
   }),
 ]);
 const warningSchema = z.union([
-  z.object({ code: z.enum(["mathFailed", "mathTooWide"]), where: whereSchema }),
+  z.object({
+    code: z.enum(["mathFailed", "mathTooWide", "figureOmitted"]),
+    where: whereSchema,
+  }),
   z.object({ code: z.enum(["logoOmitted", "logoMissing"]) }),
 ]);
 

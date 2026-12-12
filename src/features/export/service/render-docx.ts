@@ -6,7 +6,7 @@
 // Safety: `docx` escapes text for XML, but it does not drop the characters XML 1.0 forbids (NUL,
 // backspace, lone surrogates...), which would make Word refuse the file. Every string from the
 // model goes through xmlSafe before it reaches a run. The package has no macros and no external
-// relationship: the only media is the logo, embedded from its bytes.
+// relationship: the only media are the logo, embedded from its bytes, and the figures drawn here.
 import "server-only";
 import {
   AlignmentType,
@@ -37,6 +37,8 @@ import { SaxesParser } from "saxes";
 import { withDecimalComma } from "@/components/math/decimal-comma";
 import { splitMath } from "@/components/math/split-math";
 import type { PaperSize, TemplateFont } from "@/features/templates";
+import { safeErrorSummary } from "@/lib/db/error-summary";
+import { logger } from "@/lib/logger";
 import { matchType } from "@/lib/match-type";
 import {
   solutionAnswer,
@@ -66,15 +68,16 @@ import {
   WORKING_LINES,
   type ShortAnswerItem,
 } from "./layouts/short-answer";
+import { figurePng } from "./figure-png";
 import { imageSize } from "./image-size";
 import { latexToOmml, LatexToOmmlError } from "./latex-to-omml";
 import { formatPoints, type DocumentKind, type RenderOptions } from "./render-html";
 import { cutText, xmlSafe } from "./xml";
-import type { LogoOmittedWarning } from "./warnings";
+import type { FigureOmittedWarning, LogoOmittedWarning } from "./warnings";
 import { UNIT_EXPONENT, type RenderWarning, type WarningWhere } from "./rich-text";
 
-/** A math failure (same shape as the HTML renderer's) or a logo Word cannot show. */
-export type DocxWarning = RenderWarning | LogoOmittedWarning;
+/** A math failure (same shape as the HTML renderer's), or a logo or figure left out. */
+export type DocxWarning = RenderWarning | LogoOmittedWarning | FigureOmittedWarning;
 export type { LogoOmittedWarning };
 
 /** Page sizes in twips (1/1440 inch): A4 210 x 297 mm, F4 215 x 330 mm (D-014). */
@@ -111,6 +114,8 @@ interface Ctx {
   contentWidth: number;
   warnings: DocxWarning[];
   where: WarningWhere;
+  /** The picture of each drawn figure by item id, made before the document is built. */
+  pictures: ReadonlyMap<string, Uint8Array>;
 }
 
 interface RunStyle {
@@ -947,6 +952,109 @@ function essayKeyBlock(ctx: Ctx, doc: ExportDocument): Paragraph[] {
   ];
 }
 
+// A drawing is in CSS pixels, like an image's size in Word; this is its widest printed size.
+const FIGURE_PX = 320;
+const FIGURE_UNAVAILABLE = "Gambar tersedia di PDF.";
+
+/** The item's figure under its stem: a table, or its picture, or where to find it. */
+function figureBlocks(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
+  const figure = item.figure;
+  if (!figure) return [];
+  const paragraph = (child: ParagraphChild) =>
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 40, after: 80 },
+      children: [child],
+    });
+  if (figure.type === "table") {
+    const { headers, rows } = figure.table;
+    const width = ctx.contentWidth - INDENT;
+    const column = Math.floor(width / headers.length);
+    const row = (cells: string[], header: boolean) =>
+      new TableRow({
+        cantSplit: true,
+        tableHeader: header,
+        children: cells.map(
+          (text) =>
+            new TableCell({
+              width: { size: column, type: WidthType.DXA },
+              children: [
+                new Paragraph({
+                  ...KEEP,
+                  spacing: TIGHT,
+                  children: [run(ctx, text, { bold: header })],
+                }),
+              ],
+            }),
+        ),
+      });
+    return [
+      new Table({
+        width: { size: width, type: WidthType.DXA },
+        columnWidths: headers.map(() => column),
+        indent: { size: INDENT, type: WidthType.DXA },
+        layout: TableLayoutType.FIXED,
+        borders: ALL_BORDERS,
+        margins: { left: 100, right: 100, top: 40, bottom: 40 },
+        rows: [row(headers, true), ...rows.map((cells) => row(cells, false))],
+      }),
+    ];
+  }
+  const picture = ctx.pictures.get(item.itemId);
+  if (!picture) {
+    return [paragraph(run(ctx, FIGURE_UNAVAILABLE, { italics: true }))];
+  }
+  const width = Math.min(FIGURE_PX, figure.scene.width);
+  return [
+    paragraph(
+      new ImageRun({
+        type: "png",
+        data: picture,
+        transformation: {
+          width,
+          height: Math.round((width * figure.scene.height) / figure.scene.width),
+        },
+        altText: {
+          name: `Gambar soal ${String(item.number)}`,
+          title: "Gambar",
+          description: xmlSafe(figure.alt),
+        },
+      }),
+    ),
+  ];
+}
+
+/**
+ * The pictures of the drawn figures. One that cannot be made is left out and reported: the rest of
+ * the file is still worth having, and the PDF has the figure.
+ */
+async function drawFigures(
+  doc: ExportDocument,
+  kind: DocumentKind,
+  font: TemplateFont,
+  warnings: DocxWarning[],
+): Promise<Map<string, Uint8Array>> {
+  const pictures = new Map<string, Uint8Array>();
+  if (kind === "key") return pictures;
+  for (const item of doc.sections.flatMap((section) => section.items)) {
+    if (item.figure?.type !== "scene") continue;
+    try {
+      pictures.set(item.itemId, await figurePng(item.figure.scene, font));
+    } catch (error) {
+      logger.error(
+        { module: "export", err: safeErrorSummary(error) },
+        "export: a figure could not be drawn for Word",
+      );
+      warnings.push({
+        code: "figureOmitted",
+        where: { part: "stem", number: item.number },
+      });
+    }
+  }
+  return pictures;
+}
+
 /**
  * One question kept on one page: every paragraph of it (stem, options, also inside the option
  * table, answer, steps) has keepLines and keepNext, and the question ends with an empty spacer
@@ -958,10 +1066,11 @@ function itemBlocks(
   item: ExportItem,
   kind: DocumentKind,
 ): (Paragraph | Table)[] {
+  const stem = [...stemParagraphs(ctx, item), ...figureBlocks(ctx, item)];
   const blocks =
     kind === "paper"
       ? [
-          ...stemParagraphs(ctx, item),
+          ...stem,
           ...matchType<ExportItem, (Paragraph | Table)[]>(item, {
             multiple_choice: (mc) => optionsBlock(ctx, mc),
             short_answer: (short) => shortAnswerBlock(ctx, short),
@@ -971,7 +1080,7 @@ function itemBlocks(
             two_tier: (tiers) => twoTierBlock(ctx, tiers),
           }),
         ]
-      : [...stemParagraphs(ctx, item), ...solutionParagraphs(ctx, item)];
+      : [...stem, ...solutionParagraphs(ctx, item)];
   blocks.push(new Paragraph({ spacing: { before: 0, after: ITEM_GAP - 60 } }));
   return blocks;
 }
@@ -1100,11 +1209,13 @@ export async function renderDocxDocument(
   options: RenderOptions,
 ): Promise<{ bytes: Uint8Array; warnings: DocxWarning[] }> {
   const page = PAGE_TWIPS[options.paper];
+  const warnings: DocxWarning[] = [];
   const ctx: Ctx = {
     font: FONT_NAMES[options.font],
     contentWidth: page.width - MARGIN.left - MARGIN.right,
-    warnings: [],
+    warnings,
     where: { part: "instructions" },
+    pictures: await drawFigures(doc, kind, options.font, warnings),
   };
   let file: Document;
   try {

@@ -1376,6 +1376,7 @@
       "warningsHint": "These formulas could not be turned into equations and were written as plain text:",
       "tooWideHint": "These formulas are wider than the page and are printed smaller; in the PDF they may run past the edge of the page. Check the file, or split the formula over several lines in the question bank:",
       "warningItem": "{file}: {where}",
+      "figureOmittedHint": "These figures could not be drawn in the Word file. Use the PDF, which has them:",
       "logoOmitted": "An SVG school logo cannot be placed in the PDF and Word files. Upload a PNG or JPG logo in the template.",
       "logoMissing": "The template's logo file was not found, so the documents have no logo. Upload the logo again in the template, then export again.",
       "errors": {

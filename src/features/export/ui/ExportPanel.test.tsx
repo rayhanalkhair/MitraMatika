@@ -46,7 +46,10 @@ const ALL: ExportPanelFile[] = [
     { code: "logoOmitted" },
   ]),
   file("key", "pdf"),
-  file("key", "docx", [{ code: "logoOmitted" }]),
+  file("key", "docx", [
+    { code: "logoOmitted" },
+    { code: "figureOmitted", where: { part: "stem", number: 2 } },
+  ]),
   file("solutions", "pdf", [{ code: "logoMissing" }]),
   file("solutions", "docx", [{ code: "logoMissing" }]),
   file("zip", "zip"),
@@ -108,6 +111,8 @@ describe("ExportPanel", () => {
     render({ job: null, files: ALL, expired: false });
     expect(screen.getByText("Perlu diperiksa")).toBeTruthy();
     expect(screen.getByText("Naskah soal (Word): Soal 3: teks soal")).toBeTruthy();
+    expect(screen.getByText("Kunci jawaban (Word): Soal 2: teks soal")).toBeTruthy();
+    expect(screen.getByText(/tidak dapat dibuat di berkas Word/)).toBeTruthy();
     expect(screen.getAllByText(/Logo sekolah berformat SVG/)).toHaveLength(1);
     // The omission applies to the PDF as well as to Word, and the copy says so.
     expect(

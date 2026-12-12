@@ -1,11 +1,25 @@
 // Figures on paper: the document model carries each question's figure, and the PDF draws it with
 // the fonts it embeds.
-import { describe, expect, it } from "vitest";
+import JSZip from "jszip";
+import { describe, expect, it, vi } from "vitest";
 import { FIGURE_SAMPLES } from "@/features/figures/samples";
 import { parseFigure, type FigureSpec } from "@/features/figures/spec";
 import { snapshot, template, version } from "../test-support";
 import { buildDocumentModel, type ExportDocument } from "./document-model";
+import { renderDocxDocument } from "./render-docx";
 import { readPages, renderForTest } from "./pdf/test-pdf";
+
+const rasteriser = vi.hoisted(() => ({ broken: false }));
+vi.mock("./figure-png", async (original) => {
+  const actual = await original<typeof import("./figure-png")>();
+  return {
+    ...actual,
+    figurePng: (...args: Parameters<typeof actual.figurePng>) =>
+      rasteriser.broken
+        ? Promise.reject(new Error("no native binary"))
+        : actual.figurePng(...args),
+  };
+});
 
 export const figureOf = (input: unknown): FigureSpec => {
   const parsed = parseFigure(input);
@@ -92,4 +106,50 @@ describe("figures in the PDF", () => {
       expect(ctx.warnings).toEqual([]);
     }
   }, 120_000);
+});
+
+async function word(doc: ExportDocument, kind: "paper" | "solutions" | "key") {
+  const { bytes, warnings } = await renderDocxDocument(doc, kind, doc.page);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
+  const media = Object.keys(zip.files).filter((name) => /^word\/media\/./.test(name));
+  return { xml, media, warnings };
+}
+
+describe("figures in Word", () => {
+  const figures = [figureOf(FIGURE_SAMPLES.triangle), figureOf(FIGURE_SAMPLES.table)];
+
+  it.each(["paper", "solutions"] as const)(
+    "embeds the drawing as a picture with its description, and a real table (%s)",
+    async (kind) => {
+      const { xml, media, warnings } = await word(withFigures(figures), kind);
+      expect(media).toHaveLength(1);
+      expect(media[0]).toMatch(/\.png$/);
+      expect(xml).toMatch(/<wp:docPr [^>]*descr="Segitiga ABC[^"]*"/);
+      expect(xml).toContain("Banyak siswa");
+      expect(warnings).toEqual([]);
+    },
+    60_000,
+  );
+
+  it("leaves the key without figures", async () => {
+    const { xml, media } = await word(withFigures(figures), "key");
+    expect(media).toEqual([]);
+    expect(xml).not.toContain("Banyak siswa");
+  });
+
+  it("points at the PDF, and says so, when the picture cannot be made", async () => {
+    rasteriser.broken = true;
+    try {
+      const { xml, media, warnings } = await word(withFigures(figures), "paper");
+      expect(media).toEqual([]);
+      expect(xml).toContain("Gambar tersedia di PDF.");
+      expect(xml).toContain("Banyak siswa");
+      expect(warnings).toEqual([
+        { code: "figureOmitted", where: { part: "stem", number: 1 } },
+      ]);
+    } finally {
+      rasteriser.broken = false;
+    }
+  });
 });

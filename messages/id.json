@@ -1376,6 +1376,7 @@
       "warningsHint": "Rumus berikut tidak dapat dijadikan persamaan dan ditulis sebagai teks biasa:",
       "tooWideHint": "Rumus berikut lebih lebar dari halaman dan dicetak lebih kecil; di PDF rumus itu bisa melewati tepi halaman. Periksa berkasnya, atau pecah rumusnya menjadi beberapa baris di Bank Soal:",
       "warningItem": "{file}: {where}",
+      "figureOmittedHint": "Gambar berikut tidak dapat dibuat di berkas Word. Pakai berkas PDF, yang memuat gambarnya:",
       "logoOmitted": "Logo sekolah berformat SVG tidak dapat dimuat di berkas PDF dan Word. Unggah logo PNG atau JPG di templat.",
       "logoMissing": "Berkas logo templat tidak ditemukan, jadi dokumen dibuat tanpa logo. Unggah logo lagi di templat, lalu ekspor ulang.",
       "errors": {
