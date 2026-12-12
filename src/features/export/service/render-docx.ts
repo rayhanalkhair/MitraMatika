@@ -53,6 +53,12 @@ import {
   type ComplexChoiceItem,
 } from "./layouts/complex-choice";
 import { ESSAY_KEY_HEADING, keyPointLines, type EssayItem } from "./layouts/essay";
+import {
+  MATCH_HEADINGS,
+  MATCH_INSTRUCTION,
+  matchingRows,
+  type MatchingItem,
+} from "./layouts/matching";
 import { REASON_LABEL, type TwoTierItem } from "./layouts/two-tier";
 import type { McItem } from "./layouts/mc";
 import {
@@ -769,6 +775,59 @@ function complexChoiceBlock(ctx: Ctx, item: ComplexChoiceItem): (Paragraph | Tab
   ];
 }
 
+// The width of the column the letter is written in: 44 pt.
+const PICK_TWIPS = 880;
+
+/** The menjodohkan body: premises with a blank to write in, beside the responses. */
+function matchingBlock(ctx: Ctx, item: MatchingItem): (Paragraph | Table)[] {
+  ctx.where = { part: "stem", number: item.number };
+  const width = ctx.contentWidth - INDENT;
+  const side = Math.floor((width - PICK_TWIPS) / 2);
+  const widths = [side, PICK_TWIPS, side];
+  const cell = (size: number, children: ParagraphChild[]) =>
+    new TableCell({
+      width: { size, type: WidthType.DXA },
+      children: [new Paragraph({ ...KEEP, spacing: TIGHT, children })],
+    });
+  const entry = (value: { label: string; textMd: string } | undefined) =>
+    value ? [run(ctx, `${value.label}. `), ...inlineChildren(ctx, value.textMd)] : [];
+  const header = new TableRow({
+    cantSplit: true,
+    tableHeader: true,
+    children: MATCH_HEADINGS.map((heading, i) =>
+      cell(widths[i], [run(ctx, heading, { bold: true })]),
+    ),
+  });
+  const rows = matchingRows(item).map(
+    ({ premise, response }) =>
+      new TableRow({
+        cantSplit: true,
+        children: [
+          cell(side, entry(premise)),
+          cell(PICK_TWIPS, []),
+          cell(side, entry(response)),
+        ],
+      }),
+  );
+  return [
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 0, after: 0 },
+      children: [run(ctx, MATCH_INSTRUCTION, { italics: true })],
+    }),
+    new Table({
+      width: { size: width, type: WidthType.DXA },
+      columnWidths: widths,
+      indent: { size: INDENT, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: ALL_BORDERS,
+      margins: { left: 100, right: 100, top: 40, bottom: 40 },
+      rows: [header, ...rows],
+    }),
+  ];
+}
+
 function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
   const value = solutionAnswer(item);
   const answer: ParagraphChild[] = [run(ctx, `Jawaban: ${value.lead}`, { bold: true })];
@@ -908,6 +967,7 @@ function itemBlocks(
             short_answer: (short) => shortAnswerBlock(ctx, short),
             complex_choice: (complex) => complexChoiceBlock(ctx, complex),
             essay: (essay) => essayBlock(ctx, essay),
+            matching: (matching) => matchingBlock(ctx, matching),
             two_tier: (tiers) => twoTierBlock(ctx, tiers),
           }),
         ]

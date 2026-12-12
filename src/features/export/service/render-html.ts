@@ -22,6 +22,12 @@ import {
 } from "./layouts/complex-choice";
 import { ESSAY_KEY_HEADING, keyPointLines, type EssayItem } from "./layouts/essay";
 import type { McItem } from "./layouts/mc";
+import {
+  MATCH_HEADINGS,
+  MATCH_INSTRUCTION,
+  matchingRows,
+  type MatchingItem,
+} from "./layouts/matching";
 import { REASON_LABEL, type TwoTierItem } from "./layouts/two-tier";
 import { WORKING_LABEL, type ShortAnswerItem } from "./layouts/short-answer";
 import { katexInlineCss } from "./katex-assets";
@@ -140,6 +146,21 @@ function complexChoiceBody(item: ComplexChoiceItem, ctx: RichContext): string {
   return `<table class="statements"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+/** The menjodohkan body: premises with a blank to write in, beside the responses. */
+function matchingBody(item: MatchingItem, ctx: RichContext): string {
+  ctx.where = { part: "stem", number: item.number };
+  const cell = (entry: { label: string; textMd: string } | undefined) =>
+    entry ? `${entry.label}. ${renderRich(entry.textMd, ctx, true)}` : "";
+  const head = MATCH_HEADINGS.map((heading) => `<th>${heading}</th>`).join("");
+  const rows = matchingRows(item)
+    .map(
+      ({ premise, response }) =>
+        `<tr><td>${cell(premise)}</td><td class="pick"></td><td>${cell(response)}</td></tr>`,
+    )
+    .join("");
+  return `<p class="choose-all">${MATCH_INSTRUCTION}</p><table class="matching"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 /** The two-tier body: the options, then the reasons under their label. */
 function twoTierBody(item: TwoTierItem, ctx: RichContext): string {
   const tier = (layout: TwoTierItem["answerTier"]) =>
@@ -183,6 +204,7 @@ function paperItem(item: ExportItem, ctx: RichContext): string {
     short_answer: (short) => shortAnswerBody(short, ctx),
     complex_choice: (complex) => complexChoiceBody(complex, ctx),
     essay: essayBody,
+    matching: (matching) => matchingBody(matching, ctx),
     two_tier: (tiers) => twoTierBody(tiers, ctx),
   });
   return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${body}</div></div>`;
