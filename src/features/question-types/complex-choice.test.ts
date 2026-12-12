@@ -311,3 +311,49 @@ describe("ordinary statements, and words that are not the answer", () => {
     expect(claimOf("Gradiennya bukan 2.", "2", "!=")).toHaveProperty("value");
   });
 });
+
+describe("a comparison and a condition", () => {
+  const claimOf = (text_md: string, value: string, relation: string) =>
+    (
+      complexChoiceType.toVersion(
+        parse({
+          statements: [
+            {
+              text_md,
+              correct: true,
+              check: { expression: "5+6", value, relation },
+            },
+            ...SAMPLE.statements.slice(1),
+          ],
+        }),
+      ).verificationClaims as Claim[]
+    )[0];
+
+  it.each([
+    ["Nilai x lebih dari 5.", "5", ">"],
+    ["Nilai x kurang dari 5.", "5", "<"],
+    ["Nilai x lebih besar dari atau sama dengan 5.", "5", ">="],
+    ["Nilai x kurang dari atau sama dengan 5.", "5", "<="],
+    ["Banyaknya siswa paling sedikit 5.", "5", ">="],
+    ["Banyaknya siswa paling banyak 5 orang.", "5", "<="],
+    ["Jadi $x \\geq 5$.", "5", ">="],
+    ["Jadi $x < 5$.", "5", "<"],
+  ])("verifies %s as %s %s", (text, value, relation) => {
+    expect(claimOf(text, value, relation)).toHaveProperty("value");
+  });
+
+  it.each([
+    ["Nilai x lebih dari 5.", "5", "<"],
+    ["Nilai x kurang dari 5.", "5", ">"],
+    ["Nilai x lebih besar dari atau sama dengan 5.", "5", "="],
+    ["Nilai x kurang dari atau sama dengan 5.", "5", "="],
+    ["Jadi $x \\geq 5$.", "5", "<"],
+    ["Jadi $x > 5$.", "5", "="],
+    ["Keliling persegi itu 30 cm jika panjang sisinya 5 cm.", "5", "="],
+    ["Kelilingnya 30 cm jika sisinya adalah 5 cm.", "5", "="],
+    ["Hasil dari 20 dikurangi setengahnya 10.", "10", "="],
+    ["Panjang $y = 7$ jika $x = 3$.", "3", "="],
+  ])("does not verify %s as %s %s", (text, value, relation) => {
+    expect(claimOf(text, value, relation)).not.toHaveProperty("value");
+  });
+});

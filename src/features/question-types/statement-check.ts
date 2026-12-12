@@ -27,35 +27,56 @@ const UNITS =
 const UNIT_TAIL = String.raw`(?:\s*(?:%|°C?)|\s*(?:${UNITS})(?:\^[23])?(?![A-Za-z])|\/[A-Za-z]+(?:\^[23])?|,-)*[\s.!]*$`;
 const ENDING = new RegExp(`(?:${SCIENTIFIC}|(${NUMBER}(?:\\s*%)?))(?=${UNIT_TAIL})`);
 
-const RELATION = /(?:=|<|>|≤|≥|≠|\\(?:leq?|geq?|neq?))$/;
+// Each way of saying "this is the number", with the relation it says. A check whose relation is
+// another one is not about the statement.
+const SIGNS: readonly [RegExp, string][] = [
+  [/(?:≥|\\geq?)$/, ">="],
+  [/(?:≤|\\leq?)$/, "<="],
+  [/(?:≠|\\neq?)$/, "!="],
+  [/=$/, "="],
+  [/>$/, ">"],
+  [/<$/, "<"],
+];
+const OR_EQUAL = "(?: atau sama dengan)";
+const PHRASES: readonly [RegExp, string][] = [
+  [new RegExp(`\\b(?:lebih dari|lebih besar dari)${OR_EQUAL}$`, "i"), ">="],
+  [new RegExp(`\\b(?:kurang dari|lebih kecil dari)${OR_EQUAL}$`, "i"), "<="],
+  [/\b(?:lebih dari|lebih besar dari|di atas)$/i, ">"],
+  [/\b(?:kurang dari|lebih kecil dari|di bawah)$/i, "<"],
+  [/\b(?:minimal|paling sedikit|setidaknya)$/i, ">="],
+  [/\b(?:maksimal|paling banyak)$/i, "<="],
+];
 // An earlier answer joined to this one: "x = 2 atau x = 5".
 const LISTED = /[=<>≤≥][^=<>≤≥]*\d.*(?:\b(?:atau|dan|serta)\b|;|,(?!\d))/;
-// The words that say "this is the answer": a copula, or a word such as "hasilnya".
+// The words that say "this is the answer": a copula, or what is being asked with its "-nya".
 const COPULA =
-  /(?:\b(?:adalah|ialah|yaitu|yakni|sebesar|bernilai|menjadi|sama dengan|seharga|senilai|setinggi|sepanjang|selebar|sejauh|seluas|sebanyak|seberat|selama)|[A-Za-z]{2,}nya):?$/i;
-// Words that compare: the number is then a bound, not the value.
-const COMPARED =
-  /\b(?:lebih dari|lebih besar dari|lebih kecil dari|kurang dari|minimal|maksimal|paling sedikit|paling banyak|setidaknya|di atas|di bawah)$/i;
+  /\b(?:adalah|ialah|yaitu|yakni|sebesar|bernilai|menjadi|sama dengan|seharga|senilai|setinggi|sepanjang|selebar|sejauh|seluas|sebanyak|seberat|selama):?$/i;
+const ANSWER_WORD =
+  /\b(?:hasil|nilai|jumlah|selisih|keliling|luas|volume|panjang|lebar|tinggi|harga|massa|berat|kecepatan|jarak|waktu|suhu|peluang|diskon|rata-rata|median|modus|gradien|penyelesaian|akar|sederhana|banyak|total|keuntungan|kerugian|diagonal|diameter|jari-jari|usia|umur|uang|bunga|tabungan)(?:an)?nya:?$|\bbentuk sederhananya$/i;
 const DENIED = /\b(?:bukan|tidak|tak)\b/i;
+// What follows one of these is a condition of the statement, not what it says.
+const CONDITION = /\b(?:jika|bila|apabila|ketika|karena)\b/i;
+const THEN = /\b(?:maka|sehingga|jadi)\b/i;
 
 // Whether what follows `head` is what the statement asserts, in the way `relation` compares it:
-// nothing comes before it, a relation sign, a copula, or words the relation matches. After anything
-// else (an operator, a comma, "akar", "sekitar") the number is only part of the answer.
+// nothing comes before it, a relation sign, a comparing phrase, or a copula. After anything else
+// (an operator, a comma, "akar", "sekitar", a condition) the number is only part of the statement.
 function leadsToAnswer(head: string, relation: string): boolean {
   const before = head
     .trim()
     .replace(/\bRp\.?$/i, "")
     .trim();
+  const clause = before.split(THEN).at(-1) ?? "";
+  if (CONDITION.test(clause)) return false;
   if (DENIED.test(before)) {
     return relation === "!=" && /(?:bukan|tidak sama dengan)$/i.test(before);
   }
   if (before === "") return true;
-  if (COMPARED.test(before)) return relation !== "=" && relation !== "!=";
-  if (RELATION.test(before)) {
-    const clause = before.split(/\b(?:maka|sehingga|jadi)\b/i).at(-1) ?? "";
-    return !LISTED.test(clause);
-  }
-  return COPULA.test(before);
+  const phrase = PHRASES.find(([words]) => words.test(before));
+  if (phrase) return relation === phrase[1];
+  const sign = SIGNS.find(([mark]) => mark.test(before));
+  if (sign) return relation === sign[1] && !LISTED.test(clause);
+  return relation === "=" && (COPULA.test(before) || ANSWER_WORD.test(before));
 }
 
 // The number a statement asserts: the one it ends in, read the Indonesian way (comma for
