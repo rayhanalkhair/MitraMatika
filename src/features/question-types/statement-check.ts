@@ -11,42 +11,59 @@ const close = (a: number, b: number) =>
   Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
 
 // The statement's notation brought down to plain text and numbers; "{,}" is the decimal comma.
-const notation = (text: string) => plain(text.replace(/\{,\}/g, ","));
+const notation = (text: string) =>
+  // `plain` leaves a space after the minus of a fraction, and takes the one after a square.
+  plain(text.replace(/\{,\}/g, ","))
+    .replace(/(^|[A-Za-z:=<>≤≥] )- (?=\d)/g, "$1-")
+    .replace(/(\^[23])(?=[A-Za-z]{2})/g, "$1 ");
 
 const NUMBER = String.raw`-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?(?:\/\d+)?`;
 const SCIENTIFIC = String.raw`(-?\d+(?:,\d+)?)\s*(?:\\times|\\cdot|×)\s*10\^\{?(-?\d+)\}?`;
-// What may follow the answer: a percent or degree sign, unit words and the full stop.
-const UNIT_TAIL = String.raw`(?:\s*(?:%|°C?)|\s+[A-Za-z]{2,}(?:\^[23])?|\s*[mgl](?:\^[23])?(?![A-Za-z])|\/[A-Za-z]+)*[\s.!]*$`;
+// What may follow the answer: a percent or degree sign, units it is measured in and the full stop.
+// Any other word after it means the statement goes on to say something about the number.
+const UNITS =
+  "mm|cm|dm|km|m|mg|kg|g|gram|ton|ml|l|liter|detik|menit|jam|hari|minggu|bulan|tahun|orang|siswa|" +
+  "anak|buah|butir|lembar|halaman|ekor|buku|pensil|derajat|rupiah|meter|persegi|kubik|satuan|per";
+const UNIT_TAIL = String.raw`(?:\s*(?:%|°C?)|\s*(?:${UNITS})(?:\^[23])?(?![A-Za-z])|\/[A-Za-z]+(?:\^[23])?|,-)*[\s.!]*$`;
 const ENDING = new RegExp(`(?:${SCIENTIFIC}|(${NUMBER}(?:\\s*%)?))(?=${UNIT_TAIL})`);
 
 const RELATION = /(?:=|<|>|≤|≥|≠|\\(?:leq?|geq?|neq?))$/;
 // An earlier answer joined to this one: "x = 2 atau x = 5".
 const LISTED = /[=<>≤≥][^=<>≤≥]*\d.*(?:\b(?:atau|dan|serta)\b|;|,(?!\d))/;
-// A word that makes the number before it and the number after it one answer.
-const JOINER =
-  /^(?:atau|dan|serta|kali|tambah|ditambah|kurang|dikurangi|bagi|dibagi|sampai|hingga)$/i;
+// The words that say "this is the answer": a copula, or a word such as "hasilnya".
+const COPULA =
+  /(?:\b(?:adalah|ialah|yaitu|yakni|sebesar|bernilai|menjadi|sama dengan|seharga|senilai|setinggi|sepanjang|selebar|sejauh|seluas|sebanyak|seberat|selama)|[A-Za-z]{2,}nya):?$/i;
+// Words that compare: the number is then a bound, not the value.
+const COMPARED =
+  /\b(?:lebih dari|lebih besar dari|lebih kecil dari|kurang dari|minimal|maksimal|paling sedikit|paling banyak|setidaknya|di atas|di bawah)$/i;
+const DENIED = /\b(?:bukan|tidak|tak)\b/i;
 
-// Whether what follows `head` is the whole answer: nothing comes before it, a relation, or a word.
-// After anything else (an operator, a bracket, a comma, another number, a compound measure) the
-// value is only part of the answer.
-function leadsToAnswer(head: string): boolean {
-  const before = head.trim();
+// Whether what follows `head` is what the statement asserts, in the way `relation` compares it:
+// nothing comes before it, a relation sign, a copula, or words the relation matches. After anything
+// else (an operator, a comma, "akar", "sekitar") the number is only part of the answer.
+function leadsToAnswer(head: string, relation: string): boolean {
+  const before = head
+    .trim()
+    .replace(/\bRp\.?$/i, "")
+    .trim();
+  if (DENIED.test(before)) {
+    return relation === "!=" && /(?:bukan|tidak sama dengan)$/i.test(before);
+  }
   if (before === "") return true;
+  if (COMPARED.test(before)) return relation !== "=" && relation !== "!=";
   if (RELATION.test(before)) {
     const clause = before.split(/\b(?:maka|sehingga|jadi)\b/i).at(-1) ?? "";
     return !LISTED.test(clause);
   }
-  const word = /(?:^|\s)([A-Za-z]{2,}):?$/.exec(before);
-  if (!word || JOINER.test(word[1])) return false;
-  return !/\d\s*$/.test(before.slice(0, word.index));
+  return COPULA.test(before);
 }
 
 // The number a statement asserts: the one it ends in, read the Indonesian way (comma for
 // decimals, dot for thousands). Null when it ends in no single number.
-function answerNumber(text: string): number | null {
+function answerNumber(text: string, relation: string): number | null {
   const source = notation(text);
   const ending = ENDING.exec(source);
-  if (!ending || !leadsToAnswer(source.slice(0, ending.index))) return null;
+  if (!ending || !leadsToAnswer(source.slice(0, ending.index), relation)) return null;
   // Absent groups are undefined, whatever the type says.
   const [, mantissa, exponent, written] = ending as (string | undefined)[];
   if (written !== undefined) return parseNumber(written.replace(/\s/g, ""));
@@ -57,13 +74,15 @@ function answerNumber(text: string): number | null {
 // An algebraic value has no number to look for: the statement must end in its writing.
 const squeeze = (text: string) => notation(text).replace(/[\s*{}\\]/g, "");
 
-function endsInExpression(text: string, value: string): boolean {
+function endsInExpression(text: string, value: string, relation: string): boolean {
   const source = notation(text).replace(/[\s.!]+$/, "");
   const wanted = squeeze(value);
   for (let start = source.length - 1; start >= 0; start -= 1) {
     const rest = squeeze(source.slice(start));
     if (rest.length > wanted.length) return false;
-    if (rest === wanted && leadsToAnswer(source.slice(0, start))) return true;
+    if (rest === wanted && leadsToAnswer(source.slice(0, start), relation)) {
+      return true;
+    }
   }
   return false;
 }
@@ -71,13 +90,14 @@ function endsInExpression(text: string, value: string): boolean {
 /** The check as it is stored, its value in machine syntax; undefined when it is not about `text`. */
 export function checkAbout(text: string, check: Check | undefined): Check | undefined {
   if (check === undefined) return undefined;
+  const relation = check.relation ?? "=";
   if (check.variables !== undefined) {
-    return endsInExpression(text, check.value) ? check : undefined;
+    return endsInExpression(text, check.value, relation) ? check : undefined;
   }
   // "1.125" is a decimal to a machine and a thousand to a teacher: the statement decides.
   const machine = /[,%]/.test(check.value) ? null : evaluateNumber(check.value);
   const written = parseNumber(check.value);
-  const named = answerNumber(text);
+  const named = answerNumber(text, relation);
   if (named === null) return undefined;
   const value = [machine, written].find(
     (reading): reading is number => reading !== null && close(named, reading),
