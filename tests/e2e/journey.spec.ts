@@ -190,9 +190,11 @@ test.describe("every built type in one request", () => {
     await expectNoHorizontalScroll(page, "the menjodohkan editor");
     const keyed = await pair.inputValue();
     await pair.focus();
-    await pair.press(keyed === "A" ? "B" : "A");
+    const [away, back] =
+      keyed === "A" ? ["ArrowDown", "ArrowUp"] : ["ArrowUp", "ArrowDown"];
+    await pair.press(away);
     await expect(pair).not.toHaveValue(keyed);
-    await pair.press(keyed);
+    await pair.press(back);
     await expect(pair).toHaveValue(keyed);
     const why = page.getByRole("textbox", { name: "Pembahasan" });
     await why.fill(`${await why.inputValue()} Cocokkan satu per satu.`);
