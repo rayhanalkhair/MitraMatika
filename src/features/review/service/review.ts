@@ -249,6 +249,7 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             steps: mc.steps,
           }
         : null,
+    two_tier: () => null,
     essay: (essay) =>
       isReviewableEssayBody(essay)
         ? {

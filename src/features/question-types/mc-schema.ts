@@ -38,7 +38,7 @@ export const claimSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-const optionLabel = z.enum(["A", "B", "C", "D"]);
+export const optionLabel = z.enum(["A", "B", "C", "D"]);
 
 /** Displayed Markdown: a literal backslash-n the model wrote between formulas becomes a real line break. */
 const markdown = () => z.string().min(1).transform(normalizeAiText);
@@ -50,7 +50,7 @@ const mistakeNote = z.preprocess(
   markdown().optional(),
 );
 
-const optionsSchema = z
+export const optionsSchema = z
   .array(
     z.object({
       label: optionLabel,

@@ -319,6 +319,7 @@ function draftEdit(
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
+  if (stored.type === "two_tier") return null;
   if (stored.type === "essay") {
     return content.type === "essay" && isReviewableEssayBody(stored)
       ? draftEssay({ ...stored, answerMachine }, current, content, difficulty)
@@ -675,7 +676,7 @@ function editableContent(
   stored: QuestionBody,
   row: { version: CurrentRow; cognitiveLevel: string | null },
 ): EditInput | null {
-  if (stored.answerMachine === null) return null;
+  if (stored.answerMachine === null || stored.type === "two_tier") return null;
   const common = {
     stemMd: row.version.stemMd,
     explanationMd: row.version.explanationMd,

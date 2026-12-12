@@ -100,6 +100,7 @@
       "short_answer": "Isian singkat",
       "complex_choice": "PG kompleks",
       "essay": "Uraian",
+      "two_tier": "Pilihan ganda beralasan",
       "hitungan": "Hitungan",
       "multi_select": "PG kompleks: pilih semua",
       "true_false": "PG kompleks: Benar/Salah",

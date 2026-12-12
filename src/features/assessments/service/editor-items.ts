@@ -63,6 +63,7 @@ function keyedOptions(body: QuestionBody | null): KeyedOptions {
         : none,
     short_answer: (short) => ({ ...none, shortAnswerMd: short.answerDisplayMd }),
     essay: () => none,
+    two_tier: () => none,
     complex_choice: (complex) => {
       const { variant, statements, answerDisplayMd } = complex;
       if (variant === null || statements === null || answerDisplayMd === null)

@@ -232,6 +232,7 @@ export function generateBatchOf(
     short_answer: () => generateShortAnswerBatch(gateway, params, options),
     complex_choice: () => generateComplexChoiceBatch(gateway, params, options),
     essay: () => generateEssayBatch(gateway, params, options),
+    two_tier: () => Promise.reject(new Error("two-tier is not written yet")),
   });
 }
 
@@ -245,6 +246,7 @@ export function generationPromptVersion(
     short_answer: () => shortAnswerPromptVersion(params),
     complex_choice: () => complexChoicePromptVersion(params),
     essay: () => essayPromptVersion(params),
+    two_tier: () => "",
   });
 }
 
@@ -271,6 +273,9 @@ export function regenerationOf(
         questions: withVariant(parseShortAnswerBatch(raw), input.pack.variant),
       }),
     }),
+    two_tier: () => {
+      throw new Error("two-tier is not written yet");
+    },
     essay: () => ({
       ...buildRegenerateEssayPrompt(input),
       promptVersion: REGENERATE_ESSAY_PROMPT_VERSION,

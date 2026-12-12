@@ -100,6 +100,7 @@
       "short_answer": "Short answer",
       "complex_choice": "Complex multiple choice",
       "essay": "Essay",
+      "two_tier": "Two-tier multiple choice",
       "hitungan": "Calculation",
       "multi_select": "Complex: choose all",
       "true_false": "Complex: True/False",

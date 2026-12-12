@@ -128,6 +128,36 @@ const SAMPLES = {
       length_out_of_bounds: { stem_md: "x".repeat(2_000) },
     },
   },
+  two_tier: {
+    ai: {
+      stem_md: "Hitung $3 + 3$.",
+      options: [
+        { label: "A", text_md: "5", mistake_md: "Kurang satu." },
+        { label: "B", text_md: "6" },
+        { label: "C", text_md: "7", mistake_md: "Lebih satu." },
+        { label: "D", text_md: "8", mistake_md: "Lebih dua." },
+      ],
+      correctLabel: "B",
+      reason: {
+        options: [
+          { label: "A", text_md: "Karena dikurangi.", mistake_md: "Salah operasi." },
+          { label: "B", text_md: "Karena dijumlahkan." },
+          { label: "C", text_md: "Karena dikalikan.", mistake_md: "Salah operasi." },
+          { label: "D", text_md: "Karena dibagi.", mistake_md: "Salah operasi." },
+        ],
+        correctLabel: "B",
+      },
+      answer: { display_md: "6", machine: "6" },
+      explanation_md: "Jumlahkan kedua bilangan.",
+      steps: ["Tulis soalnya.", "Jumlahkan."],
+      verification_claims: [{ type: "numeric_eval", expression: "3+3", expected: "6" }],
+      metadata: { difficulty: "sedang" },
+    },
+    faults: {
+      key_not_final_answer: { correctLabel: "A" },
+      length_out_of_bounds: { stem_md: "x".repeat(2_000) },
+    },
+  },
 } satisfies Record<
   BuiltQuestionType,
   { ai: unknown; faults: Record<string, Record<string, unknown>> }

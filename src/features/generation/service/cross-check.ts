@@ -46,6 +46,7 @@ export function crossCheckPromptVersion(type: BuiltQuestionType): string {
       short_answer: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
       complex_choice: () => SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
       essay: () => SOLVE_ESSAY_PROMPT_VERSION,
+      two_tier: () => SOLVE_INDEPENDENT_PROMPT_VERSION,
     },
   );
 }
@@ -113,6 +114,7 @@ export async function crossCheckVersion(
           details: { correctLabel, machine: clampText(answer.machine, 100) },
         };
       },
+      two_tier: () => Promise.reject(new Error("two-tier is not checked yet")),
       // The final result only: the key points are the teacher's to judge.
       essay: async () => {
         const stored = readStoredBody(version.type, {
@@ -236,6 +238,7 @@ export function decidingClaims(
     { type },
     {
       multiple_choice: () => results,
+      two_tier: () => results,
       short_answer: aboutAnswer,
       // The same rule: without options only a claim about the answer counts.
       essay: aboutAnswer,
