@@ -113,6 +113,7 @@ table.key tfoot td { font-weight: 700; }
 .working-space { height: 64pt; }
 .answer-lines .rule { height: 20pt; border-bottom: 1px solid #000; }
 .extra { margin: 0 0 2pt; }
+.reason-label { margin: 3pt 0 0; font-weight: 700; }
 .choose-all { margin: 3pt 0 0; font-style: italic; }
 table.statements { border-collapse: collapse; width: 100%; margin-top: 3pt; }
 table.statements th, table.statements td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; text-align: left; overflow-wrap: anywhere; }

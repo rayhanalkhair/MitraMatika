@@ -22,6 +22,7 @@ import {
 } from "./layouts/complex-choice";
 import { ESSAY_KEY_HEADING, keyPointLines, type EssayItem } from "./layouts/essay";
 import type { McItem } from "./layouts/mc";
+import { REASON_LABEL, type TwoTierItem } from "./layouts/two-tier";
 import { WORKING_LABEL, type ShortAnswerItem } from "./layouts/short-answer";
 import { katexInlineCss } from "./katex-assets";
 import {
@@ -139,6 +140,13 @@ function complexChoiceBody(item: ComplexChoiceItem, ctx: RichContext): string {
   return `<table class="statements"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+/** The two-tier body: the options, then the reasons under their label. */
+function twoTierBody(item: TwoTierItem, ctx: RichContext): string {
+  const tier = (layout: TwoTierItem["answerTier"]) =>
+    mcBody({ ...layout, number: item.number }, ctx);
+  return `${tier(item.answerTier)}<p class="reason-label">${REASON_LABEL}</p>${tier(item.reasonTier)}`;
+}
+
 /** The uraian body: ruled lines to write on. */
 function essayBody(item: EssayItem): string {
   return `<div class="answer-lines">${'<div class="rule"></div>'.repeat(item.lines)}</div>`;
@@ -175,6 +183,7 @@ function paperItem(item: ExportItem, ctx: RichContext): string {
     short_answer: (short) => shortAnswerBody(short, ctx),
     complex_choice: (complex) => complexChoiceBody(complex, ctx),
     essay: essayBody,
+    two_tier: (tiers) => twoTierBody(tiers, ctx),
   });
   return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${body}</div></div>`;
 }

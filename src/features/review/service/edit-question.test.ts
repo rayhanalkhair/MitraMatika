@@ -4,6 +4,8 @@ import {
   shortAnswerQuestionSchema,
   essayQuestionSchema,
   essayType,
+  twoTierQuestionSchema,
+  twoTierType,
   shortAnswerType,
 } from "@/features/question-types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -45,6 +47,7 @@ import { getBankQuestion } from "@/features/bank";
 import type {
   ComplexChoiceEditInput,
   EssayEditInput,
+  TwoTierEditInput,
   McEditInput,
   ShortAnswerEditInput,
 } from "../schema/edit-input";
@@ -860,5 +863,85 @@ describe("editQuestion, uraian", () => {
     const latest = (await versionsOf(questionId)).at(-1);
     expect(latest?.answer).toEqual({ display_md: "Tiga.", machine: "2" });
     expect(latest?.verificationClaims).toEqual([]);
+  });
+});
+
+describe("editQuestion, pilihan ganda beralasan", () => {
+  const rows = (texts: string[]) =>
+    texts.map((textMd, i) => ({ label: (["A", "B", "C", "D"] as const)[i], textMd }));
+  const CONTENT: TwoTierEditInput = {
+    type: "two_tier",
+    stemMd: "Hitung $1 + 1$.",
+    options: rows(["1", "2", "3", "4"]),
+    correctLabel: "B",
+    reasonOptions: rows(["Dikurangi.", "Dijumlahkan.", "Dikalikan.", "Dibagi."]),
+    reasonLabel: "B",
+    answerDisplayMd: "2",
+    explanationMd: "Jumlahkan.",
+    steps: ["Tulis.", "Jumlahkan."],
+  };
+
+  // The seeded question as a two-tier one: a new version, since versions are immutable.
+  async function seedTwoTier() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const tier = (list: TwoTierEditInput["options"]) =>
+      list.map(({ label, textMd }) => ({
+        label,
+        text_md: textMd,
+        ...(label === "B" ? {} : { mistake_md: `Catatan ${label}.` }),
+      }));
+    const stored = twoTierType.toVersion(
+      twoTierQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        options: tier(CONTENT.options),
+        correctLabel: "B",
+        reason: { options: tier(CONTENT.reasonOptions), correctLabel: "B" },
+        answer: { display_md: "2", machine: "2" },
+        explanation_md: CONTENT.explanationMd,
+        steps: CONTENT.steps,
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "two_tier", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  it("opens both tiers in the editor", async () => {
+    const questionId = await seedTwoTier();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject(CONTENT);
+  });
+
+  it("keeps the notes with their reasons and never passes the reason", async () => {
+    const questionId = await seedTwoTier();
+    const reasonOptions = rows(["Dikurangi.", "Ditambah.", "Dikalikan.", "Dibagi."]);
+    const result = await edit(
+      questionId,
+      {},
+      { content: { ...CONTENT, reasonOptions, reasonLabel: "C" } },
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: "belum_dapat_diverifikasi" },
+    });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest?.parts).toMatchObject({
+      reason: {
+        correctLabel: "C",
+        options: [{ mistake_md: "Catatan A." }, {}, {}, { mistake_md: "Catatan D." }],
+      },
+    });
+    // The new key carries no mistake.
+    expect(JSON.stringify(latest?.parts)).not.toContain("Catatan C.");
+    expect(latest?.verificationClaims).toHaveLength(1);
   });
 });

@@ -36,6 +36,14 @@ import {
   type EssayLayout,
 } from "./layouts/essay";
 import {
+  reasonLines,
+  twoTierBodyMarkdown,
+  twoTierLayout,
+  twoTierShare,
+  type TwoTierExportVersion,
+  type TwoTierLayout,
+} from "./layouts/two-tier";
+import {
   mcBodyMarkdown,
   mcCorrectOption,
   mcLayout,
@@ -56,7 +64,8 @@ export type ExportVersion =
   | McExportVersion
   | ShortAnswerExportVersion
   | ComplexChoiceExportVersion
-  | EssayExportVersion;
+  | EssayExportVersion
+  | TwoTierExportVersion;
 
 /** The approval snapshot (structure, order, seed, scoring) plus the content of each pinned version. */
 export interface ExportSnapshot extends ApprovalSnapshot {
@@ -65,7 +74,7 @@ export interface ExportSnapshot extends ApprovalSnapshot {
 
 /** What differs between question types in a printed item. */
 export type ExportLayout =
-  McLayout | ShortAnswerLayout | ComplexChoiceLayout | EssayLayout;
+  McLayout | ShortAnswerLayout | ComplexChoiceLayout | EssayLayout | TwoTierLayout;
 
 export type ExportItem = ExportLayout & {
   itemId: string;
@@ -83,6 +92,7 @@ function toLayout(version: ExportVersion, answerLines: number): ExportLayout {
     short_answer: shortAnswerLayout,
     complex_choice: complexChoiceLayout,
     essay: (essay) => essayLayout(essay, answerLines),
+    two_tier: twoTierLayout,
   });
 }
 
@@ -115,6 +125,15 @@ export const solutionAnswer = (item: ExportItem): SolutionAnswer =>
       markdown: complexChoiceSolution(complex),
     }),
     essay: (essay) => ({ lead: "", separator: "", markdown: essay.answerMd }),
+    // The answer tier, like a pilihan ganda; the reason is a line of its own below.
+    two_tier: (tiers) => {
+      const correct = mcCorrectOption(tiers.answerTier);
+      return {
+        lead: tiers.answerTier.answerMd,
+        separator: ". ",
+        ...(correct ? { markdown: correct.textMd, label: correct.label } : {}),
+      };
+    },
   });
 
 /** The Markdown an item prints under its stem. */
@@ -125,11 +144,14 @@ export const bodyMarkdown = (item: ExportItem): string[] =>
     complex_choice: complexChoiceBodyMarkdown,
     // Ruled lines only.
     essay: () => [],
+    two_tier: twoTierBodyMarkdown,
   });
 
-/** The Markdown lines the solutions print under the answer: an uraian's key points. */
-export const solutionExtras = (item: ExportItem): string[] =>
-  item.type === "essay" ? keyPointLines(item) : [];
+/** The Markdown lines the solutions print under the answer: key points, or the reason. */
+export function solutionExtras(item: ExportItem): string[] {
+  if (item.type === "essay") return keyPointLines(item);
+  return item.type === "two_tier" ? reasonLines(item) : [];
+}
 
 export interface ExportDocument {
   meta: {
@@ -303,6 +325,7 @@ export function keyRows(doc: ExportDocument): KeyRow[] {
       ...(item.type === "complex_choice"
         ? { note: complexChoiceShare(item, item.points) }
         : {}),
+      ...(item.type === "two_tier" ? { note: twoTierShare(item.points) } : {}),
     }))
     .sort((a, b) => a.number - b.number);
 }

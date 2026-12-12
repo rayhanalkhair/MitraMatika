@@ -10,6 +10,7 @@ import {
   type ComplexChoiceItem,
 } from "../layouts/complex-choice";
 import type { EssayItem } from "../layouts/essay";
+import { REASON_LABEL, type TwoTierItem } from "../layouts/two-tier";
 import type { McItem } from "../layouts/mc";
 import {
   WORKING_LABEL,
@@ -436,6 +437,30 @@ function complexChoiceBody(item: ComplexChoiceItem, ctx: PdfContext, lay: PdfLay
     : statementTable(item, ctx, lay);
 }
 
+/** The two-tier body: the options, then the reasons under their label. */
+function twoTierBody(item: TwoTierItem, ctx: PdfContext, lay: PdfLayout) {
+  const tier = (layout: TwoTierItem["answerTier"]) =>
+    mcBody({ ...layout, number: item.number }, ctx, lay);
+  const answers = tier(item.answerTier);
+  const reasons = tier(item.reasonTier);
+  return {
+    node: (
+      <View key="two-tier">
+        {answers?.node}
+        <View style={{ marginTop: PARAGRAPH_GAP }}>
+          {plainText(REASON_LABEL, lay.font, { bold: true })}
+        </View>
+        {reasons?.node}
+      </View>
+    ),
+    heightPt:
+      (answers?.heightPt ?? 0) +
+      (reasons?.heightPt ?? 0) +
+      BODY_PT * LINE_HEIGHT +
+      PARAGRAPH_GAP,
+  };
+}
+
 // The height of one ruled answer line.
 const ANSWER_LINE = 20;
 
@@ -472,6 +497,7 @@ export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): Pl
     short_answer: (short) => shortAnswerBody(short, ctx, lay),
     complex_choice: (complex) => complexChoiceBody(complex, ctx, lay),
     essay: essayBody,
+    two_tier: (tiers) => twoTierBody(tiers, ctx, lay),
   });
   if (typed) {
     body.push(typed.node);

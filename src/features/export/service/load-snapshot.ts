@@ -24,7 +24,18 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
       steps: mc.steps ?? [],
       explanationMd: mc.explanationMd,
     }),
-    two_tier: () => null,
+    two_tier: (tiers) =>
+      tiers.options === null || tiers.reason === null
+        ? null
+        : {
+            type: tiers.type,
+            stemMd: tiers.stemMd,
+            options: tiers.options,
+            correctLabel: tiers.correctLabel,
+            reason: tiers.reason,
+            steps: tiers.steps ?? [],
+            explanationMd: tiers.explanationMd,
+          },
     essay: (essay) =>
       essay.answerDisplayMd === null || essay.keyPoints === null
         ? null
