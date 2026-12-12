@@ -78,6 +78,13 @@ describe("QuestionEditor, uraian", () => {
     fireEvent.change(points(), { target: { value: "$\\frac{$\nDua." } });
     save();
     await screen.findByRole("alert");
+    // The field itself says what is wrong.
+    expect(points().getAttribute("aria-invalid")).toBe("true");
+    const described = points().getAttribute("aria-describedby") ?? "";
+    const messages = described
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "");
+    expect(messages.join(" ")).toContain("Rumus di kolom ini tidak valid.");
     expect(
       screen.queryByText(
         "Tulis 2 sampai 5 poin, satu per baris, paling banyak 300 karakter per poin.",

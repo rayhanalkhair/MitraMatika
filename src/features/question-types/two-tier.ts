@@ -125,8 +125,13 @@ const texts = (options: { text_md: string; mistake_md?: string }[]) =>
 
 // "Alasan B" or "alasan kedua": the option rules know "pilihan" and "jawaban" only.
 const NAMES_A_REASON =
-  /\b[Aa]lasan\s+(?:yang\s+)?(?:\(?[A-D]\)?(?![\p{L}\p{N}])|\([a-d]\)|(?:pertama|kedua|ketiga|keempat|terakhir)\b)/u;
+  /\b[Aa]lasan(?:nya)?\s+(?:(?:yang|adalah|benar|tepat)\s+){0,3}(?:\(?[A-D]\)?(?![\p{L}\p{N}])|\([a-d]\)|(?:pertama|kedua|ketiga|keempat|terakhir)\b)/u;
 
+// A letter may be written as math or in bold: $B$, $\text{B}$, **B**.
+const plain = (text: string) =>
+  text
+    .replace(/\\(?:text|mathrm|mathbf|textbf|mathit)\s*\{([^{}]*)\}/g, "$1")
+    .replace(/[$*]/g, "");
 // Each tier is ordered like the options of a pilihan ganda. A tier whose letters the other one
 // names stays as written: the other tier's texts are read with the working for that.
 function arrange(question: TwoTierQuestion, seed: number): TwoTierQuestion {
@@ -135,7 +140,8 @@ function arrange(question: TwoTierQuestion, seed: number): TwoTierQuestion {
     question.explanation_md,
     ...question.steps,
     ...texts(question.options),
-  ].some((text) => NAMES_A_REASON.test(text));
+    ...texts(question.reason.options),
+  ].some((text) => NAMES_A_REASON.test(plain(text)));
   const reordered = arrangeOptions(
     {
       ...reasonTier(question),

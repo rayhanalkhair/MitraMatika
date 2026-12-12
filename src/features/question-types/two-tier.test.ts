@@ -120,11 +120,31 @@ describe("two-tier order and reason letters", () => {
     "Alasan B benar karena memakai Pythagoras.",
     "Jadi alasan (b) yang tepat.",
     "Alasan kedua menjelaskan jawaban.",
+    "Alasan $B$ benar karena memakai Pythagoras.",
+    "Alasan $\\text{B}$ benar.",
+    "Alasan **B** benar karena memakai Pythagoras.",
+    "Alasannya adalah B.",
+    "Alasan yang benar adalah B.",
   ])("keeps the reasons as written when the working says: %s", (explanation_md) => {
     const arranged = twoTierType.arrangeOptions(parse({ explanation_md }), 7);
     expect(arranged.reason.options.map((o) => o.text_md)).toEqual(
       AI.reason.options.map((o) => o.text_md),
     );
     expect(arranged.reason.correctLabel).toBe("B");
+  });
+});
+
+describe("two-tier reasons that name each other", () => {
+  it("keeps them as written", () => {
+    const naming = AI.reason.options.map((option, i) =>
+      i === 0 ? { ...option, mistake_md: "Mirip alasan C, hanya terbalik." } : option,
+    );
+    const arranged = twoTierType.arrangeOptions(
+      parse({ reason: { options: naming, correctLabel: "B" } }),
+      7,
+    );
+    expect(arranged.reason.options.map((o) => o.text_md)).toEqual(
+      AI.reason.options.map((o) => o.text_md),
+    );
   });
 });
