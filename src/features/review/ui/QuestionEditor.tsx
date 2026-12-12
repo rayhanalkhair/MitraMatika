@@ -35,12 +35,14 @@ import {
   editFormSchema,
   essayEditFormSchema,
   shortAnswerEditFormSchema,
+  twoTierEditFormSchema,
   type EditFormValues,
   type EditInput,
 } from "../schema/edit-input";
 import { ComplexChoiceFields } from "./editors/complex-choice";
 import { EssayFields } from "./editors/essay";
 import { ShortAnswerFields } from "./editors/short-answer";
+import { TwoTierReasonFields } from "./editors/two-tier";
 
 // The keys are in the draft schema's order: a draft is compared with this as JSON.
 const toForm = (input: EditInput): EditFormValues => {
@@ -68,6 +70,20 @@ const toForm = (input: EditInput): EditFormValues => {
       stemMd: input.stemMd,
       options: [],
       correctLabel: "A",
+      answerDisplayMd: input.answerDisplayMd,
+      explanationMd: input.explanationMd,
+      steps,
+      level,
+    };
+  }
+  if (input.type === "two_tier") {
+    return {
+      type: input.type,
+      reasonOptions: input.reasonOptions,
+      reasonLabel: input.reasonLabel,
+      stemMd: input.stemMd,
+      options: input.options,
+      correctLabel: input.correctLabel,
       answerDisplayMd: input.answerDisplayMd,
       explanationMd: input.explanationMd,
       steps,
@@ -117,8 +133,10 @@ function readRawDraft(questionId: string): string | null {
 
 const label = z.enum(["A", "B", "C", "D"]);
 const draftSchema = z.object({
-  type: z.enum(["short_answer", "complex_choice", "essay"]).optional(),
+  type: z.enum(["short_answer", "complex_choice", "essay", "two_tier"]).optional(),
   keyPoints: z.string().optional(),
+  reasonOptions: z.array(z.object({ label, textMd: z.string() })).optional(),
+  reasonLabel: label.optional(),
   accepted: z.string().optional(),
   unit: z.string().optional(),
   variant: z.enum(COMPLEX_VARIANTS).optional(),
@@ -222,7 +240,9 @@ export function QuestionEditor({
   const short = saved.type === "short_answer";
   const complex = saved.type === "complex_choice";
   const essay = saved.type === "essay";
-  const multipleChoice = saved.type === undefined;
+  const twoTier = saved.type === "two_tier";
+  // The answer tier of a two-tier question is edited like a pilihan ganda.
+  const multipleChoice = saved.type === undefined || twoTier;
   const form = useForm<EditFormValues, unknown, EditInput>({
     // One form shape for every type; the schema of the saved question's type parses it.
     resolver: zodResolver(
@@ -232,7 +252,9 @@ export function QuestionEditor({
           ? complexChoiceEditFormSchema
           : essay
             ? essayEditFormSchema
-            : editFormSchema,
+            : twoTier
+              ? twoTierEditFormSchema
+              : editFormSchema,
     ) as unknown as Resolver<EditFormValues, unknown, EditInput>,
     defaultValues: saved,
     mode: "onSubmit",
@@ -575,6 +597,19 @@ export function QuestionEditor({
               <MathText text={values.answerDisplayMd ?? ""} />
             </Preview>
           }
+        />
+      )}
+
+      {twoTier && (
+        <TwoTierReasonFields
+          register={register}
+          saved={saved}
+          errorText={errorText}
+          preview={(index) => (
+            <Preview>
+              <MathText text={values.reasonOptions?.[index]?.textMd ?? ""} />
+            </Preview>
+          )}
         />
       )}
 

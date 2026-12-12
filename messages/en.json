@@ -688,6 +688,10 @@
       "statements": "Statements",
       "statementLabel": "Statement {number}",
       "fieldRequiredStatement": "Fill in this statement.",
+      "reasons": "Reasons",
+      "reasonLabel": "Reason {label} text",
+      "keyReason": "Make reason {label} the key",
+      "fieldRequiredReason": "Fill in reason {label}.",
       "modelAnswer": "Model answer",
       "keyPoints": "Key points",
       "keyPointsHint": "One point per line, {min} to {max} points.",
@@ -799,6 +803,11 @@
       "blank": "Write the answer and the working.",
       "modelAnswer": "Model answer",
       "keyPoints": "Key points"
+    },
+    "twoTier": {
+      "answer": "Answer",
+      "reason": "Reason",
+      "reasonMistakes": "Mistakes in the reasons"
     },
     "complexChoice": {
       "statement": "Statement",

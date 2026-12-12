@@ -66,8 +66,26 @@ export interface EssayEditInput {
   level?: CognitiveLevel | null;
 }
 
+/** What the teacher can change on a two-tier question: the options and the reasons. */
+export interface TwoTierEditInput {
+  type: "two_tier";
+  stemMd: string;
+  options: { label: OptionLabel; textMd: string }[];
+  correctLabel: OptionLabel;
+  reasonOptions: { label: OptionLabel; textMd: string }[];
+  reasonLabel: OptionLabel;
+  answerDisplayMd: string;
+  explanationMd: string;
+  steps: string[];
+  level?: CognitiveLevel | null;
+}
+
 export type EditInput =
-  McEditInput | ShortAnswerEditInput | ComplexChoiceEditInput | EssayEditInput;
+  | McEditInput
+  | ShortAnswerEditInput
+  | ComplexChoiceEditInput
+  | EssayEditInput
+  | TwoTierEditInput;
 
 /** What the teacher can change on a question. The machine answer and the claims are never typed. */
 export interface McEditInput {
@@ -185,6 +203,13 @@ const splitKeyPoints = (value: string) =>
     .map((point) => point.trim())
     .filter((point) => point !== "");
 
+const twoTierFields = {
+  type: z.literal("two_tier"),
+  ...fields,
+  reasonOptions: fields.options,
+  reasonLabel: label,
+};
+
 /** What the service stores: the steps are plain strings. */
 export const editInputSchema = z.object({ ...fields, level, steps: storedSteps });
 export const shortAnswerEditInputSchema = z.object({
@@ -201,6 +226,12 @@ export const complexChoiceEditInputSchema = z
 export const essayEditInputSchema = z.object({
   ...essayFields,
   keyPoints: keyPointList,
+  level,
+  steps: storedSteps,
+});
+
+export const twoTierEditInputSchema = z.object({
+  ...twoTierFields,
   level,
   steps: storedSteps,
 });
@@ -239,6 +270,12 @@ export const essayEditFormSchema = z.object({
   steps: formSteps,
 });
 
+export const twoTierEditFormSchema = z.object({
+  ...twoTierFields,
+  level: formLevel.optional(),
+  steps: formSteps,
+});
+
 const typeNamed = (raw: unknown) => (raw as { type?: unknown } | null)?.type;
 
 /** The form schema for what the editor sent: by the type it names, else multiple choice. */
@@ -249,7 +286,9 @@ export const editFormSchemaFor = (raw: unknown) =>
       ? complexChoiceEditFormSchema
       : typeNamed(raw) === "essay"
         ? essayEditFormSchema
-        : editFormSchema;
+        : typeNamed(raw) === "two_tier"
+          ? twoTierEditFormSchema
+          : editFormSchema;
 
 /**
  * The values of the editor form (what it holds before it is parsed). One shape for every type:
@@ -257,7 +296,9 @@ export const editFormSchemaFor = (raw: unknown) =>
  * accepted forms and the unit.
  */
 export interface EditFormValues extends Omit<z.input<typeof editFormSchema>, "options"> {
-  type?: "short_answer" | "complex_choice" | "essay";
+  type?: "short_answer" | "complex_choice" | "essay" | "two_tier";
+  reasonOptions?: { label: OptionLabel; textMd: string }[];
+  reasonLabel?: OptionLabel;
   keyPoints?: string;
   variant?: ComplexVariant;
   statements?: { textMd: string; correct: boolean }[];
@@ -278,7 +319,9 @@ export function parseEditInput(raw: unknown): ParsedEditInput {
         ? complexChoiceEditInputSchema
         : typeNamed(raw) === "essay"
           ? essayEditInputSchema
-          : editInputSchema;
+          : typeNamed(raw) === "two_tier"
+            ? twoTierEditInputSchema
+            : editInputSchema;
   const parsed = schema.safeParse(raw);
   if (parsed.success) return { ok: true, value: parsed.data };
   const fields = new Set<string>();

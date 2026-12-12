@@ -21,17 +21,20 @@ import {
   isReviewableEssayBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
+  isReviewableTwoTierBody,
   machineValueOf,
   readStoredBody,
   typeDef,
   versionSearchTexts,
   withUncheckedPart,
   type GeneratedQuestion,
+  type MultipleChoiceQuestion,
   type QuestionBody,
   type ReviewableComplexChoiceBody,
   type ReviewableEssayBody,
   type ReviewableMcBody,
   type ReviewableShortAnswerBody,
+  type ReviewableTwoTierBody,
 } from "@/features/question-types";
 import {
   decideStatus,
@@ -57,6 +60,7 @@ import type {
   EssayEditInput,
   McEditInput,
   ShortAnswerEditInput,
+  TwoTierEditInput,
 } from "../schema/edit-input";
 
 export type EditFailure =
@@ -80,7 +84,10 @@ function mathFields(content: EditInput): [string, string][] {
     list.map((row, i): [string, string] => [`${name}.${String(i)}.textMd`, row.textMd]);
   return [
     ["stemMd", content.stemMd],
-    ...(content.type === undefined ? rows("options", content.options) : []),
+    ...(content.type === undefined || content.type === "two_tier"
+      ? rows("options", content.options)
+      : []),
+    ...(content.type === "two_tier" ? rows("reasonOptions", content.reasonOptions) : []),
     ...(content.type === "complex_choice"
       ? rows("statements", content.statements)
       : [["answerDisplayMd", content.answerDisplayMd] satisfies [string, string]]),
@@ -311,6 +318,45 @@ function draftEssay(
   };
 }
 
+// The answer tier is edited like a pilihan ganda; the reasons sit beside it.
+function draftTwoTier(
+  stored: ReviewableTwoTierBody & { answerMachine: string },
+  current: CurrentRow,
+  content: TwoTierEditInput,
+  difficulty: Difficulty,
+): DraftedEdit {
+  const answer = draftMc(
+    { ...stored, type: "multiple_choice" },
+    current,
+    { ...content, type: undefined },
+    difficulty,
+  );
+  const reasonKeyChanged =
+    keyText(content.reasonOptions, content.reasonLabel) !==
+    keyText(stored.reason.options, stored.reason.correctLabel);
+  return {
+    ...answer,
+    // The second solve judged the old reason.
+    mathChanged: answer.mathChanged || reasonKeyChanged,
+    question: {
+      ...(answer.question as MultipleChoiceQuestion),
+      reason: {
+        correctLabel: content.reasonLabel,
+        options: content.reasonOptions.map((o) => {
+          const note = stored.reason.options.find(
+            (old) => old.textMd.trim() === o.textMd,
+          )?.mistakeMd;
+          return {
+            label: o.label,
+            text_md: o.textMd,
+            ...(note ? { mistake_md: note } : {}),
+          };
+        }),
+      },
+    },
+  };
+}
+
 function draftEdit(
   stored: QuestionBody,
   current: CurrentRow,
@@ -319,7 +365,11 @@ function draftEdit(
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
-  if (stored.type === "two_tier") return null;
+  if (stored.type === "two_tier") {
+    return content.type === "two_tier" && isReviewableTwoTierBody(stored)
+      ? draftTwoTier({ ...stored, answerMachine }, current, content, difficulty)
+      : null;
+  }
   if (stored.type === "essay") {
     return content.type === "essay" && isReviewableEssayBody(stored)
       ? draftEssay({ ...stored, answerMachine }, current, content, difficulty)
@@ -676,12 +726,29 @@ function editableContent(
   stored: QuestionBody,
   row: { version: CurrentRow; cognitiveLevel: string | null },
 ): EditInput | null {
-  if (stored.answerMachine === null || stored.type === "two_tier") return null;
+  if (stored.answerMachine === null) return null;
   const common = {
     stemMd: row.version.stemMd,
     explanationMd: row.version.explanationMd,
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
   };
+  if (stored.type === "two_tier") {
+    return isReviewableTwoTierBody(stored)
+      ? {
+          ...common,
+          type: stored.type,
+          options: stored.options.map(({ label, textMd }) => ({ label, textMd })),
+          correctLabel: stored.correctLabel,
+          reasonOptions: stored.reason.options.map(({ label, textMd }) => ({
+            label,
+            textMd,
+          })),
+          reasonLabel: stored.reason.correctLabel,
+          answerDisplayMd: stored.answerDisplayMd,
+          steps: stored.steps,
+        }
+      : null;
+  }
   if (stored.type === "essay") {
     return isReviewableEssayBody(stored)
       ? {

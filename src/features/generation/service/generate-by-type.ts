@@ -4,11 +4,13 @@ import {
   compareValues,
   complexChoiceBatchSchema,
   essayBatchSchema,
+  twoTierBatchSchema,
   readStoredBody,
   shortAnswerBatchSchema,
   type BuiltQuestionType,
   type ComplexChoiceBatch,
   type EssayBatch,
+  type TwoTierBatch,
   type GeneratedQuestion,
   type ShortAnswerBatch,
 } from "@/features/question-types";
@@ -40,6 +42,12 @@ import {
   REGENERATE_SHORT_ANSWER_PROMPT_VERSION,
   shortAnswerPromptVersion,
 } from "./prompts/blocks/short-answer";
+import {
+  buildGenerateTwoTierPrompt,
+  buildRegenerateTwoTierPrompt,
+  REGENERATE_TWO_TIER_PROMPT_VERSION,
+  twoTierPromptVersion,
+} from "./prompts/blocks/two-tier";
 import { promptVersionOf, type GenerateMcParams } from "./prompts/generate-mc.id";
 import {
   buildRegenerateMcPrompt,
@@ -196,6 +204,45 @@ async function generateEssayBatch(
   });
 }
 
+export function parseTwoTierBatch(raw: unknown): TwoTierBatch {
+  const batch = twoTierBatchSchema.parse(raw);
+  const invalidSpans = batch.questions.flatMap((question) =>
+    [
+      question.stem_md,
+      question.explanation_md,
+      question.answer.display_md,
+      ...[...question.options, ...question.reason.options].flatMap((o) => [
+        o.text_md,
+        o.mistake_md ?? "",
+      ]),
+      ...question.steps,
+    ].flatMap((text) => findInvalidMathSpans(text)),
+  );
+  if (invalidSpans.length > 0) {
+    throw new Error(
+      `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
+    );
+  }
+  return batch;
+}
+
+async function generateTwoTierBatch(
+  gateway: ReturnType<typeof createGateway>,
+  params: GenerateMcParams,
+  options: GenerateMcOptions,
+) {
+  const { system, prompt } = buildGenerateTwoTierPrompt(params);
+  return gateway.generate({
+    task: "generate_questions",
+    dataClass: effectiveDataClass(params),
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: parseTwoTierBatch,
+  });
+}
+
 /** The composition variant a stored version was written for, if any. */
 export function variantOf(type: BuiltQuestionType, parts: unknown): string | undefined {
   const body = readStoredBody(type, {
@@ -232,7 +279,7 @@ export function generateBatchOf(
     short_answer: () => generateShortAnswerBatch(gateway, params, options),
     complex_choice: () => generateComplexChoiceBatch(gateway, params, options),
     essay: () => generateEssayBatch(gateway, params, options),
-    two_tier: () => Promise.reject(new Error("two-tier is not written yet")),
+    two_tier: () => generateTwoTierBatch(gateway, params, options),
   });
 }
 
@@ -246,7 +293,7 @@ export function generationPromptVersion(
     short_answer: () => shortAnswerPromptVersion(params),
     complex_choice: () => complexChoicePromptVersion(params),
     essay: () => essayPromptVersion(params),
-    two_tier: () => "",
+    two_tier: () => twoTierPromptVersion(params),
   });
 }
 
@@ -273,9 +320,11 @@ export function regenerationOf(
         questions: withVariant(parseShortAnswerBatch(raw), input.pack.variant),
       }),
     }),
-    two_tier: () => {
-      throw new Error("two-tier is not written yet");
-    },
+    two_tier: () => ({
+      ...buildRegenerateTwoTierPrompt(input),
+      promptVersion: REGENERATE_TWO_TIER_PROMPT_VERSION,
+      parse: parseTwoTierBatch,
+    }),
     essay: () => ({
       ...buildRegenerateEssayPrompt(input),
       promptVersion: REGENERATE_ESSAY_PROMPT_VERSION,

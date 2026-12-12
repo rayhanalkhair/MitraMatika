@@ -5,6 +5,7 @@ import {
   isReviewableEssayBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
+  isReviewableTwoTierBody,
   readStoredBody,
   type ComplexBodyStatement,
   type ComplexVariant,
@@ -49,7 +50,13 @@ export type ReviewTypeContent =
       statements: ComplexBodyStatement[];
     }
   // The model answer is the question's answer.
-  | { type: "essay"; keyPoints: string[] };
+  | { type: "essay"; keyPoints: string[] }
+  | {
+      type: "two_tier";
+      options: McOption[];
+      correctLabel: OptionLabel;
+      reason: { options: McOption[]; correctLabel: OptionLabel };
+    };
 
 export type ReviewQuestion = ReviewCommon & ReviewTypeContent;
 export type ReviewMcQuestion = Extract<ReviewQuestion, { type: "multiple_choice" }>;
@@ -60,6 +67,8 @@ export type ReviewComplexChoiceQuestion = Extract<
 >;
 
 export type ReviewEssayQuestion = Extract<ReviewQuestion, { type: "essay" }>;
+
+export type ReviewTwoTierQuestion = Extract<ReviewQuestion, { type: "two_tier" }>;
 
 interface ReviewCommon {
   questionId: string;
@@ -249,7 +258,18 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             steps: mc.steps,
           }
         : null,
-    two_tier: () => null,
+    two_tier: (tiers) =>
+      isReviewableTwoTierBody(tiers)
+        ? {
+            type: tiers.type,
+            options: tiers.options,
+            correctLabel: tiers.correctLabel,
+            reason: tiers.reason,
+            answerDisplayMd: tiers.answerDisplayMd,
+            explanationMd: tiers.explanationMd,
+            steps: tiers.steps,
+          }
+        : null,
     essay: (essay) =>
       isReviewableEssayBody(essay)
         ? {

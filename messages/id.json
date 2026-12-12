@@ -688,6 +688,10 @@
       "statements": "Pernyataan",
       "statementLabel": "Pernyataan {number}",
       "fieldRequiredStatement": "Isi pernyataan ini.",
+      "reasons": "Alasan",
+      "reasonLabel": "Teks alasan {label}",
+      "keyReason": "Jadikan alasan {label} sebagai kunci",
+      "fieldRequiredReason": "Isi alasan {label}.",
       "modelAnswer": "Jawaban model",
       "keyPoints": "Poin penilaian",
       "keyPointsHint": "Satu poin per baris, {min} sampai {max} poin.",
@@ -799,6 +803,11 @@
       "blank": "Tulis jawaban beserta caranya.",
       "modelAnswer": "Jawaban model",
       "keyPoints": "Poin penilaian"
+    },
+    "twoTier": {
+      "answer": "Jawaban",
+      "reason": "Alasan",
+      "reasonMistakes": "Kesalahan pada alasan"
     },
     "complexChoice": {
       "statement": "Pernyataan",

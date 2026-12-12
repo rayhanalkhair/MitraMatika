@@ -5,6 +5,9 @@ import type { JobStatusValue } from "@/lib/jobs/status";
 import { COGNITIVE_LEVELS, COMPLEX_VARIANTS, OPTION_LABELS } from "@/lib/question-types";
 
 const label = z.enum(OPTION_LABELS);
+const mcOptions = z.array(
+  z.object({ label, textMd: z.string(), mistakeMd: z.string().optional() }),
+);
 const commonQuestion = z.object({
   questionId: z.string(),
   versionId: z.string(),
@@ -59,9 +62,7 @@ const commonQuestion = z.object({
 const questionSchemas = {
   multiple_choice: commonQuestion.extend({
     type: z.literal("multiple_choice"),
-    options: z.array(
-      z.object({ label, textMd: z.string(), mistakeMd: z.string().optional() }),
-    ),
+    options: mcOptions,
     correctLabel: label,
   }),
   short_answer: commonQuestion.extend({
@@ -84,6 +85,12 @@ const questionSchemas = {
   essay: commonQuestion.extend({
     type: z.literal("essay"),
     keyPoints: z.array(z.string()),
+  }),
+  two_tier: commonQuestion.extend({
+    type: z.literal("two_tier"),
+    options: mcOptions,
+    correctLabel: label,
+    reason: z.object({ options: mcOptions, correctLabel: label }),
   }),
 } satisfies Record<ReviewQuestion["type"], z.ZodType>;
 
