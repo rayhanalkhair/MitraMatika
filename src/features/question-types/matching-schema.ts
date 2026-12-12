@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { figureField } from "./figure-field";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
 import { citationsSchema, metadataSchema } from "./mc-schema";
 
@@ -33,6 +34,7 @@ const modelQuestion = z.object({
   steps: z.array(markdown()).min(1),
   metadata: metadataSchema,
   citations: citationsSchema,
+  figure: figureField,
 });
 
 /**

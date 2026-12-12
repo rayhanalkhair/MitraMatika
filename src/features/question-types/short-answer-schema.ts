@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { figureField } from "./figure-field";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
 import { claimSchema, metadataSchema, citationsSchema } from "./mc-schema";
 import { MAX_VALUE_LENGTH } from "./quantity";
@@ -42,6 +43,7 @@ export const shortAnswerQuestionSchema = z.object({
     ),
   metadata: metadataSchema,
   citations: citationsSchema,
+  figure: figureField,
 });
 
 export const shortAnswerBatchSchema = z.object({

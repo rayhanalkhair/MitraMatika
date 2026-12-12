@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import { checkFigure } from "./checks";
+import { FIGURE_SAMPLES } from "./samples";
+import { figureSchema } from "./spec";
+
+const check = (spec: unknown, source: string[] = []) =>
+  checkFigure(figureSchema.parse(spec), source);
+
+// The numbers each sample shows, as a stem would name them.
+const STEM = ["6 7 8 12 5 13 14 4 10 16 18 70 120 21 20 80 110 15 12 13", "y = -x + 2"];
+
+describe("checkFigure", () => {
+  it.each(Object.entries(FIGURE_SAMPLES))("passes the %s sample", (_name, spec) => {
+    expect(check(spec, STEM)).toEqual([]);
+  });
+
+  describe("a number in a label must be in the question", () => {
+    const circle = { kind: "circle", radius: { label: "14 cm" } };
+
+    it("catches a number the question does not name", () => {
+      expect(check(circle, ["Jari-jari lingkaran 7 cm."])).toEqual([
+        "Angka 14 pada gambar tidak ada di soal.",
+      ]);
+    });
+
+    it.each([
+      ["the stem", "Sebuah lingkaran berjari-jari 14 cm."],
+      ["a claim", "22/7*14^2"],
+      ["a decimal written with a dot", "14.0"],
+    ])("accepts one named in %s", (_where, text) => {
+      expect(check(circle, [text])).toEqual([]);
+    });
+
+    it("reads Indonesian decimals and thousands", () => {
+      const spec = {
+        kind: "circle",
+        radius: { label: "2,5 m" },
+        diameter: { label: "1.000 cm" },
+      };
+      expect(check(spec, ["2.5", "1000"])).toEqual([]);
+      expect(check(spec, ["2,5 dan 1.000"])).toEqual([]);
+    });
+
+    it("leaves the data of a chart or a table alone", () => {
+      expect(check(FIGURE_SAMPLES.table, ["Berapa rata-ratanya?"])).toEqual([]);
+      expect(check(FIGURE_SAMPLES.bar_chart, ["Hari apa paling banyak?"])).toEqual([]);
+    });
+
+    it("does not read the names of points as numbers", () => {
+      const spec = {
+        kind: "triangle",
+        points: ["P1", "P2", "P3"],
+        sides: [{ label: "x" }],
+      };
+      expect(check(spec, [])).toEqual([]);
+    });
+  });
+
+  it.each<[string, unknown]>([
+    [
+      "a label that says another length than the one drawn",
+      { kind: "circle", radius: { length: 7, label: "14 cm" } },
+    ],
+    [
+      "sides that make no triangle",
+      {
+        kind: "triangle",
+        points: ["A", "B", "C"],
+        sides: [{ length: 1 }, { length: 2 }, { length: 9 }],
+      },
+    ],
+    [
+      "angles of a triangle that do not add to 180",
+      {
+        kind: "triangle",
+        points: ["A", "B", "C"],
+        angles: [{ degrees: 60 }, { degrees: 60 }, { degrees: 70 }],
+      },
+    ],
+    [
+      "two angles that leave nothing for the third",
+      {
+        kind: "triangle",
+        points: ["A", "B", "C"],
+        angles: [{ degrees: 100 }, { degrees: 90 }],
+      },
+    ],
+    [
+      "a right angle whose sides break Pythagoras",
+      {
+        kind: "triangle",
+        points: ["A", "B", "C"],
+        sides: [{ length: 6 }, { length: 8 }, { length: 11 }],
+        rightAngleAt: "B",
+      },
+    ],
+    [
+      "a right angle given as another size",
+      {
+        kind: "triangle",
+        points: ["A", "B", "C"],
+        angles: [{}, { degrees: 60 }],
+        rightAngleAt: "B",
+      },
+    ],
+    [
+      "a right angle at a point that is not there",
+      { kind: "triangle", points: ["A", "B", "C"], rightAngleAt: "D" },
+    ],
+    [
+      "equal sides of different length",
+      {
+        kind: "triangle",
+        points: ["A", "B", "C"],
+        sides: [{ length: 5 }, { length: 6 }],
+        equalSides: [0, 1],
+      },
+    ],
+    [
+      "a rectangle with unequal opposite sides",
+      {
+        kind: "quadrilateral",
+        shape: "rectangle",
+        points: ["A", "B", "C", "D"],
+        sides: [{ length: 8 }, { length: 5 }, { length: 9 }],
+      },
+    ],
+    [
+      "a square with unequal sides",
+      {
+        kind: "quadrilateral",
+        shape: "square",
+        points: ["A", "B", "C", "D"],
+        sides: [{ length: 8 }, { length: 5 }],
+      },
+    ],
+    [
+      "a kite with unequal neighbouring sides",
+      {
+        kind: "quadrilateral",
+        shape: "kite",
+        points: ["A", "B", "C", "D"],
+        sides: [{ length: 5 }, { length: 6 }],
+      },
+    ],
+    [
+      "a radius and a diameter that disagree",
+      { kind: "circle", radius: { length: 7 }, diameter: { length: 15 } },
+    ],
+    [
+      "a percentage pie that is not 100",
+      {
+        kind: "pie_chart",
+        unit: "%",
+        slices: [
+          { label: "a", value: 50 },
+          { label: "b", value: 40 },
+        ],
+      },
+    ],
+    [
+      "a degree pie that is not 360",
+      {
+        kind: "pie_chart",
+        unit: "°",
+        slices: [
+          { label: "a", value: 90 },
+          { label: "b", value: 90 },
+        ],
+      },
+    ],
+    [
+      "slices that do not add to the total",
+      {
+        kind: "pie_chart",
+        total: 40,
+        slices: [
+          { label: "a", value: 10 },
+          { label: "b", value: 20 },
+        ],
+      },
+    ],
+    [
+      "a point outside the plane",
+      { kind: "coordinate", x: [0, 5], y: [0, 5], points: [{ x: 7, y: 1 }] },
+    ],
+    [
+      "a mark outside the number line",
+      { kind: "number_line", min: 0, max: 5, step: 1, points: [{ value: 9 }] },
+    ],
+  ])("catches %s", (_name, spec) => {
+    expect(check(spec, STEM).length).toBeGreaterThan(0);
+  });
+});

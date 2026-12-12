@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { figureField } from "./figure-field";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
 import { STATEMENT_RELATIONS } from "@/features/verification";
 import { COGNITIVE_LEVELS } from "@/lib/question-types";
@@ -108,6 +109,7 @@ export const multipleChoiceQuestionSchema = z.object({
     ),
   metadata: metadataSchema,
   citations: citationsSchema,
+  figure: figureField,
 });
 
 export const multipleChoiceBatchSchema = z.object({
