@@ -3,10 +3,14 @@ import type { createGateway } from "@/lib/ai";
 import {
   compareValues,
   complexChoiceBatchSchema,
+  essayBatchSchema,
+  twoTierBatchSchema,
   readStoredBody,
   shortAnswerBatchSchema,
   type BuiltQuestionType,
   type ComplexChoiceBatch,
+  type EssayBatch,
+  type TwoTierBatch,
   type GeneratedQuestion,
   type ShortAnswerBatch,
 } from "@/features/question-types";
@@ -18,6 +22,12 @@ import {
   type GenerateMcOptions,
 } from "./generate-mc";
 import { findInvalidMathSpans } from "./katex-check";
+import {
+  buildGenerateEssayPrompt,
+  buildRegenerateEssayPrompt,
+  essayPromptVersion,
+  REGENERATE_ESSAY_PROMPT_VERSION,
+} from "./prompts/blocks/essay";
 import {
   buildGenerateComplexChoicePrompt,
   buildRegenerateComplexChoicePrompt,
@@ -32,6 +42,12 @@ import {
   REGENERATE_SHORT_ANSWER_PROMPT_VERSION,
   shortAnswerPromptVersion,
 } from "./prompts/blocks/short-answer";
+import {
+  buildGenerateTwoTierPrompt,
+  buildRegenerateTwoTierPrompt,
+  REGENERATE_TWO_TIER_PROMPT_VERSION,
+  twoTierPromptVersion,
+} from "./prompts/blocks/two-tier";
 import { promptVersionOf, type GenerateMcParams } from "./prompts/generate-mc.id";
 import {
   buildRegenerateMcPrompt,
@@ -145,6 +161,88 @@ async function generateComplexChoiceBatch(
   };
 }
 
+export function parseEssayBatch(raw: unknown): EssayBatch {
+  const batch = essayBatchSchema.parse(raw);
+  const invalidSpans = batch.questions.flatMap((question) =>
+    [
+      question.stem_md,
+      question.explanation_md,
+      question.answer.display_md,
+      ...question.key_points,
+      ...question.steps,
+    ].flatMap((text) => findInvalidMathSpans(text)),
+  );
+  if (invalidSpans.length > 0) {
+    throw new Error(
+      `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
+    );
+  }
+  // An unreadable unit is dropped: the answer itself is still good.
+  for (const question of batch.questions) {
+    const { unit } = question.answer;
+    if (unit !== undefined && findInvalidMathSpans(unit).length > 0) {
+      delete question.answer.unit;
+    }
+  }
+  return batch;
+}
+
+async function generateEssayBatch(
+  gateway: ReturnType<typeof createGateway>,
+  params: GenerateMcParams,
+  options: GenerateMcOptions,
+) {
+  const { system, prompt } = buildGenerateEssayPrompt(params);
+  return gateway.generate({
+    task: "generate_questions",
+    dataClass: effectiveDataClass(params),
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: parseEssayBatch,
+  });
+}
+
+export function parseTwoTierBatch(raw: unknown): TwoTierBatch {
+  const batch = twoTierBatchSchema.parse(raw);
+  const invalidSpans = batch.questions.flatMap((question) =>
+    [
+      question.stem_md,
+      question.explanation_md,
+      question.answer.display_md,
+      ...[...question.options, ...question.reason.options].flatMap((o) => [
+        o.text_md,
+        o.mistake_md ?? "",
+      ]),
+      ...question.steps,
+    ].flatMap((text) => findInvalidMathSpans(text)),
+  );
+  if (invalidSpans.length > 0) {
+    throw new Error(
+      `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
+    );
+  }
+  return batch;
+}
+
+async function generateTwoTierBatch(
+  gateway: ReturnType<typeof createGateway>,
+  params: GenerateMcParams,
+  options: GenerateMcOptions,
+) {
+  const { system, prompt } = buildGenerateTwoTierPrompt(params);
+  return gateway.generate({
+    task: "generate_questions",
+    dataClass: effectiveDataClass(params),
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: parseTwoTierBatch,
+  });
+}
+
 /** The composition variant a stored version was written for, if any. */
 export function variantOf(type: BuiltQuestionType, parts: unknown): string | undefined {
   const body = readStoredBody(type, {
@@ -180,6 +278,8 @@ export function generateBatchOf(
     multiple_choice: () => generateMultipleChoiceBatch(gateway, params, options),
     short_answer: () => generateShortAnswerBatch(gateway, params, options),
     complex_choice: () => generateComplexChoiceBatch(gateway, params, options),
+    essay: () => generateEssayBatch(gateway, params, options),
+    two_tier: () => generateTwoTierBatch(gateway, params, options),
   });
 }
 
@@ -192,6 +292,8 @@ export function generationPromptVersion(
     multiple_choice: () => promptVersionOf(params),
     short_answer: () => shortAnswerPromptVersion(params),
     complex_choice: () => complexChoicePromptVersion(params),
+    essay: () => essayPromptVersion(params),
+    two_tier: () => twoTierPromptVersion(params),
   });
 }
 
@@ -217,6 +319,16 @@ export function regenerationOf(
       parse: (raw) => ({
         questions: withVariant(parseShortAnswerBatch(raw), input.pack.variant),
       }),
+    }),
+    two_tier: () => ({
+      ...buildRegenerateTwoTierPrompt(input),
+      promptVersion: REGENERATE_TWO_TIER_PROMPT_VERSION,
+      parse: parseTwoTierBatch,
+    }),
+    essay: () => ({
+      ...buildRegenerateEssayPrompt(input),
+      promptVersion: REGENERATE_ESSAY_PROMPT_VERSION,
+      parse: parseEssayBatch,
     }),
     complex_choice: () => ({
       ...buildRegenerateComplexChoicePrompt(input),

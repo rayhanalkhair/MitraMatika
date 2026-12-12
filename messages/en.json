@@ -99,6 +99,8 @@
       "multiple_choice": "Multiple choice",
       "short_answer": "Short answer",
       "complex_choice": "Complex multiple choice",
+      "essay": "Essay",
+      "two_tier": "Two-tier multiple choice",
       "hitungan": "Calculation",
       "multi_select": "Complex: choose all",
       "true_false": "Complex: True/False",
@@ -686,6 +688,14 @@
       "statements": "Statements",
       "statementLabel": "Statement {number}",
       "fieldRequiredStatement": "Fill in this statement.",
+      "reasons": "Reasons",
+      "reasonLabel": "Reason {label} text",
+      "keyReason": "Make reason {label} the key",
+      "fieldRequiredReason": "Fill in reason {label}.",
+      "modelAnswer": "Model answer",
+      "keyPoints": "Key points",
+      "keyPointsHint": "One point per line, {min} to {max} points.",
+      "fieldKeyPoints": "Write {min} to {max} points, one per line, at most {limit} characters each.",
       "fieldCorrectCount": "Mark at least {min} choices as the key.",
       "keyStatement": {
         "multi_select": "Choice {name} is part of the key",
@@ -721,7 +731,7 @@
         "running": "Regenerating the question",
         "failed": "The question could not be regenerated. The old question is unchanged.",
         "skipped": "This question was deleted, so it was not regenerated.",
-        "returned": "The new version did not pass the checks, so the question left the question bank and went back to review.",
+        "returned": "The new version needs your review, so the question left the question bank and went back to review.",
         "saved": "The new version has been made and checked."
       },
       "errors": {
@@ -788,6 +798,16 @@
       "working": "Show your working.",
       "accepted": "Also accepted",
       "hitungan": "Calculation"
+    },
+    "essay": {
+      "blank": "Write the answer and the working.",
+      "modelAnswer": "Model answer",
+      "keyPoints": "Key points"
+    },
+    "twoTier": {
+      "answer": "Answer",
+      "reason": "Reason",
+      "reasonMistakes": "Mistakes in the reasons"
     },
     "complexChoice": {
       "statement": "Statement",
@@ -991,6 +1011,8 @@
         "studentFields": "Student details to fill in",
         "defaultInstructions": "General instructions (optional)",
         "paperSize": "Paper size",
+        "answerLines": "Essay answer lines",
+        "answerLinesHint": "Blank lines under an essay question, 2 to 20.",
         "font": "Font",
         "isDefault": "Make this the default template"
       },

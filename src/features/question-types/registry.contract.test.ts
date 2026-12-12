@@ -111,6 +111,53 @@ const SAMPLES = {
       length_out_of_bounds: { stem_md: "x".repeat(2_000) },
     },
   },
+  essay: {
+    ai: {
+      stem_md: "Hitung $3 + 3$ dan jelaskan caranya.",
+      answer: { display_md: "$3 + 3 = 6$", machine: "6" },
+      key_points: ["Menulis operasi.", "Menghitung hasil."],
+      explanation_md: "Jumlahkan kedua bilangan.",
+      steps: ["Tulis soalnya.", "Jumlahkan."],
+      verification_claims: [{ type: "numeric_eval", expression: "3+3", expected: "6" }],
+      metadata: { difficulty: "sedang" },
+    },
+    faults: {
+      key_point_count: { key_points: ["Satu."] },
+      answer_not_evaluable: { answer: { display_md: "enam", machine: "enam" } },
+      steps_missing: { steps: ["Jumlahkan."] },
+      length_out_of_bounds: { stem_md: "x".repeat(2_000) },
+    },
+  },
+  two_tier: {
+    ai: {
+      stem_md: "Hitung $3 + 3$.",
+      options: [
+        { label: "A", text_md: "5", mistake_md: "Kurang satu." },
+        { label: "B", text_md: "6" },
+        { label: "C", text_md: "7", mistake_md: "Lebih satu." },
+        { label: "D", text_md: "8", mistake_md: "Lebih dua." },
+      ],
+      correctLabel: "B",
+      reason: {
+        options: [
+          { label: "A", text_md: "Karena dikurangi.", mistake_md: "Salah operasi." },
+          { label: "B", text_md: "Karena dijumlahkan." },
+          { label: "C", text_md: "Karena dikalikan.", mistake_md: "Salah operasi." },
+          { label: "D", text_md: "Karena dibagi.", mistake_md: "Salah operasi." },
+        ],
+        correctLabel: "B",
+      },
+      answer: { display_md: "6", machine: "6" },
+      explanation_md: "Jumlahkan kedua bilangan.",
+      steps: ["Tulis soalnya.", "Jumlahkan."],
+      verification_claims: [{ type: "numeric_eval", expression: "3+3", expected: "6" }],
+      metadata: { difficulty: "sedang" },
+    },
+    faults: {
+      key_not_final_answer: { correctLabel: "A" },
+      length_out_of_bounds: { stem_md: "x".repeat(2_000) },
+    },
+  },
 } satisfies Record<
   BuiltQuestionType,
   { ai: unknown; faults: Record<string, Record<string, unknown>> }
@@ -168,6 +215,8 @@ describe("registry", () => {
       "multiple_choice",
       "short_answer",
       "complex_choice",
+      "essay",
+      "two_tier",
     ]);
     expect(built.filter((type) => questionTypes[type].enabled)).toEqual(
       ENABLED_QUESTION_TYPES,
@@ -187,7 +236,7 @@ describe("registry", () => {
       "Lima",
       "Penjelasan",
     ]);
-    expect(versionSearchTexts("essay", version)).toEqual(["Soal", "Penjelasan"]);
+    expect(versionSearchTexts("matching", version)).toEqual(["Soal", "Penjelasan"]);
     expect(versionSearchTexts("multiple_choice", { ...version, options: null })).toEqual([
       "Soal",
       "Penjelasan",
@@ -196,7 +245,7 @@ describe("registry", () => {
 
   it("knows which stored types are built", () => {
     expect(builtQuestionType("multiple_choice")).toBe("multiple_choice");
-    expect(builtQuestionType("essay")).toBeNull();
+    expect(builtQuestionType("matching")).toBeNull();
     expect(builtQuestionType("toString")).toBeNull();
   });
 });

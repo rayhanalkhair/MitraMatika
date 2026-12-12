@@ -24,6 +24,29 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
       steps: mc.steps ?? [],
       explanationMd: mc.explanationMd,
     }),
+    two_tier: (tiers) =>
+      tiers.options === null || tiers.reason === null
+        ? null
+        : {
+            type: tiers.type,
+            stemMd: tiers.stemMd,
+            options: tiers.options,
+            correctLabel: tiers.correctLabel,
+            reason: tiers.reason,
+            steps: tiers.steps ?? [],
+            explanationMd: tiers.explanationMd,
+          },
+    essay: (essay) =>
+      essay.answerDisplayMd === null || essay.keyPoints === null
+        ? null
+        : {
+            type: essay.type,
+            stemMd: essay.stemMd,
+            answerDisplayMd: essay.answerDisplayMd,
+            keyPoints: essay.keyPoints,
+            steps: essay.steps ?? [],
+            explanationMd: essay.explanationMd,
+          },
     short_answer: (short) =>
       short.answerDisplayMd === null
         ? null

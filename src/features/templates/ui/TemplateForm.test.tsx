@@ -26,6 +26,7 @@ const TEMPLATE: TemplateView = {
   defaultInstructions: null,
   paperSize: "A4",
   font: "times",
+  answerLines: 6,
   isDefault: false,
   rowVersion: 3,
   hasLogo: false,

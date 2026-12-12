@@ -2,8 +2,10 @@ import { and, eq, inArray } from "drizzle-orm";
 import { teacherSourceAnchor } from "@/features/curriculum";
 import {
   isReviewableComplexChoiceBody,
+  isReviewableEssayBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
+  isReviewableTwoTierBody,
   readStoredBody,
   type ComplexBodyStatement,
   type ComplexVariant,
@@ -46,6 +48,14 @@ export type ReviewTypeContent =
       variant: ComplexVariant;
       // The options of a multi_select, the statements of the other variants.
       statements: ComplexBodyStatement[];
+    }
+  // The model answer is the question's answer.
+  | { type: "essay"; keyPoints: string[] }
+  | {
+      type: "two_tier";
+      options: McOption[];
+      correctLabel: OptionLabel;
+      reason: { options: McOption[]; correctLabel: OptionLabel };
     };
 
 export type ReviewQuestion = ReviewCommon & ReviewTypeContent;
@@ -55,6 +65,10 @@ export type ReviewComplexChoiceQuestion = Extract<
   ReviewQuestion,
   { type: "complex_choice" }
 >;
+
+export type ReviewEssayQuestion = Extract<ReviewQuestion, { type: "essay" }>;
+
+export type ReviewTwoTierQuestion = Extract<ReviewQuestion, { type: "two_tier" }>;
 
 interface ReviewCommon {
   questionId: string;
@@ -242,6 +256,28 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             answerDisplayMd: mc.answerDisplayMd,
             explanationMd: mc.explanationMd,
             steps: mc.steps,
+          }
+        : null,
+    two_tier: (tiers) =>
+      isReviewableTwoTierBody(tiers)
+        ? {
+            type: tiers.type,
+            options: tiers.options,
+            correctLabel: tiers.correctLabel,
+            reason: tiers.reason,
+            answerDisplayMd: tiers.answerDisplayMd,
+            explanationMd: tiers.explanationMd,
+            steps: tiers.steps,
+          }
+        : null,
+    essay: (essay) =>
+      isReviewableEssayBody(essay)
+        ? {
+            type: essay.type,
+            keyPoints: essay.keyPoints,
+            answerDisplayMd: essay.answerDisplayMd,
+            explanationMd: essay.explanationMd,
+            steps: essay.steps,
           }
         : null,
     short_answer: (short) =>

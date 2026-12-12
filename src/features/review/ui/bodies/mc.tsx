@@ -12,9 +12,12 @@ export function McOptions({
   question,
   compact = false,
   showKey = true,
+  label,
 }: {
   question: Pick<ReviewMcQuestion, "options" | "correctLabel">;
   compact?: boolean;
+  // The accessible name of the list, when it is not "the options".
+  label?: string;
   // The review card hides the key until "Kunci dan pembahasan" is opened.
   showKey?: boolean;
 }) {
@@ -22,7 +25,7 @@ export function McOptions({
   const short = question.options.every((option) => option.textMd.length <= SHORT_OPTION);
   return (
     <ol
-      aria-label={t("optionsLabel")}
+      aria-label={label ?? t("optionsLabel")}
       className={
         compact
           ? "flex flex-col gap-1.5 text-sm"
@@ -79,8 +82,10 @@ export function McOptions({
 export function McMistakes({
   question,
   inline = false,
+  title,
 }: {
   question: Pick<ReviewMcQuestion, "options" | "correctLabel">;
+  title?: string;
   // Inside the card's key fold: a labelled list, not a second fold.
   inline?: boolean;
 }) {
@@ -89,6 +94,7 @@ export function McMistakes({
     (option) => option.mistakeMd && option.label !== question.correctLabel,
   );
   if (noted.length === 0) return null;
+  const heading = title ?? t("mistakesSummary");
   const list = (
     <ul className="flex flex-col gap-2 text-sm">
       {noted.map((option) => (
@@ -102,9 +108,7 @@ export function McMistakes({
   if (inline) {
     return (
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="text-sm font-medium text-muted-foreground">
-          {t("mistakesSummary")}
-        </p>
+        <p className="text-sm font-medium text-muted-foreground">{heading}</p>
         {list}
       </div>
     );
@@ -112,7 +116,7 @@ export function McMistakes({
   return (
     <details className="group">
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-medium text-primary">
-        {t("mistakesSummary")}
+        {heading}
         <ChevronDown
           aria-hidden="true"
           className="size-4 shrink-0 transition-transform group-open:rotate-180"

@@ -539,7 +539,7 @@ describe("updateItemToLatest and the editor read model", () => {
     await add(s, s.first, [0]);
     await database.db
       .update(questions)
-      .set({ type: "essay" })
+      .set({ type: "matching" })
       .where(eq(questions.id, s.a[0]));
     const [item] = await editorItems(s);
     expect(item).toMatchObject({ questionId: s.a[0], options: [], correctLabel: null });

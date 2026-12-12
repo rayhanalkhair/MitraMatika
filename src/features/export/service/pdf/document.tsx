@@ -8,7 +8,7 @@ import { DOCUMENT_TITLES, type DocumentKind } from "../render-html";
 import { xmlSafe } from "../xml";
 import { layoutFor, MARGIN_PT, PAGE_PT, type PdfContext } from "./context";
 import { ensurePdfFonts, pdfFontFamily } from "./fonts";
-import { keyTable } from "./key";
+import { essayKeyBlocks, keyTable } from "./key";
 import { letterhead } from "./letterhead";
 import {
   instructionsBox,
@@ -61,7 +61,11 @@ function body(
     letterhead(doc, ctx, lay),
     titleBlock(doc, kind, lay),
   ];
-  if (kind === "key") return [present([...head, keyTable(doc, ctx, lay)])];
+  if (kind === "key") {
+    return [
+      present([...head, keyTable(doc, ctx, lay), ...essayKeyBlocks(doc, ctx, lay)]),
+    ];
+  }
   if (kind === "paper") {
     head.push(studentBlock(doc, lay));
     if (doc.meta.instructionsMd !== null && doc.meta.instructionsMd !== "") {

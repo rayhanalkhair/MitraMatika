@@ -37,6 +37,7 @@ const TEMPLATE: TemplateView = {
   defaultInstructions: null,
   paperSize: "A4",
   font: "times",
+  answerLines: 6,
   isDefault: true,
   rowVersion: 3,
   hasLogo: true,

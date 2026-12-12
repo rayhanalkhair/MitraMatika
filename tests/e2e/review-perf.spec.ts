@@ -49,7 +49,7 @@ test.describe("review page performance", () => {
     await page.setViewportSize(PHONE);
     await page.goto("/generate");
     await pickTopic(page);
-    const more = page.getByRole("button", { name: "Tambah Pilihan ganda" });
+    const more = page.getByRole("button", { name: "Tambah Pilihan ganda", exact: true });
     for (let i = 0; i < 15; i += 1) await more.click();
     await page.getByRole("button", { name: T.submit, exact: true }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: 120_000 });

@@ -214,6 +214,8 @@ describe("generationFormSchema: client and server agree", () => {
       multiSelect: "0",
       trueFalse: "0",
       agree: "0",
+      essay: "0",
+      twoTier: "0",
       difficulty: "sedang",
       level: "mix",
       style: "kontekstual",

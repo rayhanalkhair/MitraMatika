@@ -59,7 +59,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { typeDef } from "@/features/question-types";
+import { typeDef, withUncheckedPart } from "@/features/question-types";
 import {
   insertRegenerationMarker,
   insertVerificationRun,
@@ -454,10 +454,11 @@ export async function verifyVersion(
       const citationsRejected =
         input.requireCitations === true && version.materialSources === 0;
       // The worse of the two: a contradiction stays one; anything better is unverifiable.
+      const open = withUncheckedPart(version.type, decision.status);
       const status: QuestionStatus =
-        citationsRejected && decision.status !== "ketidaksesuaian"
+        citationsRejected && open.status !== "ketidaksesuaian"
           ? "belum_dapat_diverifikasi"
-          : decision.status;
+          : open.status;
       // question_versions is immutable: this row is the status write.
       await insertVerificationRun(tx, {
         ownerId,
@@ -470,6 +471,7 @@ export async function verifyVersion(
             status: result.status,
             detail: result.detail,
           })),
+          ...open.checks,
           ...(citationsRejected
             ? [version.materialGone ? MATERIAL_GONE_CHECK : CITATION_FAILURE_CHECK]
             : []),

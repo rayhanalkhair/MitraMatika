@@ -1,6 +1,8 @@
 // Test fixtures for the export tests: an approval snapshot with its version content, and a template.
 import type { TemplateView } from "@/features/templates";
 import type { ExportSnapshot, ExportVersion } from "./service/document-model";
+import type { EssayExportVersion } from "./service/layouts/essay";
+import type { TwoTierExportVersion } from "./service/layouts/two-tier";
 import type { McExportVersion } from "./service/layouts/mc";
 import type { ComplexChoiceExportVersion } from "./service/layouts/complex-choice";
 import type { ShortAnswerExportVersion } from "./service/layouts/short-answer";
@@ -53,6 +55,42 @@ export function complexVersion(
     stemMd,
     variant,
     statements: statements.map(([textMd, correct]) => ({ textMd, correct })),
+    steps: ["Langkah satu."],
+    explanationMd: "",
+  };
+}
+
+export function essayVersion(
+  stemMd: string,
+  overrides: Partial<EssayExportVersion> = {},
+): EssayExportVersion {
+  return {
+    type: "essay",
+    stemMd,
+    answerDisplayMd: "Jawaban model.",
+    keyPoints: ["Poin satu.", "Poin dua."],
+    steps: ["Langkah satu."],
+    explanationMd: "",
+    ...overrides,
+  };
+}
+
+export function twoTierVersion(
+  stemMd: string,
+  correct: Label,
+  reason: Label,
+): TwoTierExportVersion {
+  const options = (word: string) =>
+    (["A", "B", "C", "D"] as const).map((label, i) => ({
+      label,
+      textMd: `${word} ${String(i + 1)}`,
+    }));
+  return {
+    type: "two_tier",
+    stemMd,
+    options: options("Jawab"),
+    correctLabel: correct,
+    reason: { options: options("Sebab"), correctLabel: reason },
     steps: ["Langkah satu."],
     explanationMd: "",
   };
@@ -159,6 +197,7 @@ export const template: TemplateView = {
   defaultInstructions: "Kerjakan dengan jujur.",
   paperSize: "A4",
   font: "times",
+  answerLines: 6,
   isDefault: true,
   hasLogo: false,
 };

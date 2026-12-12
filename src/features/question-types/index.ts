@@ -10,6 +10,7 @@ export { shuffleQuestionOptions } from "./mc-shuffle";
 export {
   complexAnswer,
   COMPLEX_VARIANTS,
+  ESSAY_LIMITS,
   ENABLED_QUESTION_TYPES,
   OPTION_LABELS,
   statementLabel,
@@ -45,6 +46,15 @@ export type {
   ComplexChoiceQuestion,
   ComplexStatement,
 } from "./complex-choice-schema";
+export { essayType, isReviewableEssayBody } from "./essay";
+export type { EssayBody, ReviewableEssayBody } from "./essay";
+export { essayBatchSchema, essayQuestionSchema } from "./essay-schema";
+export type { EssayBatch, EssayQuestion } from "./essay-schema";
+export { isReviewableTwoTierBody, twoTierType } from "./two-tier";
+export type { ReviewableTwoTierBody, TwoTierBody, TwoTierReason } from "./two-tier";
+export { twoTierBatchSchema, twoTierQuestionSchema } from "./two-tier-schema";
+export type { TwoTierBatch, TwoTierQuestion } from "./two-tier-schema";
+export { withUncheckedPart } from "./unchecked-part";
 export { compareValues, isEvaluable, machineValueOf } from "./short-answer-value";
 export type { CompareOptions, ValueComparison, ValueFormat } from "./short-answer-value";
 export {

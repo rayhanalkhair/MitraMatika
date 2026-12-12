@@ -28,6 +28,22 @@ import {
   type ComplexChoiceLayout,
 } from "./layouts/complex-choice";
 import {
+  DEFAULT_ANSWER_LINES,
+  ESSAY_KEY_NOTE,
+  essayLayout,
+  keyPointLines,
+  type EssayExportVersion,
+  type EssayLayout,
+} from "./layouts/essay";
+import {
+  reasonLines,
+  twoTierBodyMarkdown,
+  twoTierLayout,
+  twoTierShare,
+  type TwoTierExportVersion,
+  type TwoTierLayout,
+} from "./layouts/two-tier";
+import {
   mcBodyMarkdown,
   mcCorrectOption,
   mcLayout,
@@ -45,7 +61,11 @@ export type { OptionLabel };
 
 /** The content of one pinned question version, one member per built type. */
 export type ExportVersion =
-  McExportVersion | ShortAnswerExportVersion | ComplexChoiceExportVersion;
+  | McExportVersion
+  | ShortAnswerExportVersion
+  | ComplexChoiceExportVersion
+  | EssayExportVersion
+  | TwoTierExportVersion;
 
 /** The approval snapshot (structure, order, seed, scoring) plus the content of each pinned version. */
 export interface ExportSnapshot extends ApprovalSnapshot {
@@ -53,7 +73,8 @@ export interface ExportSnapshot extends ApprovalSnapshot {
 }
 
 /** What differs between question types in a printed item. */
-export type ExportLayout = McLayout | ShortAnswerLayout | ComplexChoiceLayout;
+export type ExportLayout =
+  McLayout | ShortAnswerLayout | ComplexChoiceLayout | EssayLayout | TwoTierLayout;
 
 export type ExportItem = ExportLayout & {
   itemId: string;
@@ -65,11 +86,13 @@ export type ExportItem = ExportLayout & {
   steps: string[];
 };
 
-function toLayout(version: ExportVersion): ExportLayout {
+function toLayout(version: ExportVersion, answerLines: number): ExportLayout {
   return matchType<ExportVersion, ExportLayout>(version, {
     multiple_choice: mcLayout,
     short_answer: shortAnswerLayout,
     complex_choice: complexChoiceLayout,
+    essay: (essay) => essayLayout(essay, answerLines),
+    two_tier: twoTierLayout,
   });
 }
 
@@ -101,6 +124,16 @@ export const solutionAnswer = (item: ExportItem): SolutionAnswer =>
       separator: "",
       markdown: complexChoiceSolution(complex),
     }),
+    essay: (essay) => ({ lead: "", separator: "", markdown: essay.answerMd }),
+    // The answer tier, like a pilihan ganda; the reason is a line of its own below.
+    two_tier: (tiers) => {
+      const correct = mcCorrectOption(tiers.answerTier);
+      return {
+        lead: tiers.answerTier.answerMd,
+        separator: ". ",
+        ...(correct ? { markdown: correct.textMd, label: correct.label } : {}),
+      };
+    },
   });
 
 /** The Markdown an item prints under its stem. */
@@ -109,7 +142,16 @@ export const bodyMarkdown = (item: ExportItem): string[] =>
     multiple_choice: mcBodyMarkdown,
     short_answer: shortAnswerBodyMarkdown,
     complex_choice: complexChoiceBodyMarkdown,
+    // Ruled lines only.
+    essay: () => [],
+    two_tier: twoTierBodyMarkdown,
   });
+
+/** The Markdown lines the solutions print under the answer: key points, or the reason. */
+export function solutionExtras(item: ExportItem): string[] {
+  if (item.type === "essay") return keyPointLines(item);
+  return item.type === "two_tier" ? reasonLines(item) : [];
+}
 
 export interface ExportDocument {
   meta: {
@@ -225,7 +267,7 @@ export function buildDocumentModel(
         throw new Error("export: the content of a pinned question version is missing");
       }
       return {
-        ...toLayout(content),
+        ...toLayout(content, template?.answerLines ?? DEFAULT_ANSWER_LINES),
         itemId,
         number,
         stemMd: content.stemMd,
@@ -276,12 +318,32 @@ export function keyRows(doc: ExportDocument): KeyRow[] {
     .flatMap((section) => section.items)
     .map((item) => ({
       number: item.number,
-      answer: item.answerMd,
+      // A model answer is too wide for its column: it is printed under the table.
+      answer: item.type === "essay" ? ESSAY_KEY_NOTE : item.answerMd,
       points: item.points,
       rich: item.type === "short_answer",
       ...(item.type === "complex_choice"
         ? { note: complexChoiceShare(item, item.points) }
         : {}),
+      ...(item.type === "two_tier" ? { note: twoTierShare(item.points) } : {}),
     }))
+    .sort((a, b) => a.number - b.number);
+}
+
+export interface EssayKey {
+  number: number;
+  answerMd: string;
+  keyPoints: string[];
+}
+
+/** The model answers and key points printed under the key table, in paper order. */
+export function essayKeys(doc: ExportDocument): EssayKey[] {
+  return doc.sections
+    .flatMap((section) => section.items)
+    .flatMap((item) =>
+      item.type === "essay"
+        ? [{ number: item.number, answerMd: item.answerMd, keyPoints: item.keyPoints }]
+        : [],
+    )
     .sort((a, b) => a.number - b.number);
 }

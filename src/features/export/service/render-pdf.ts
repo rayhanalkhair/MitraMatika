@@ -16,7 +16,12 @@
 import "server-only";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { cloneElement } from "react";
-import { bodyMarkdown, solutionAnswer, type ExportDocument } from "./document-model";
+import {
+  bodyMarkdown,
+  solutionAnswer,
+  solutionExtras,
+  type ExportDocument,
+} from "./document-model";
 import { createMathCache, type MathCache } from "./pdf/math-box";
 import { ExportPdfDocument } from "./pdf/document";
 import { loadPdfFonts } from "./pdf/fonts";
@@ -133,8 +138,13 @@ export function documentSize(doc: ExportDocument, kind: DocumentKind): DocumentS
     for (const item of section.items) {
       if (over()) return size;
       if (kind === "key") {
-        if (item.type === "short_answer") markdown(item.answerMd);
-        else plainText(item.answerMd);
+        // An uraian's model answer and key points are printed under the table.
+        if (item.type === "short_answer" || item.type === "essay") {
+          markdown(item.answerMd);
+        } else plainText(item.answerMd);
+        if (item.type === "essay") {
+          for (const text of solutionExtras(item)) markdown(text);
+        }
         continue;
       }
       markdown(item.stemMd);
@@ -142,6 +152,7 @@ export function documentSize(doc: ExportDocument, kind: DocumentKind): DocumentS
         for (const text of bodyMarkdown(item)) markdown(text);
       } else {
         markdown(solutionAnswer(item).markdown);
+        for (const text of solutionExtras(item)) markdown(text);
         for (const step of item.steps) markdown(step);
       }
     }

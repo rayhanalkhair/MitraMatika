@@ -29,6 +29,13 @@ export interface EditorItem {
   shortAnswerMd: string | null;
   // A PG kompleks: its statements (or options to choose from) and its key.
   complex?: { answerMd: string; statements: { label: string; textMd: string }[] };
+  // An uraian: its model answer.
+  essayAnswerMd?: string;
+  // A two-tier question: the reasons under its options, and which of them is right.
+  reason?: {
+    options: { label: OptionLabel; textMd: string }[];
+    correctLabel: OptionLabel;
+  };
   /**
    * `trashed`: the question is in the trash. `unbanked`: it left the bank. `pending`: it is in the
    * bank but its newer version waits for its check.
@@ -48,7 +55,7 @@ export interface EditorSection {
 
 type KeyedOptions = Pick<
   EditorItem,
-  "options" | "correctLabel" | "shortAnswerMd" | "complex"
+  "options" | "correctLabel" | "shortAnswerMd" | "complex" | "essayAnswerMd" | "reason"
 >;
 
 // What the editor lists under the stem. Nothing for content that cannot be read or a type that is
@@ -62,6 +69,19 @@ function keyedOptions(body: QuestionBody | null): KeyedOptions {
         ? { options: mc.options, correctLabel: mc.correctLabel, shortAnswerMd: null }
         : none,
     short_answer: (short) => ({ ...none, shortAnswerMd: short.answerDisplayMd }),
+    essay: (essay) =>
+      essay.answerDisplayMd === null
+        ? none
+        : { ...none, essayAnswerMd: essay.answerDisplayMd },
+    two_tier: (tiers) =>
+      tiers.options && tiers.correctLabel && tiers.reason
+        ? {
+            options: tiers.options,
+            correctLabel: tiers.correctLabel,
+            shortAnswerMd: null,
+            reason: tiers.reason,
+          }
+        : none,
     complex_choice: (complex) => {
       const { variant, statements, answerDisplayMd } = complex;
       if (variant === null || statements === null || answerDisplayMd === null)

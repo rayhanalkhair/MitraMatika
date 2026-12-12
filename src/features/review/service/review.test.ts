@@ -337,7 +337,7 @@ describe("getRequestReview", () => {
     const { requestId, questionIds } = await seed(2);
     await database.db
       .update(questions)
-      .set({ type: "essay" })
+      .set({ type: "matching" })
       .where(eq(questions.id, questionIds[0]));
 
     const review = await getRequestReview(db(), { ownerId: USER_A, requestId });

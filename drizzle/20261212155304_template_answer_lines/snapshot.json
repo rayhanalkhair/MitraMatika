@@ -1,0 +1,62 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "fbe6fb4d-f3f8-4c6f-9cde-98386a7182dd",
+  "prevIds": ["2b2e9d86-15e5-428a-b27a-c3297ac533c8"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "school_templates", "answer_lines"],
+      "writes": [
+        "s|col|public.school_templates.answer_lines",
+        "n|col|public.school_templates.answer_lines",
+        "e|col|public.school_templates.answer_lines"
+      ],
+      "reads": ["n|tbl|public.school_templates", "n|sch|public"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "school_templates"],
+      "writes": [
+        "s|ck|public.school_templates.school_templates_answer_lines_check",
+        "n|ck|public.school_templates.school_templates_answer_lines_check",
+        "e|ck|public.school_templates.school_templates_answer_lines_check",
+        "n|con|public.school_templates.school_templates_answer_lines_check"
+      ],
+      "reads": [
+        "n|tbl|public.school_templates",
+        "n|sch|public",
+        "n|col|public.school_templates.answer_lines"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "school_templates",
+        "name": "answer_lines",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "6",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "school_templates",
+        "name": "school_templates_answer_lines_check",
+        "value": "\"answer_lines\" between 2 and 20",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

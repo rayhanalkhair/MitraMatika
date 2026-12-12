@@ -77,7 +77,7 @@ describe("generationParamsSchema", () => {
     ["levels that do not add up to 100", { levels: { lots: 20, mots: 40, hots: 30 } }],
     ["a negative level share", { levels: { lots: -10, mots: 60, hots: 50 } }],
     ["no composition", { composition: [] }],
-    ["a type that is not built", { composition: [{ type: "essay", count: 5 }] }],
+    ["a type that is not built", { composition: [{ type: "matching", count: 5 }] }],
     ["a total that is not the sum of the rows", { quantity: 3 }],
     ["an unknown version", { version: 3 }],
   ])("rejects v2 with %s", (_name, patch) => {
@@ -85,7 +85,7 @@ describe("generationParamsSchema", () => {
   });
 
   it("rejects another question type in a v1 row", () => {
-    expect(accepts({ ...v1, type: "essay" })).toBe(false);
+    expect(accepts({ ...v1, type: "matching" })).toBe(false);
   });
 
   it("rejects the empty params of a request created by hand", () => {

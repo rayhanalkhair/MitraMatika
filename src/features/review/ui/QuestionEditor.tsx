@@ -33,12 +33,16 @@ import {
   complexChoiceEditFormSchema,
   EDIT_LIMITS,
   editFormSchema,
+  essayEditFormSchema,
   shortAnswerEditFormSchema,
+  twoTierEditFormSchema,
   type EditFormValues,
   type EditInput,
 } from "../schema/edit-input";
 import { ComplexChoiceFields } from "./editors/complex-choice";
+import { EssayFields } from "./editors/essay";
 import { ShortAnswerFields } from "./editors/short-answer";
+import { TwoTierReasonFields } from "./editors/two-tier";
 
 // The keys are in the draft schema's order: a draft is compared with this as JSON.
 const toForm = (input: EditInput): EditFormValues => {
@@ -54,6 +58,33 @@ const toForm = (input: EditInput): EditFormValues => {
       options: [],
       correctLabel: "A",
       answerDisplayMd: "",
+      explanationMd: input.explanationMd,
+      steps,
+      level,
+    };
+  }
+  if (input.type === "essay") {
+    return {
+      type: input.type,
+      keyPoints: input.keyPoints.join("\n"),
+      stemMd: input.stemMd,
+      options: [],
+      correctLabel: "A",
+      answerDisplayMd: input.answerDisplayMd,
+      explanationMd: input.explanationMd,
+      steps,
+      level,
+    };
+  }
+  if (input.type === "two_tier") {
+    return {
+      type: input.type,
+      reasonOptions: input.reasonOptions,
+      reasonLabel: input.reasonLabel,
+      stemMd: input.stemMd,
+      options: input.options,
+      correctLabel: input.correctLabel,
+      answerDisplayMd: input.answerDisplayMd,
       explanationMd: input.explanationMd,
       steps,
       level,
@@ -102,7 +133,10 @@ function readRawDraft(questionId: string): string | null {
 
 const label = z.enum(["A", "B", "C", "D"]);
 const draftSchema = z.object({
-  type: z.enum(["short_answer", "complex_choice"]).optional(),
+  type: z.enum(["short_answer", "complex_choice", "essay", "two_tier"]).optional(),
+  keyPoints: z.string().optional(),
+  reasonOptions: z.array(z.object({ label, textMd: z.string() })).optional(),
+  reasonLabel: label.optional(),
   accepted: z.string().optional(),
   unit: z.string().optional(),
   variant: z.enum(COMPLEX_VARIANTS).optional(),
@@ -205,7 +239,10 @@ export function QuestionEditor({
   // an earlier visit is applied right after hydration (see the effect below).
   const short = saved.type === "short_answer";
   const complex = saved.type === "complex_choice";
-  const multipleChoice = saved.type === undefined;
+  const essay = saved.type === "essay";
+  const twoTier = saved.type === "two_tier";
+  // The answer tier of a two-tier question is edited like a pilihan ganda.
+  const multipleChoice = saved.type === undefined || twoTier;
   const form = useForm<EditFormValues, unknown, EditInput>({
     // One form shape for every type; the schema of the saved question's type parses it.
     resolver: zodResolver(
@@ -213,7 +250,11 @@ export function QuestionEditor({
         ? shortAnswerEditFormSchema
         : complex
           ? complexChoiceEditFormSchema
-          : editFormSchema,
+          : essay
+            ? essayEditFormSchema
+            : twoTier
+              ? twoTierEditFormSchema
+              : editFormSchema,
     ) as unknown as Resolver<EditFormValues, unknown, EditInput>,
     defaultValues: saved,
     mode: "onSubmit",
@@ -546,7 +587,33 @@ export function QuestionEditor({
         </fieldset>
       )}
 
-      {!complex && (
+      {essay && (
+        <EssayFields
+          register={register}
+          saved={saved}
+          errorText={errorText}
+          answerPreview={
+            <Preview>
+              <MathText text={values.answerDisplayMd ?? ""} />
+            </Preview>
+          }
+        />
+      )}
+
+      {twoTier && (
+        <TwoTierReasonFields
+          register={register}
+          saved={saved}
+          errorText={errorText}
+          preview={(index) => (
+            <Preview>
+              <MathText text={values.reasonOptions?.[index]?.textMd ?? ""} />
+            </Preview>
+          )}
+        />
+      )}
+
+      {!complex && !essay && (
         <div className="flex min-w-0 flex-col gap-2">
           <Field
             id={ids.answer}

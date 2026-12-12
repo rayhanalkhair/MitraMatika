@@ -102,6 +102,22 @@ describe("ItemRow", () => {
     expect(screen.queryByText(/Kunci:/)).toBeNull();
   });
 
+  it("shows the model answer of an uraian", () => {
+    renderRow({ options: [], correctLabel: null, essayAnswerMd: "Sepuluh sentimeter." });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("Uraian");
+    expect(row.textContent).toContain("Jawaban model: Sepuluh sentimeter.");
+  });
+
+  it("shows the reasons of a two-tier question under its options", () => {
+    renderRow({
+      reason: { correctLabel: "B", options: [{ label: "B", textMd: "Dijumlahkan." }] },
+    });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("Pilihan ganda beralasan");
+    expect(row.textContent).toContain("Alasan: B");
+    expect(row.textContent).toContain("B. Dijumlahkan.");
+  });
   it("always has labelled up and down buttons, 44 px wide, that move within the section", async () => {
     renderRow();
     const up = screen.getByRole("button", { name: "Naikkan soal 3" });

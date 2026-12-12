@@ -19,6 +19,7 @@ import { useActionForm } from "@/lib/forms/use-action-form";
 import { saveTemplateAction } from "../actions/save-template";
 import { uploadLogoAction } from "../actions/upload-logo";
 import {
+  ANSWER_LINES,
   asFieldKey,
   DEFAULT_SUBJECT,
   FONTS,
@@ -173,6 +174,7 @@ function templateFormDefaults(template: TemplateView | null): TemplateFormValues
     defaultInstructions: template?.defaultInstructions ?? "",
     paperSize: template?.paperSize ?? "A4",
     font: template?.font ?? "times",
+    answerLines: String(template?.answerLines ?? ANSWER_LINES.default),
     isDefault: false,
   };
 }
@@ -391,6 +393,17 @@ export function TemplateForm({
               )}
             </Field>
           </div>
+          <TextField
+            id={`${id}-answer-lines`}
+            label={t("fields.answerLines")}
+            hint={t("fields.answerLinesHint")}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={2}
+            registration={register("answerLines")}
+            defaultValue={initial.answerLines}
+            error={fieldError("answerLines")}
+          />
           {!template?.isDefault && (
             <label className={checkLabelClass}>
               <input

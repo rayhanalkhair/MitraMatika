@@ -103,6 +103,66 @@ export function complexBatchJson(count: number, difficulty = "sedang"): string {
   });
 }
 
+export const ESSAY_FIXTURE_BASE = 300;
+
+// The uraian twin of shortQuestionJson.
+export function essayQuestionJson(n: number, difficulty = "sedang") {
+  const m = ESSAY_FIXTURE_BASE + n;
+  const answer = 2 * m;
+  return {
+    stem_md: `Hitung $${String(m)} + ${String(m)}$.`,
+    answer: {
+      display_md: `$${String(m)} + ${String(m)} = ${String(answer)}$`,
+      machine: String(answer),
+    },
+    key_points: ["Menuliskan penjumlahan.", "Menghitung hasilnya."],
+    explanation_md: "Jumlahkan kedua bilangan.",
+    steps: ["Tulis soalnya.", "Jumlahkan kedua bilangan."],
+    verification_claims: [
+      {
+        type: "numeric_eval",
+        expression: `${String(m)}+${String(m)}`,
+        expected: String(answer),
+      },
+    ],
+    metadata: { difficulty },
+  };
+}
+
+export function essayBatchJson(count: number, difficulty = "sedang"): string {
+  return JSON.stringify({
+    questions: Array.from({ length: count }, (_, i) =>
+      essayQuestionJson(i + 1, difficulty),
+    ),
+  });
+}
+
+export const TWO_TIER_FIXTURE_BASE = 400;
+
+export function twoTierQuestionJson(n: number, difficulty = "sedang") {
+  return {
+    ...questionJson(TWO_TIER_FIXTURE_BASE + n, difficulty),
+    reason: {
+      options: [
+        { label: "A", text_md: "Karena dikurangi.", mistake_md: "Salah operasi." },
+        // The fake solver (lib/ai/e2e) looks for this text.
+        { label: "B", text_md: "Karena dijumlahkan." },
+        { label: "C", text_md: "Karena dikalikan.", mistake_md: "Salah operasi." },
+        { label: "D", text_md: "Karena dibagi.", mistake_md: "Salah operasi." },
+      ],
+      correctLabel: "B",
+    },
+  };
+}
+
+export function twoTierBatchJson(count: number, difficulty = "sedang"): string {
+  return JSON.stringify({
+    questions: Array.from({ length: count }, (_, i) =>
+      twoTierQuestionJson(i + 1, difficulty),
+    ),
+  });
+}
+
 // A scripted answer for the solve_independent task: the solver's own pick and working.
 export function solverJson(label: "A" | "B" | "C" | "D", machine: string) {
   return {

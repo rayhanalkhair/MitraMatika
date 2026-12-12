@@ -16,13 +16,16 @@ import {
 import { matchType } from "@/lib/match-type";
 import {
   SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
+  SOLVE_ESSAY_PROMPT_VERSION,
   SOLVE_INDEPENDENT_PROMPT_VERSION,
   SOLVE_SHORT_ANSWER_PROMPT_VERSION,
+  SOLVE_TWO_TIER_PROMPT_VERSION,
 } from "./prompts/solve-independent.id";
 import {
   solveComplexChoice,
   solveIndependent,
   solveShortAnswer,
+  solveTwoTier,
   type SolveIndependentOptions,
 } from "./solve-independent";
 import type { CurrentVersion } from "./verify-persist";
@@ -34,7 +37,7 @@ export interface CrossCheckResult {
   model: string;
   verdict: CrossCheckVerdict;
   // What is stored with the verdict (never shown to the teacher beyond the verdict).
-  details: { correctLabel?: string; machine: string };
+  details: { correctLabel?: string; reasonLabel?: string; machine: string };
 }
 
 export function crossCheckPromptVersion(type: BuiltQuestionType): string {
@@ -44,6 +47,8 @@ export function crossCheckPromptVersion(type: BuiltQuestionType): string {
       multiple_choice: () => SOLVE_INDEPENDENT_PROMPT_VERSION,
       short_answer: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
       complex_choice: () => SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
+      essay: () => SOLVE_ESSAY_PROMPT_VERSION,
+      two_tier: () => SOLVE_TWO_TIER_PROMPT_VERSION,
     },
   );
 }
@@ -51,10 +56,9 @@ export function crossCheckPromptVersion(type: BuiltQuestionType): string {
 const clampText = (text: string, max: number) =>
   text.replace(/\s+/g, " ").trim().slice(0, max);
 
-function optionTexts(version: CurrentVersion): [string, string, string, string] {
-  const byLabel = new Map(
-    version.options.map((option) => [option.label, option.text_md]),
-  );
+// The four texts in A to D order.
+function labelled(pairs: string[][]): [string, string, string, string] {
+  const byLabel = new Map(pairs.map(([label, text]) => [label, text]));
   return OPTION_LABELS.map((label) => byLabel.get(label) ?? "") as [
     string,
     string,
@@ -62,6 +66,9 @@ function optionTexts(version: CurrentVersion): [string, string, string, string] 
     string,
   ];
 }
+
+const optionTexts = (version: CurrentVersion) =>
+  labelled(version.options.map((option) => [option.label, option.text_md]));
 
 // The stored answer and its accepted forms. Agreement with any of them is agreement; a
 // contradiction only when the final value is proven different.
@@ -109,6 +116,71 @@ export async function crossCheckVersion(
             questionMachine: version.answer.machine,
           }),
           details: { correctLabel, machine: clampText(answer.machine, 100) },
+        };
+      },
+      // Both tiers are solved; either one the solver keys differently is a contradiction.
+      two_tier: async () => {
+        const stored = readStoredBody(version.type, {
+          stemMd: version.stemMd,
+          options: version.options,
+          answer: version.answer,
+          explanationMd: "",
+          steps: [],
+          parts: version.parts,
+        });
+        const reason = stored?.type === "two_tier" ? stored.reason : null;
+        const result = await solveTwoTier(
+          gateway,
+          {
+            questionStemMd: version.stemMd,
+            optionTexts_md: optionTexts(version),
+            reasonTexts_md: labelled(
+              reason?.options.map((o) => [o.label, o.textMd]) ?? [],
+            ),
+            dataClass,
+          },
+          call,
+        );
+        const { correctLabel, reasonLabel, answer } = result.value;
+        const verdict = crossCheckVerdict({
+          solverLabel: correctLabel,
+          solverMachine: answer.machine,
+          questionLabel: version.answer.correctLabel ?? "",
+          questionMachine: version.answer.machine,
+        });
+        return {
+          provider: result.provider,
+          model: result.model,
+          verdict: reason && reasonLabel !== reason.correctLabel ? "disagree" : verdict,
+          details: {
+            correctLabel,
+            reasonLabel,
+            machine: clampText(answer.machine, 100),
+          },
+        };
+      },
+      // The final result only: the key points are the teacher's to judge.
+      essay: async () => {
+        const stored = readStoredBody(version.type, {
+          stemMd: version.stemMd,
+          options: version.options,
+          answer: version.answer,
+          explanationMd: "",
+          steps: [],
+          parts: version.parts,
+        });
+        const unit = stored?.type === "essay" ? stored.unit : null;
+        const result = await solveShortAnswer(
+          gateway,
+          { questionStemMd: version.stemMd, unit, essay: true, dataClass },
+          call,
+        );
+        const { machine } = result.value.answer;
+        return {
+          provider: result.provider,
+          model: result.model,
+          verdict: shortAnswerVerdict(machine, version.answer.machine, [], unit),
+          details: { machine: clampText(machine, 100) },
         };
       },
       short_answer: async () => {
@@ -204,14 +276,16 @@ export function decidingClaims(
   results: ClaimResult[],
   answer: string,
 ): ClaimResult[] {
+  const aboutAnswer = () =>
+    results.filter((result) => result.status !== "pass" || isAboutAnswer(result, answer));
   return matchType<TypeTag, ClaimResult[]>(
     { type },
     {
       multiple_choice: () => results,
-      short_answer: () =>
-        results.filter(
-          (result) => result.status !== "pass" || isAboutAnswer(result, answer),
-        ),
+      two_tier: () => results,
+      short_answer: aboutAnswer,
+      // The same rule: without options only a claim about the answer counts.
+      essay: aboutAnswer,
       // The numbers decide only when they settle every statement; one left open and the
       // second solve has the say.
       complex_choice: () =>

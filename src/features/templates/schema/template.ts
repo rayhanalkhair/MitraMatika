@@ -15,6 +15,15 @@ export const TEMPLATE_LIMITS = {
   instructions: 2000,
 } as const;
 
+/** Ruled lines under an uraian question: the default and the range a teacher may set. */
+export const ANSWER_LINES = { default: 6, min: 2, max: 20 } as const;
+
+const answerLines = z
+  .number({ message: "invalid" })
+  .int({ message: "invalid" })
+  .min(ANSWER_LINES.min, { message: "invalid" })
+  .max(ANSWER_LINES.max, { message: "invalid" });
+
 /** A logo upload may be at most 1 MiB (decision 7: up to 1 MB). */
 export const MAX_LOGO_BYTES = 1024 * 1024;
 /** The longest side a raster logo may claim in its header, in pixels. */
@@ -78,6 +87,7 @@ export const templateSchema = z.object({
   defaultInstructions: instructionsSchema.nullable().default(null),
   paperSize: z.enum(PAPER_SIZES, { message: "invalid" }).default("A4"),
   font: z.enum(FONTS, { message: "invalid" }).default("times"),
+  answerLines: answerLines.default(ANSWER_LINES.default),
   isDefault: z.boolean().default(false),
 });
 
@@ -107,7 +117,8 @@ export type TemplateField =
   | "studentFields"
   | "defaultInstructions"
   | "paperSize"
-  | "font";
+  | "font"
+  | "answerLines";
 
 export type TemplateFieldErrors = Partial<Record<TemplateField, TemplateFieldErrorKey>>;
 
@@ -170,6 +181,7 @@ export interface TemplateFormValues {
   defaultInstructions: string;
   paperSize: string;
   font: string;
+  answerLines: string;
   isDefault: boolean;
 }
 
@@ -212,6 +224,11 @@ export const templateFormSchema: z.ZodType<TemplateInput, TemplateFormValues> = 
     defaultInstructions: instructionsSchema,
     paperSize: z.string().pipe(z.enum(PAPER_SIZES, { message: "invalid" })),
     font: z.string().pipe(z.enum(FONTS, { message: "invalid" })),
+    // A blank field means the default.
+    answerLines: z
+      .string()
+      .transform((value) => (value.trim() === "" ? ANSWER_LINES.default : Number(value)))
+      .pipe(answerLines),
     isDefault: z.boolean(),
   })
   .transform(
@@ -237,6 +254,7 @@ export function templateFormValues(data: FormData): TemplateFormValues {
     defaultInstructions: text(data, "defaultInstructions"),
     paperSize: text(data, "paperSize"),
     font: text(data, "font"),
+    answerLines: text(data, "answerLines"),
     isDefault: data.get("isDefault") === "on",
   };
 }
@@ -250,6 +268,7 @@ const TEMPLATE_FIELDS: readonly string[] = [
   "defaultInstructions",
   "paperSize",
   "font",
+  "answerLines",
 ] satisfies TemplateField[];
 const isTemplateField = (value: unknown): value is TemplateField =>
   typeof value === "string" && TEMPLATE_FIELDS.includes(value);

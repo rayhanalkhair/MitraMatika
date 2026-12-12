@@ -9,6 +9,8 @@ import {
   STATEMENT_HEADING,
   type ComplexChoiceItem,
 } from "../layouts/complex-choice";
+import type { EssayItem } from "../layouts/essay";
+import { REASON_LABEL, type TwoTierItem } from "../layouts/two-tier";
 import type { McItem } from "../layouts/mc";
 import {
   WORKING_LABEL,
@@ -435,6 +437,55 @@ function complexChoiceBody(item: ComplexChoiceItem, ctx: PdfContext, lay: PdfLay
     : statementTable(item, ctx, lay);
 }
 
+/** The two-tier body: the options, then the reasons under their label. */
+function twoTierBody(item: TwoTierItem, ctx: PdfContext, lay: PdfLayout) {
+  const tier = (layout: TwoTierItem["answerTier"]) =>
+    mcBody({ ...layout, number: item.number }, ctx, lay);
+  const answers = tier(item.answerTier);
+  const reasons = tier(item.reasonTier);
+  return {
+    node: (
+      <View key="two-tier">
+        <View key="answers">{answers?.node}</View>
+        <View key="label" style={{ marginTop: PARAGRAPH_GAP }}>
+          {plainText(REASON_LABEL, lay.font, { bold: true })}
+        </View>
+        <View key="reasons">{reasons?.node}</View>
+      </View>
+    ),
+    heightPt:
+      (answers?.heightPt ?? 0) +
+      (reasons?.heightPt ?? 0) +
+      BODY_PT * LINE_HEIGHT +
+      PARAGRAPH_GAP,
+  };
+}
+
+// The height of one ruled answer line.
+const ANSWER_LINE = 20;
+
+/** The uraian body: ruled lines to write on. */
+function essayBody(item: EssayItem): { node: ReactElement; heightPt: number } {
+  return {
+    node: (
+      <View key="essay" style={{ marginTop: PARAGRAPH_GAP }}>
+        {Array.from({ length: item.lines }, (_, index) => (
+          <View
+            key={index}
+            wrap={false}
+            style={{
+              height: ANSWER_LINE,
+              borderBottomWidth: RULE,
+              borderColor: "#000000",
+            }}
+          />
+        ))}
+      </View>
+    ),
+    heightPt: item.lines * ANSWER_LINE + PARAGRAPH_GAP,
+  };
+}
+
 /** One numbered question: stem, then its type's body. */
 export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): PlacedItem {
   ctx.where = { part: "stem", number: item.number };
@@ -445,6 +496,8 @@ export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): Pl
     multiple_choice: (mc) => mcBody(mc, ctx, lay),
     short_answer: (short) => shortAnswerBody(short, ctx, lay),
     complex_choice: (complex) => complexChoiceBody(complex, ctx, lay),
+    essay: essayBody,
+    two_tier: (tiers) => twoTierBody(tiers, ctx, lay),
   });
   if (typed) {
     body.push(typed.node);

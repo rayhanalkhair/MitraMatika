@@ -42,13 +42,21 @@ export {
   batchJson,
   complexBatchJson,
   complexQuestionJson,
+  essayBatchJson,
+  essayQuestionJson,
+  twoTierBatchJson,
+  twoTierQuestionJson,
   questionJson,
   shortBatchJson,
   shortQuestionJson,
   solverJson,
 } from "./service/fixtures";
 export { generateBatchOf } from "./service/generate-by-type";
-export { solveComplexChoice, solveShortAnswer } from "./service/solve-independent";
+export {
+  solveComplexChoice,
+  solveShortAnswer,
+  solveTwoTier,
+} from "./service/solve-independent";
 export { loadObjectiveCodes, persistDrafts } from "./service/persist";
 export { decidingClaims } from "./service/cross-check";
 export type { AnyDb } from "./service/persist";

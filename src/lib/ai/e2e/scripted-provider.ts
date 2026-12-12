@@ -80,16 +80,22 @@ function classify(
   }
   if (GENERATE_MODELS.includes(model)) {
     const asked =
-      /^Buat (\d+) soal (pilihan ganda|isian singkat|hitungan|PG kompleks)/.exec(prompt);
+      /^Buat (\d+) soal (pilihan ganda beralasan|pilihan ganda|isian singkat|hitungan|PG kompleks|uraian)/.exec(
+        prompt,
+      );
     const count = asked?.[1];
     const complex = asked?.[2] === "PG kompleks";
-    const short = asked !== null && !complex && asked[2] !== "pilihan ganda";
+    const essay = asked?.[2] === "uraian";
+    const twoTier = asked?.[2] === "pilihan ganda beralasan";
+    const short = asked?.[2] === "isian singkat" || asked?.[2] === "hitungan";
     // Material mode: the passage ids the questions may cite.
     const ids = /Gunakan HANYA id berikut: ([^\n]+?)\.\n/.exec(prompt)?.[1];
     const context: AnswerContext = {
       ...(count === undefined ? {} : { count: Number(count) }),
       ...(short ? { shortAnswer: true } : {}),
       ...(complex ? { complex: true } : {}),
+      ...(essay ? { essay: true } : {}),
+      ...(twoTier ? { twoTier: true } : {}),
       ...(ids === undefined ? {} : { passageIds: ids.split(/,\s*/) }),
     };
     return {
@@ -112,7 +118,17 @@ function classify(
     const label = new RegExp(`^([A-D])\\. ${String(2 * Number(n))}$`, "m").exec(
       prompt,
     )?.[1] as "A" | "B" | "C" | "D" | undefined;
-    return { task: "solver", context: { n: Number(n), ...(label ? { label } : {}) } };
+    // A two-tier question also asks for its reason: the one the fixtures key.
+    const reasonLabel = /^([A-D])\. Karena dijumlahkan\.$/m.exec(prompt)?.[1] as
+      "A" | "B" | "C" | "D" | undefined;
+    return {
+      task: "solver",
+      context: {
+        n: Number(n),
+        ...(label ? { label } : {}),
+        ...(reasonLabel ? { reasonLabel } : {}),
+      },
+    };
   }
   return { task: "unknown", context: {} };
 }

@@ -9,8 +9,10 @@ import type { DecisionAction } from "@/features/review/service/decision";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { matchType } from "@/lib/match-type";
 import { ComplexMistakes, ComplexStatements } from "./bodies/complex-choice";
+import { EssayBlank, EssayKeyPoints } from "./bodies/essay";
 import { McMistakes, McOptions } from "./bodies/mc";
 import { ShortAnswerAccepted, ShortAnswerBlank } from "./bodies/short-answer";
+import { TwoTierMistakes, TwoTierOptions } from "./bodies/two-tier";
 import { CardMenu } from "./CardMenu";
 import { DecisionBar } from "./DecisionBar";
 import { MaterialSource } from "./MaterialSource";
@@ -152,6 +154,8 @@ export function QuestionCard({
             complex_choice: (complex) => (
               <ComplexStatements question={complex} showKey={open} />
             ),
+            essay: () => <EssayBlank />,
+            two_tier: (tiers) => <TwoTierOptions question={tiers} showKey={open} />,
           })}
 
           <div className="flex min-w-0 flex-col">
@@ -175,7 +179,9 @@ export function QuestionCard({
                 <div className="flex min-w-0 flex-col gap-3 pt-1">
                   <div className="flex min-w-0 flex-col gap-1">
                     <p className="text-sm font-medium text-muted-foreground">
-                      {t("answerLabel")}
+                      {question.type === "essay"
+                        ? t("essay.modelAnswer")
+                        : t("answerLabel")}
                     </p>
                     <MathText
                       text={question.answerDisplayMd}
@@ -197,6 +203,8 @@ export function QuestionCard({
                     complex_choice: (complex) => (
                       <ComplexMistakes question={complex} inline />
                     ),
+                    essay: (essay) => <EssayKeyPoints question={essay} />,
+                    two_tier: (tiers) => <TwoTierMistakes question={tiers} inline />,
                   })}
                   {question.steps.length > 0 && (
                     <div className="flex min-w-0 flex-col gap-1">

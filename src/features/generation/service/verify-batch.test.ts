@@ -33,6 +33,8 @@ import {
   multipleChoiceQuestionSchema,
   complexChoiceQuestionSchema,
   shortAnswerQuestionSchema,
+  essayQuestionSchema,
+  twoTierQuestionSchema,
 } from "@/features/question-types";
 import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
 import { correctionNoteFrom, verifyRequest, type VerifyInput } from "./verify-batch";
@@ -1070,5 +1072,158 @@ describe("verifyRequest, PG kompleks", () => {
     const { deps, input } = setup([judged(true, true, true), "bukan json", "bukan json"]);
     await verifyRequest(deps, await input(seeded));
     expect(await statusOfFirst()).toBe("ketidaksesuaian");
+  });
+});
+
+describe("verifyRequest, uraian", () => {
+  const essay = (patch: Record<string, unknown> = {}) => ({
+    stem_md: "Hitung $4 \\times 4$ dan jelaskan caranya.",
+    answer: { display_md: "$4 \\times 4 = 16$", machine: "16" },
+    key_points: ["Menulis operasi.", "Menghitung hasil."],
+    explanation_md: "Kalikan.",
+    steps: ["Tulis soalnya.", "Hitung."],
+    verification_claims: [{ type: "numeric_eval", expression: "4*4", expected: "16" }],
+    metadata: { difficulty: "sedang" },
+    ...patch,
+  });
+  const solved = (machine: string) =>
+    JSON.stringify({
+      answer: { display_md: machine, machine },
+      steps: ["Selesaikan soalnya."],
+    });
+
+  async function seedEssay(question: Record<string, unknown>) {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-essay.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "essay",
+        questions: [essayQuestionSchema.parse(question)],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+
+  const latestChecks = async (versionId: string) => {
+    const [run] = await database.db
+      .select()
+      .from(verificationRuns)
+      .where(eq(verificationRuns.questionVersionId, versionId));
+    return run.checks;
+  };
+
+  it("checks the final result only, and never passes the key points", async () => {
+    const seeded = await seedEssay(essay());
+    const { provider, deps, input } = setup([solved("16")]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("soal uraian");
+    expect(prompt).not.toContain("Menulis operasi.");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("belum_dapat_diverifikasi");
+    expect(await latestChecks(versions[0].id)).toContainEqual({
+      type: "unchecked_part",
+      status: "unsupported",
+      detail: "Poin penilaian tidak diperiksa mesin. Periksa sendiri.",
+    });
+  });
+
+  it("still reports a final result the second solve disagrees with", async () => {
+    const seeded = await seedEssay(essay());
+    const { deps, input } = setup([solved("18"), "not json", "not json"]);
+    await verifyRequest(deps, await input(seeded));
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+  });
+});
+
+describe("verifyRequest, pilihan ganda beralasan", () => {
+  const reason = {
+    options: [
+      { label: "A", text_md: "Karena dikurangi.", mistake_md: "Salah operasi." },
+      { label: "B", text_md: "Karena dijumlahkan." },
+      { label: "C", text_md: "Karena dikalikan.", mistake_md: "Salah operasi." },
+      { label: "D", text_md: "Karena dibagi.", mistake_md: "Salah operasi." },
+    ],
+    correctLabel: "B",
+  };
+  const solved = (correctLabel: string, reasonLabel: string) =>
+    JSON.stringify({
+      correctLabel,
+      reasonLabel,
+      answer: { display_md: "2", machine: "2" },
+      steps: ["Selesaikan soalnya."],
+    });
+
+  async function seedTwoTier() {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-two-tier.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "two_tier",
+        questions: [twoTierQuestionSchema.parse({ ...questionJson(1), reason })],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+
+  it("shows the second model both tiers and no key, and never passes the reason", async () => {
+    const seeded = await seedTwoTier();
+    const { provider, deps, input } = setup([solved("B", "B")]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("Karena dijumlahkan.");
+    expect(prompt).toContain("reasonLabel");
+    expect(prompt).not.toContain("Salah operasi.");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("belum_dapat_diverifikasi");
+  });
+
+  it("treats a second solve that picks another reason as a contradiction", async () => {
+    const seeded = await seedTwoTier();
+    const { deps, input } = setup([solved("B", "C"), "not json", "not json"]);
+    await verifyRequest(deps, await input(seeded));
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
   });
 });

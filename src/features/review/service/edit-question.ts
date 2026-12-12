@@ -18,17 +18,23 @@ import {
 import {
   complexAnswer,
   isReviewableComplexChoiceBody,
+  isReviewableEssayBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
+  isReviewableTwoTierBody,
   machineValueOf,
   readStoredBody,
   typeDef,
   versionSearchTexts,
+  withUncheckedPart,
   type GeneratedQuestion,
+  type MultipleChoiceQuestion,
   type QuestionBody,
   type ReviewableComplexChoiceBody,
+  type ReviewableEssayBody,
   type ReviewableMcBody,
   type ReviewableShortAnswerBody,
+  type ReviewableTwoTierBody,
 } from "@/features/question-types";
 import {
   decideStatus,
@@ -51,8 +57,10 @@ import { buildSearchText } from "@/lib/search/search-text";
 import type {
   ComplexChoiceEditInput,
   EditInput,
+  EssayEditInput,
   McEditInput,
   ShortAnswerEditInput,
+  TwoTierEditInput,
 } from "../schema/edit-input";
 
 export type EditFailure =
@@ -76,10 +84,16 @@ function mathFields(content: EditInput): [string, string][] {
     list.map((row, i): [string, string] => [`${name}.${String(i)}.textMd`, row.textMd]);
   return [
     ["stemMd", content.stemMd],
-    ...(content.type === undefined ? rows("options", content.options) : []),
+    ...(content.type === undefined || content.type === "two_tier"
+      ? rows("options", content.options)
+      : []),
+    ...(content.type === "two_tier" ? rows("reasonOptions", content.reasonOptions) : []),
     ...(content.type === "complex_choice"
       ? rows("statements", content.statements)
       : [["answerDisplayMd", content.answerDisplayMd] satisfies [string, string]]),
+    ...(content.type === "essay"
+      ? [["keyPoints", content.keyPoints.join("\n")] satisfies [string, string]]
+      : []),
     ...(content.type === "short_answer"
       ? [
           ["unit", content.unit] satisfies [string, string],
@@ -272,6 +286,77 @@ function draftComplexChoice(
   };
 }
 
+function draftEssay(
+  stored: ReviewableEssayBody & { answerMachine: string },
+  current: CurrentRow,
+  content: EssayEditInput,
+  difficulty: Difficulty,
+): DraftedEdit {
+  const mathChanged =
+    content.stemMd !== current.stemMd.trim() ||
+    content.answerDisplayMd !== stored.answerDisplayMd.trim();
+  // The final result is never typed; its claims describe it only while the math stays.
+  const machine = stored.answerMachine;
+  const claims = mathChanged ? [] : storedClaims(current.verificationClaims);
+  return {
+    mathChanged,
+    machine,
+    claims,
+    question: {
+      stem_md: content.stemMd,
+      answer: {
+        display_md: content.answerDisplayMd,
+        machine,
+        unit: stored.unit ?? undefined,
+      },
+      key_points: content.keyPoints,
+      explanation_md: content.explanationMd,
+      steps: content.steps,
+      verification_claims: claims,
+      metadata: { difficulty },
+    },
+  };
+}
+
+// The answer tier is edited like a pilihan ganda; the reasons sit beside it.
+function draftTwoTier(
+  stored: ReviewableTwoTierBody & { answerMachine: string },
+  current: CurrentRow,
+  content: TwoTierEditInput,
+  difficulty: Difficulty,
+): DraftedEdit {
+  const answer = draftMc(
+    { ...stored, type: "multiple_choice" },
+    current,
+    { ...content, type: undefined },
+    difficulty,
+  );
+  const reasonKeyChanged =
+    keyText(content.reasonOptions, content.reasonLabel) !==
+    keyText(stored.reason.options, stored.reason.correctLabel);
+  return {
+    ...answer,
+    // The second solve judged the old reason.
+    mathChanged: answer.mathChanged || reasonKeyChanged,
+    question: {
+      ...(answer.question as MultipleChoiceQuestion),
+      reason: {
+        correctLabel: content.reasonLabel,
+        options: content.reasonOptions.map((o) => {
+          const note = stored.reason.options.find(
+            (old) => old.textMd.trim() === o.textMd,
+          )?.mistakeMd;
+          return {
+            label: o.label,
+            text_md: o.textMd,
+            ...(note ? { mistake_md: note } : {}),
+          };
+        }),
+      },
+    },
+  };
+}
+
 function draftEdit(
   stored: QuestionBody,
   current: CurrentRow,
@@ -280,6 +365,16 @@ function draftEdit(
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
+  if (stored.type === "two_tier") {
+    return content.type === "two_tier" && isReviewableTwoTierBody(stored)
+      ? draftTwoTier({ ...stored, answerMachine }, current, content, difficulty)
+      : null;
+  }
+  if (stored.type === "essay") {
+    return content.type === "essay" && isReviewableEssayBody(stored)
+      ? draftEssay({ ...stored, answerMachine }, current, content, difficulty)
+      : null;
+  }
   if (stored.type === "complex_choice") {
     return content.type === "complex_choice" &&
       content.variant === stored.variant &&
@@ -440,13 +535,16 @@ export async function editQuestion(
           crossVerdict = priorVerdict;
         }
       }
-      const status: QuestionStatus =
+      const open = withUncheckedPart(
+        stored.type,
         findings.length > 0
           ? "ketidaksesuaian"
           : decideStatus(
               decidingClaims(stored.type, verdict.results, edit.machine),
               crossVerdict,
-            ).status;
+            ).status,
+      );
+      const status: QuestionStatus = open.status;
 
       const columns = type.toVersion(edit.question);
       const [version] = await tx
@@ -513,6 +611,7 @@ export async function editQuestion(
             status: "fail",
             detail: finding.message,
           })),
+          ...open.checks,
         ],
         crossCheck,
         now,
@@ -633,6 +732,34 @@ function editableContent(
     explanationMd: row.version.explanationMd,
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
   };
+  if (stored.type === "two_tier") {
+    return isReviewableTwoTierBody(stored)
+      ? {
+          ...common,
+          type: stored.type,
+          options: stored.options.map(({ label, textMd }) => ({ label, textMd })),
+          correctLabel: stored.correctLabel,
+          reasonOptions: stored.reason.options.map(({ label, textMd }) => ({
+            label,
+            textMd,
+          })),
+          reasonLabel: stored.reason.correctLabel,
+          answerDisplayMd: stored.answerDisplayMd,
+          steps: stored.steps,
+        }
+      : null;
+  }
+  if (stored.type === "essay") {
+    return isReviewableEssayBody(stored)
+      ? {
+          ...common,
+          type: stored.type,
+          answerDisplayMd: stored.answerDisplayMd,
+          keyPoints: stored.keyPoints,
+          steps: stored.steps,
+        }
+      : null;
+  }
   if (stored.type === "complex_choice") {
     return isReviewableComplexChoiceBody(stored)
       ? {

@@ -8,6 +8,8 @@ import { printCss } from "../assets/print-css";
 import { matchType } from "@/lib/match-type";
 import {
   solutionAnswer,
+  solutionExtras,
+  essayKeys,
   keyRows,
   type KeyRow,
   type ExportDocument,
@@ -18,7 +20,9 @@ import {
   STATEMENT_HEADING,
   type ComplexChoiceItem,
 } from "./layouts/complex-choice";
+import { ESSAY_KEY_HEADING, keyPointLines, type EssayItem } from "./layouts/essay";
 import type { McItem } from "./layouts/mc";
+import { REASON_LABEL, type TwoTierItem } from "./layouts/two-tier";
 import { WORKING_LABEL, type ShortAnswerItem } from "./layouts/short-answer";
 import { katexInlineCss } from "./katex-assets";
 import {
@@ -136,6 +140,41 @@ function complexChoiceBody(item: ComplexChoiceItem, ctx: RichContext): string {
   return `<table class="statements"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+/** The two-tier body: the options, then the reasons under their label. */
+function twoTierBody(item: TwoTierItem, ctx: RichContext): string {
+  const tier = (layout: TwoTierItem["answerTier"]) =>
+    mcBody({ ...layout, number: item.number }, ctx);
+  return `${tier(item.answerTier)}<p class="reason-label">${REASON_LABEL}</p>${tier(item.reasonTier)}`;
+}
+
+/** The uraian body: ruled lines to write on. */
+function essayBody(item: EssayItem): string {
+  return `<div class="answer-lines">${'<div class="rule"></div>'.repeat(item.lines)}</div>`;
+}
+
+/** Lines of Markdown under an answer, one paragraph each. */
+function extraLines(lines: string[], number: number, ctx: RichContext): string {
+  ctx.where = { part: "answer", number };
+  return lines
+    .map((line) => `<p class="extra">${renderRich(line, ctx, true)}</p>`)
+    .join("");
+}
+
+/** The model answer and key points of each uraian, under the key table. */
+function essayKeyBlock(doc: ExportDocument, ctx: RichContext): string {
+  const keys = essayKeys(doc);
+  if (keys.length === 0) return "";
+  const items = keys
+    .map((key) => {
+      const n = String(key.number);
+      ctx.where = { part: "answer", number: key.number };
+      const answer = renderRich(key.answerMd, ctx, true);
+      return `<div class="item"><div class="num">${n}.</div><div class="body"><p class="extra">${answer}</p>${extraLines(keyPointLines(key), key.number, ctx)}</div></div>`;
+    })
+    .join("");
+  return `<section><h2>${ESSAY_KEY_HEADING}</h2>${items}</section>`;
+}
+
 function paperItem(item: ExportItem, ctx: RichContext): string {
   ctx.where = { part: "stem", number: item.number };
   const stem = renderRich(item.stemMd, ctx);
@@ -143,6 +182,8 @@ function paperItem(item: ExportItem, ctx: RichContext): string {
     multiple_choice: (mc) => mcBody(mc, ctx),
     short_answer: (short) => shortAnswerBody(short, ctx),
     complex_choice: (complex) => complexChoiceBody(complex, ctx),
+    essay: essayBody,
+    two_tier: (tiers) => twoTierBody(tiers, ctx),
   });
   return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${body}</div></div>`;
 }
@@ -160,13 +201,14 @@ function solutionItem(item: ExportItem, ctx: RichContext): string {
         : { part: "option", number: item.number, label: value.label };
     answer += `${value.separator}${renderRich(value.markdown, ctx, true)}`;
   }
+  const extras = extraLines(solutionExtras(item), item.number, ctx);
   const steps = item.steps
     .map((step, index) => {
       ctx.where = { part: "step", number: item.number, step: index + 1 };
       return `<li>${renderRich(step, ctx, true)}</li>`;
     })
     .join("");
-  return `<div class="item" id="q-${n}"><div class="num">${n}.</div><div class="body"><div class="stem">${stem}</div><p class="answer">${answer}</p>${
+  return `<div class="item" id="q-${n}"><div class="num">${n}.</div><div class="body"><div class="stem">${stem}</div><p class="answer">${answer}</p>${extras}${
     steps ? `<ol class="steps">${steps}</ol>` : ""
   }</div></div>`;
 }
@@ -194,7 +236,7 @@ function keyTable(doc: ExportDocument, ctx: RichContext): string {
 function body(doc: ExportDocument, kind: DocumentKind, ctx: RichContext): string {
   const parts = [letterhead(doc), titleBlock(doc, kind)];
   if (kind === "key") {
-    parts.push(keyTable(doc, ctx));
+    parts.push(keyTable(doc, ctx), essayKeyBlock(doc, ctx));
     return parts.join("");
   }
   if (kind === "paper") {

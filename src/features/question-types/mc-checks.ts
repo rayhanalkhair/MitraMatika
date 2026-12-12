@@ -11,6 +11,7 @@ export type StructuralFindingCode =
   | "accepted_not_equal"
   | "steps_missing"
   | "statement_count"
+  | "key_point_count"
   | "correct_count";
 
 export interface StructuralFinding {

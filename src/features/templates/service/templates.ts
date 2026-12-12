@@ -41,6 +41,7 @@ function toView(row: Row): TemplateView {
     defaultInstructions: row.defaultInstructionsMd,
     paperSize: PAPER_SIZES.find((size) => size === row.paperSize) ?? "A4",
     font: FONTS.find((font) => font === row.font) ?? "times",
+    answerLines: row.answerLines,
     isDefault: row.isDefault,
     rowVersion: row.rowVersion,
     hasLogo: row.logoKey !== null,
@@ -123,6 +124,7 @@ const columns = (input: TemplateInput) => ({
   defaultInstructionsMd: input.defaultInstructions,
   paperSize: input.paperSize,
   font: input.font,
+  answerLines: input.answerLines,
 });
 
 type WriteFailure = "notFound" | "conflict" | "tooMany";

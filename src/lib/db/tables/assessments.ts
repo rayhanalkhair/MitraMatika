@@ -70,6 +70,8 @@ export const schoolTemplates = pgTable.withRLS(
     defaultInstructionsMd: text("default_instructions_md"),
     paperSize: text("paper_size").notNull().default("A4"),
     font: text("font").notNull().default("times"),
+    // Ruled lines printed under an uraian question.
+    answerLines: smallint("answer_lines").notNull().default(6),
     isDefault: boolean("is_default").notNull().default(false),
     rowVersion: integer("row_version").notNull().default(1),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -79,6 +81,7 @@ export const schoolTemplates = pgTable.withRLS(
   },
   (t) => [
     check("school_templates_paper_size_check", sql`${t.paperSize} in ('A4', 'F4')`),
+    check("school_templates_answer_lines_check", sql`${t.answerLines} between 2 and 20`),
     check("school_templates_font_check", sql`${t.font} in ('times', 'arial')`),
     unique("school_templates_id_owner_unique").on(t.id, t.ownerId),
     // At most one default template per teacher; a trashed one does not count.

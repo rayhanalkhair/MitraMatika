@@ -42,6 +42,11 @@ export interface QuestionTypeDef<
   contentChecks: (ai: Ai) => Finding[];
   /** The verification claim kinds that apply. */
   claimKinds: readonly string[];
+  /**
+   * Set on a type with a part no machine check covers: the line the check details give for it.
+   * Such a question is never shown as passed.
+   */
+  uncheckedPart?: string;
   /** Reorders the options before the first save (versions are immutable afterwards). */
   arrangeOptions: (ai: Ai, seed: number) => Ai;
   keyParts: (body: Body, points: number) => KeyPart[];

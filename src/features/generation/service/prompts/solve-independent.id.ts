@@ -86,11 +86,14 @@ Ketentuan wajib:
 }
 
 export const SOLVE_SHORT_ANSWER_PROMPT_VERSION = "solve-short-answer.id@1";
+export const SOLVE_ESSAY_PROMPT_VERSION = "solve-essay.id@1";
 
 export interface SolveShortAnswerParams {
   questionStemMd: string;
   // The unit the answer is asked in (the question states it), or null.
   unit: string | null;
+  // The question is an uraian: only its final result is solved.
+  essay?: boolean;
   dataClass: "C0" | "C1" | "C2" | "C3";
 }
 
@@ -98,20 +101,55 @@ export function buildSolveShortAnswerPrompt(params: SolveShortAnswerParams): {
   system: string;
   prompt: string;
 } {
+  const kind = params.essay ? "uraian" : "isian singkat";
   const system =
-    "Kamu adalah asisten yang menyelesaikan soal isian singkat matematika SMP secara mandiri, " +
+    `Kamu adalah asisten yang menyelesaikan soal ${kind} matematika SMP secara mandiri, ` +
     "dalam Bahasa Indonesia. Kamu TIDAK diberi tahu jawaban resmi mana pun — selesaikan sendiri " +
     "dari nol. Kembalikan HANYA satu objek JSON sesuai skema yang diminta, tanpa teks lain.";
   const unit = params.unit ? `\nNyatakan jawaban dalam satuan: ${params.unit}` : "";
 
-  const prompt = `Selesaikan soal isian singkat berikut secara mandiri.
+  const prompt = `Selesaikan soal ${kind} berikut secara mandiri.
 
 Soal: ${params.questionStemMd}${unit}
 
 Ketentuan wajib:
-- Jawabannya satu nilai. "answer.machine" berisi nilainya saja, tanpa satuan dan tanpa "x =".
+- ${params.essay ? "Ambil hasil akhirnya saja" : "Jawabannya satu nilai"}. "answer.machine" berisi nilainya saja, tanpa satuan dan tanpa "x =".
 ${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
   { "answer": { "display_md": string, "machine": string }, "steps": string[] }`;
+
+  return { system, prompt };
+}
+
+export const SOLVE_TWO_TIER_PROMPT_VERSION = "solve-two-tier.id@1";
+
+export interface SolveTwoTierParams extends SolveIndependentParams {
+  reasonTexts_md: [string, string, string, string];
+}
+
+export function buildSolveTwoTierPrompt(params: SolveTwoTierParams): {
+  system: string;
+  prompt: string;
+} {
+  const system =
+    "Kamu adalah asisten yang menyelesaikan soal pilihan ganda beralasan matematika SMP secara " +
+    "mandiri, dalam Bahasa Indonesia. Kamu TIDAK diberi tahu jawaban resmi mana pun — selesaikan " +
+    "sendiri dari nol. Kembalikan HANYA satu objek JSON sesuai skema yang diminta, tanpa teks lain.";
+
+  const lines = (options: readonly string[]) =>
+    options.map((text, i) => `${"ABCD"[i]}. ${text}`).join("\n");
+  const prompt = `Selesaikan soal pilihan ganda beralasan berikut secara mandiri.
+
+Soal: ${params.questionStemMd}
+Jawaban:
+${lines(params.optionTexts_md)}
+Alasan:
+${lines(params.reasonTexts_md)}
+
+Ketentuan wajib:
+- Tentukan sendiri jawaban yang benar (correctLabel) dan alasan yang tepat untuk jawaban itu
+  (reasonLabel).
+${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
+  { "correctLabel": "A"|"B"|"C"|"D", "reasonLabel": "A"|"B"|"C"|"D", "answer": { "display_md": string, "machine": string }, "steps": string[] }`;
 
   return { system, prompt };
 }

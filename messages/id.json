@@ -99,6 +99,8 @@
       "multiple_choice": "Pilihan ganda",
       "short_answer": "Isian singkat",
       "complex_choice": "PG kompleks",
+      "essay": "Uraian",
+      "two_tier": "Pilihan ganda beralasan",
       "hitungan": "Hitungan",
       "multi_select": "PG kompleks: pilih semua",
       "true_false": "PG kompleks: Benar/Salah",
@@ -686,6 +688,14 @@
       "statements": "Pernyataan",
       "statementLabel": "Pernyataan {number}",
       "fieldRequiredStatement": "Isi pernyataan ini.",
+      "reasons": "Alasan",
+      "reasonLabel": "Teks alasan {label}",
+      "keyReason": "Jadikan alasan {label} sebagai kunci",
+      "fieldRequiredReason": "Isi alasan {label}.",
+      "modelAnswer": "Jawaban model",
+      "keyPoints": "Poin penilaian",
+      "keyPointsHint": "Satu poin per baris, {min} sampai {max} poin.",
+      "fieldKeyPoints": "Tulis {min} sampai {max} poin, satu per baris, paling banyak {limit} karakter per poin.",
       "fieldCorrectCount": "Pilih minimal {min} pilihan sebagai kunci.",
       "keyStatement": {
         "multi_select": "Pilihan {name} termasuk kunci",
@@ -721,7 +731,7 @@
         "running": "Soal sedang dibuat ulang",
         "failed": "Soal belum berhasil dibuat ulang. Soal lama tidak berubah.",
         "skipped": "Soal ini sudah dihapus, jadi tidak dibuat ulang.",
-        "returned": "Versi baru tidak lolos pemeriksaan, jadi soal keluar dari Bank Soal dan kembali ke peninjauan.",
+        "returned": "Versi baru perlu Anda tinjau, jadi soal keluar dari Bank Soal dan kembali ke peninjauan.",
         "saved": "Versi baru sudah dibuat dan diperiksa."
       },
       "errors": {
@@ -788,6 +798,16 @@
       "working": "Tulis cara pengerjaannya.",
       "accepted": "Juga diterima",
       "hitungan": "Hitungan"
+    },
+    "essay": {
+      "blank": "Tulis jawaban beserta caranya.",
+      "modelAnswer": "Jawaban model",
+      "keyPoints": "Poin penilaian"
+    },
+    "twoTier": {
+      "answer": "Jawaban",
+      "reason": "Alasan",
+      "reasonMistakes": "Kesalahan pada alasan"
     },
     "complexChoice": {
       "statement": "Pernyataan",
@@ -991,6 +1011,8 @@
         "studentFields": "Isian identitas siswa",
         "defaultInstructions": "Petunjuk umum (opsional)",
         "paperSize": "Ukuran kertas",
+        "answerLines": "Baris jawaban uraian",
+        "answerLinesHint": "Jumlah baris kosong di bawah soal uraian, 2 sampai 20.",
         "font": "Huruf",
         "isDefault": "Jadikan templat default"
       },

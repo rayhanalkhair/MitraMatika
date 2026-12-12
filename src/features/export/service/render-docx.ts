@@ -40,6 +40,8 @@ import type { PaperSize, TemplateFont } from "@/features/templates";
 import { matchType } from "@/lib/match-type";
 import {
   solutionAnswer,
+  solutionExtras,
+  essayKeys,
   keyRows,
   type KeyRow,
   type ExportDocument,
@@ -50,6 +52,8 @@ import {
   STATEMENT_HEADING,
   type ComplexChoiceItem,
 } from "./layouts/complex-choice";
+import { ESSAY_KEY_HEADING, keyPointLines, type EssayItem } from "./layouts/essay";
+import { REASON_LABEL, type TwoTierItem } from "./layouts/two-tier";
 import type { McItem } from "./layouts/mc";
 import {
   WORKING_LABEL,
@@ -784,6 +788,7 @@ function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
       spacing: { before: 40, after: 40 },
       children: answer,
     }),
+    ...extraParagraphs(ctx, solutionExtras(item), item.number),
     ...item.steps.map((step, index) => {
       ctx.where = { part: "step", number: item.number, step: index + 1 };
       return new Paragraph({
@@ -816,6 +821,73 @@ function shortAnswerBlock(ctx: Ctx, item: ShortAnswerItem): Paragraph[] {
   return [...working, line(inlineChildren(ctx, item.answerLineMd))];
 }
 
+/** The two-tier body: the options, then the reasons under their label. */
+function twoTierBlock(ctx: Ctx, item: TwoTierItem): (Paragraph | Table)[] {
+  const tier = (layout: TwoTierItem["answerTier"]) =>
+    optionsBlock(ctx, { ...layout, number: item.number });
+  return [
+    ...tier(item.answerTier),
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 40, after: 0 },
+      children: [run(ctx, REASON_LABEL, { bold: true })],
+    }),
+    ...tier(item.reasonTier),
+  ];
+}
+
+/** The uraian body: ruled lines to write on. */
+function essayBlock(ctx: Ctx, item: EssayItem): Paragraph[] {
+  const rule = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
+  return Array.from(
+    { length: item.lines },
+    () =>
+      new Paragraph({
+        ...KEEP,
+        indent: { left: INDENT },
+        spacing: { before: 0, after: 0, line: 400 },
+        // Word joins the borders of neighbouring paragraphs: "between" draws the inner lines.
+        border: { bottom: rule, between: rule },
+        children: [run(ctx, "")],
+      }),
+  );
+}
+
+/** Lines of Markdown under an answer, one paragraph each. */
+function extraParagraphs(ctx: Ctx, lines: string[], number: number): Paragraph[] {
+  return lines.map((line) => {
+    ctx.where = { part: "answer", number };
+    return new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 0, after: 40 },
+      children: inlineChildren(ctx, line),
+    });
+  });
+}
+
+/** The model answer and key points of each uraian, under the key table. */
+function essayKeyBlock(ctx: Ctx, doc: ExportDocument): Paragraph[] {
+  const keys = essayKeys(doc);
+  if (keys.length === 0) return [];
+  return [
+    new Paragraph({
+      spacing: { before: 280, after: 60 },
+      keepNext: true,
+      children: [run(ctx, ESSAY_KEY_HEADING, { bold: true })],
+    }),
+    ...keys.flatMap((key) => [
+      new Paragraph({
+        ...KEEP,
+        spacing: { before: 60, after: 0 },
+        children: [run(ctx, `${String(key.number)}.`, { bold: true })],
+      }),
+      ...extraParagraphs(ctx, [key.answerMd, ...keyPointLines(key)], key.number),
+    ]),
+  ];
+}
+
 /**
  * One question kept on one page: every paragraph of it (stem, options, also inside the option
  * table, answer, steps) has keepLines and keepNext, and the question ends with an empty spacer
@@ -835,6 +907,8 @@ function itemBlocks(
             multiple_choice: (mc) => optionsBlock(ctx, mc),
             short_answer: (short) => shortAnswerBlock(ctx, short),
             complex_choice: (complex) => complexChoiceBlock(ctx, complex),
+            essay: (essay) => essayBlock(ctx, essay),
+            two_tier: (tiers) => twoTierBlock(ctx, tiers),
           }),
         ]
       : [...stemParagraphs(ctx, item), ...solutionParagraphs(ctx, item)];
@@ -927,7 +1001,7 @@ function body(ctx: Ctx, doc: ExportDocument, kind: DocumentKind): (Paragraph | T
   if (head) out.push(head);
   out.push(...titleBlock(ctx, doc, kind));
   if (kind === "key") {
-    out.push(keyTable(ctx, doc));
+    out.push(keyTable(ctx, doc), ...essayKeyBlock(ctx, doc));
     return out;
   }
   if (kind === "paper") {

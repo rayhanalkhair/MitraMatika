@@ -16,12 +16,22 @@ export const ENABLED_QUESTION_TYPES = [
   "multiple_choice",
   "short_answer",
   "complex_choice",
+  "essay",
+  "two_tier",
 ] as const;
 export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
 
 /** The option letters of a multiple-choice question. */
 export const OPTION_LABELS = ["A", "B", "C", "D"] as const;
 export type OptionLabel = (typeof OPTION_LABELS)[number];
+
+/** The bounds of an uraian (D-010), shared by the checks and the editor. */
+export const ESSAY_LIMITS = {
+  answer: 2_000,
+  keyPoint: 300,
+  minKeyPoints: 2,
+  maxKeyPoints: 5,
+} as const;
 
 /** The PG kompleks variants: choose every right option, Benar/Salah, Sesuai/Tidak sesuai. */
 export const COMPLEX_VARIANTS = ["multi_select", "true_false", "agree"] as const;
@@ -103,6 +113,8 @@ export const ANSWER_ROWS = [
     variant: "agree",
     param: "sesuai",
   },
+  { key: "essay", kind: "essay", type: "essay", param: "uraian" },
+  { key: "twoTier", kind: "two_tier", type: "two_tier", param: "beralasan" },
 ] as const;
 
 export type AnswerRowKey = (typeof ANSWER_ROWS)[number]["key"];
@@ -116,5 +128,6 @@ export function answerRowOf(type: unknown, variant: unknown): AnswerRowKey | nul
   const named = rows.find((row) => "variant" in row && row.variant === variant);
   if (named) return named.key;
   if (type === "short_answer") return "shortAnswer";
-  return type === "complex_choice" ? "trueFalse" : null;
+  if (type === "complex_choice") return "trueFalse";
+  return rows.at(0)?.key ?? null;
 }

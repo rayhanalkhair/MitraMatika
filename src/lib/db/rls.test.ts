@@ -627,6 +627,7 @@ describe("assessment tables (teacher-written, Ruling R1)", () => {
         "default_instructions_md",
         "paper_size",
         "font",
+        "answer_lines",
         "is_default",
         "row_version",
         "updated_at",

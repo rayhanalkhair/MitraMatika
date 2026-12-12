@@ -6,6 +6,7 @@ import {
   solveComplexChoice,
   solveIndependent,
   solveShortAnswer,
+  solveTwoTier,
 } from "@/features/generation";
 import { z } from "zod";
 import {
@@ -73,6 +74,15 @@ function optionTextByLabel(
   return found.text_md;
 }
 
+const fourTexts = (
+  options: { label: OptionLabel; text_md: string }[],
+): [string, string, string, string] => [
+  optionTextByLabel(options, "A"),
+  optionTextByLabel(options, "B"),
+  optionTextByLabel(options, "C"),
+  optionTextByLabel(options, "D"),
+];
+
 // Whether the independent solver reaches the same answer, by the type of the question.
 async function solverAgrees(
   gateway: ReturnType<typeof createGateway>,
@@ -87,9 +97,22 @@ async function solverAgrees(
     });
     return question.statements.every((s, i) => solved.value.truths[i] === s.correct);
   }
+  if ("reason" in question) {
+    const solved = await solveTwoTier(gateway, {
+      questionStemMd: question.stem_md,
+      optionTexts_md: fourTexts(question.options),
+      reasonTexts_md: fourTexts(question.reason.options),
+      dataClass: "C0",
+    });
+    return (
+      solved.value.correctLabel === question.correctLabel &&
+      solved.value.reasonLabel === question.reason.correctLabel
+    );
+  }
   if (!isMultipleChoice(question)) {
     const solved = await solveShortAnswer(gateway, {
       questionStemMd: question.stem_md,
+      essay: "key_points" in question,
       unit: question.answer.unit ?? null,
       dataClass: "C0",
     });
@@ -102,12 +125,7 @@ async function solverAgrees(
   }
   const solved = await solveIndependent(gateway, {
     questionStemMd: question.stem_md,
-    optionTexts_md: [
-      optionTextByLabel(question.options, "A"),
-      optionTextByLabel(question.options, "B"),
-      optionTextByLabel(question.options, "C"),
-      optionTextByLabel(question.options, "D"),
-    ],
+    optionTexts_md: fourTexts(question.options),
     dataClass: "C0",
   });
   return solved.value.correctLabel === question.correctLabel;
