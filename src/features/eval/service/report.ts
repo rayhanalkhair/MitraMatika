@@ -1,3 +1,4 @@
+import { responseLabel } from "@/lib/question-types";
 import { isMultipleChoice, storedKey, type EvalReport } from "./run-eval";
 
 function pct(rate: number): string {
@@ -78,6 +79,13 @@ export function formatMarkdown(report: EvalReport): string {
           lines.push(`- Alasan ${option.label}. ${option.text_md}`);
         }
       }
+    } else if ("premises" in question) {
+      question.premises.forEach((premise, i) => {
+        lines.push(`- ${String(i + 1)}. ${premise.text_md}`);
+      });
+      question.responses.forEach((response, i) => {
+        lines.push(`- ${responseLabel(i)}. ${response}`);
+      });
     } else if ("statements" in question) {
       question.statements.forEach((statement, i) => {
         lines.push(`- ${String(i + 1)}. ${statement.text_md}`);

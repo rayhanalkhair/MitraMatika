@@ -3,6 +3,7 @@
 // solve.
 import { evaluateNumber, parseNumber } from "@/features/verification";
 import type { ComplexStatement } from "./complex-choice-schema";
+import { parseQuantity } from "./quantity";
 
 type Check = NonNullable<ComplexStatement["check"]>;
 
@@ -52,4 +53,25 @@ export function checkAbout(text: string, check: Check | undefined): Check | unde
   );
   if (value === undefined) return undefined;
   return value === machine ? check : { ...check, value: String(value) };
+}
+
+/**
+ * The check of a menjodohkan pair, where the response is the whole answer: it counts only when
+ * the response is that one value (with its unit) or that one expression. A response that merely
+ * names it, such as a point or an equation, is left to the second solve.
+ */
+export function checkGives(text: string, check: Check | undefined): Check | undefined {
+  const kept = checkAbout(text, check);
+  if (kept === undefined) return undefined;
+  if (kept.variables !== undefined) {
+    return squeeze(text) === squeeze(kept.value) ? kept : undefined;
+  }
+  // "{,}" is the LaTeX decimal comma.
+  const quantity = parseQuantity(text.replace(/\{,\}/g, ","));
+  const value = /[,%]/.test(kept.value)
+    ? parseNumber(kept.value)
+    : evaluateNumber(kept.value);
+  return quantity !== null && value !== null && close(value, quantity.value)
+    ? kept
+    : undefined;
 }

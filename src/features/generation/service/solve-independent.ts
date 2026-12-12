@@ -1,16 +1,18 @@
 import { z } from "zod";
-import { OPTION_LABELS } from "@/features/question-types";
+import { OPTION_LABELS, responseLabel } from "@/features/question-types";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
 import type { AiUsage, createGateway } from "@/lib/ai";
 import { findInvalidMathSpans } from "./katex-check";
 import {
   buildSolveComplexChoicePrompt,
   buildSolveIndependentPrompt,
+  buildSolveMatchingPrompt,
   buildSolveShortAnswerPrompt,
   buildSolveTwoTierPrompt,
   type SolveComplexChoiceParams,
   type SolveTwoTierParams,
   type SolveIndependentParams,
+  type SolveMatchingParams,
   type SolveShortAnswerParams,
 } from "./prompts/solve-independent.id";
 
@@ -49,6 +51,17 @@ const solveComplexChoiceResultSchema = (count: number) =>
 export type SolveComplexChoiceResult = z.infer<
   ReturnType<typeof solveComplexChoiceResultSchema>
 >;
+
+// One letter of the printed list for each premise, in order.
+const solveMatchingResultSchema = (premises: number, responses: number) =>
+  z.object({
+    pairs: z
+      .array(z.enum(Array.from({ length: responses }, (_, i) => responseLabel(i))))
+      .length(premises),
+    steps: z.array(z.string().min(1).transform(normalizeAiText)).min(1),
+  });
+
+export type SolveMatchingResult = z.infer<ReturnType<typeof solveMatchingResultSchema>>;
 
 export interface SolveIndependentOptions {
   maxOutputTokens?: number;
@@ -104,6 +117,37 @@ export async function solveComplexChoice(
     maxOutputTokens: options.maxOutputTokens,
     onUsage: options.onUsage,
     parse: (raw: unknown): SolveComplexChoiceResult => {
+      const result = schema.parse(raw);
+      const invalid = result.steps.flatMap((step) => findInvalidMathSpans(step));
+      if (invalid.length > 0) {
+        throw new Error(
+          `Ditemukan notasi matematika yang tidak valid: ${invalid.join(", ")}`,
+        );
+      }
+      return result;
+    },
+  });
+}
+
+export async function solveMatching(
+  gateway: ReturnType<typeof createGateway>,
+  params: SolveMatchingParams,
+  options: SolveIndependentOptions = {},
+) {
+  const { system, prompt } = buildSolveMatchingPrompt(params);
+  const schema = solveMatchingResultSchema(
+    params.premiseTexts_md.length,
+    params.responseTexts_md.length,
+  );
+
+  return gateway.generate({
+    task: "solve_independent",
+    dataClass: params.dataClass,
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: (raw: unknown): SolveMatchingResult => {
       const result = schema.parse(raw);
       const invalid = result.steps.flatMap((step) => findInvalidMathSpans(step));
       if (invalid.length > 0) {

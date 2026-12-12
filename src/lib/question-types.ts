@@ -17,6 +17,7 @@ export const ENABLED_QUESTION_TYPES = [
   "short_answer",
   "complex_choice",
   "essay",
+  "matching",
   "two_tier",
 ] as const;
 export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
@@ -73,6 +74,28 @@ export function complexAnswer(
   };
 }
 
+/** The bounds of a menjodohkan: its premises, and the responses left over. */
+export const MATCHING_LIMITS = {
+  minPremises: 3,
+  maxPremises: 6,
+  minExtras: 1,
+  maxExtras: 2,
+} as const;
+
+/** A response's letter. */
+export const responseLabel = (index: number): string => String.fromCharCode(65 + index);
+
+/** The key of a menjodohkan: the letter of each numbered premise, in order. */
+export function matchingAnswer(letters: readonly string[]): {
+  display_md: string;
+  machine: string;
+} {
+  return {
+    display_md: letters.map((letter, i) => `(${String(i + 1)}) ${letter}`).join(", "),
+    machine: letters.join(","),
+  };
+}
+
 export const COGNITIVE_LEVELS = ["lots", "mots", "hots"] as const;
 export type CognitiveLevel = (typeof COGNITIVE_LEVELS)[number];
 
@@ -114,6 +137,7 @@ export const ANSWER_ROWS = [
     param: "sesuai",
   },
   { key: "essay", kind: "essay", type: "essay", param: "uraian" },
+  { key: "matching", kind: "matching", type: "matching", param: "jodoh" },
   { key: "twoTier", kind: "two_tier", type: "two_tier", param: "beralasan" },
 ] as const;
 

@@ -124,20 +124,21 @@ test.describe("every built type in one request", () => {
     await page.getByRole("button", { name: "Tambah PG kompleks: pilih semua" }).click();
     await page.getByRole("button", { name: "Tambah PG kompleks: Benar/Salah" }).click();
     await page.getByRole("button", { name: "Tambah Uraian" }).click();
+    await page.getByRole("button", { name: "Tambah Menjodohkan" }).click();
     await page.getByRole("button", { name: "Tambah Pilihan ganda beralasan" }).click();
-    await expect(page.getByText("Total 8 soal")).toBeVisible();
+    await expect(page.getByText("Total 9 soal")).toBeVisible();
     await expectNoAxeViolations(page, "the composition");
     await page.getByRole("button", { name: T.submit, exact: true }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
 
-    await waitForReviewReady(page, 8);
+    await waitForReviewReady(page, 9);
     const card = (n: number) =>
       page.getByRole("article", { name: `Soal ${String(n)}`, exact: true });
     // Only the open part of an uraian and of a two-tier question keeps a badge.
-    for (const n of [1, 2, 3, 4, 5, 6]) {
+    for (const n of [1, 2, 3, 4, 5, 6, 8]) {
       await expect(card(n).locator("[data-status]")).toHaveCount(0);
     }
-    for (const n of [7, 8]) {
+    for (const n of [7, 9]) {
       await expect(card(n).locator("[data-status]")).toHaveCount(1);
     }
     await expect(card(1)).toContainText("Pilihan ganda");
@@ -162,11 +163,45 @@ test.describe("every built type in one request", () => {
     await expect(essay).toContainText("Tulis jawaban beserta caranya.");
     await essay.getByRole("button", { name: "Kunci dan pembahasan" }).click();
     await expect(essay).toContainText("Poin penilaian");
-    const twoTier = card(8);
+    const twoTier = card(9);
     await expect(twoTier.getByRole("list", { name: "Alasan" })).toBeVisible();
     await twoTier.getByRole("button", { name: "Kunci dan pembahasan" }).click();
     await expectNoAxeViolations(page, "a review with uraian and two-tier");
     await expectNoHorizontalScroll(page, "a review with uraian and two-tier");
+
+    const matching = card(8);
+    await expect(
+      matching.getByRole("list", { name: "Pernyataan" }).getByRole("listitem"),
+    ).toHaveCount(3);
+    await expect(
+      matching.getByRole("list", { name: "Pilihan" }).getByRole("listitem"),
+    ).toHaveCount(4);
+    await matching.getByRole("button", { name: "Kunci dan pembahasan" }).click();
+    await expect(matching).toContainText(/\(1\) [A-D], \(2\) [A-D], \(3\) [A-D]/);
+    await expectNoAxeViolations(page, "a review with menjodohkan");
+    await expectNoHorizontalScroll(page, "a review with menjodohkan");
+
+    // The pair picker works from the keyboard; the pair is put back before saving.
+    await matching.getByRole("button", { name: "Lainnya untuk soal 8" }).click();
+    await page.getByRole("menuitem", { name: "Ubah soal" }).click();
+    const pair = page.getByRole("combobox", { name: "Pasangan pernyataan 1" });
+    await expect(pair).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await expectNoAxeViolations(page, "the menjodohkan editor");
+    await expectNoHorizontalScroll(page, "the menjodohkan editor");
+    const keyed = await pair.inputValue();
+    await pair.focus();
+    const [away, back] =
+      keyed === "A" ? ["ArrowDown", "ArrowUp"] : ["ArrowUp", "ArrowDown"];
+    await pair.press(away);
+    await expect(pair).not.toHaveValue(keyed);
+    await pair.press(back);
+    await expect(pair).toHaveValue(keyed);
+    const why = page.getByRole("textbox", { name: "Pembahasan" });
+    await why.fill(`${await why.inputValue()} Cocokkan satu per satu.`);
+    await page.getByRole("button", { name: "Simpan versi baru" }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
+    await waitForReviewReady(page, 9);
+    await expect(matching.locator("[data-status]")).toHaveCount(0);
 
     // Their editors open, pass axe and save.
     await essay.getByRole("button", { name: "Lainnya untuk soal 7" }).click();
@@ -178,9 +213,9 @@ test.describe("every built type in one request", () => {
     await points.fill(`${await points.inputValue()}\nMenulis kesimpulan.`);
     await page.getByRole("button", { name: "Simpan versi baru" }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
-    await waitForReviewReady(page, 8);
+    await waitForReviewReady(page, 9);
 
-    await twoTier.getByRole("button", { name: "Lainnya untuk soal 8" }).click();
+    await twoTier.getByRole("button", { name: "Lainnya untuk soal 9" }).click();
     await page.getByRole("menuitem", { name: "Ubah soal" }).click();
     const reason = page.getByLabel("Teks alasan A");
     await expect(reason).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
@@ -189,7 +224,7 @@ test.describe("every built type in one request", () => {
     await reason.fill(`${await reason.inputValue()} Itu saja.`);
     await page.getByRole("button", { name: "Simpan versi baru" }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
-    await waitForReviewReady(page, 8);
+    await waitForReviewReady(page, 9);
 
     // An edit of the isian singkat saves a new version.
     await short.getByRole("button", { name: "Lainnya untuk soal 3" }).click();
@@ -200,7 +235,7 @@ test.describe("every built type in one request", () => {
     await accepted.fill("202,0");
     await page.getByRole("button", { name: "Simpan versi baru" }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
-    await waitForReviewReady(page, 8);
+    await waitForReviewReady(page, 9);
     await short.getByRole("button", { name: "Kunci dan pembahasan" }).click();
     await expect(short.getByText("202,0", { exact: true })).toBeVisible();
 
@@ -214,17 +249,17 @@ test.describe("every built type in one request", () => {
     await first.fill(`${await first.inputValue()} Benar adanya.`);
     await page.getByRole("button", { name: "Simpan versi baru" }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
-    await waitForReviewReady(page, 8);
+    await waitForReviewReady(page, 9);
     await expect(statements).toContainText("Benar adanya.");
 
-    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
       await card(n).getByRole("button", { name: "Setujui", exact: true }).click();
       await expect(card(n).getByText("Disetujui", { exact: true })).toBeVisible();
     }
     await saveButton(page).click();
-    await expect(page.getByText("8 soal tersimpan", { exact: true })).toBeVisible();
+    await expect(page.getByText("9 soal tersimpan", { exact: true })).toBeVisible();
 
-    // Into an assessment: the picker lists the newest first, the eight just saved.
+    // Into an assessment: the picker lists the newest first, the nine just saved.
     await page.goto("/assessment-builder");
     const form = page.getByRole("region", { name: "Asesmen baru" });
     await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
@@ -238,17 +273,17 @@ test.describe("every built type in one request", () => {
     await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
     const picker = page.getByRole("region", { name: /^Tambah soal ke / });
     await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
-    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
       await picker
         .getByRole("checkbox", { name: `Pilih soal ${String(n)}`, exact: true })
         .check();
     }
-    await picker.getByRole("button", { name: "Tambahkan 8 soal" }).click();
-    await expect(page.getByText("8 soal dalam 1 bagian", { exact: true })).toBeVisible({
+    await picker.getByRole("button", { name: "Tambahkan 9 soal" }).click();
+    await expect(page.getByText("9 soal dalam 1 bagian", { exact: true })).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
     // The isian singkat and PG kompleks items show their answer in place of options.
-    await expect(page.getByText("Jawaban akhir:")).toHaveCount(4);
+    await expect(page.getByText("Jawaban akhir:")).toHaveCount(5);
 
     const approval = page.getByRole("region", { name: "Persetujuan" });
     await approval.getByRole("button", { name: "Setujui asesmen" }).click();
@@ -279,5 +314,9 @@ test.describe("every built type in one request", () => {
     );
     await expect(page.locator("iframe")).toHaveAttribute("srcdoc", /class="rule"/);
     await expect(page.locator("iframe")).toHaveAttribute("srcdoc", /Alasan:/);
+    await expect(page.locator("iframe")).toHaveAttribute(
+      "srcdoc",
+      /<table class="matching">/,
+    );
   });
 });

@@ -5,7 +5,9 @@ import {
   isReviewableEssayBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
+  isReviewableMatchingBody,
   isReviewableTwoTierBody,
+  type MatchingPremise,
   readStoredBody,
   type ComplexBodyStatement,
   type ComplexVariant,
@@ -51,6 +53,8 @@ export type ReviewTypeContent =
     }
   // The model answer is the question's answer.
   | { type: "essay"; keyPoints: string[] }
+  // The pairs are the question's answer.
+  | { type: "matching"; premises: MatchingPremise[]; responses: string[] }
   | {
       type: "two_tier";
       options: McOption[];
@@ -67,6 +71,8 @@ export type ReviewComplexChoiceQuestion = Extract<
 >;
 
 export type ReviewEssayQuestion = Extract<ReviewQuestion, { type: "essay" }>;
+
+export type ReviewMatchingQuestion = Extract<ReviewQuestion, { type: "matching" }>;
 
 export type ReviewTwoTierQuestion = Extract<ReviewQuestion, { type: "two_tier" }>;
 
@@ -278,6 +284,17 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             answerDisplayMd: essay.answerDisplayMd,
             explanationMd: essay.explanationMd,
             steps: essay.steps,
+          }
+        : null,
+    matching: (matching) =>
+      isReviewableMatchingBody(matching)
+        ? {
+            type: matching.type,
+            premises: matching.premises,
+            responses: matching.responses,
+            answerDisplayMd: matching.answerDisplayMd,
+            explanationMd: matching.explanationMd,
+            steps: matching.steps,
           }
         : null,
     short_answer: (short) =>

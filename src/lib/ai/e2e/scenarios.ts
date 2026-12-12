@@ -4,6 +4,8 @@ import {
   complexQuestionJson,
   essayBatchJson,
   essayQuestionJson,
+  matchingBatchJson,
+  matchingQuestionJson,
   twoTierBatchJson,
   twoTierQuestionJson,
   questionJson,
@@ -35,10 +37,13 @@ export interface AnswerContext {
   count?: number;
   // The generate prompt asked for isian singkat (or hitungan), not multiple choice.
   shortAnswer?: boolean;
-  // The generate prompt asked for PG kompleks, uraian or pilihan ganda beralasan.
+  // The generate prompt asked for PG kompleks, uraian, menjodohkan or pilihan ganda beralasan.
   complex?: boolean;
   essay?: boolean;
   twoTier?: boolean;
+  matching?: boolean;
+  // The solver of a menjodohkan: the letter of each premise.
+  pairs?: string[];
   // The solver of a two-tier question: the letter of its right reason.
   reasonLabel?: "A" | "B" | "C" | "D";
   // The solver of a PG kompleks: which of the statements are right.
@@ -68,6 +73,13 @@ function contradicted(n: number, context: AnswerContext = {}) {
       ...question,
       statements: [{ ...first, check: { expression: "1+1", value: "99" } }, ...rest],
     };
+  }
+  if (context.matching) {
+    // A computation that disagrees with the response of the first pair.
+    const question = matchingQuestionJson(n);
+    const [first, ...rest] = question.pairs;
+    const check = { expression: "1+1", value: first.response_md };
+    return { ...question, pairs: [{ ...first, check }, ...rest] };
   }
   const base = essay
     ? essayQuestionJson(n)
@@ -144,6 +156,9 @@ function topicAnswer(
     if (context.truths) {
       return JSON.stringify({ truths: context.truths, steps: ["Hitung hasilnya."] });
     }
+    if (context.pairs) {
+      return JSON.stringify({ pairs: context.pairs, steps: ["Hitung hasilnya."] });
+    }
     if (context.n === undefined) return missing;
     // Agrees with the marked key and value of question n (B when the prompt shows no options).
     const solved = solverJson(context.label ?? "B", String(2 * context.n));
@@ -154,13 +169,15 @@ function topicAnswer(
 
   const batchOf = context.complex
     ? complexBatchJson
-    : context.essay
-      ? essayBatchJson
-      : context.twoTier
-        ? twoTierBatchJson
-        : context.shortAnswer
-          ? shortBatchJson
-          : batchJson;
+    : context.matching
+      ? matchingBatchJson
+      : context.essay
+        ? essayBatchJson
+        : context.twoTier
+          ? twoTierBatchJson
+          : context.shortAnswer
+            ? shortBatchJson
+            : batchJson;
   const wrong = (n: number) => contradicted(n, context);
   if (task === "regenerate") {
     if (scenario === "wrong_key_persistent") {

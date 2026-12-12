@@ -36,6 +36,14 @@ import {
   type EssayLayout,
 } from "./layouts/essay";
 import {
+  matchingBodyMarkdown,
+  matchingLayout,
+  matchingShare,
+  matchingSolution,
+  type MatchingExportVersion,
+  type MatchingLayout,
+} from "./layouts/matching";
+import {
   reasonLines,
   twoTierBodyMarkdown,
   twoTierLayout,
@@ -65,6 +73,7 @@ export type ExportVersion =
   | ShortAnswerExportVersion
   | ComplexChoiceExportVersion
   | EssayExportVersion
+  | MatchingExportVersion
   | TwoTierExportVersion;
 
 /** The approval snapshot (structure, order, seed, scoring) plus the content of each pinned version. */
@@ -74,7 +83,12 @@ export interface ExportSnapshot extends ApprovalSnapshot {
 
 /** What differs between question types in a printed item. */
 export type ExportLayout =
-  McLayout | ShortAnswerLayout | ComplexChoiceLayout | EssayLayout | TwoTierLayout;
+  | McLayout
+  | ShortAnswerLayout
+  | ComplexChoiceLayout
+  | EssayLayout
+  | MatchingLayout
+  | TwoTierLayout;
 
 export type ExportItem = ExportLayout & {
   itemId: string;
@@ -92,6 +106,7 @@ function toLayout(version: ExportVersion, answerLines: number): ExportLayout {
     short_answer: shortAnswerLayout,
     complex_choice: complexChoiceLayout,
     essay: (essay) => essayLayout(essay, answerLines),
+    matching: matchingLayout,
     two_tier: twoTierLayout,
   });
 }
@@ -125,6 +140,11 @@ export const solutionAnswer = (item: ExportItem): SolutionAnswer =>
       markdown: complexChoiceSolution(complex),
     }),
     essay: (essay) => ({ lead: "", separator: "", markdown: essay.answerMd }),
+    matching: (matching) => ({
+      lead: "",
+      separator: "",
+      markdown: matchingSolution(matching),
+    }),
     // The answer tier, like a pilihan ganda; the reason is a line of its own below.
     two_tier: (tiers) => {
       const correct = mcCorrectOption(tiers.answerTier);
@@ -144,6 +164,7 @@ export const bodyMarkdown = (item: ExportItem): string[] =>
     complex_choice: complexChoiceBodyMarkdown,
     // Ruled lines only.
     essay: () => [],
+    matching: matchingBodyMarkdown,
     two_tier: twoTierBodyMarkdown,
   });
 
@@ -325,6 +346,7 @@ export function keyRows(doc: ExportDocument): KeyRow[] {
       ...(item.type === "complex_choice"
         ? { note: complexChoiceShare(item, item.points) }
         : {}),
+      ...(item.type === "matching" ? { note: matchingShare(item, item.points) } : {}),
       ...(item.type === "two_tier" ? { note: twoTierShare(item.points) } : {}),
     }))
     .sort((a, b) => a.number - b.number);

@@ -4,6 +4,8 @@ import {
   shortAnswerQuestionSchema,
   essayQuestionSchema,
   essayType,
+  matchingQuestionSchema,
+  matchingType,
   twoTierQuestionSchema,
   twoTierType,
   shortAnswerType,
@@ -47,6 +49,7 @@ import { getBankQuestion } from "@/features/bank";
 import type {
   ComplexChoiceEditInput,
   EssayEditInput,
+  MatchingEditInput,
   TwoTierEditInput,
   McEditInput,
   ShortAnswerEditInput,
@@ -943,5 +946,87 @@ describe("editQuestion, pilihan ganda beralasan", () => {
     // The new key carries no mistake.
     expect(JSON.stringify(latest?.parts)).not.toContain("Catatan C.");
     expect(latest?.verificationClaims).toHaveLength(1);
+  });
+});
+
+describe("editQuestion, menjodohkan", () => {
+  const CONTENT: MatchingEditInput = {
+    type: "matching",
+    stemMd: "Jodohkan.",
+    premises: [
+      { textMd: "$1 + 1$", response: "A" },
+      { textMd: "$2 + 2$", response: "B" },
+      { textMd: "$3 + 3$", response: "C" },
+    ],
+    responses: [{ textMd: "2" }, { textMd: "4" }, { textMd: "6" }, { textMd: "8" }],
+    explanationMd: "Jumlahkan.",
+    steps: ["Jumlahkan."],
+  };
+
+  // The seeded question as a matching one: a new version, since versions are immutable.
+  async function seedMatching() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const stored = matchingType.toVersion(
+      matchingQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        pairs: CONTENT.premises.map((premise, i) => ({
+          premise_md: premise.textMd,
+          response_md: CONTENT.responses[i].textMd,
+          check: {
+            expression: `${String(i + 1)}+${String(i + 1)}`,
+            value: CONTENT.responses[i].textMd,
+          },
+        })),
+        extras: ["8"],
+        explanation_md: CONTENT.explanationMd,
+        steps: CONTENT.steps,
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "matching", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  it("opens both lists in the editor", async () => {
+    const questionId = await seedMatching();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject(CONTENT);
+  });
+
+  it("keeps the pair checks while the pairs stay", async () => {
+    const questionId = await seedMatching();
+    const result = await edit(
+      questionId,
+      {},
+      { content: { ...CONTENT, explanationMd: "Jumlahkan saja." } },
+    );
+    expect(result).toMatchObject({ ok: true, data: { status: "terverifikasi" } });
+  });
+
+  it("stores a changed pair with its new key and drops the old checks", async () => {
+    const questionId = await seedMatching();
+    const premises = [
+      CONTENT.premises[0],
+      { textMd: "$2 + 2$", response: "D" },
+      CONTENT.premises[2],
+    ];
+    const result = await edit(questionId, {}, { content: { ...CONTENT, premises } });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: "belum_dapat_diverifikasi" },
+    });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest?.answer).toEqual({
+      display_md: "(1) A, (2) D, (3) C",
+      machine: "A,D,C",
+    });
   });
 });

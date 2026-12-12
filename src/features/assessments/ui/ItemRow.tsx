@@ -80,6 +80,9 @@ export function ItemRow({
         {item.essayAnswerMd !== undefined && (
           <span className="text-sm text-muted-foreground">{tTypes("essay")}</span>
         )}
+        {item.matching && (
+          <span className="text-sm text-muted-foreground">{tTypes("matching")}</span>
+        )}
         {item.reason && (
           <span className="text-sm text-muted-foreground">{tTypes("two_tier")}</span>
         )}
@@ -119,6 +122,28 @@ export function ItemRow({
           <p className="min-w-0 text-sm break-words text-muted-foreground">
             <span className="font-semibold">{tr("answerLabel")}: </span>
             <MathText text={item.complex.answerMd} />
+          </p>
+        </>
+      )}
+      {item.matching && (
+        <>
+          {(["premises", "responses"] as const).map((side) => (
+            <ul
+              key={side}
+              aria-label={tr(`matching.${side}`)}
+              className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground"
+            >
+              {item.matching?.[side].map((entry) => (
+                <li key={entry.label} className="min-w-0 break-words">
+                  <span className="font-semibold">{entry.label}. </span>
+                  <MathText text={entry.textMd} />
+                </li>
+              ))}
+            </ul>
+          ))}
+          <p className="min-w-0 text-sm break-words text-muted-foreground">
+            <span className="font-semibold">{tr("answerLabel")}: </span>
+            <MathText text={item.matching.answerMd} />
           </p>
         </>
       )}

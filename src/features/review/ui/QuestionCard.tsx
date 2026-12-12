@@ -10,6 +10,7 @@ import type { ReviewQuestion } from "@/features/review/service/review";
 import { matchType } from "@/lib/match-type";
 import { ComplexMistakes, ComplexStatements } from "./bodies/complex-choice";
 import { EssayBlank, EssayKeyPoints } from "./bodies/essay";
+import { MatchingColumns } from "./bodies/matching";
 import { McMistakes, McOptions } from "./bodies/mc";
 import { ShortAnswerAccepted, ShortAnswerBlank } from "./bodies/short-answer";
 import { TwoTierMistakes, TwoTierOptions } from "./bodies/two-tier";
@@ -155,6 +156,7 @@ export function QuestionCard({
               <ComplexStatements question={complex} showKey={open} />
             ),
             essay: () => <EssayBlank />,
+            matching: (matching) => <MatchingColumns question={matching} />,
             two_tier: (tiers) => <TwoTierOptions question={tiers} showKey={open} />,
           })}
 
@@ -204,6 +206,8 @@ export function QuestionCard({
                       <ComplexMistakes question={complex} inline />
                     ),
                     essay: (essay) => <EssayKeyPoints question={essay} />,
+                    // The pairs are the answer above.
+                    matching: () => null,
                     two_tier: (tiers) => <TwoTierMistakes question={tiers} inline />,
                   })}
                   {question.steps.length > 0 && (

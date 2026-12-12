@@ -161,6 +161,7 @@ export const generationFormSchema = z
     trueFalse: z.string().default("0"),
     agree: z.string().default("0"),
     essay: z.string().default("0"),
+    matching: z.string().default("0"),
     twoTier: z.string().default("0"),
     // Radios with a default and no error of their own: an unknown value is the default.
     level: z.string().transform((v) => LEVEL_PRESETS.find((p) => p === v) ?? "mix"),
@@ -250,6 +251,7 @@ export function generationFormDefaults(
     trueFalse: String(rows.trueFalse ?? 0),
     agree: String(rows.agree ?? 0),
     essay: String(rows.essay ?? 0),
+    matching: String(rows.matching ?? 0),
     twoTier: String(rows.twoTier ?? 0),
     difficulty: "sedang",
     level: "mix",
@@ -278,6 +280,7 @@ export function generationFormValues(data: FormData): GenerationFormValues {
     trueFalse: stringOr(data.get("trueFalse"), "0"),
     agree: stringOr(data.get("agree"), "0"),
     essay: stringOr(data.get("essay"), "0"),
+    matching: stringOr(data.get("matching"), "0"),
     twoTier: stringOr(data.get("twoTier"), "0"),
     difficulty: stringOr(data.get("difficulty"), "sedang"),
     level: stringOr(data.get("level"), "mix"),

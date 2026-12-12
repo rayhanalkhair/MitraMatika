@@ -128,6 +128,35 @@ const SAMPLES = {
       length_out_of_bounds: { stem_md: "x".repeat(2_000) },
     },
   },
+  matching: {
+    ai: {
+      stem_md: "Jodohkan setiap operasi dengan hasilnya.",
+      pairs: [
+        {
+          premise_md: "$3 + 3$",
+          response_md: "6",
+          check: { expression: "3+3", value: "6" },
+        },
+        { premise_md: "$4 + 4$", response_md: "8" },
+        { premise_md: "$5 + 5$", response_md: "10" },
+      ],
+      extras: ["12"],
+      explanation_md: "Jumlahkan kedua bilangan.",
+      steps: ["Jumlahkan."],
+      metadata: { difficulty: "sedang" },
+    },
+    faults: {
+      statement_count: {
+        pairs: [
+          { premise_md: "$3 + 3$", response_md: "6" },
+          { premise_md: "$4 + 4$", response_md: "8" },
+        ],
+      },
+      response_count: { extras: [] },
+      options_not_distinct: { extras: ["6"] },
+      length_out_of_bounds: { stem_md: "x".repeat(2_000) },
+    },
+  },
   two_tier: {
     ai: {
       stem_md: "Hitung $3 + 3$.",
@@ -216,6 +245,7 @@ describe("registry", () => {
       "short_answer",
       "complex_choice",
       "essay",
+      "matching",
       "two_tier",
     ]);
     expect(built.filter((type) => questionTypes[type].enabled)).toEqual(
@@ -236,7 +266,7 @@ describe("registry", () => {
       "Lima",
       "Penjelasan",
     ]);
-    expect(versionSearchTexts("matching", version)).toEqual(["Soal", "Penjelasan"]);
+    expect(versionSearchTexts("unbuilt", version)).toEqual(["Soal", "Penjelasan"]);
     expect(versionSearchTexts("multiple_choice", { ...version, options: null })).toEqual([
       "Soal",
       "Penjelasan",
@@ -245,7 +275,7 @@ describe("registry", () => {
 
   it("knows which stored types are built", () => {
     expect(builtQuestionType("multiple_choice")).toBe("multiple_choice");
-    expect(builtQuestionType("matching")).toBeNull();
+    expect(builtQuestionType("unbuilt")).toBeNull();
     expect(builtQuestionType("toString")).toBeNull();
   });
 });

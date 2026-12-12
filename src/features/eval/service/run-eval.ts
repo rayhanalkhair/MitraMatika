@@ -6,12 +6,14 @@ import {
   solveComplexChoice,
   solveIndependent,
   solveShortAnswer,
+  solveMatching,
   solveTwoTier,
 } from "@/features/generation";
 import { z } from "zod";
 import {
   claimSchema,
   compareValues,
+  responseLabel,
   typeDef,
   type BuiltQuestionType,
   type GeneratedQuestion,
@@ -96,6 +98,17 @@ async function solverAgrees(
       dataClass: "C0",
     });
     return question.statements.every((s, i) => solved.value.truths[i] === s.correct);
+  }
+  if ("premises" in question) {
+    const solved = await solveMatching(gateway, {
+      questionStemMd: question.stem_md,
+      premiseTexts_md: question.premises.map((p) => p.text_md),
+      responseTexts_md: question.responses,
+      dataClass: "C0",
+    });
+    return question.premises.every(
+      (p, i) => solved.value.pairs[i] === responseLabel(p.response),
+    );
   }
   if ("reason" in question) {
     const solved = await solveTwoTier(gateway, {

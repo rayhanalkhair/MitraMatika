@@ -98,6 +98,30 @@ function fakeComplexBatchJson(): string {
 const fakeComplexSolveJson = (): string =>
   JSON.stringify({ truths: [true, false, true, false], steps: ["Langkah contoh."] });
 
+function fakeMatchingBatchJson(): string {
+  const pair = (expression: string, value: string) => ({
+    premise_md: `$${expression}$`,
+    response_md: value,
+    check: { expression, value },
+  });
+  return JSON.stringify({
+    questions: [
+      {
+        stem_md: "Soal menjodohkan contoh (penyedia palsu).",
+        pairs: [pair("1+1", "2"), pair("2+2", "4"), pair("3+3", "6")],
+        extras: ["8"],
+        explanation_md: "Contoh penjelasan.",
+        steps: ["Langkah contoh pertama."],
+        metadata: { difficulty: "mudah", level: "mots" },
+      },
+    ],
+  });
+}
+
+// The responses of a fake batch are already in order, so the pairs are A, B, C.
+const fakeMatchingSolveJson = (): string =>
+  JSON.stringify({ pairs: ["A", "B", "C"], steps: ["Langkah contoh."] });
+
 function fakeEssayBatchJson(): string {
   return JSON.stringify({
     questions: [
@@ -138,6 +162,10 @@ function buildFakeResponses(
   for (const spec of specs) {
     if (spec.type === "complex_choice") {
       responses.push(fakeComplexBatchJson(), fakeComplexSolveJson());
+      continue;
+    }
+    if (spec.type === "matching") {
+      responses.push(fakeMatchingBatchJson(), fakeMatchingSolveJson());
       continue;
     }
     if (spec.type === "two_tier") {

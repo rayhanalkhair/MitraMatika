@@ -7,6 +7,7 @@ const PIPELINE = {
   short_answer: true,
   complex_choice: true,
   essay: true,
+  matching: true,
   two_tier: true,
 } as const satisfies Record<BuiltQuestionType, true>;
 

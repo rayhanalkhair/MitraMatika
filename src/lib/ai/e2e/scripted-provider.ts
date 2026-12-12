@@ -80,13 +80,14 @@ function classify(
   }
   if (GENERATE_MODELS.includes(model)) {
     const asked =
-      /^Buat (\d+) soal (pilihan ganda beralasan|pilihan ganda|isian singkat|hitungan|PG kompleks|uraian)/.exec(
+      /^Buat (\d+) soal (pilihan ganda beralasan|pilihan ganda|isian singkat|hitungan|PG kompleks|uraian|menjodohkan)/.exec(
         prompt,
       );
     const count = asked?.[1];
     const complex = asked?.[2] === "PG kompleks";
     const essay = asked?.[2] === "uraian";
     const twoTier = asked?.[2] === "pilihan ganda beralasan";
+    const matching = asked?.[2] === "menjodohkan";
     const short = asked?.[2] === "isian singkat" || asked?.[2] === "hitungan";
     // Material mode: the passage ids the questions may cite.
     const ids = /Gunakan HANYA id berikut: ([^\n]+?)\.\n/.exec(prompt)?.[1];
@@ -96,6 +97,7 @@ function classify(
       ...(complex ? { complex: true } : {}),
       ...(essay ? { essay: true } : {}),
       ...(twoTier ? { twoTier: true } : {}),
+      ...(matching ? { matching: true } : {}),
       ...(ids === undefined ? {} : { passageIds: ids.split(/,\s*/) }),
     };
     return {
@@ -113,6 +115,19 @@ function classify(
           text === `Hasilnya ${String(2 * Number(n))}.` || text.includes("lebih dari"),
       );
       return { task: "solver", context: { truths } };
+    }
+    // A menjodohkan lists numbered sums and lettered values: each sum goes with its value.
+    if (prompt.includes('"pairs"')) {
+      const letters = new Map(
+        [...prompt.matchAll(/^([A-H])\. (\d+)$/gm)].map(([, letter, value]) => [
+          Number(value),
+          letter,
+        ]),
+      );
+      const pairs = [...prompt.matchAll(/^\d+\. \$([\d +]+)\$$/gm)].map(([, sum]) =>
+        letters.get(sum.split("+").reduce((total, term) => total + Number(term), 0)),
+      );
+      return { task: "solver", context: { pairs: pairs.map((letter) => letter ?? "A") } };
     }
     // The saved options are shuffled: find the one that holds 2n.
     const label = new RegExp(`^([A-D])\\. ${String(2 * Number(n))}$`, "m").exec(

@@ -435,3 +435,47 @@ describe("a request with uraian and two-tier questions through the pipeline", ()
     },
   );
 });
+
+describe("a request with menjodohkan questions through the pipeline", () => {
+  it.each(["valid", "wrong_key_persistent"] as const)(
+    "writes and checks every pair (%s)",
+    async (scenario) => {
+      const { requestId, jobId, handler } = await start(scenario, 2);
+      const [request] = await database.db
+        .select({ params: generationRequests.params })
+        .from(generationRequests)
+        .where(eq(generationRequests.id, requestId));
+      await database.db
+        .update(generationRequests)
+        .set({
+          params: {
+            ...(request.params as Record<string, unknown>),
+            version: 2,
+            style: "kontekstual",
+            figures: "off",
+            type: undefined,
+            levels: { lots: 20, mots: 40, hots: 40 },
+            composition: [{ type: "matching", count: 2 }],
+          },
+        })
+        .where(eq(generationRequests.id, requestId));
+
+      let result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+      for (let step = 0; step < 4 && result.kind === "defer"; step += 1) {
+        result = await handler({
+          ...(await buildContext(database.db, jobId, { now: NOW })),
+          progress: result.progress ?? null,
+        });
+      }
+
+      expect(result.kind).toBe("done");
+      const statuses = (await currentStatuses()).map((s) => s.status);
+      expect(statuses).toHaveLength(2);
+      if (scenario === "valid") {
+        expect(statuses).toEqual(Array(2).fill("terverifikasi"));
+      } else {
+        expect(statuses).toContain("ketidaksesuaian");
+      }
+    },
+  );
+});

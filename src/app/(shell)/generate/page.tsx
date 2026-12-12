@@ -134,6 +134,7 @@ export default async function BuatSoalPage({
             trueFalse: parseCountParam(raw.bs) ?? 0,
             agree: parseCountParam(raw.sesuai) ?? 0,
             essay: parseCountParam(raw.uraian) ?? 0,
+            matching: parseCountParam(raw.jodoh) ?? 0,
             twoTier: parseCountParam(raw.beralasan) ?? 0,
           }}
           returnTo={returnTo}

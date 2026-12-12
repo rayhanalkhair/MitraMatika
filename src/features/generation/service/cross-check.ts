@@ -18,12 +18,14 @@ import {
   SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
   SOLVE_ESSAY_PROMPT_VERSION,
   SOLVE_INDEPENDENT_PROMPT_VERSION,
+  SOLVE_MATCHING_PROMPT_VERSION,
   SOLVE_SHORT_ANSWER_PROMPT_VERSION,
   SOLVE_TWO_TIER_PROMPT_VERSION,
 } from "./prompts/solve-independent.id";
 import {
   solveComplexChoice,
   solveIndependent,
+  solveMatching,
   solveShortAnswer,
   solveTwoTier,
   type SolveIndependentOptions,
@@ -48,6 +50,7 @@ export function crossCheckPromptVersion(type: BuiltQuestionType): string {
       short_answer: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
       complex_choice: () => SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
       essay: () => SOLVE_ESSAY_PROMPT_VERSION,
+      matching: () => SOLVE_MATCHING_PROMPT_VERSION,
       two_tier: () => SOLVE_TWO_TIER_PROMPT_VERSION,
     },
   );
@@ -157,6 +160,38 @@ export async function crossCheckVersion(
             reasonLabel,
             machine: clampText(answer.machine, 100),
           },
+        };
+      },
+      // Agreement only when every premise is matched with the same response.
+      matching: async () => {
+        const stored = readStoredBody(version.type, {
+          stemMd: version.stemMd,
+          options: version.options,
+          answer: version.answer,
+          explanationMd: "",
+          steps: [],
+          parts: version.parts,
+        });
+        const body = stored?.type === "matching" ? stored : null;
+        const premises = body?.premises ?? [];
+        const result = await solveMatching(
+          gateway,
+          {
+            questionStemMd: version.stemMd,
+            premiseTexts_md: premises.map((p) => p.textMd),
+            responseTexts_md: body?.responses ?? [],
+            dataClass,
+          },
+          call,
+        );
+        const { pairs } = result.value;
+        return {
+          provider: result.provider,
+          model: result.model,
+          verdict: premises.every((p, i) => pairs[i] === p.response)
+            ? "agree"
+            : "disagree",
+          details: { machine: clampText(pairs.join(","), 100) },
         };
       },
       // The final result only: the key points are the teacher's to judge.
@@ -278,6 +313,12 @@ export function decidingClaims(
 ): ClaimResult[] {
   const aboutAnswer = () =>
     results.filter((result) => result.status !== "pass" || isAboutAnswer(result, answer));
+  // The numbers decide only when they settle every statement or pair; one left open and the
+  // second solve has the say.
+  const everyPart = () =>
+    results.every((result) => result.status === "pass")
+      ? results
+      : results.filter((result) => result.status !== "pass");
   return matchType<TypeTag, ClaimResult[]>(
     { type },
     {
@@ -286,12 +327,8 @@ export function decidingClaims(
       short_answer: aboutAnswer,
       // The same rule: without options only a claim about the answer counts.
       essay: aboutAnswer,
-      // The numbers decide only when they settle every statement; one left open and the
-      // second solve has the say.
-      complex_choice: () =>
-        results.every((result) => result.status === "pass")
-          ? results
-          : results.filter((result) => result.status !== "pass"),
+      complex_choice: everyPart,
+      matching: everyPart,
     },
   );
 }

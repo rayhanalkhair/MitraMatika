@@ -12,7 +12,9 @@ export type StructuralFindingCode =
   | "steps_missing"
   | "statement_count"
   | "key_point_count"
-  | "correct_count";
+  | "correct_count"
+  | "response_count"
+  | "pairing_not_one_to_one";
 
 export interface StructuralFinding {
   code: StructuralFindingCode;

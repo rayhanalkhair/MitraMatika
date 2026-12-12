@@ -163,6 +163,38 @@ export function twoTierBatchJson(count: number, difficulty = "sedang"): string {
   });
 }
 
+export const MATCHING_FIXTURE_BASE = 500;
+
+// Three sums beside their values and one value left over. The fake solver works the sums out.
+export function matchingQuestionJson(n: number, difficulty = "sedang") {
+  const m = MATCHING_FIXTURE_BASE + n;
+  const sum = `${String(m)} + ${String(m)}`;
+  const pair = (more: number) => {
+    const addend = more === 0 ? "" : ` + ${String(more)}`;
+    return {
+      premise_md: `$${sum}${addend}$`,
+      response_md: String(2 * m + more),
+      check: { expression: `${sum}${addend}`, value: String(2 * m + more) },
+    };
+  };
+  return {
+    stem_md: `Hitung $${sum}$ lalu jodohkan setiap operasi dengan hasilnya.`,
+    pairs: [pair(0), pair(1), pair(2)],
+    extras: [String(2 * m + 3)],
+    explanation_md: "Jumlahkan bilangannya.",
+    steps: ["Hitung setiap operasi."],
+    metadata: { difficulty },
+  };
+}
+
+export function matchingBatchJson(count: number, difficulty = "sedang"): string {
+  return JSON.stringify({
+    questions: Array.from({ length: count }, (_, i) =>
+      matchingQuestionJson(i + 1, difficulty),
+    ),
+  });
+}
+
 // A scripted answer for the solve_independent task: the solver's own pick and working.
 export function solverJson(label: "A" | "B" | "C" | "D", machine: string) {
   return {

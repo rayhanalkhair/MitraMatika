@@ -9,7 +9,11 @@ import {
   type ApprovalSnapshot,
   type AssessmentDb,
 } from "@/features/assessments";
-import { readStoredBody, type QuestionBody } from "@/features/question-types";
+import {
+  isReviewableMatchingBody,
+  readStoredBody,
+  type QuestionBody,
+} from "@/features/question-types";
 import { questions, questionVersions } from "@/lib/db/schema";
 import { matchType } from "@/lib/match-type";
 import type { ExportSnapshot, ExportVersion } from "./document-model";
@@ -60,6 +64,17 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
             steps: short.steps ?? [],
             explanationMd: short.explanationMd,
           },
+    matching: (matching) =>
+      isReviewableMatchingBody(matching)
+        ? {
+            type: matching.type,
+            stemMd: matching.stemMd,
+            premises: matching.premises,
+            responses: matching.responses,
+            steps: matching.steps,
+            explanationMd: matching.explanationMd,
+          }
+        : null,
     complex_choice: (complex) =>
       complex.variant === null || complex.statements === null
         ? null

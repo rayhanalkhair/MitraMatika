@@ -10,6 +10,12 @@ import {
   type ComplexChoiceItem,
 } from "../layouts/complex-choice";
 import type { EssayItem } from "../layouts/essay";
+import {
+  MATCH_HEADINGS,
+  MATCH_INSTRUCTION,
+  matchingRows,
+  type MatchingItem,
+} from "../layouts/matching";
 import { REASON_LABEL, type TwoTierItem } from "../layouts/two-tier";
 import type { McItem } from "../layouts/mc";
 import {
@@ -437,6 +443,75 @@ function complexChoiceBody(item: ComplexChoiceItem, ctx: PdfContext, lay: PdfLay
     : statementTable(item, ctx, lay);
 }
 
+// The width of the column the letter is written in: enough for its heading on one line.
+const PICK_WIDTH = TICK_WIDTH;
+
+/** The menjodohkan body: premises with a blank to write in, beside the responses. */
+function matchingBody(item: MatchingItem, ctx: PdfContext, lay: PdfLayout) {
+  ctx.where = { part: "stem", number: item.number };
+  const side = (bodyWidth(lay) - PICK_WIDTH) / 2;
+  const widths = [side, PICK_WIDTH, side];
+  const cellStyle = (width: number) => ({
+    width,
+    padding: CELL_PAD,
+    borderRightWidth: RULE,
+    borderBottomWidth: RULE,
+    borderColor: "#000000",
+  });
+  const entry = (value: { label: string; textMd: string } | undefined) =>
+    value
+      ? richText(`${value.label}. ${value.textMd}`, ctx, {
+          font: lay.font,
+          widthPt: side - CELL_PAD * 2,
+          inline: true,
+        })
+      : undefined;
+  const instruction = plainText(MATCH_INSTRUCTION, lay.font);
+  // The instruction may wrap onto a second line.
+  let heightPt = BODY_PT * LINE_HEIGHT * 3 + CELL_PAD * 2 + PARAGRAPH_GAP;
+  const header = (
+    <View key="head" wrap={false} style={{ flexDirection: "row" }}>
+      {MATCH_HEADINGS.map((heading, i) => (
+        <View key={heading} style={cellStyle(widths[i])}>
+          {plainText(heading, lay.font, { bold: true })}
+        </View>
+      ))}
+    </View>
+  );
+  const rows = matchingRows(item).map(({ premise, response }) => {
+    const left = entry(premise);
+    const right = entry(response);
+    heightPt +=
+      Math.max(left?.heightPt ?? 0, right?.heightPt ?? 0, BODY_PT * LINE_HEIGHT) +
+      CELL_PAD * 2;
+    return (
+      <View key={response.label} wrap={false} style={{ flexDirection: "row" }}>
+        <View style={cellStyle(side)}>{left?.nodes}</View>
+        <View style={cellStyle(PICK_WIDTH)} />
+        <View style={cellStyle(side)}>{right?.nodes}</View>
+      </View>
+    );
+  });
+  return {
+    node: (
+      <View key="matching" style={{ marginTop: PARAGRAPH_GAP }}>
+        {instruction}
+        <View
+          style={{
+            borderLeftWidth: RULE,
+            borderTopWidth: RULE,
+            borderColor: "#000000",
+          }}
+        >
+          {header}
+          {rows}
+        </View>
+      </View>
+    ),
+    heightPt,
+  };
+}
+
 /** The two-tier body: the options, then the reasons under their label. */
 function twoTierBody(item: TwoTierItem, ctx: PdfContext, lay: PdfLayout) {
   const tier = (layout: TwoTierItem["answerTier"]) =>
@@ -497,6 +572,7 @@ export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): Pl
     short_answer: (short) => shortAnswerBody(short, ctx, lay),
     complex_choice: (complex) => complexChoiceBody(complex, ctx, lay),
     essay: essayBody,
+    matching: (matching) => matchingBody(matching, ctx, lay),
     two_tier: (tiers) => twoTierBody(tiers, ctx, lay),
   });
   if (typed) {

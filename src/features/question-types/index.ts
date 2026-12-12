@@ -12,7 +12,10 @@ export {
   COMPLEX_VARIANTS,
   ESSAY_LIMITS,
   ENABLED_QUESTION_TYPES,
+  MATCHING_LIMITS,
+  matchingAnswer,
   OPTION_LABELS,
+  responseLabel,
   statementLabel,
   statementWord,
 } from "@/lib/question-types";
@@ -54,6 +57,10 @@ export { isReviewableTwoTierBody, twoTierType } from "./two-tier";
 export type { ReviewableTwoTierBody, TwoTierBody, TwoTierReason } from "./two-tier";
 export { twoTierBatchSchema, twoTierQuestionSchema } from "./two-tier-schema";
 export type { TwoTierBatch, TwoTierQuestion } from "./two-tier-schema";
+export { isReviewableMatchingBody, matchingType } from "./matching";
+export type { MatchingBody, MatchingPremise, ReviewableMatchingBody } from "./matching";
+export { matchingBatchSchema, matchingQuestionSchema } from "./matching-schema";
+export type { MatchingBatch, MatchingQuestion } from "./matching-schema";
 export { withUncheckedPart } from "./unchecked-part";
 export { compareValues, isEvaluable, machineValueOf } from "./short-answer-value";
 export type { CompareOptions, ValueComparison, ValueFormat } from "./short-answer-value";

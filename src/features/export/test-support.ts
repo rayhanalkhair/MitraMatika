@@ -4,6 +4,7 @@ import type { ExportSnapshot, ExportVersion } from "./service/document-model";
 import type { EssayExportVersion } from "./service/layouts/essay";
 import type { TwoTierExportVersion } from "./service/layouts/two-tier";
 import type { McExportVersion } from "./service/layouts/mc";
+import type { MatchingExportVersion } from "./service/layouts/matching";
 import type { ComplexChoiceExportVersion } from "./service/layouts/complex-choice";
 import type { ShortAnswerExportVersion } from "./service/layouts/short-answer";
 
@@ -55,6 +56,21 @@ export function complexVersion(
     stemMd,
     variant,
     statements: statements.map(([textMd, correct]) => ({ textMd, correct })),
+    steps: ["Langkah satu."],
+    explanationMd: "",
+  };
+}
+
+export function matchingVersion(
+  stemMd: string,
+  premises: [string, string][],
+  responses: string[],
+): MatchingExportVersion {
+  return {
+    type: "matching",
+    stemMd,
+    premises: premises.map(([textMd, response]) => ({ textMd, response })),
+    responses,
     steps: ["Langkah satu."],
     explanationMd: "",
   };

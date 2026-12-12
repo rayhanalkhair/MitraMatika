@@ -215,6 +215,7 @@ describe("generationFormSchema: client and server agree", () => {
       trueFalse: "0",
       agree: "0",
       essay: "0",
+      matching: "0",
       twoTier: "0",
       difficulty: "sedang",
       level: "mix",
