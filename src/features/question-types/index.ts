@@ -50,6 +50,7 @@ export { essayType, isReviewableEssayBody } from "./essay";
 export type { EssayBody, ReviewableEssayBody } from "./essay";
 export { essayBatchSchema, essayQuestionSchema } from "./essay-schema";
 export type { EssayBatch, EssayQuestion } from "./essay-schema";
+export { withUncheckedPart } from "./unchecked-part";
 export { compareValues, isEvaluable, machineValueOf } from "./short-answer-value";
 export type { CompareOptions, ValueComparison, ValueFormat } from "./short-answer-value";
 export {

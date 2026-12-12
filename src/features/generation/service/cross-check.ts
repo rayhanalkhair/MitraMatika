@@ -16,6 +16,7 @@ import {
 import { matchType } from "@/lib/match-type";
 import {
   SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
+  SOLVE_ESSAY_PROMPT_VERSION,
   SOLVE_INDEPENDENT_PROMPT_VERSION,
   SOLVE_SHORT_ANSWER_PROMPT_VERSION,
 } from "./prompts/solve-independent.id";
@@ -44,7 +45,7 @@ export function crossCheckPromptVersion(type: BuiltQuestionType): string {
       multiple_choice: () => SOLVE_INDEPENDENT_PROMPT_VERSION,
       short_answer: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
       complex_choice: () => SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
-      essay: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
+      essay: () => SOLVE_ESSAY_PROMPT_VERSION,
     },
   );
 }
@@ -112,7 +113,30 @@ export async function crossCheckVersion(
           details: { correctLabel, machine: clampText(answer.machine, 100) },
         };
       },
-      essay: () => Promise.reject(new Error("uraian is not checked yet")),
+      // The final result only: the key points are the teacher's to judge.
+      essay: async () => {
+        const stored = readStoredBody(version.type, {
+          stemMd: version.stemMd,
+          options: version.options,
+          answer: version.answer,
+          explanationMd: "",
+          steps: [],
+          parts: version.parts,
+        });
+        const unit = stored?.type === "essay" ? stored.unit : null;
+        const result = await solveShortAnswer(
+          gateway,
+          { questionStemMd: version.stemMd, unit, essay: true, dataClass },
+          call,
+        );
+        const { machine } = result.value.answer;
+        return {
+          provider: result.provider,
+          model: result.model,
+          verdict: shortAnswerVerdict(machine, version.answer.machine, [], unit),
+          details: { machine: clampText(machine, 100) },
+        };
+      },
       short_answer: async () => {
         const stored = readStoredBody(version.type, {
           stemMd: version.stemMd,
