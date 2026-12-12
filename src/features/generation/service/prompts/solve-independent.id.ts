@@ -119,3 +119,37 @@ ${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
 
   return { system, prompt };
 }
+
+export const SOLVE_TWO_TIER_PROMPT_VERSION = "solve-two-tier.id@1";
+
+export interface SolveTwoTierParams extends SolveIndependentParams {
+  reasonTexts_md: [string, string, string, string];
+}
+
+export function buildSolveTwoTierPrompt(params: SolveTwoTierParams): {
+  system: string;
+  prompt: string;
+} {
+  const system =
+    "Kamu adalah asisten yang menyelesaikan soal pilihan ganda beralasan matematika SMP secara " +
+    "mandiri, dalam Bahasa Indonesia. Kamu TIDAK diberi tahu jawaban resmi mana pun — selesaikan " +
+    "sendiri dari nol. Kembalikan HANYA satu objek JSON sesuai skema yang diminta, tanpa teks lain.";
+
+  const lines = (options: readonly string[]) =>
+    options.map((text, i) => `${"ABCD"[i]}. ${text}`).join("\n");
+  const prompt = `Selesaikan soal pilihan ganda beralasan berikut secara mandiri.
+
+Soal: ${params.questionStemMd}
+Jawaban:
+${lines(params.optionTexts_md)}
+Alasan:
+${lines(params.reasonTexts_md)}
+
+Ketentuan wajib:
+- Tentukan sendiri jawaban yang benar (correctLabel) dan alasan yang tepat untuk jawaban itu
+  (reasonLabel).
+${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
+  { "correctLabel": "A"|"B"|"C"|"D", "reasonLabel": "A"|"B"|"C"|"D", "answer": { "display_md": string, "machine": string }, "steps": string[] }`;
+
+  return { system, prompt };
+}

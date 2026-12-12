@@ -7,7 +7,9 @@ import {
   buildSolveComplexChoicePrompt,
   buildSolveIndependentPrompt,
   buildSolveShortAnswerPrompt,
+  buildSolveTwoTierPrompt,
   type SolveComplexChoiceParams,
+  type SolveTwoTierParams,
   type SolveIndependentParams,
   type SolveShortAnswerParams,
 } from "./prompts/solve-independent.id";
@@ -24,6 +26,12 @@ const solveIndependentResultSchema = z.object({
 });
 
 export type SolveIndependentResult = z.infer<typeof solveIndependentResultSchema>;
+
+const solveTwoTierResultSchema = solveIndependentResultSchema.extend({
+  reasonLabel: z.enum(OPTION_LABELS),
+});
+
+export type SolveTwoTierResult = z.infer<typeof solveTwoTierResultSchema>;
 
 const solveShortAnswerResultSchema = solveIndependentResultSchema.omit({
   correctLabel: true,
@@ -124,5 +132,24 @@ export async function solveShortAnswer(
     onUsage: options.onUsage,
     parse: (raw: unknown): SolveShortAnswerResult =>
       checkMath(solveShortAnswerResultSchema.parse(raw)),
+  });
+}
+
+export async function solveTwoTier(
+  gateway: ReturnType<typeof createGateway>,
+  params: SolveTwoTierParams,
+  options: SolveIndependentOptions = {},
+) {
+  const { system, prompt } = buildSolveTwoTierPrompt(params);
+
+  return gateway.generate({
+    task: "solve_independent",
+    dataClass: params.dataClass,
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: (raw: unknown): SolveTwoTierResult =>
+      checkMath(solveTwoTierResultSchema.parse(raw)),
   });
 }
