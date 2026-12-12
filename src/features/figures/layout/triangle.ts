@@ -7,7 +7,7 @@ import {
   type Point,
   type SceneNode,
 } from "../scene";
-import type { FigureOf } from "../spec";
+import { degreesOf, type FigureOf } from "../spec";
 import {
   bearing,
   centroid,
@@ -96,7 +96,25 @@ function solveAngles(
       return anglesOfSides(full) ?? defaultAngles(right, equal);
     }
   }
-  return defaultAngles(right, equal);
+  return loneAngle(known, equal) ?? defaultAngles(right, equal);
+}
+
+// One angle and no lengths: the others share what is left, alike when two sides are equal.
+function loneAngle(known: Triple, equal: readonly number[]): number[] | null {
+  const at = known.findIndex((a) => a !== undefined);
+  const given = known[at];
+  if (given === undefined || given >= 180) return null;
+  const rest = 180 - given;
+  // Where the two equal sides meet.
+  const apex = [0, 1, 2].find((i) => equal.includes(i) && equal.includes((i + 2) % 3));
+  return [0, 1, 2].map((i) => {
+    if (i === at) return given;
+    if (equal.length === 2 && apex !== undefined) {
+      if (at === apex) return rest / 2;
+      if (given < 90) return i === apex ? 180 - 2 * given : given;
+    }
+    return rest * (i === (at + 1) % 3 ? 0.55 : 0.45);
+  });
 }
 
 export function layoutTriangle(figure: FigureOf<"triangle">): FigureScene {
@@ -106,7 +124,7 @@ export function layoutTriangle(figure: FigureOf<"triangle">): FigureScene {
   const equal = [...new Set(figure.equalSides ?? [])];
   let angles = solveAngles(
     sideSpec.map((s) => s?.length) as Triple,
-    angleSpec.map((a) => a?.degrees) as Triple,
+    angleSpec.map(degreesOf) as Triple,
     right,
     equal,
   );

@@ -21,8 +21,13 @@ export function plainText(text: string): string {
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|\p{Surrogate}/gu, "")
       .replace(/\$|\\[()[\]]/g, "")
       .replace(/\\(?:text|mathrm|textrm)\s*\{([^{}]*)\}/g, "$1")
-      .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2")
+      .replace(/\\overline\s*\{([^{}]*)\}/g, "$1")
+      // Roots first, so a fraction of roots still has plain braces.
       .replace(/\\sqrt\s*\{([^{}]*)\}/g, "√$1")
+      .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2")
+      .replace(/\\leq?\b/g, "≤")
+      .replace(/\\geq?\b/g, "≥")
+      .replace(/\\neq?\b/g, "≠")
       .replace(/\^\s*\{?\s*\\circ\s*\}?|\\circ|\\degree/g, "°")
       .replace(/\^\s*\{?2\}?/g, "²")
       .replace(/\^\s*\{?3\}?/g, "³")
@@ -63,13 +68,17 @@ const name = text(4);
 const measure = z.object({ length: optional(positive), label });
 const angleMark = z.object({ degrees: optional(degrees), label });
 
+// A model writes null for a side or angle it has nothing to say about.
+const listOf = <T extends z.ZodType>(item: T) =>
+  z.array(z.preprocess((value) => value ?? {}, item));
+
 const triangle = z.object({
   kind: z.literal("triangle"),
   points: z.tuple([name, name, name]),
   // Side i runs from point i to the next one.
-  sides: optional(z.array(measure).max(3)),
+  sides: optional(listOf(measure).max(3)),
   // Angle i is at point i.
-  angles: optional(z.array(angleMark).max(3)),
+  angles: optional(listOf(angleMark).max(3)),
   rightAngleAt: optional(name),
   // Sides of equal length, by index; each gets a tick.
   equalSides: optional(z.array(z.number().int().min(0).max(2)).max(3)),
@@ -89,12 +98,12 @@ const quadrilateral = z.object({
   shape: z.enum(QUADRILATERALS),
   points: z.tuple([name, name, name, name]),
   // Side i runs from point i to the next one; point A is bottom left, going anticlockwise.
-  sides: optional(z.array(measure).max(4)),
+  sides: optional(listOf(measure).max(4)),
   // The angle at point A (parallelogram, rhombus).
   angle: optional(z.number().min(20).max(160)),
   height: optional(measure),
   // AC then BD.
-  diagonals: optional(z.array(measure).max(2)),
+  diagonals: optional(listOf(measure).max(2)),
 });
 
 const circle = z.object({
@@ -113,7 +122,7 @@ const angle = z
     // Arms anticlockwise from the first, which points right.
     arms: z.array(name).min(2).max(5),
     // Angle i lies between arm i and arm i + 1.
-    angles: z.array(angleMark).min(1).max(4),
+    angles: listOf(angleMark).min(1).max(4),
   })
   .refine((f) => f.angles.length === f.arms.length - 1, "one angle between two arms")
   .refine(
@@ -294,6 +303,23 @@ export type FigureSpec = z.infer<typeof shapes>;
 export type FigureKind = FigureSpec["kind"];
 export type FigureOf<K extends FigureKind> = Extract<FigureSpec, { kind: K }>;
 export type Measure = z.infer<typeof measure>;
+
+const bare = (label: string | undefined, unit: string) => {
+  const match = new RegExp(`^(\\d+(?:,\\d+)?)\\s*(?:${unit})?$`).exec(label ?? "");
+  return match ? Number(match[1].replace(",", ".")) : undefined;
+};
+
+/** The size of an angle: as given, else what a label such as "110°" says. */
+export const degreesOf = (mark: { degrees?: number; label?: string } | undefined) => {
+  const value = mark?.degrees ?? bare(mark?.label, "°");
+  return value !== undefined && value > 0 && value < 360 ? value : undefined;
+};
+
+/** The length of a part: as given, else what a label such as "12 cm" says. */
+export const lengthOf = (measure: Measure | undefined) => {
+  const value = measure?.length ?? bare(measure?.label, "mm|cm|dm|m|km");
+  return value !== undefined && value > 0 ? value : undefined;
+};
 
 export type ParsedFigure = { ok: true; spec: FigureSpec } | { ok: false; error: string };
 

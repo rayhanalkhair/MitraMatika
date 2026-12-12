@@ -44,7 +44,7 @@ export const MATERIAL_FLOOR_TOKENS = 800;
 // What figures add: the drawing's data in each answer (not measured), and the rules in the
 // prompt (their length, as the budget counts it).
 export const FIGURE_OUTPUT_TOKENS = 150;
-export const FIGURE_PROMPT_TOKENS = 600;
+export const FIGURE_PROMPT_TOKENS = 700;
 
 /** The output reserved for a call writing `count` questions of one type. */
 export function outputReservation(

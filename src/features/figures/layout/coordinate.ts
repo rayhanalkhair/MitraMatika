@@ -17,6 +17,7 @@ import {
   labelToward,
   mid,
   niceStep,
+  textWidth,
   ticks,
   WIDTH,
 } from "./shared";
@@ -64,17 +65,26 @@ export function layoutCoordinate(figure: Figure): FigureScene {
   const [y0, y1] = figure.y;
   const spanX = x1 - x0;
   const spanY = y1 - y0;
+  const stepX = niceStep(spanX, 12);
+  const stepY = niceStep(spanY, 12);
+  const widest = (values: number[]) =>
+    Math.max(0, ...values.map((v) => textWidth(formatNumber(v), 10)));
+  // Room on the left for the numbers of the y axis, however long they are.
+  const gutter = Math.max(MARGIN, widest(ticks(y0, y1, stepY)) + 8);
+  const room = WIDTH - gutter - MARGIN;
   // One scale for both axes while the ranges are alike, so slopes and shapes look true.
   const alike = spanX / spanY <= 2 && spanY / spanX <= 2;
-  const kx = alike ? SIZE / Math.max(spanX, spanY) : SIZE / spanX;
+  const kx = alike ? Math.min(room, SIZE) / Math.max(spanX, spanY) : room / spanX;
   const ky = alike ? kx : SIZE / spanY;
-  const width = spanX * kx + MARGIN * 2;
+  const width = spanX * kx + gutter + MARGIN;
   const height = spanY * ky + MARGIN * 2;
-  const left = (WIDTH - width) / 2 + MARGIN;
+  const left = (WIDTH - width) / 2 + gutter;
   const place = (p: Point): Point => ({
     x: left + (p.x - x0) * kx,
     y: MARGIN + (y1 - p.y) * ky,
   });
+  // Numbers along the bottom that would run into each other are written on every other tick.
+  const every = Math.max(1, Math.ceil((widest(ticks(x0, x1, stepX)) + 6) / (stepX * kx)));
 
   const nodes: SceneNode[] = [];
   if (figure.shaded) {
@@ -87,12 +97,10 @@ export function layoutCoordinate(figure: Figure): FigureScene {
   // The axes run through zero, or along the edge when zero is outside.
   const axisX = clamp(0, x0, x1);
   const axisY = clamp(0, y0, y1);
-  const stepX = niceStep(spanX, 12);
-  const stepY = niceStep(spanY, 12);
   const grid = { stroke: "muted", strokeWidth: 0.5 } as const;
   for (const x of ticks(x0, x1, stepX)) {
     nodes.push(line(place({ x, y: y0 }), place({ x, y: y1 }), grid));
-    if (x !== axisX) {
+    if (x !== axisX && Math.round(x / stepX) % every === 0) {
       const at = place({ x, y: axisY });
       nodes.push(textNode({ x: at.x, y: at.y + 12 }, formatNumber(x), "middle", 10));
     }

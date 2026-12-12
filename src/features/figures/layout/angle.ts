@@ -7,17 +7,18 @@ import {
   type FigureScene,
   type SceneNode,
 } from "../scene";
-import type { FigureOf } from "../spec";
+import { degreesOf, type FigureOf } from "../spec";
 import { arrowHead, labelToward, sub, WIDTH } from "./shared";
 
-// The angle of each gap: as given, and the others share what is left of a right angle each (or of
-// the half turn, when more is given).
+// The angle of each gap: as given. The one unknown beside others is what is left of the straight
+// line; otherwise the unknown ones share the room.
 function gaps(figure: FigureOf<"angle">): number[] {
-  const given = figure.angles.map((a) => a.degrees);
+  const given = figure.angles.map(degreesOf);
   const sum = given.reduce<number>((total, a) => total + (a ?? 0), 0);
   const open = given.filter((a) => a === undefined).length;
   const room = sum < 180 ? 180 - sum : 360 - sum;
-  const share = open > 0 ? Math.min(70, Math.max(20, room / (open + 1))) : 0;
+  const onLine = open === 1 && given.length > 1 && sum < 180;
+  const share = onLine ? room : Math.min(70, Math.max(20, room / (open + 1)));
   return given.map((a) => a ?? share);
 }
 

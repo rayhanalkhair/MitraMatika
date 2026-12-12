@@ -56,15 +56,43 @@ function measuresOf(figure: FigureSpec): Measure[] {
   }
 }
 
+// The question's text with LaTeX's decimal comma and thousands space written plainly.
+const readable = (text: string) =>
+  text.replace(/\{,\}/g, ",").replace(/(\d)\\[,;:! ]\s*(?=\d{3})/g, "$1");
+
+// Angles a question gives in words.
+const SPOKEN: readonly [RegExp, number][] = [
+  [/siku-siku|tegak lurus|berpenyiku/i, 90],
+  [/berpelurus|garis lurus/i, 180],
+];
+
 // Every number written beside a measure must be one the question names.
 function unknownNumbers(figure: FigureSpec, source: readonly string[]): string[] {
-  const known = source.flatMap((text) => numbersIn(text).flatMap(readings));
-  const unknown = measuresOf(figure)
-    .flatMap((measure) => numbersIn(measure.label ?? ""))
-    .filter((written) => !readings(written).some((n) => known.some((k) => close(n, k))));
+  const text = source.map(readable).join("\n");
+  const known = numbersIn(text).flatMap(readings);
+  const spoken = SPOKEN.filter(([words]) => words.test(text)).map(([, value]) => value);
+  const unknown = measuresOf(figure).flatMap((measure) => {
+    const label = measure.label ?? "";
+    const allowed = label.includes("°") ? [...known, ...spoken] : known;
+    return numbersIn(label).filter(
+      (written) => !readings(written).some((n) => allowed.some((k) => close(n, k))),
+    );
+  });
   return [...new Set(unknown)].map(
     (written) => `Angka ${written} pada gambar tidak ada di soal.`,
   );
+}
+
+// A label that is a bare angle must say the angle that is drawn.
+function anglesAgree(figure: FigureSpec): string[] {
+  return measuresOf(figure).flatMap((measure) => {
+    const drawn = "degrees" in measure ? measure.degrees : undefined;
+    const written = /^(\d+(?:,\d+)?)\s*°$/.exec(measure.label ?? "");
+    if (typeof drawn !== "number" || !written) return [];
+    return close(Number(written[1].replace(",", ".")), drawn)
+      ? []
+      : [`Label "${written[0]}" tidak sesuai dengan sudut yang digambar.`];
+  });
 }
 
 // A label that is a bare length ("14 cm") must say the length that is drawn.
@@ -185,9 +213,22 @@ const EQUAL_SIDES = {
 } as const;
 
 function quadrilateral(figure: FigureOf<"quadrilateral">): string[] {
-  return unequal(lengthsOf(figure.sides, 4), EQUAL_SIDES[figure.shape])
+  const sides = lengthsOf(figure.sides, 4);
+  const findings = unequal(sides, EQUAL_SIDES[figure.shape])
     ? ["Panjang sisi tidak sesuai dengan jenis bangun."]
     : [];
+  // A height cannot be longer than the slanted side it stands beside.
+  const height = figure.height?.length;
+  const slant =
+    figure.shape === "parallelogram"
+      ? (sides[1] ?? sides[3])
+      : figure.shape === "rhombus"
+        ? sides[0]
+        : undefined;
+  if (height !== undefined && slant !== undefined && height > slant * 1.001) {
+    findings.push("Tinggi lebih panjang daripada sisi miringnya.");
+  }
+  return findings;
 }
 
 function circle(figure: FigureOf<"circle">): string[] {
@@ -257,6 +298,7 @@ export function checkFigure(figure: FigureSpec, source: readonly string[]): stri
   return [
     ...shapeRules(figure),
     ...labelsAgree(figure),
+    ...anglesAgree(figure),
     ...unknownNumbers(figure, source),
   ];
 }

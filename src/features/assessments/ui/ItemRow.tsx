@@ -104,7 +104,12 @@ export function ItemRow({
         text={item.stemMd}
         className="block min-w-0 overflow-x-auto text-sm break-words"
       />
-      {item.figure && <FigureView figure={item.figure} />}
+      {item.figure && (
+        <>
+          <FigureView figure={item.figure} />
+          <p className="text-sm text-muted-foreground">{t("item.figureNotExported")}</p>
+        </>
+      )}
       {item.shortAnswerMd !== null && (
         <p className="min-w-0 text-sm break-words text-muted-foreground">
           <span className="font-semibold">{tr("answerLabel")}: </span>

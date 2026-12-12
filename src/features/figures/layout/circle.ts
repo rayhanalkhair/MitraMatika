@@ -8,7 +8,7 @@ import {
   type FigureScene,
   type SceneNode,
 } from "../scene";
-import type { FigureOf } from "../spec";
+import { degreesOf, type FigureOf } from "../spec";
 import { labelToward, mid, sub, WIDTH } from "./shared";
 
 const HEIGHT = 240;
@@ -18,7 +18,7 @@ const CENTRE = { x: WIDTH / 2, y: HEIGHT / 2 };
 export function layoutCircle(figure: FigureOf<"circle">): FigureScene {
   const nodes: SceneNode[] = [];
   const sector = figure.sector;
-  const sweep = sector ? (sector.degrees ?? 90) : 0;
+  const sweep = sector ? (degreesOf(sector) ?? 90) : 0;
   if (sector) {
     const start = onCircle(CENTRE, RADIUS, 0);
     // The arc's own move to its start becomes a line out from the centre.
@@ -71,7 +71,7 @@ export function layoutCircle(figure: FigureOf<"circle">): FigureScene {
   }
 
   if (figure.chord) {
-    const half = Math.min(170, figure.chord.degrees ?? 100) / 2;
+    const half = Math.min(170, degreesOf(figure.chord) ?? 100) / 2;
     const from = onCircle(CENTRE, RADIUS, 270 - half);
     const to = onCircle(CENTRE, RADIUS, 270 + half);
     nodes.push(line(from, to), dot(from), dot(to));

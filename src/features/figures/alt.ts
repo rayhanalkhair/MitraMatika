@@ -25,9 +25,11 @@ const SOLIDS = {
   pyramid: "Limas segi empat",
 } as const;
 
-/** What a measure says: its label, else its length. */
-const said = (measure: Measure | undefined) =>
-  measure?.label ?? (measure?.length === undefined ? undefined : number(measure.length));
+/**
+ * What a measure shows: its label. A length or size without one is not written on the drawing, so
+ * the description, which the second solve reads, must not give it away either.
+ */
+const said = (measure: { label?: string } | undefined) => measure?.label;
 
 const named = (name: string, value: string | undefined) =>
   value === undefined ? undefined : `${name} ${value}`;
@@ -46,12 +48,9 @@ function triangle(f: FigureOf<"triangle">) {
     `Segitiga ${f.points.join("")}`,
     f.rightAngleAt ? `siku-siku di ${f.rightAngleAt}` : undefined,
     ...sides(f.points, f.sides),
-    ...(f.angles ?? []).map((angle, i) => {
-      const value =
-        angle.label ??
-        (angle.degrees === undefined ? undefined : `${number(angle.degrees)}°`);
-      return value === undefined ? undefined : `sudut ${f.points[i]} = ${value}`;
-    }),
+    ...(f.angles ?? []).map((angle, i) =>
+      angle.label === undefined ? undefined : `sudut ${f.points[i]} = ${angle.label}`,
+    ),
     f.equalSides && f.equalSides.length > 1
       ? `sisi sama panjang: ${f.equalSides.map((i) => `${f.points[i]}${f.points[(i + 1) % 3]}`).join(" dan ")}`
       : undefined,
@@ -64,7 +63,6 @@ function quadrilateral(f: FigureOf<"quadrilateral">) {
   return list([
     `${SHAPES[f.shape]} ${f.points.join("")}`,
     ...sides(f.points, f.sides),
-    f.angle === undefined ? undefined : `sudut ${a} = ${number(f.angle)}°`,
     named("tinggi", said(f.height)),
     ...(f.diagonals ?? []).map((measure, i) =>
       named(`diagonal ${diagonals[i]}`, said(measure)),
@@ -73,24 +71,18 @@ function quadrilateral(f: FigureOf<"quadrilateral">) {
 }
 
 function circle(f: FigureOf<"circle">) {
-  const angle = (mark: { label?: string; degrees?: number } | undefined) =>
-    mark?.label ?? (mark?.degrees === undefined ? undefined : `${number(mark.degrees)}°`);
   return list([
     f.center ? `Lingkaran berpusat di ${f.center}` : "Lingkaran",
     named("jari-jari", said(f.radius)),
     named("diameter", said(f.diameter)),
-    f.sector
-      ? list(["juring diarsir", named("sudut pusat", angle(f.sector))])
-      : undefined,
-    f.chord ? list(["ada tali busur", angle(f.chord)]) : undefined,
+    f.sector ? list(["juring diarsir", named("sudut pusat", said(f.sector))]) : undefined,
+    f.chord ? list(["ada tali busur", said(f.chord)]) : undefined,
   ]);
 }
 
 function angle(f: FigureOf<"angle">) {
   const parts = f.angles.map((mark, i) => {
-    const value =
-      mark.label ?? (mark.degrees === undefined ? "?" : `${number(mark.degrees)}°`);
-    return `sudut ${f.arms[i]}${f.vertex}${f.arms[i + 1]} = ${value}`;
+    return `sudut ${f.arms[i]}${f.vertex}${f.arms[i + 1]} = ${mark.label ?? "?"}`;
   });
   return `Sudut di titik ${f.vertex}: ${parts.join(", ")}`;
 }

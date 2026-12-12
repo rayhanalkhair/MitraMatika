@@ -545,7 +545,12 @@ export function QuestionEditor({
         </Field>
         <Preview>
           <MathText text={values.stemMd ?? ""} />
-          {figure && <FigureView figure={figure} />}
+          {figure && (
+            <>
+              <FigureView figure={figure} />
+              <p className="text-sm text-muted-foreground">{t("figureKept")}</p>
+            </>
+          )}
         </Preview>
       </div>
 

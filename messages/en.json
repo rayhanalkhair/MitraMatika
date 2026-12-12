@@ -636,6 +636,7 @@
       "version": "Curriculum version"
     },
     "edit": {
+      "figureKept": "The figure does not change when you edit the text. Check its numbers, or regenerate the question.",
       "heading": "Edit question",
       "description": "Your changes are saved as a new version. The previous version is kept.",
       "back": "Back",
@@ -1246,6 +1247,7 @@
       "moveTo": "Move question {n} to section",
       "remove": "Remove question {n}",
       "version": "Version {no}",
+      "figureNotExported": "This figure is not in the PDF and Word files yet.",
       "newer": "A newer version is available",
       "updateLatest": "Use the latest version of question {n}",
       "trashed": "This question is in the trash. Restore it from the trash or remove it from the assessment.",
