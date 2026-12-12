@@ -688,6 +688,8 @@
       "unitHint": "Kosongkan bila jawabannya tanpa satuan.",
       "statements": "Pernyataan",
       "statementLabel": "Pernyataan {number}",
+      "pairLabel": "Pasangan pernyataan {number}",
+      "fieldPairs": "Setiap pernyataan harus punya pasangan yang berbeda.",
       "fieldRequiredStatement": "Isi pernyataan ini.",
       "reasons": "Alasan",
       "reasonLabel": "Teks alasan {label}",
@@ -809,6 +811,11 @@
       "answer": "Jawaban",
       "reason": "Alasan",
       "reasonMistakes": "Kesalahan pada alasan"
+    },
+    "matching": {
+      "premises": "Pernyataan",
+      "responses": "Pilihan",
+      "instruction": "Jodohkan setiap pernyataan dengan satu pilihan."
     },
     "complexChoice": {
       "statement": "Pernyataan",

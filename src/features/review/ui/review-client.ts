@@ -86,6 +86,11 @@ const questionSchemas = {
     type: z.literal("essay"),
     keyPoints: z.array(z.string()),
   }),
+  matching: commonQuestion.extend({
+    type: z.literal("matching"),
+    premises: z.array(z.object({ textMd: z.string(), response: z.string() })),
+    responses: z.array(z.string()),
+  }),
   two_tier: commonQuestion.extend({
     type: z.literal("two_tier"),
     options: mcOptions,

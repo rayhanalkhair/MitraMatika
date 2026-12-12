@@ -34,6 +34,7 @@ import {
   EDIT_LIMITS,
   editFormSchema,
   essayEditFormSchema,
+  matchingEditFormSchema,
   shortAnswerEditFormSchema,
   twoTierEditFormSchema,
   type EditFormValues,
@@ -41,6 +42,7 @@ import {
 } from "../schema/edit-input";
 import { ComplexChoiceFields } from "./editors/complex-choice";
 import { EssayFields } from "./editors/essay";
+import { MatchingFields } from "./editors/matching";
 import { ShortAnswerFields } from "./editors/short-answer";
 import { TwoTierReasonFields } from "./editors/two-tier";
 
@@ -54,6 +56,20 @@ const toForm = (input: EditInput): EditFormValues => {
       type: input.type,
       variant: input.variant,
       statements: input.statements,
+      stemMd: input.stemMd,
+      options: [],
+      correctLabel: "A",
+      answerDisplayMd: "",
+      explanationMd: input.explanationMd,
+      steps,
+      level,
+    };
+  }
+  if (input.type === "matching") {
+    return {
+      type: input.type,
+      premises: input.premises,
+      responses: input.responses,
       stemMd: input.stemMd,
       options: [],
       correctLabel: "A",
@@ -133,7 +149,9 @@ function readRawDraft(questionId: string): string | null {
 
 const label = z.enum(["A", "B", "C", "D"]);
 const draftSchema = z.object({
-  type: z.enum(["short_answer", "complex_choice", "essay", "two_tier"]).optional(),
+  type: z
+    .enum(["short_answer", "complex_choice", "essay", "matching", "two_tier"])
+    .optional(),
   keyPoints: z.string().optional(),
   reasonOptions: z.array(z.object({ label, textMd: z.string() })).optional(),
   reasonLabel: label.optional(),
@@ -141,6 +159,8 @@ const draftSchema = z.object({
   unit: z.string().optional(),
   variant: z.enum(COMPLEX_VARIANTS).optional(),
   statements: z.array(z.object({ textMd: z.string(), correct: z.boolean() })).optional(),
+  premises: z.array(z.object({ textMd: z.string(), response: z.string() })).optional(),
+  responses: z.array(z.object({ textMd: z.string() })).optional(),
   stemMd: z.string(),
   options: z.array(z.object({ label, textMd: z.string() })),
   correctLabel: label,
@@ -240,6 +260,7 @@ export function QuestionEditor({
   const short = saved.type === "short_answer";
   const complex = saved.type === "complex_choice";
   const essay = saved.type === "essay";
+  const matching = saved.type === "matching";
   const twoTier = saved.type === "two_tier";
   // The answer tier of a two-tier question is edited like a pilihan ganda.
   const multipleChoice = saved.type === undefined || twoTier;
@@ -252,9 +273,11 @@ export function QuestionEditor({
           ? complexChoiceEditFormSchema
           : essay
             ? essayEditFormSchema
-            : twoTier
-              ? twoTierEditFormSchema
-              : editFormSchema,
+            : matching
+              ? matchingEditFormSchema
+              : twoTier
+                ? twoTierEditFormSchema
+                : editFormSchema,
     ) as unknown as Resolver<EditFormValues, unknown, EditInput>,
     defaultValues: saved,
     mode: "onSubmit",
@@ -302,6 +325,8 @@ export function QuestionEditor({
         draft.form.type !== saved.type ||
         draft.form.options.length !== saved.options.length ||
         draft.form.statements?.length !== saved.statements?.length ||
+        draft.form.premises?.length !== saved.premises?.length ||
+        draft.form.responses?.length !== saved.responses?.length ||
         sameForm(draft.form, saved)
         ? null
         : // A draft started on another version is never applied silently, only offered.
@@ -538,6 +563,24 @@ export function QuestionEditor({
         />
       )}
 
+      {matching && (
+        <MatchingFields
+          register={register}
+          saved={saved}
+          errorText={errorText}
+          pairError={
+            (get(errors, "premises.message") ?? get(errors, "premises.root.message"))
+              ? t("fieldPairs")
+              : undefined
+          }
+          preview={(list, index) => (
+            <Preview>
+              <MathText text={values[list]?.[index]?.textMd ?? ""} />
+            </Preview>
+          )}
+        />
+      )}
+
       {multipleChoice && (
         <fieldset className="flex min-w-0 flex-col gap-4">
           <legend className="mb-1 font-heading text-sm font-semibold">
@@ -613,7 +656,7 @@ export function QuestionEditor({
         />
       )}
 
-      {!complex && !essay && (
+      {!complex && !essay && !matching && (
         <div className="flex min-w-0 flex-col gap-2">
           <Field
             id={ids.answer}

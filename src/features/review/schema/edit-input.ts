@@ -3,7 +3,9 @@ import {
   COGNITIVE_LEVELS,
   COMPLEX_VARIANTS,
   ESSAY_LIMITS,
+  MATCHING_LIMITS,
   OPTION_LABELS,
+  responseLabel,
   type CognitiveLevel,
   type ComplexVariant,
   type OptionLabel,
@@ -80,11 +82,24 @@ export interface TwoTierEditInput {
   level?: CognitiveLevel | null;
 }
 
+/** What the teacher can change on a menjodohkan. The answer follows from the pairs. */
+export interface MatchingEditInput {
+  type: "matching";
+  stemMd: string;
+  /** Each premise with the letter of its response. */
+  premises: { textMd: string; response: string }[];
+  responses: { textMd: string }[];
+  explanationMd: string;
+  steps: string[];
+  level?: CognitiveLevel | null;
+}
+
 export type EditInput =
   | McEditInput
   | ShortAnswerEditInput
   | ComplexChoiceEditInput
   | EssayEditInput
+  | MatchingEditInput
   | TwoTierEditInput;
 
 /** What the teacher can change on a question. The machine answer and the claims are never typed. */
@@ -186,6 +201,34 @@ function checkStatements(
   }
 }
 
+const matchingFields = {
+  type: z.literal("matching"),
+  stemMd: fields.stemMd,
+  premises: z
+    .array(z.object({ textMd: text(EDIT_LIMITS.option), response: z.string() }))
+    .min(MATCHING_LIMITS.minPremises)
+    .max(MATCHING_LIMITS.maxPremises),
+  responses: z
+    .array(z.object({ textMd: text(EDIT_LIMITS.option) }))
+    .max(MATCHING_LIMITS.maxPremises + MATCHING_LIMITS.maxExtras),
+  explanationMd: fields.explanationMd,
+};
+
+// One response for each premise, and no response twice.
+function checkPairs(
+  value: { premises: { response: string }[]; responses: unknown[] },
+  ctx: z.RefinementCtx,
+) {
+  const letters = new Set(value.responses.map((_, i) => responseLabel(i)));
+  const picked = value.premises.map((premise) => premise.response);
+  if (
+    new Set(picked).size !== picked.length ||
+    !picked.every((letter) => letters.has(letter))
+  ) {
+    ctx.addIssue({ code: "custom", path: ["premises"], message: "pairs" });
+  }
+}
+
 const essayFields = {
   type: z.literal("essay"),
   stemMd: fields.stemMd,
@@ -223,6 +266,10 @@ export const complexChoiceEditInputSchema = z
   .object({ ...complexFields, level, steps: storedSteps })
   .superRefine(checkStatements);
 
+export const matchingEditInputSchema = z
+  .object({ ...matchingFields, level, steps: storedSteps })
+  .superRefine(checkPairs);
+
 export const essayEditInputSchema = z.object({
   ...essayFields,
   keyPoints: keyPointList,
@@ -259,6 +306,10 @@ export const complexChoiceEditFormSchema = z
   .object({ ...complexFields, level: formLevel.optional(), steps: formSteps })
   .superRefine(checkStatements);
 
+export const matchingEditFormSchema = z
+  .object({ ...matchingFields, level: formLevel.optional(), steps: formSteps })
+  .superRefine(checkPairs);
+
 // A refused point is reported on the one field that holds them all.
 export const essayEditFormSchema = z.object({
   ...essayFields,
@@ -286,9 +337,11 @@ export const editFormSchemaFor = (raw: unknown) =>
       ? complexChoiceEditFormSchema
       : typeNamed(raw) === "essay"
         ? essayEditFormSchema
-        : typeNamed(raw) === "two_tier"
-          ? twoTierEditFormSchema
-          : editFormSchema;
+        : typeNamed(raw) === "matching"
+          ? matchingEditFormSchema
+          : typeNamed(raw) === "two_tier"
+            ? twoTierEditFormSchema
+            : editFormSchema;
 
 /**
  * The values of the editor form (what it holds before it is parsed). One shape for every type:
@@ -296,7 +349,9 @@ export const editFormSchemaFor = (raw: unknown) =>
  * accepted forms and the unit.
  */
 export interface EditFormValues extends Omit<z.input<typeof editFormSchema>, "options"> {
-  type?: "short_answer" | "complex_choice" | "essay" | "two_tier";
+  type?: "short_answer" | "complex_choice" | "essay" | "matching" | "two_tier";
+  premises?: { textMd: string; response: string }[];
+  responses?: { textMd: string }[];
   reasonOptions?: { label: OptionLabel; textMd: string }[];
   reasonLabel?: OptionLabel;
   keyPoints?: string;
@@ -319,9 +374,11 @@ export function parseEditInput(raw: unknown): ParsedEditInput {
         ? complexChoiceEditInputSchema
         : typeNamed(raw) === "essay"
           ? essayEditInputSchema
-          : typeNamed(raw) === "two_tier"
-            ? twoTierEditInputSchema
-            : editInputSchema;
+          : typeNamed(raw) === "matching"
+            ? matchingEditInputSchema
+            : typeNamed(raw) === "two_tier"
+              ? twoTierEditInputSchema
+              : editInputSchema;
   const parsed = schema.safeParse(raw);
   if (parsed.success) return { ok: true, value: parsed.data };
   const fields = new Set<string>();

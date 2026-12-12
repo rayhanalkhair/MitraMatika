@@ -688,6 +688,8 @@
       "unitHint": "Leave empty when the answer has no unit.",
       "statements": "Statements",
       "statementLabel": "Statement {number}",
+      "pairLabel": "Match for statement {number}",
+      "fieldPairs": "Each statement needs a different match.",
       "fieldRequiredStatement": "Fill in this statement.",
       "reasons": "Reasons",
       "reasonLabel": "Reason {label} text",
@@ -809,6 +811,11 @@
       "answer": "Answer",
       "reason": "Reason",
       "reasonMistakes": "Mistakes in the reasons"
+    },
+    "matching": {
+      "premises": "Statements",
+      "responses": "Choices",
+      "instruction": "Match each statement with one choice."
     },
     "complexChoice": {
       "statement": "Statement",

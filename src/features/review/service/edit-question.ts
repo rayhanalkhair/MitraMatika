@@ -17,6 +17,9 @@ import {
 } from "@/features/generation";
 import {
   complexAnswer,
+  matchingAnswer,
+  responseLabel,
+  isReviewableMatchingBody,
   isReviewableComplexChoiceBody,
   isReviewableEssayBody,
   isReviewableMcBody,
@@ -32,6 +35,7 @@ import {
   type QuestionBody,
   type ReviewableComplexChoiceBody,
   type ReviewableEssayBody,
+  type ReviewableMatchingBody,
   type ReviewableMcBody,
   type ReviewableShortAnswerBody,
   type ReviewableTwoTierBody,
@@ -58,6 +62,7 @@ import type {
   ComplexChoiceEditInput,
   EditInput,
   EssayEditInput,
+  MatchingEditInput,
   McEditInput,
   ShortAnswerEditInput,
   TwoTierEditInput,
@@ -90,7 +95,9 @@ function mathFields(content: EditInput): [string, string][] {
     ...(content.type === "two_tier" ? rows("reasonOptions", content.reasonOptions) : []),
     ...(content.type === "complex_choice"
       ? rows("statements", content.statements)
-      : [["answerDisplayMd", content.answerDisplayMd] satisfies [string, string]]),
+      : content.type === "matching"
+        ? [...rows("premises", content.premises), ...rows("responses", content.responses)]
+        : [["answerDisplayMd", content.answerDisplayMd] satisfies [string, string]]),
     ...(content.type === "essay"
       ? [["keyPoints", content.keyPoints.join("\n")] satisfies [string, string]]
       : []),
@@ -286,6 +293,54 @@ function draftComplexChoice(
   };
 }
 
+function draftMatching(
+  stored: ReviewableMatchingBody,
+  current: CurrentRow,
+  content: MatchingEditInput,
+  difficulty: Difficulty,
+): DraftedEdit {
+  const mathChanged =
+    content.stemMd !== current.stemMd.trim() ||
+    content.premises.length !== stored.premises.length ||
+    content.premises.some((premise, i) => {
+      const old = stored.premises[i];
+      return premise.textMd !== old.textMd.trim() || premise.response !== old.response;
+    }) ||
+    content.responses.length !== stored.responses.length ||
+    content.responses.some((r, i) => r.textMd !== stored.responses[i].trim());
+  const claims = (mathChanged ? [] : storedClaims(current.verificationClaims)).filter(
+    (claim) => claim.type === "statement_truth",
+  );
+  const letters = content.responses.map((_, i) => responseLabel(i));
+  return {
+    mathChanged,
+    machine: matchingAnswer(content.premises.map((p) => p.response)).machine,
+    claims,
+    question: {
+      stem_md: content.stemMd,
+      premises: content.premises.map((premise, index) => {
+        const claim = claims.find((candidate) => candidate.index === index);
+        return {
+          text_md: premise.textMd,
+          response: letters.indexOf(premise.response),
+          check:
+            claim?.expression !== undefined && claim.value !== undefined
+              ? {
+                  expression: claim.expression,
+                  value: claim.value,
+                  ...(claim.variables ? { variables: claim.variables } : {}),
+                }
+              : undefined,
+        };
+      }),
+      responses: content.responses.map((r) => r.textMd),
+      explanation_md: content.explanationMd,
+      steps: content.steps,
+      metadata: { difficulty },
+    },
+  };
+}
+
 function draftEssay(
   stored: ReviewableEssayBody & { answerMachine: string },
   current: CurrentRow,
@@ -364,7 +419,12 @@ function draftEdit(
   difficulty: Difficulty,
 ): DraftedEdit | null {
   const { answerMachine } = stored;
-  if (answerMachine === null || stored.type === "matching") return null;
+  if (answerMachine === null) return null;
+  if (stored.type === "matching") {
+    return content.type === "matching" && isReviewableMatchingBody(stored)
+      ? draftMatching(stored, current, content, difficulty)
+      : null;
+  }
   if (stored.type === "two_tier") {
     return content.type === "two_tier" && isReviewableTwoTierBody(stored)
       ? draftTwoTier({ ...stored, answerMachine }, current, content, difficulty)
@@ -726,12 +786,23 @@ function editableContent(
   stored: QuestionBody,
   row: { version: CurrentRow; cognitiveLevel: string | null },
 ): EditInput | null {
-  if (stored.answerMachine === null || stored.type === "matching") return null;
+  if (stored.answerMachine === null) return null;
   const common = {
     stemMd: row.version.stemMd,
     explanationMd: row.version.explanationMd,
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
   };
+  if (stored.type === "matching") {
+    return isReviewableMatchingBody(stored)
+      ? {
+          ...common,
+          type: stored.type,
+          premises: stored.premises.map(({ textMd, response }) => ({ textMd, response })),
+          responses: stored.responses.map((textMd) => ({ textMd })),
+          steps: stored.steps,
+        }
+      : null;
+  }
   if (stored.type === "two_tier") {
     return isReviewableTwoTierBody(stored)
       ? {

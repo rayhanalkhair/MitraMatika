@@ -7,6 +7,7 @@ import { matchType } from "@/lib/match-type";
 import type { ReviewQuestion } from "../service/review";
 import { ComplexStatements } from "./bodies/complex-choice";
 import { EssayKeyPoints } from "./bodies/essay";
+import { MatchingColumns } from "./bodies/matching";
 import { McOptions } from "./bodies/mc";
 import { ShortAnswerAccepted } from "./bodies/short-answer";
 import { TwoTierOptions } from "./bodies/two-tier";
@@ -42,6 +43,7 @@ export function VersionColumn({
         short_answer: (short) => <ShortAnswerAccepted question={short} />,
         complex_choice: (complex) => <ComplexStatements question={complex} compact />,
         essay: (essay) => <EssayKeyPoints question={essay} />,
+        matching: (matching) => <MatchingColumns question={matching} compact />,
         two_tier: (tiers) => <TwoTierOptions question={tiers} compact />,
       })}
       <p className="text-sm">
