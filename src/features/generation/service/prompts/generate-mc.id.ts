@@ -1,26 +1,22 @@
 import type { CognitiveLevel } from "@/lib/question-types";
 import type { GenerationStyle } from "../../schema/quality";
-import { GENERATE_QUOTA } from "../quota";
-import { OUTPUT_TOKENS_PER_QUESTION } from "../step-support";
+import type { BuiltQuestionType } from "@/features/question-types";
+import { GENERATE_QUOTA, outputReservation, PROMPT_RESERVE_TOKENS } from "../quota";
 
 export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@4";
 // The material variant (plan decision 8): passages of the teacher's material as untrusted data,
 // and a `citations` array of passage ids in every question.
 export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@5";
 
-// The prompt's own text (rules, schema example, topic, passage headers) is about 1,850 tokens;
-// this leaves room for it and a repair note.
-const PROMPT_RESERVE_TOKENS = 2_200;
-
 /**
  * The material tokens a call of `count` questions may carry: 3,500 (decision 8) when that fits,
  * less for a large batch so the prompt plus the output reservation stays within one minute of
  * the model's budget (8,000 tokens; otherwise the gateway could never afford the call).
  */
-export function materialContextBudget(count: number): number {
+export function materialContextBudget(count: number, type: BuiltQuestionType): number {
   return Math.min(
     3_500,
-    GENERATE_QUOTA.perMinute - count * OUTPUT_TOKENS_PER_QUESTION - PROMPT_RESERVE_TOKENS,
+    GENERATE_QUOTA.perMinute - outputReservation(type, count) - PROMPT_RESERVE_TOKENS,
   );
 }
 

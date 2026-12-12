@@ -16,6 +16,7 @@ import {
   type MaterialSelectionError,
 } from "./material-selection";
 import { buildMaterialContext } from "./material-context";
+import { planBatches } from "./plan-batches";
 import { materialContextBudget } from "./prompts/generate-mc.id";
 import {
   estimateRequestTokens,
@@ -66,6 +67,14 @@ const ACTIVE_STATUSES = ["queued", "running", "deferred"];
 // one oversized request.
 export const MIN_REQUEST_QUANTITY = 1;
 export const MAX_REQUEST_QUANTITY = 20;
+
+// The material a material request may carry, batch by batch (each batch loads its own).
+function materialEstimate(params: Parameters<typeof planBatches>[0]): number {
+  return planBatches(params).reduce(
+    (sum, batch) => sum + materialContextBudget(batch.count, batch.type),
+    0,
+  );
+}
 
 /**
  * Creates a generation request and its job in one transaction. An advisory lock serialises one
@@ -170,7 +179,13 @@ export async function createGenerationRequest<
       // still change before the job runs, so the budget, not today's text).
       estimate:
         estimateRequestTokens(composition) +
-        (input.material ? materialContextBudget(input.quantity) : 0),
+        (input.material
+          ? materialEstimate({
+              composition,
+              levels: input.levels ?? DEFAULT_LEVEL_MIX,
+              quantity: input.quantity,
+            })
+          : 0),
       perDay: GENERATE_QUOTA.perDay,
       now: input.now,
     });

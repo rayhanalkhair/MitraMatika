@@ -173,4 +173,5 @@ export const essayType: QuestionTypeDef<
   // Not measured. A uraian prints about twice the output of a pilihan ganda, so by the same sum
   // as TOKENS_PER_QUESTION (2K prompt, 5 x 1.4K output, 2.5K cross-check) this is about 2.4K.
   tokensPerQuestion: 2_400,
+  outputTokensPerQuestion: 1_400,
 };

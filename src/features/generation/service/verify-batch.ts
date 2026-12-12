@@ -43,6 +43,7 @@ import {
   CROSS_CHECK_MAX_OUTPUT_TOKENS,
   estimateBatchTokens,
   GENERATE_QUOTA,
+  outputReservation,
   planQuota,
   readRecentSpends,
   SOLVE_QUOTA,
@@ -53,7 +54,6 @@ import {
   lockWaitMs,
   MAX_PROVIDER_DEFERRALS,
   MIN_REMAINING_MS,
-  OUTPUT_TOKENS_PER_QUESTION,
   pgCodeOf,
   providerRetryDelayMs,
   QUOTA_RETRY_MS,
@@ -605,7 +605,7 @@ async function regenerateQuestion(
             correctionNote: note,
           },
           {
-            maxOutputTokens: OUTPUT_TOKENS_PER_QUESTION,
+            maxOutputTokens: outputReservation(version.type, 1),
             onUsage: (usage) => {
               spent.inputTokens += usage.inputTokens;
               spent.outputTokens += usage.outputTokens;

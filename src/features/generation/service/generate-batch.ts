@@ -47,6 +47,7 @@ import {
   createGenerationBudget,
   estimateBatchTokens,
   GENERATE_QUOTA,
+  outputReservation,
   planQuota,
   readRecentSpends,
 } from "./quota";
@@ -57,7 +58,6 @@ import {
   lockWaitMs,
   MAX_PROVIDER_DEFERRALS,
   MIN_REMAINING_MS,
-  OUTPUT_TOKENS_PER_QUESTION,
   pgCodeOf,
   providerRetryDelayMs,
   QUOTA_RETRY_MS,
@@ -236,6 +236,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
     const loadMaterial = async (
       topicId: string,
       count: number,
+      type: BatchPlan["type"],
     ): Promise<{ pack: MaterialPack | null; unrelated: boolean; tokens: number }> => {
       if (!selection) return { pack: null, unrelated: false, tokens: 0 };
       const context = await buildMaterialContext(deps.db, {
@@ -243,7 +244,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         materialId: selection.materialId,
         selection,
         topicId,
-        maxTokens: materialContextBudget(count),
+        maxTokens: materialContextBudget(count, type),
       });
       return {
         pack:
@@ -389,7 +390,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             );
             if (!topic) return null;
             // A material question is regenerated from the material only; gone means no replacement.
-            const material = (await loadMaterial(topic.id, 1)).pack;
+            const material = (await loadMaterial(topic.id, 1, batch.type)).pack;
             if (selection && !material) return null;
             return {
               topicId: topic.id,
@@ -475,7 +476,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         "Topik untuk permintaan ini tidak ditemukan.",
       );
     }
-    const loaded = await loadMaterial(topic.id, batch.count);
+    const loaded = await loadMaterial(topic.id, batch.count, batch.type);
     const material = loaded.pack;
     if (selection && !material) {
       throw loaded.unrelated
@@ -549,7 +550,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             deps.createGateway(createGenerationBudget(spends, () => now().getTime())),
             pack,
             {
-              maxOutputTokens: batch.count * OUTPUT_TOKENS_PER_QUESTION,
+              maxOutputTokens: outputReservation(batch.type, batch.count),
               onUsage: (usage) => {
                 spent.inputTokens += usage.inputTokens;
                 spent.outputTokens += usage.outputTokens;

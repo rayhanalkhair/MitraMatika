@@ -52,6 +52,7 @@ import {
   createGenerationBudget,
   estimateBatchTokens,
   GENERATE_QUOTA,
+  outputReservation,
   jakartaDayWindow,
   planQuota,
   questionsRequestedToday,
@@ -66,7 +67,6 @@ import {
   lockWaitMs,
   MAX_PROVIDER_DEFERRALS,
   MIN_REMAINING_MS,
-  OUTPUT_TOKENS_PER_QUESTION,
   pgCodeOf,
   providerRetryDelayMs,
   QUOTA_RETRY_MS,
@@ -756,7 +756,7 @@ async function generateVersion(
       materialId: selection.materialId,
       selection,
       topicId: topic.id,
-      maxTokens: materialContextBudget(1),
+      maxTokens: materialContextBudget(1, previous.type),
     });
     if (context.unrelated) {
       throw new PermanentJobError(
@@ -860,7 +860,7 @@ async function generateVersion(
             dataClass: pack.dataClass,
             system,
             prompt,
-            maxOutputTokens: OUTPUT_TOKENS_PER_QUESTION,
+            maxOutputTokens: outputReservation(previous.type, 1),
             onUsage: (usage) => {
               spent.inputTokens += usage.inputTokens;
               spent.outputTokens += usage.outputTokens;

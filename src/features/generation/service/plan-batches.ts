@@ -1,7 +1,12 @@
 import { questionTypes, type BuiltQuestionType } from "@/features/question-types";
 import type { CognitiveLevel } from "@/lib/question-types";
 import { levelSlots } from "./level-slots";
-import { GENERATE_QUOTA } from "./quota";
+import {
+  GENERATE_QUOTA,
+  MATERIAL_FLOOR_TOKENS,
+  outputReservation,
+  PROMPT_RESERVE_TOKENS,
+} from "./quota";
 import type { GenerationParams } from "./request-params";
 
 /** The most questions one model call writes (D-050). */
@@ -23,11 +28,20 @@ export interface BatchPlan {
 
 /**
  * How many questions of a type fit one batch: the batch limit, and so that the model's tokens for
- * the batch stay inside the per-minute budget. At least one.
+ * the batch, and the output reserved for it beside the prompt and some material, stay inside the
+ * per-minute budget. At least one.
  */
 export function batchCapacity(type: BuiltQuestionType, perMinute: number): number {
   const perQuestion = questionTypes[type].tokensPerQuestion;
-  return Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(perMinute / perQuestion)));
+  const forOutput = perMinute - PROMPT_RESERVE_TOKENS - MATERIAL_FLOOR_TOKENS;
+  return Math.max(
+    1,
+    Math.min(
+      MAX_BATCH_SIZE,
+      Math.floor(perMinute / perQuestion),
+      Math.floor(forOutput / outputReservation(type, 1)),
+    ),
+  );
 }
 
 /**

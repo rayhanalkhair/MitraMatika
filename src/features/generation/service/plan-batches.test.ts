@@ -60,11 +60,11 @@ describe("planBatches", () => {
   });
 
   it("caps a batch so its tokens fit the per-minute budget", () => {
-    // 1,600 tokens per multiple-choice question: 3,300 per minute fits 2.
+    // 1,600 tokens per multiple-choice question: 6,000 per minute fits 3.
     const plan = planBatches(params([{ type: "multiple_choice", count: 5 }]), {
-      perMinute: 3_300,
+      perMinute: 6_000,
     });
-    expect(plan.map((batch) => batch.count)).toEqual([2, 2, 1]);
+    expect(plan.map((batch) => batch.count)).toEqual([3, 2]);
   });
 
   it("gives every batch at least one question even under a tiny budget", () => {

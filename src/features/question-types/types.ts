@@ -54,4 +54,6 @@ export interface QuestionTypeDef<
   searchText: (version: StoredVersion) => string[];
   /** The quota estimate for one question (prompt, reasoning and checks). */
   tokensPerQuestion: number;
+  /** The output reserved for one question of a call; the provider is capped at three times it. */
+  outputTokensPerQuestion: number;
 }

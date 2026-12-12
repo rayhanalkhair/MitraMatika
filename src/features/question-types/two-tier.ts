@@ -209,4 +209,5 @@ export const twoTierType: QuestionTypeDef<
   // Not measured. Two sets of options with their notes are about one and a half times the output
   // of a pilihan ganda; by the same sum as TOKENS_PER_QUESTION this is about 2K.
   tokensPerQuestion: 2_000,
+  outputTokensPerQuestion: 1_100,
 };
