@@ -31,8 +31,8 @@ const ratioOf = (a: number | undefined, b: number | undefined, fallback: number)
 
 /** The corners A to D, anticlockwise from the bottom left (A at the left for a diamond). */
 function corners(figure: Figure): Point[] {
-  const side = (i: number) => figure.sides?.[i]?.length;
-  const diagonal = (i: number) => figure.diagonals?.[i]?.length;
+  const side = (i: number) => lengthOf(figure.sides?.[i]);
+  const diagonal = (i: number) => lengthOf(figure.diagonals?.[i]);
   switch (figure.shape) {
     case "square":
       return box(1, 1);
@@ -84,7 +84,7 @@ function corners(figure: Figure): Point[] {
 // A slanted shape drawn as high as its height says, on a base of 1; null when no height or base
 // is known, or the height cannot fit the slanted side.
 function standing(figure: Figure, slant: number | undefined): Point[] | null {
-  const base = figure.sides?.[0]?.length ?? figure.sides?.[2]?.length ?? slant;
+  const base = lengthOf(figure.sides?.[0]) ?? lengthOf(figure.sides?.[2]) ?? slant;
   const height = lengthOf(figure.height);
   if (base === undefined || height === undefined) return null;
   if (slant !== undefined && height > slant) return null;

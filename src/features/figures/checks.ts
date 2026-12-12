@@ -1,6 +1,6 @@
 // What a figure must agree with: the question it belongs to, and itself. A figure that fails is
 // never saved: its question counts as failing the structural checks.
-import type { FigureOf, FigureSpec, Measure } from "./spec";
+import { degreesOf, type FigureOf, type FigureSpec, type Measure } from "./spec";
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 
@@ -271,6 +271,13 @@ function offLine(figure: FigureOf<"number_line">): string[] {
     : [];
 }
 
+// Among several angles, one without a size could be drawn as any of them.
+function angles(figure: FigureOf<"angle">): string[] {
+  return figure.angles.length > 1 && figure.angles.some((a) => degreesOf(a) === undefined)
+    ? ["Besar setiap sudut pada gambar harus diisi."]
+    : [];
+}
+
 function shapeRules(figure: FigureSpec): string[] {
   switch (figure.kind) {
     case "triangle":
@@ -279,6 +286,8 @@ function shapeRules(figure: FigureSpec): string[] {
       return quadrilateral(figure);
     case "circle":
       return circle(figure);
+    case "angle":
+      return angles(figure);
     case "pie_chart":
       return pie(figure);
     case "coordinate":

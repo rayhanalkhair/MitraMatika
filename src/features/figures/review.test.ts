@@ -115,17 +115,50 @@ describe("triangles follow what is said about them", () => {
   });
 });
 
-describe("angles on a line", () => {
-  it("gives the one unknown angle what is left of the straight line", () => {
-    const scene = sceneOf({
-      kind: "angle",
-      vertex: "O",
-      arms: ["A", "B", "C"],
-      angles: [{ degrees: 110, label: "110°" }, { label: "x°" }],
+describe("an angle beside others with no size", () => {
+  const angle = {
+    kind: "angle",
+    vertex: "O",
+    arms: ["A", "B", "C"],
+    angles: [{ degrees: 30, label: "30°" }, { label: "x°" }],
+  };
+
+  // Complement or supplement cannot be told from the figure, so it is not guessed.
+  it("is refused rather than drawn by a guess", () => {
+    expect(checkFigure(spec(angle), ["30"])).toEqual([
+      "Besar setiap sudut pada gambar harus diisi.",
+    ]);
+    const full = { ...angle, angles: [angle.angles[0], { degrees: 60, label: "x°" }] };
+    expect(checkFigure(spec(full), ["30"])).toEqual([]);
+  });
+});
+
+describe("sides given by their labels only", () => {
+  const points = ["A", "B", "C"];
+
+  it("draws an isosceles triangle with its equal sides equal", () => {
+    const [a, b, c] = corners({
+      kind: "triangle",
+      points,
+      sides: [{ label: "8 cm" }, { label: "5 cm" }, { label: "5 cm" }],
     });
-    const arms = flat(scene.nodes).flatMap((n) => (n.t === "line" ? [n] : []));
-    expect(arms[2].y2).toBeCloseTo(arms[2].y1, 1);
-    expect(arms[2].x2).toBeLessThan(arms[2].x1);
+    expect(length(b, c)).toBeCloseTo(length(c, a), 0);
+    expect(length(a, b) / length(b, c)).toBeCloseTo(1.6, 1);
+  });
+
+  it("draws a parallelogram to its labelled sides and height", () => {
+    const figure = {
+      kind: "quadrilateral",
+      shape: "parallelogram",
+      points: ["A", "B", "C", "D"],
+      sides: [{ label: "12 cm" }, { label: "10 cm" }],
+      height: { label: "4 cm" },
+    };
+    const [a, b, c] = corners(figure);
+    expect(length(b, c) / length(a, b)).toBeCloseTo(10 / 12, 1);
+    const line = flat(sceneOf(figure).nodes).find((n) => n.t === "line" && n.dash);
+    if (line?.t !== "line") throw new Error("no height");
+    expect(Math.abs(line.y2 - line.y1) / length(a, b)).toBeCloseTo(4 / 12, 1);
   });
 });
 

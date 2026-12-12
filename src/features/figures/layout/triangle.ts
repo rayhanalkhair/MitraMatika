@@ -7,7 +7,7 @@ import {
   type Point,
   type SceneNode,
 } from "../scene";
-import { degreesOf, type FigureOf } from "../spec";
+import { degreesOf, lengthOf, type FigureOf } from "../spec";
 import {
   bearing,
   centroid,
@@ -123,7 +123,7 @@ export function layoutTriangle(figure: FigureOf<"triangle">): FigureScene {
   const right = figure.rightAngleAt ? figure.points.indexOf(figure.rightAngleAt) : -1;
   const equal = [...new Set(figure.equalSides ?? [])];
   let angles = solveAngles(
-    sideSpec.map((s) => s?.length) as Triple,
+    sideSpec.map(lengthOf) as Triple,
     angleSpec.map(degreesOf) as Triple,
     right,
     equal,
