@@ -136,6 +136,8 @@ describe("ItemRow", () => {
     expect(row.textContent).toContain("1. Enam sisi persegi");
     expect(row.textContent).toContain("B. kubus");
     expect(row.textContent).toContain("Jawaban akhir: (1) B");
+    expect(screen.getByRole("list", { name: "Pernyataan" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Pilihan" })).toBeTruthy();
   });
 
   it("always has labelled up and down buttons, 44 px wide, that move within the section", async () => {

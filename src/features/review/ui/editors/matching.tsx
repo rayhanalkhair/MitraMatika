@@ -14,6 +14,7 @@ export function MatchingFields({
   errorText,
   pairError,
   preview,
+  texts,
 }: {
   register: UseFormRegister<EditFormValues>;
   saved: EditFormValues;
@@ -21,6 +22,8 @@ export function MatchingFields({
   // Two premises share a response.
   pairError: string | undefined;
   preview: (list: "premises" | "responses", index: number) => ReactNode;
+  // The responses as typed now, for the picker.
+  texts: { textMd?: string }[];
 }) {
   const t = useTranslations("review.edit");
   const base = useId();
@@ -68,17 +71,18 @@ export function MatchingFields({
                 )}
               </Field>
               {preview("premises", index)}
-              <label className="flex min-h-11 flex-wrap items-center gap-3 text-sm font-medium">
+              <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
                 {t("pairLabel", { number })}
                 <select
                   {...register(`${path}.response`)}
                   defaultValue={premise.response}
                   aria-invalid={pairError ? true : undefined}
-                  className={`${inputClass} w-24`}
+                  aria-describedby={pairError ? errorId : undefined}
+                  className={inputClass}
                 >
                   {responses.map((_, option) => (
                     <option key={option} value={responseLabel(option)}>
-                      {responseLabel(option)}
+                      {`${responseLabel(option)}. ${(texts[option]?.textMd ?? "").replace(/\$/g, "")}`}
                     </option>
                   ))}
                 </select>

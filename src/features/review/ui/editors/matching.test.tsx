@@ -59,6 +59,13 @@ describe("QuestionEditor, menjodohkan", () => {
     expect(screen.queryByLabelText("Jawaban akhir")).toBeNull();
   });
 
+  it("shows each response's text in the picker", () => {
+    open();
+    expect(
+      [...(picker(1) as HTMLSelectElement).options].map((o) => o.textContent),
+    ).toEqual(["A. 2", "B. 6", "C. 10", "D. 12"]);
+  });
+
   it("pairs with the keyboard and saves", async () => {
     const user = userEvent.setup();
     open();
@@ -83,6 +90,10 @@ describe("QuestionEditor, menjodohkan", () => {
       await screen.findByText("Setiap pernyataan harus punya pasangan yang berbeda."),
     ).toBeTruthy();
     expect(picker(1).getAttribute("aria-invalid")).toBe("true");
+    const error = screen.getByText(
+      "Setiap pernyataan harus punya pasangan yang berbeda.",
+    );
+    expect(picker(1).getAttribute("aria-describedby")).toBe(error.id);
     expect(editQuestionAction).not.toHaveBeenCalled();
   });
 });

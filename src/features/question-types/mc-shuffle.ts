@@ -75,7 +75,8 @@ function withoutMath(text: string): string {
   return text.replace(/\$\$[\s\S]*?\$\$|\$[^$]*\$/g, " ");
 }
 
-const prose = (text: string) => withoutMath(unwrapLetterMath(text));
+/** The words of a text: its math taken out, a math span of one letter kept as that letter. */
+export const prose = (text: string) => withoutMath(unwrapLetterMath(text));
 
 function mentionsOptionLetter(text: string): boolean {
   const t = prose(text);

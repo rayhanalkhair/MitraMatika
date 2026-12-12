@@ -127,12 +127,13 @@ export function ItemRow({
       )}
       {item.matching && (
         <>
-          {[item.matching.premises, item.matching.responses].map((list) => (
+          {(["premises", "responses"] as const).map((side) => (
             <ul
-              key={list[0]?.label}
+              key={side}
+              aria-label={tr(`matching.${side}`)}
               className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground"
             >
-              {list.map((entry) => (
+              {item.matching?.[side].map((entry) => (
                 <li key={entry.label} className="min-w-0 break-words">
                   <span className="font-semibold">{entry.label}. </span>
                   <MathText text={entry.textMd} />

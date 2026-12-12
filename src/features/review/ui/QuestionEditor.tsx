@@ -573,6 +573,7 @@ export function QuestionEditor({
               ? t("fieldPairs")
               : undefined
           }
+          texts={values.responses ?? []}
           preview={(list, index) => (
             <Preview>
               <MathText text={values[list]?.[index]?.textMd ?? ""} />

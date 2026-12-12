@@ -154,6 +154,95 @@ describe("menjodohkan entry", () => {
     expect(verifyClaims(claims(wrong)).results[0].status).toBe("fail");
   });
 
+  it.each([
+    ["a point", "(3, 5)", { expression: "2*2+1", value: "5" }],
+    ["a longer term", "$12x$", { expression: "x+x", value: "2x", variables: ["x"] }],
+    ["a sum", "$4x + 7$", { expression: "x+3*x", value: "4x", variables: ["x"] }],
+    ["an equation", "$y = 2x + 3$", { expression: "3", value: "3" }],
+    ["a power", "$2^3$", { expression: "1+2", value: "3" }],
+  ])(
+    "counts no computation that names only a part of the response (%s)",
+    (_name, response_md, check) => {
+      const question = parse({
+        pairs: [{ premise_md: "Soal", response_md, check }, ...SAMPLE.pairs.slice(1)],
+      });
+      const claims = matchingType.toVersion(question).verificationClaims as Claim[];
+      expect(claims[0]).not.toHaveProperty("expression");
+    },
+  );
+
+  it.each([
+    ["a number with its unit", "$24\\text{ cm}^2$", "24"],
+    ["a decimal", "2,5", "2.5"],
+    ["an amount", "Rp12.000", "12000"],
+  ])("counts a computation that gives the whole response (%s)", (_name, text, value) => {
+    const question = parse({
+      pairs: [
+        {
+          premise_md: "Soal",
+          response_md: text,
+          check: { expression: value, value },
+        },
+        ...SAMPLE.pairs.slice(1),
+      ],
+    });
+    const claims = matchingType.toVersion(question).verificationClaims as Claim[];
+    expect(verifyClaims(claims).results[0].status).toBe("pass");
+  });
+
+  it.each([
+    "Pernyataan pertama: 2+3=5.",
+    "Pernyataan kedua bernilai 9.",
+    "Pernyataan ke-2 hasilnya 9.",
+    "Soal 1: 2+3=5.",
+    "(1) 2+3 = 5; (2) 4+5 = 9.",
+    "Untuk 1), jumlahkan.",
+    "Pasangan 1 adalah 5.",
+  ])("keeps the premises in place for the reference %s", (explanation_md) => {
+    const question = parse({ explanation_md });
+    const arranged = matchingType.arrangeOptions(question, 3);
+    expect(arranged.premises.map((p) => p.text_md)).toEqual(
+      question.premises.map((p) => p.text_md),
+    );
+    expect(matched(arranged)).toEqual(matched(question));
+  });
+
+  it("keeps the premises in place when one names another by its number", () => {
+    const question = parse({
+      pairs: [
+        ...SAMPLE.pairs.slice(0, 2),
+        { premise_md: "Dua kali hasil pernyataan 1", response_md: "12" },
+      ],
+    });
+    const arranged = matchingType.arrangeOptions(question, 3);
+    expect(arranged.premises.map((p) => p.text_md)).toEqual(
+      question.premises.map((p) => p.text_md),
+    );
+  });
+
+  it.each([
+    "Jadi $3+3$ → A, lalu yang lain → B.",
+    "Sisa yang tidak terpakai: D.",
+    "Hasilnya pasangan F.",
+  ])("keeps the responses in place for the reference %s", (explanation_md) => {
+    const question = parse({ explanation_md });
+    const arranged = matchingType.arrangeOptions(question, 3);
+    expect(arranged.responses).toEqual(question.responses);
+    expect(matched(arranged)).toEqual(matched(question));
+  });
+
+  it("still reorders when maths only looks like a reference", () => {
+    const question = parse({
+      explanation_md: "Kedua bilangan dijumlahkan, misalnya $f(2) = A$.",
+    });
+    expect(matchingType.arrangeOptions(question, 3).responses).toEqual([
+      "2",
+      "6",
+      "8",
+      "10",
+    ]);
+  });
+
   it("gives each pair an equal share of the points (D-053)", () => {
     const body = matchingType.fromVersion(matchingType.toVersion(parse()));
     expect(matchingType.keyParts(body, 6)).toEqual([

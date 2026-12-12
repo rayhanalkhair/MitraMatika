@@ -5,7 +5,7 @@ import { responseLabel, statementLabel } from "@/lib/question-types";
 import type { ComplexChoiceQuestion } from "./complex-choice-schema";
 import type { MatchingQuestion } from "./matching-schema";
 import type { MultipleChoiceQuestion } from "./mc-schema";
-import { reorderOptions } from "./mc-shuffle";
+import { prose, reorderOptions } from "./mc-shuffle";
 import { parseQuantity } from "./quantity";
 
 const numbersFirst =
@@ -30,13 +30,17 @@ export function arrangeOptions<Q extends MultipleChoiceQuestion>(
   return reorderOptions(question, numbersFirst(seed));
 }
 
-// "Pernyataan 2", "nomor (3)": the premises stay where a text counts on their numbers.
-const NAMES_A_NUMBER = /\b(?:pernyataan|premis|nomor|no\.)\s*\(?\d/iu;
+// "Pernyataan 2", "soal kedua", "(1)", "untuk 2)": the premises stay where a text counts on
+// their numbers or places.
+const NAMES_A_NUMBER =
+  /\b(?:pernyataan|premis|nomor|no\.|soal|pasangan|baris|butir|poin)\s*(?:yang\s+)?(?:ke\s*-?\s*)?(?:\(?\d|(?:pertama|kedua|ketiga|keempat|kelima|keenam|terakhir)\b)|(?<![\p{L}\p{N}_])\([1-6]\)|(?:^|[;:,.]\s+|untuk\s+)[1-6]\)/iu;
+// A lone capital A to H in the working names a response: "→ F". "A(1, 2)" and "A = 10" do not.
+const NAMES_A_LETTER = /(?<![\p{L}\p{N}_'])[A-H](?![\p{L}\p{N}_'(]|\s*=)/u;
 
 /**
  * The responses of a menjodohkan in the same order rule, then the premises shuffled, so the key
- * does not run A, B, C down the page. A text that names a letter or a number keeps that list as
- * written.
+ * does not run A, B, C down the page. A text that names a letter keeps the responses as written,
+ * one that names a number keeps the premises.
  */
 export function arrangePairs<Q extends MatchingQuestion>(question: Q, seed: number): Q {
   const options = question.responses.map((text_md, from) => ({
@@ -44,16 +48,19 @@ export function arrangePairs<Q extends MatchingQuestion>(question: Q, seed: numb
     text_md,
     from,
   }));
-  const arranged = reorderOptions(
-    {
-      options,
-      correctLabel: "A",
-      stem_md: question.stem_md,
-      explanation_md: question.explanation_md,
-      steps: question.steps,
-    },
-    numbersFirst(seed),
-  );
+  const working = [question.explanation_md, ...question.steps];
+  const arranged = working.some((text) => NAMES_A_LETTER.test(prose(text)))
+    ? { options }
+    : reorderOptions(
+        {
+          options,
+          correctLabel: "A",
+          stem_md: question.stem_md,
+          explanation_md: question.explanation_md,
+          steps: question.steps,
+        },
+        numbersFirst(seed),
+      );
   const order = arranged.options.map(({ from }) => from);
   const responses = order.map((from) => question.responses[from]);
   const premises = question.premises.map((premise) => ({
@@ -62,11 +69,11 @@ export function arrangePairs<Q extends MatchingQuestion>(question: Q, seed: numb
   }));
   const texts = [
     question.stem_md,
-    question.explanation_md,
-    ...question.steps,
+    ...working,
     ...question.responses,
+    ...question.premises.map((premise) => premise.text_md),
   ];
-  if (texts.some((text) => NAMES_A_NUMBER.test(text))) {
+  if (texts.some((text) => NAMES_A_NUMBER.test(prose(text)))) {
     return { ...question, responses, premises };
   }
   const shuffled = seededShuffle(premises, seed + 1);

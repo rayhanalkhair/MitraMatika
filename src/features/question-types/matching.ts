@@ -10,7 +10,7 @@ import {
 import { arrangePairs } from "./arrange-options";
 import { matchingQuestionSchema, type MatchingQuestion } from "./matching-schema";
 import { LENGTH_LIMITS, sameValue, type StructuralFinding } from "./mc-checks";
-import { checkAbout } from "./statement-check";
+import { checkGives } from "./statement-check";
 import type { QuestionTypeDef, StoredVersion } from "./types";
 
 export interface MatchingPremise {
@@ -218,7 +218,7 @@ export const matchingType: QuestionTypeDef<
         type: "statement_truth" as const,
         index,
         truth: true,
-        ...checkAbout(ai.responses[p.response] ?? "", p.check),
+        ...checkGives(ai.responses[p.response] ?? "", p.check),
       })),
     };
   },
