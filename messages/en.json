@@ -1247,7 +1247,6 @@
       "moveTo": "Move question {n} to section",
       "remove": "Remove question {n}",
       "version": "Version {no}",
-      "figureNotExported": "This figure is not in the PDF and Word files yet.",
       "newer": "A newer version is available",
       "updateLatest": "Use the latest version of question {n}",
       "trashed": "This question is in the trash. Restore it from the trash or remove it from the assessment.",

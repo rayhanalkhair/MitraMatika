@@ -9,6 +9,8 @@ export interface SvgOptions {
   font: string;
   /** The description read aloud in place of the drawing. */
   alt: string;
+  /** Inside an HTML page: no namespace address. */
+  inline?: boolean;
 }
 
 const text = (value: string) => escapeHtml(xmlSafe(value));
@@ -44,5 +46,6 @@ function element(node: SceneNode): string {
 
 export function sceneSvg(scene: FigureScene, options: SvgOptions): string {
   const { width, height } = scene;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(width)} ${String(height)}"${attr("width", width)}${attr("height", height)}${attr("font-family", options.font)} role="img"${attr("aria-label", options.alt)}>${scene.nodes.map(element).join("")}</svg>`;
+  const namespace = options.inline ? "" : ' xmlns="http://www.w3.org/2000/svg"';
+  return `<svg${namespace} viewBox="0 0 ${String(width)} ${String(height)}"${attr("width", width)}${attr("height", height)}${attr("font-family", options.font)} role="img"${attr("aria-label", options.alt)}>${scene.nodes.map(element).join("")}</svg>`;
 }

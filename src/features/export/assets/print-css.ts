@@ -126,6 +126,10 @@ table.matching th + th, table.matching td.pick { width: 54pt; text-align: center
 table.matching th + th + th { width: auto; text-align: left; }
 table.matching thead { display: table-header-group; }
 table.matching tr { break-inside: avoid; }
+.figure { margin: 4pt 0; break-inside: avoid; }
+.figure svg { display: block; width: 240pt; max-width: 100%; height: auto; }
+table.figure-table { border-collapse: collapse; width: 100%; margin: 4pt 0; break-inside: avoid; }
+table.figure-table th, table.figure-table td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
 ol.steps { margin: 2pt 0 0; padding-left: 18pt; }
 ol.steps li { margin: 0 0 2pt; }
 .math-fallback { font-family: "Courier New", monospace; }

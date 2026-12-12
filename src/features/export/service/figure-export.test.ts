@@ -7,6 +7,7 @@ import { parseFigure, type FigureSpec } from "@/features/figures/spec";
 import { snapshot, template, version } from "../test-support";
 import { buildDocumentModel, type ExportDocument } from "./document-model";
 import { renderDocxDocument } from "./render-docx";
+import { renderHtml } from "./render-html";
 import { readPages, renderForTest } from "./pdf/test-pdf";
 
 const rasteriser = vi.hoisted(() => ({ broken: false }));
@@ -151,5 +152,41 @@ describe("figures in Word", () => {
     } finally {
       rasteriser.broken = false;
     }
+  });
+});
+
+describe("figures in the HTML preview", () => {
+  const figures = [figureOf(FIGURE_SAMPLES.triangle), figureOf(FIGURE_SAMPLES.table)];
+  const html = (doc: ExportDocument, kind: "paper" | "solutions" | "key") =>
+    renderHtml(doc, kind, doc.page);
+
+  it.each(["paper", "solutions"] as const)(
+    "draws inline, with the description, and a real table (%s)",
+    (kind) => {
+      const page = html(withFigures(figures), kind);
+      expect(page).toMatch(/<svg [^>]*role="img" aria-label="Segitiga ABC[^"]*"/);
+      expect(page).toContain(">6 cm</text>");
+      expect(page).toMatch(/<table class="figure-table" aria-label="Tabel: [^"]*">/);
+      expect(page).toContain("<td>Banyak siswa</td>");
+      // Still one self-contained string.
+      expect(page).not.toContain("http://");
+    },
+  );
+
+  it("leaves the key without figures", () => {
+    const page = html(withFigures(figures), "key");
+    expect(page).not.toContain("<svg");
+    expect(page).not.toContain("Banyak siswa");
+  });
+
+  it("escapes what a figure says", () => {
+    const table = figureOf({
+      kind: "table",
+      headers: ["<b>x</b>"],
+      rows: [['"&\u0027']],
+    });
+    const page = html(withFigures([table]), "paper");
+    expect(page).toContain("&lt;b&gt;x&lt;/b&gt;");
+    expect(page).not.toContain("<b>x</b>");
   });
 });

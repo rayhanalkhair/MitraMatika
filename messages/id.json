@@ -1247,7 +1247,6 @@
       "moveTo": "Pindahkan soal {n} ke bagian",
       "remove": "Keluarkan soal {n}",
       "version": "Versi {no}",
-      "figureNotExported": "Gambar ini belum ikut di file PDF dan Word.",
       "newer": "Ada versi terbaru",
       "updateLatest": "Pakai versi terbaru soal {n}",
       "trashed": "Soal ini ada di Sampah. Pulihkan di Sampah atau keluarkan dari asesmen.",
