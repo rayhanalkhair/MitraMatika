@@ -114,7 +114,10 @@ test.describe("every built type in one request", () => {
   test("a mixed request is reviewed, edited, banked and exported", async ({ page }) => {
     await page.goto("/generate");
     await pickTopic(page);
-    const fewer = page.getByRole("button", { name: "Kurangi Pilihan ganda" });
+    const fewer = page.getByRole("button", {
+      name: "Kurangi Pilihan ganda",
+      exact: true,
+    });
     for (let i = 0; i < 3; i += 1) await fewer.click();
     await page.getByRole("button", { name: "Tambah Isian singkat" }).click();
     await page.getByRole("button", { name: "Tambah Hitungan" }).click();
@@ -172,7 +175,7 @@ test.describe("every built type in one request", () => {
     await expect(points).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await expectNoAxeViolations(page, "the uraian editor");
     await expectNoHorizontalScroll(page, "the uraian editor");
-    await points.fill(`\nMenulis kesimpulan.`);
+    await points.fill(`${await points.inputValue()}\nMenulis kesimpulan.`);
     await page.getByRole("button", { name: "Simpan versi baru" }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
     await waitForReviewReady(page, 8);
@@ -183,7 +186,7 @@ test.describe("every built type in one request", () => {
     await expect(reason).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await expectNoAxeViolations(page, "the two-tier editor");
     await expectNoHorizontalScroll(page, "the two-tier editor");
-    await reason.fill(` Itu saja.`);
+    await reason.fill(`${await reason.inputValue()} Itu saja.`);
     await page.getByRole("button", { name: "Simpan versi baru" }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
     await waitForReviewReady(page, 8);

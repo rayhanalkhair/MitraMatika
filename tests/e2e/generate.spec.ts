@@ -115,7 +115,7 @@ test.describe("20 questions in one request", () => {
   }) => {
     await page.goto("/generate");
     await pickTopic(page);
-    const more = page.getByRole("button", { name: "Tambah Pilihan ganda" });
+    const more = page.getByRole("button", { name: "Tambah Pilihan ganda", exact: true });
     for (let i = 0; i < 15; i += 1) await more.click();
     await expect(page.getByText("Total 20 soal")).toBeVisible();
     await expect(more).toBeDisabled();

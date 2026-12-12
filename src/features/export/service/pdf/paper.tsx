@@ -446,11 +446,11 @@ function twoTierBody(item: TwoTierItem, ctx: PdfContext, lay: PdfLayout) {
   return {
     node: (
       <View key="two-tier">
-        {answers?.node}
-        <View style={{ marginTop: PARAGRAPH_GAP }}>
+        <View key="answers">{answers?.node}</View>
+        <View key="label" style={{ marginTop: PARAGRAPH_GAP }}>
           {plainText(REASON_LABEL, lay.font, { bold: true })}
         </View>
-        {reasons?.node}
+        <View key="reasons">{reasons?.node}</View>
       </View>
     ),
     heightPt:
