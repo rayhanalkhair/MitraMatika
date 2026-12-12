@@ -122,7 +122,7 @@ table.statements thead { display: table-header-group; }
 table.statements tr { break-inside: avoid; }
 table.matching { border-collapse: collapse; width: 100%; table-layout: fixed; margin-top: 3pt; }
 table.matching th, table.matching td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
-table.matching th + th, table.matching td.pick { width: 44pt; text-align: center; }
+table.matching th + th, table.matching td.pick { width: 54pt; text-align: center; }
 table.matching th + th + th { width: auto; text-align: left; }
 table.matching thead { display: table-header-group; }
 table.matching tr { break-inside: avoid; }

@@ -775,8 +775,8 @@ function complexChoiceBlock(ctx: Ctx, item: ComplexChoiceItem): (Paragraph | Tab
   ];
 }
 
-// The width of the column the letter is written in: 44 pt.
-const PICK_TWIPS = 880;
+// The width of the column the letter is written in: 54 pt, so its heading stays on one line.
+const PICK_TWIPS = TICK_TWIPS;
 
 /** The menjodohkan body: premises with a blank to write in, beside the responses. */
 function matchingBlock(ctx: Ctx, item: MatchingItem): (Paragraph | Table)[] {

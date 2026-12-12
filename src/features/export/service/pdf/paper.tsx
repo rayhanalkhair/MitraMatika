@@ -443,8 +443,8 @@ function complexChoiceBody(item: ComplexChoiceItem, ctx: PdfContext, lay: PdfLay
     : statementTable(item, ctx, lay);
 }
 
-// The width of the column the letter is written in.
-const PICK_WIDTH = 44;
+// The width of the column the letter is written in: enough for its heading on one line.
+const PICK_WIDTH = TICK_WIDTH;
 
 /** The menjodohkan body: premises with a blank to write in, beside the responses. */
 function matchingBody(item: MatchingItem, ctx: PdfContext, lay: PdfLayout) {

@@ -122,6 +122,15 @@ describe("menjodohkan in the documents", () => {
   );
 
   it(
+    "keeps the answer column's heading whole in the PDF",
+    async () => {
+      const items = (await pdfPages("paper")).flatMap((page) => page.items);
+      expect(items.map((item) => item.text)).toContain("Jawab");
+    },
+    SLOW,
+  );
+
+  it(
     "prints the key and the solutions in the PDF",
     async () => {
       expect(await pdfText("key")).toContain("per pasangan");
