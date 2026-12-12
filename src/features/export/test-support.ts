@@ -1,6 +1,7 @@
 // Test fixtures for the export tests: an approval snapshot with its version content, and a template.
 import type { TemplateView } from "@/features/templates";
 import type { ExportSnapshot, ExportVersion } from "./service/document-model";
+import type { EssayExportVersion } from "./service/layouts/essay";
 import type { McExportVersion } from "./service/layouts/mc";
 import type { ComplexChoiceExportVersion } from "./service/layouts/complex-choice";
 import type { ShortAnswerExportVersion } from "./service/layouts/short-answer";
@@ -55,6 +56,21 @@ export function complexVersion(
     statements: statements.map(([textMd, correct]) => ({ textMd, correct })),
     steps: ["Langkah satu."],
     explanationMd: "",
+  };
+}
+
+export function essayVersion(
+  stemMd: string,
+  overrides: Partial<EssayExportVersion> = {},
+): EssayExportVersion {
+  return {
+    type: "essay",
+    stemMd,
+    answerDisplayMd: "Jawaban model.",
+    keyPoints: ["Poin satu.", "Poin dua."],
+    steps: ["Langkah satu."],
+    explanationMd: "",
+    ...overrides,
   };
 }
 
@@ -159,6 +175,7 @@ export const template: TemplateView = {
   defaultInstructions: "Kerjakan dengan jujur.",
   paperSize: "A4",
   font: "times",
+  answerLines: 6,
   isDefault: true,
   hasLogo: false,
 };

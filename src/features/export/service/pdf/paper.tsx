@@ -9,6 +9,7 @@ import {
   STATEMENT_HEADING,
   type ComplexChoiceItem,
 } from "../layouts/complex-choice";
+import type { EssayItem } from "../layouts/essay";
 import type { McItem } from "../layouts/mc";
 import {
   WORKING_LABEL,
@@ -435,6 +436,31 @@ function complexChoiceBody(item: ComplexChoiceItem, ctx: PdfContext, lay: PdfLay
     : statementTable(item, ctx, lay);
 }
 
+// The height of one ruled answer line.
+const ANSWER_LINE = 20;
+
+/** The uraian body: ruled lines to write on. */
+function essayBody(item: EssayItem): { node: ReactElement; heightPt: number } {
+  return {
+    node: (
+      <View key="essay" style={{ marginTop: PARAGRAPH_GAP }}>
+        {Array.from({ length: item.lines }, (_, index) => (
+          <View
+            key={index}
+            wrap={false}
+            style={{
+              height: ANSWER_LINE,
+              borderBottomWidth: RULE,
+              borderColor: "#000000",
+            }}
+          />
+        ))}
+      </View>
+    ),
+    heightPt: item.lines * ANSWER_LINE + PARAGRAPH_GAP,
+  };
+}
+
 /** One numbered question: stem, then its type's body. */
 export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): PlacedItem {
   ctx.where = { part: "stem", number: item.number };
@@ -445,6 +471,7 @@ export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): Pl
     multiple_choice: (mc) => mcBody(mc, ctx, lay),
     short_answer: (short) => shortAnswerBody(short, ctx, lay),
     complex_choice: (complex) => complexChoiceBody(complex, ctx, lay),
+    essay: essayBody,
   });
   if (typed) {
     body.push(typed.node);

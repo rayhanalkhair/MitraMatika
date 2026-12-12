@@ -1001,6 +1001,8 @@
         "studentFields": "Student details to fill in",
         "defaultInstructions": "General instructions (optional)",
         "paperSize": "Paper size",
+        "answerLines": "Essay answer lines",
+        "answerLinesHint": "Blank lines under an essay question, 2 to 20.",
         "font": "Font",
         "isDefault": "Make this the default template"
       },

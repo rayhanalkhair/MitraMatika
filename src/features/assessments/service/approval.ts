@@ -20,6 +20,7 @@
 // scoring mode is applied). Version 2 of the content (v: 2) replaced the template row version:
 // every approval made before it went stale once, on the deploy (accepted before launch).
 import "server-only";
+import { ANSWER_LINES } from "@/features/templates";
 import { createHash } from "node:crypto";
 import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 import {
@@ -70,6 +71,8 @@ export interface TemplatePrint {
   defaultInstructionsMd: string | null;
   paperSize: string;
   font: string;
+  /** Ruled lines under an uraian; left out at the default, so earlier approvals stay valid. */
+  answerLines?: number;
 }
 
 export interface ApprovalSnapshot {
@@ -285,6 +288,7 @@ export async function loadSnapshot(
             defaultInstructionsMd: schoolTemplates.defaultInstructionsMd,
             paperSize: schoolTemplates.paperSize,
             font: schoolTemplates.font,
+            answerLines: schoolTemplates.answerLines,
           })
           .from(schoolTemplates)
           .where(
@@ -425,6 +429,9 @@ export async function loadSnapshot(
               defaultInstructionsMd: template.defaultInstructionsMd,
               paperSize: template.paperSize,
               font: template.font,
+              ...(template.answerLines === ANSWER_LINES.default
+                ? {}
+                : { answerLines: template.answerLines }),
             },
           }
         : null,

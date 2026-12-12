@@ -1,4 +1,5 @@
 export {
+  ANSWER_LINES,
   DEFAULT_SUBJECT,
   MAX_LOGO_BYTES,
   parseTemplateForm,

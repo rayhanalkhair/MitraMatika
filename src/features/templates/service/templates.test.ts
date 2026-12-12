@@ -47,6 +47,7 @@ const INPUT: TemplateInput = {
   defaultInstructions: "Kerjakan dengan teliti.",
   paperSize: "A4",
   font: "times",
+  answerLines: 6,
   isDefault: false,
 };
 

@@ -1,13 +1,15 @@
 // The answer key: a bordered table No / Jawaban / Skor with a Total row (render-html.ts is the model).
 import { View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
-import { keyRows, type ExportDocument, type KeyRow } from "../document-model";
+import { essayKeys, keyRows, type ExportDocument, type KeyRow } from "../document-model";
+import { ESSAY_KEY_HEADING, keyPointLines } from "../layouts/essay";
 import { formatPoints } from "../render-html";
 import type { PdfContext, PdfLayout } from "./context";
 import { plainText, richText } from "./rich";
 
 const BORDER = 0.75;
 const COLUMNS = [0.25, 0.4, 0.35] as const;
+const NUMBER_WIDTH = 24;
 
 export function keyTable(
   doc: ExportDocument,
@@ -111,4 +113,45 @@ export function keyTable(
       )}
     </View>
   );
+}
+
+/** The model answer and key points of each uraian, under the key table. */
+export function essayKeyBlocks(
+  doc: ExportDocument,
+  ctx: PdfContext,
+  lay: PdfLayout,
+): ReactElement[] {
+  const keys = essayKeys(doc);
+  if (keys.length === 0) return [];
+  const blocks = keys.map((key) => {
+    ctx.where = { part: "answer", number: key.number };
+    const lines = [key.answerMd, ...keyPointLines(key)].map((line, index) => {
+      const rich = richText(line, ctx, {
+        font: lay.font,
+        widthPt: lay.contentWidth - NUMBER_WIDTH,
+        inline: true,
+      });
+      return (
+        <View key={String(index)} style={{ marginBottom: 2 }}>
+          {rich.nodes}
+        </View>
+      );
+    });
+    return (
+      <View key={`essay-key-${String(key.number)}`} style={{ flexDirection: "row" }}>
+        <View style={{ width: NUMBER_WIDTH }}>
+          {plainText(`${String(key.number)}.`, lay.font)}
+        </View>
+        <View style={{ width: lay.contentWidth - NUMBER_WIDTH, marginBottom: 6 }}>
+          {lines}
+        </View>
+      </View>
+    );
+  });
+  return [
+    <View key="essay-key-heading" style={{ marginBottom: 6 }}>
+      {plainText(ESSAY_KEY_HEADING, lay.font, { bold: true })}
+    </View>,
+    ...blocks,
+  ];
 }

@@ -10,6 +10,7 @@ export function TextField({
   autoComplete,
   hint,
   maxLength,
+  inputMode,
   error,
   ...binding
 }: {
@@ -19,6 +20,7 @@ export function TextField({
   autoComplete: string;
   hint?: string;
   maxLength?: number;
+  inputMode?: "numeric";
   error?: string;
 } & FieldBinding) {
   return (
@@ -30,6 +32,7 @@ export function TextField({
           type={type}
           autoComplete={autoComplete}
           maxLength={maxLength}
+          inputMode={inputMode}
           spellCheck={type === "email" ? false : undefined}
           {...a11y}
           className={inputClass}

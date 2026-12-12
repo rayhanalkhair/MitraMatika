@@ -1,7 +1,7 @@
 // The solutions: each question with "Jawaban: X. <option text>" and its numbered steps.
 import { Text, View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
-import { solutionAnswer, type ExportItem } from "../document-model";
+import { solutionAnswer, solutionExtras, type ExportItem } from "../document-model";
 import { parseRich, type RichBlock } from "../rich-blocks";
 import type { PdfContext, PdfLayout } from "./context";
 import { pdfFontFamily } from "./fonts";
@@ -56,6 +56,16 @@ export function solutionItem(
     </View>,
   ];
   let heightPt = stem.heightPt + answer.heightPt + 4;
+  solutionExtras(item).forEach((line, index) => {
+    ctx.where = { part: "answer", number: item.number };
+    const rich = richText(line, ctx, { font: lay.font, widthPt: width, inline: true });
+    heightPt += rich.heightPt + 2;
+    body.push(
+      <View key={`extra-${String(index)}`} style={{ marginBottom: 2 }}>
+        {rich.nodes}
+      </View>,
+    );
+  });
   const stepWidth = width - STEP_INDENT;
   item.steps.forEach((step, index) => {
     ctx.where = { part: "step", number: item.number, step: index + 1 };

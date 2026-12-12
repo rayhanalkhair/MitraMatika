@@ -1001,6 +1001,8 @@
         "studentFields": "Isian identitas siswa",
         "defaultInstructions": "Petunjuk umum (opsional)",
         "paperSize": "Ukuran kertas",
+        "answerLines": "Baris jawaban uraian",
+        "answerLinesHint": "Jumlah baris kosong di bawah soal uraian, 2 sampai 20.",
         "font": "Huruf",
         "isDefault": "Jadikan templat default"
       },
