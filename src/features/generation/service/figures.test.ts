@@ -8,7 +8,9 @@ import {
 import { stemWithFigure } from "./cross-check";
 import { batchCapacity } from "./plan-batches";
 import { buildGenerateMcPrompt, materialContextBudget } from "./prompts/generate-mc.id";
-import { GENERATE_QUOTA, outputReservation } from "./quota";
+import { estimateTokens } from "./material-context";
+import { FIGURE_RULES } from "./prompts/figure-rules.id";
+import { FIGURE_PROMPT_TOKENS, GENERATE_QUOTA, outputReservation } from "./quota";
 import { questionJson } from "./test-support";
 
 const params = {
@@ -36,7 +38,12 @@ describe("figures in generation", () => {
     expect(buildGenerateMcPrompt(params).prompt).not.toContain('"figure"');
     const on = buildGenerateMcPrompt({ ...params, figures: true }).prompt;
     expect(on).toContain('"figure"');
-    expect(on).toContain("Jangan menulis SVG");
+    expect(on).toContain("bukan SVG");
+  });
+
+  it("reserves at least what the rules cost, and keeps five pilihan ganda to a call", () => {
+    expect(estimateTokens(FIGURE_RULES)).toBeLessThanOrEqual(FIGURE_PROMPT_TOKENS);
+    expect(batchCapacity("multiple_choice", GENERATE_QUOTA.perMinute, true)).toBe(5);
   });
 
   it("records the figure rules in the prompt version", () => {

@@ -41,8 +41,9 @@ export const PROMPT_RESERVE_TOKENS = 2_200;
 // A full batch always leaves at least this much of the minute for the teacher's material.
 export const MATERIAL_FLOOR_TOKENS = 800;
 
-// What figures add, not measured: the drawing's data in each answer, and the rules in the prompt.
-export const FIGURE_OUTPUT_TOKENS = 200;
+// What figures add: the drawing's data in each answer (not measured), and the rules in the
+// prompt (their length, as the budget counts it).
+export const FIGURE_OUTPUT_TOKENS = 150;
 export const FIGURE_PROMPT_TOKENS = 600;
 
 /** The output reserved for a call writing `count` questions of one type. */
