@@ -68,6 +68,23 @@ describe("QuestionEditor, uraian", () => {
     });
   });
 
+  it("says when a key point holds math that does not parse", async () => {
+    editQuestionAction.mockResolvedValue({
+      ok: false,
+      reason: "invalid_math",
+      fields: ["keyPoints"],
+    });
+    open();
+    fireEvent.change(points(), { target: { value: "$\\frac{$\nDua." } });
+    save();
+    await screen.findByRole("alert");
+    expect(
+      screen.queryByText(
+        "Tulis 2 sampai 5 poin, satu per baris, paling banyak 300 karakter per poin.",
+      ),
+    ).toBeNull();
+  });
+
   it("refuses a single key point", async () => {
     open();
     fireEvent.change(points(), { target: { value: "Satu saja." } });

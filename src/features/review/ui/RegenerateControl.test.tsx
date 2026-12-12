@@ -299,7 +299,7 @@ describe("RegenerateControl", () => {
     mocks.job.mockReturnValue(jobState("succeeded", { step: "returned_to_review" }));
     view.rerender(<RegenerateControl question={question(1)} onSettled={onSettled} />);
     expect(
-      await screen.findByText(/tidak lolos pemeriksaan.*kembali ke peninjauan/i),
+      await screen.findByText(/perlu Anda tinjau.*kembali ke peninjauan/i),
     ).toBeTruthy();
     expect(onSettled).toHaveBeenCalledWith("returned_to_review");
   });

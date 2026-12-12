@@ -29,6 +29,8 @@ export function EssayFields({
     min: ESSAY_LIMITS.minKeyPoints,
     max: ESSAY_LIMITS.maxKeyPoints,
   };
+  // A count or a length gets the rule; math that does not parse keeps its own message.
+  const pointsError = errorText("keyPoints", POINTS_LENGTH);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 flex-col gap-2">
@@ -60,9 +62,9 @@ export function EssayFields({
         label={t("keyPoints")}
         hint={t("keyPointsHint", bounds)}
         error={
-          errorText("keyPoints", POINTS_LENGTH)
+          pointsError && pointsError !== t("fieldMath")
             ? t("fieldKeyPoints", { ...bounds, limit: ESSAY_LIMITS.keyPoint })
-            : undefined
+            : pointsError
         }
       >
         {(a11y) => (

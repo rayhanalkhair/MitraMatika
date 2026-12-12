@@ -45,7 +45,9 @@ export function VersionColumn({
         two_tier: (tiers) => <TwoTierOptions question={tiers} compact />,
       })}
       <p className="text-sm">
-        <span className="font-medium text-muted-foreground">{t("answerLabel")}: </span>
+        <span className="font-medium text-muted-foreground">
+          {version.type === "essay" ? t("essay.modelAnswer") : t("answerLabel")}:{" "}
+        </span>
         <MathText text={version.answerDisplayMd} />
         {version.type === "short_answer" && version.unit && (
           <span className="text-muted-foreground"> ({version.unit})</span>

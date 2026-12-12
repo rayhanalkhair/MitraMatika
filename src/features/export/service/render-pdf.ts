@@ -138,8 +138,13 @@ export function documentSize(doc: ExportDocument, kind: DocumentKind): DocumentS
     for (const item of section.items) {
       if (over()) return size;
       if (kind === "key") {
-        if (item.type === "short_answer") markdown(item.answerMd);
-        else plainText(item.answerMd);
+        // An uraian's model answer and key points are printed under the table.
+        if (item.type === "short_answer" || item.type === "essay") {
+          markdown(item.answerMd);
+        } else plainText(item.answerMd);
+        if (item.type === "essay") {
+          for (const text of solutionExtras(item)) markdown(text);
+        }
         continue;
       }
       markdown(item.stemMd);

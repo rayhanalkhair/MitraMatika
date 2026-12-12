@@ -6,7 +6,7 @@ import { buildDocumentModel, essayKeys, keyRows } from "./document-model";
 import { readPages } from "./pdf/test-pdf";
 import { renderDocxDocument } from "./render-docx";
 import { renderDocument, type DocumentKind } from "./render-html";
-import { renderPdf } from "./render-pdf";
+import { documentSize, renderPdf } from "./render-pdf";
 
 const SLOW = 90_000;
 
@@ -109,5 +109,26 @@ describe("uraian in the documents", () => {
     expect(count(paper.xml, /<w:bottom w:val="single"/g)).toBeGreaterThanOrEqual(9);
     expect((await docx("key")).text).toContain("Menulis rumus Pythagoras.");
     expect((await docx("solutions")).text).toContain("Menghitung akarnya.");
+  });
+});
+
+describe("uraian and the input caps", () => {
+  it("counts the model answer and the key points printed with the key", () => {
+    const essay = buildDocumentModel(
+      snapshot(
+        {},
+        {
+          i1: essayVersion("Soal", {
+            answerDisplayMd: "$1$",
+            keyPoints: ["$2$ dan $3$", "$4$"],
+          }),
+        },
+      ),
+      template,
+    );
+    const plain = buildDocumentModel(snapshot(), template);
+    expect(
+      documentSize(essay, "key").formulas - documentSize(plain, "key").formulas,
+    ).toBe(4);
   });
 });

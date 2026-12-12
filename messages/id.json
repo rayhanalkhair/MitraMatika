@@ -731,7 +731,7 @@
         "running": "Soal sedang dibuat ulang",
         "failed": "Soal belum berhasil dibuat ulang. Soal lama tidak berubah.",
         "skipped": "Soal ini sudah dihapus, jadi tidak dibuat ulang.",
-        "returned": "Versi baru tidak lolos pemeriksaan, jadi soal keluar dari Bank Soal dan kembali ke peninjauan.",
+        "returned": "Versi baru perlu Anda tinjau, jadi soal keluar dari Bank Soal dan kembali ke peninjauan.",
         "saved": "Versi baru sudah dibuat dan diperiksa."
       },
       "errors": {

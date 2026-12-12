@@ -114,3 +114,17 @@ describe("pilihan ganda beralasan", () => {
     expect(text).toContain(AI.reason.options[0].text_md);
   });
 });
+
+describe("two-tier order and reason letters", () => {
+  it.each([
+    "Alasan B benar karena memakai Pythagoras.",
+    "Jadi alasan (b) yang tepat.",
+    "Alasan kedua menjelaskan jawaban.",
+  ])("keeps the reasons as written when the working says: %s", (explanation_md) => {
+    const arranged = twoTierType.arrangeOptions(parse({ explanation_md }), 7);
+    expect(arranged.reason.options.map((o) => o.text_md)).toEqual(
+      AI.reason.options.map((o) => o.text_md),
+    );
+    expect(arranged.reason.correctLabel).toBe("B");
+  });
+});

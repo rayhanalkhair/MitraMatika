@@ -731,7 +731,7 @@
         "running": "Regenerating the question",
         "failed": "The question could not be regenerated. The old question is unchanged.",
         "skipped": "This question was deleted, so it was not regenerated.",
-        "returned": "The new version did not pass the checks, so the question left the question bank and went back to review.",
+        "returned": "The new version needs your review, so the question left the question bank and went back to review.",
         "saved": "The new version has been made and checked."
       },
       "errors": {

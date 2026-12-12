@@ -123,10 +123,20 @@ const checksWith =
 const texts = (options: { text_md: string; mistake_md?: string }[]) =>
   options.flatMap((o) => [o.text_md, o.mistake_md ?? ""]);
 
+// "Alasan B" or "alasan kedua": the option rules know "pilihan" and "jawaban" only.
+const NAMES_A_REASON =
+  /\b[Aa]lasan\s+(?:yang\s+)?(?:\(?[A-D]\)?(?![\p{L}\p{N}])|\([a-d]\)|(?:pertama|kedua|ketiga|keempat|terakhir)\b)/u;
+
 // Each tier is ordered like the options of a pilihan ganda. A tier whose letters the other one
 // names stays as written: the other tier's texts are read with the working for that.
 function arrange(question: TwoTierQuestion, seed: number): TwoTierQuestion {
-  const reason = arrangeOptions(
+  const named = [
+    question.stem_md,
+    question.explanation_md,
+    ...question.steps,
+    ...texts(question.options),
+  ].some((text) => NAMES_A_REASON.test(text));
+  const reordered = arrangeOptions(
     {
       ...reasonTier(question),
       stem_md: question.stem_md,
@@ -135,6 +145,7 @@ function arrange(question: TwoTierQuestion, seed: number): TwoTierQuestion {
     },
     seed + 1,
   );
+  const reason = named ? question.reason : reordered;
   const answer = arrangeOptions(
     { ...question, steps: [...question.steps, ...texts(question.reason.options)] },
     seed,
