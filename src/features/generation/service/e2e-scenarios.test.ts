@@ -335,3 +335,56 @@ describe("a mixed request through the pipeline", () => {
     );
   });
 });
+
+describe("a request with PG kompleks through the pipeline", () => {
+  it.each(["valid", "wrong_key_persistent"] as const)(
+    "writes the three variants and checks them (%s)",
+    async (scenario) => {
+      const { requestId, jobId, handler } = await start(scenario, 4);
+      const [request] = await database.db
+        .select({ params: generationRequests.params })
+        .from(generationRequests)
+        .where(eq(generationRequests.id, requestId));
+      await database.db
+        .update(generationRequests)
+        .set({
+          params: {
+            ...(request.params as Record<string, unknown>),
+            version: 2,
+            style: "kontekstual",
+            figures: "off",
+            type: undefined,
+            levels: { lots: 20, mots: 40, hots: 40 },
+            composition: [
+              { type: "multiple_choice", count: 1 },
+              { type: "complex_choice", variant: "multi_select", count: 1 },
+              { type: "complex_choice", variant: "true_false", count: 1 },
+              { type: "complex_choice", variant: "agree", count: 1 },
+            ],
+          },
+        })
+        .where(eq(generationRequests.id, requestId));
+
+      let result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+      for (let step = 0; step < 4 && result.kind === "defer"; step += 1) {
+        result = await handler({
+          ...(await buildContext(database.db, jobId, { now: NOW })),
+          progress: result.progress ?? null,
+        });
+      }
+
+      expect(result.kind).toBe("done");
+      const variants = (await database.db.select().from(questionVersions))
+        .map((version) => version.parts as { variant?: string } | null)
+        .flatMap((parts) => (parts?.variant ? [parts.variant] : []));
+      expect(new Set(variants)).toEqual(new Set(["multi_select", "true_false", "agree"]));
+      const statuses = (await currentStatuses()).map((s) => s.status);
+      expect(statuses).toHaveLength(4);
+      if (scenario === "valid") {
+        expect(statuses).toEqual(Array(4).fill("terverifikasi"));
+      } else {
+        expect(statuses).toContain("ketidaksesuaian");
+      }
+    },
+  );
+});

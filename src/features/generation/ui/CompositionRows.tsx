@@ -2,13 +2,13 @@
 
 import { useTranslations } from "next-intl";
 import { Minus, Plus } from "lucide-react";
-import type { EnabledQuestionType } from "@/lib/question-types";
+import type { AnswerRowKind } from "@/lib/question-types";
 
 /** The most questions one request holds (D-050). */
 export const MAX_REQUEST_TOTAL = 20;
 
-/** What a row counts: an enabled type, or the hitungan variant of isian singkat. */
-export type CompositionKind = EnabledQuestionType | "hitungan";
+/** What a row counts: multiple choice, or one of the other rows (a type or a variant of one). */
+export type CompositionKind = "multiple_choice" | AnswerRowKind;
 
 export interface CompositionRow {
   type: CompositionKind;

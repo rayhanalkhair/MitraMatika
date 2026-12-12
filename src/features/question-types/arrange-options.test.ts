@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { questionJson } from "@/features/generation";
-import { arrangeOptions } from "./arrange-options";
+import { arrangeOptions, arrangeStatements } from "./arrange-options";
 import { multipleChoiceQuestionSchema, type MultipleChoiceQuestion } from "./mc-schema";
 import { shuffleQuestionOptions } from "./mc-shuffle";
 
@@ -115,5 +115,58 @@ describe("arrangeOptions: numbers go smallest first (D-052)", () => {
     const question = make(["8", "5", "7", "6"], "A");
     question.options[1].mistake_md = "Sama seperti pilihan C tanpa satuan.";
     expect(arrangeOptions(question, 1)).toEqual(question);
+  });
+});
+
+describe("arrangeStatements", () => {
+  const question = (
+    variant: "multi_select" | "true_false",
+    texts: string[],
+    patch: Record<string, unknown> = {},
+  ) => ({
+    stem_md: "Pilih semua bilangan genap.",
+    variant,
+    // Even numbers are right; for words, the first two.
+    statements: texts.map((text_md, i) => ({
+      text_md,
+      correct: Number.isNaN(Number(text_md)) ? i < 2 : Number(text_md) % 2 === 0,
+    })),
+    explanation_md: "Bagi dua.",
+    steps: ["Periksa tiap bilangan."],
+    metadata: { difficulty: "sedang" as const },
+    ...patch,
+  });
+  const texts = (q: { statements: { text_md: string }[] }) =>
+    q.statements.map((s) => s.text_md);
+
+  it("sorts numeric multi_select options, each keeping its key", () => {
+    const arranged = arrangeStatements(question("multi_select", ["8", "3", "6", "1"]), 1);
+    expect(texts(arranged)).toEqual(["1", "3", "6", "8"]);
+    expect(arranged.statements.map((s) => s.correct)).toEqual([false, false, true, true]);
+  });
+
+  it("shuffles other options by the seed", () => {
+    const words = ["satu", "dua", "tiga", "empat", "lima"];
+    const orders = new Set(
+      [1, 2, 3, 4, 5].map((seed) =>
+        texts(arrangeStatements(question("multi_select", words), seed)).join(),
+      ),
+    );
+    expect(orders.size).toBeGreaterThan(1);
+    expect(texts(arrangeStatements(question("multi_select", words), 3))).toEqual(
+      texts(arrangeStatements(question("multi_select", words), 3)),
+    );
+  });
+
+  it("leaves statements to judge in their own order", () => {
+    const original = question("true_false", ["8", "3", "6", "1"]);
+    expect(arrangeStatements(original, 1)).toBe(original);
+  });
+
+  it("does not move options that the text names by letter", () => {
+    const original = question("multi_select", ["8", "3", "6", "1"], {
+      explanation_md: "Pilihan A dan C genap.",
+    });
+    expect(texts(arrangeStatements(original, 1))).toEqual(["8", "3", "6", "1"]);
   });
 });

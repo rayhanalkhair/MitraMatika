@@ -2,9 +2,11 @@
 import type { createGateway } from "@/lib/ai";
 import {
   compareValues,
+  complexChoiceBatchSchema,
   readStoredBody,
   shortAnswerBatchSchema,
   type BuiltQuestionType,
+  type ComplexChoiceBatch,
   type GeneratedQuestion,
   type ShortAnswerBatch,
 } from "@/features/question-types";
@@ -16,6 +18,13 @@ import {
   type GenerateMcOptions,
 } from "./generate-mc";
 import { findInvalidMathSpans } from "./katex-check";
+import {
+  buildGenerateComplexChoicePrompt,
+  buildRegenerateComplexChoicePrompt,
+  complexChoicePromptVersion,
+  complexVariantOf,
+  REGENERATE_COMPLEX_CHOICE_PROMPT_VERSION,
+} from "./prompts/blocks/complex-choice";
 import {
   buildGenerateShortAnswerPrompt,
   buildRegenerateShortAnswerPrompt,
@@ -91,7 +100,52 @@ const withVariant = (batch: ShortAnswerBatch, variant: string | undefined) =>
     hitungan: variant === HITUNGAN_VARIANT,
   }));
 
-/** The composition variant a stored version was written for (hitungan), if any. */
+export function parseComplexChoiceBatch(raw: unknown): ComplexChoiceBatch {
+  const batch = complexChoiceBatchSchema.parse(raw);
+  const invalidSpans = batch.questions.flatMap((question) =>
+    [
+      question.stem_md,
+      question.explanation_md,
+      ...question.statements.flatMap((s) => [s.text_md, s.mistake_md ?? ""]),
+      ...question.steps,
+    ].flatMap((text) => findInvalidMathSpans(text)),
+  );
+  if (invalidSpans.length > 0) {
+    throw new Error(
+      `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
+    );
+  }
+  return batch;
+}
+
+const withComplexVariant = (batch: ComplexChoiceBatch, variant: string | undefined) =>
+  batch.questions.map((question) => ({
+    ...question,
+    variant: complexVariantOf(variant),
+  }));
+
+async function generateComplexChoiceBatch(
+  gateway: ReturnType<typeof createGateway>,
+  params: GenerateMcParams,
+  options: GenerateMcOptions,
+) {
+  const { system, prompt } = buildGenerateComplexChoicePrompt(params);
+  const result = await gateway.generate({
+    task: "generate_questions",
+    dataClass: effectiveDataClass(params),
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: parseComplexChoiceBatch,
+  });
+  return {
+    ...result,
+    value: { questions: withComplexVariant(result.value, params.variant) },
+  };
+}
+
+/** The composition variant a stored version was written for, if any. */
 export function variantOf(type: BuiltQuestionType, parts: unknown): string | undefined {
   const body = readStoredBody(type, {
     stemMd: "",
@@ -101,6 +155,7 @@ export function variantOf(type: BuiltQuestionType, parts: unknown): string | und
     steps: [],
     parts,
   });
+  if (body?.type === "complex_choice") return body.variant ?? undefined;
   return body?.type === "short_answer" && body.hitungan ? HITUNGAN_VARIANT : undefined;
 }
 
@@ -124,6 +179,7 @@ export function generateBatchOf(
   >(tag(type), {
     multiple_choice: () => generateMultipleChoiceBatch(gateway, params, options),
     short_answer: () => generateShortAnswerBatch(gateway, params, options),
+    complex_choice: () => generateComplexChoiceBatch(gateway, params, options),
   });
 }
 
@@ -135,6 +191,7 @@ export function generationPromptVersion(
   return matchType<TypeTag, string>(tag(type), {
     multiple_choice: () => promptVersionOf(params),
     short_answer: () => shortAnswerPromptVersion(params),
+    complex_choice: () => complexChoicePromptVersion(params),
   });
 }
 
@@ -159,6 +216,13 @@ export function regenerationOf(
       promptVersion: REGENERATE_SHORT_ANSWER_PROMPT_VERSION,
       parse: (raw) => ({
         questions: withVariant(parseShortAnswerBatch(raw), input.pack.variant),
+      }),
+    }),
+    complex_choice: () => ({
+      ...buildRegenerateComplexChoicePrompt(input),
+      promptVersion: REGENERATE_COMPLEX_CHOICE_PROMPT_VERSION,
+      parse: (raw) => ({
+        questions: withComplexVariant(parseComplexChoiceBatch(raw), input.pack.variant),
       }),
     }),
   });

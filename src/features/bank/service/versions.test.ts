@@ -1,3 +1,7 @@
+import {
+  complexChoiceQuestionSchema,
+  complexChoiceType,
+} from "@/features/question-types";
 import { shortAnswerQuestionSchema, shortAnswerType } from "@/features/question-types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asc, eq } from "drizzle-orm";
@@ -311,6 +315,55 @@ describe("restoreVersion", () => {
           versionId: restored.id,
         }),
       ).toMatchObject({ type: "short_answer", hitungan: true, unit: "cm" });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "restore keeps the statements of a PG kompleks and finds it by one of them",
+    async () => {
+      const { questionId } = await seed();
+      const [first] = await versionsOf(questionId);
+      const stored = complexChoiceType.toVersion(
+        complexChoiceQuestionSchema.parse({
+          stem_md: "Perhatikan persegi bersisi 6 cm.",
+          variant: "agree",
+          statements: [
+            { text_md: "Kelilingnya 24 cm.", correct: true },
+            { text_md: "Luasnya 12 cm persegi.", correct: false, mistake_md: "Keliru." },
+            { text_md: "Sisinya sama panjang.", correct: true },
+          ],
+          explanation_md: "Gunakan rumus.",
+          steps: ["Hitung."],
+          metadata: { difficulty: "sedang" },
+        }),
+      );
+      const [source] = await database.db
+        .insert(questionVersions)
+        .values({ ...first, ...stored, id: undefined, versionNo: 3 })
+        .returning();
+      await database.db
+        .update(questions)
+        .set({ type: "complex_choice" })
+        .where(eq(questions.id, questionId));
+
+      const result = await restore(questionId, source.id);
+
+      expect(result.ok).toBe(true);
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      expect(restored).toMatchObject({
+        options: [],
+        answer: source.answer,
+        parts: source.parts,
+      });
+      expect((await loadQuestion(questionId)).searchText).toContain("kelilingnya 24 cm.");
+      expect(
+        await getVersionQuestion(db(), {
+          ownerId: USER_A,
+          questionId,
+          versionId: restored.id,
+        }),
+      ).toMatchObject({ type: "complex_choice", variant: "agree" });
     },
     DB_TEST_TIMEOUT,
   );

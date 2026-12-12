@@ -7,8 +7,15 @@ export type { Claim, MultipleChoiceBatch, MultipleChoiceQuestion } from "./mc-sc
 export { checkMultipleChoice, LENGTH_LIMITS } from "./mc-checks";
 export type { StructuralFinding, StructuralFindingCode } from "./mc-checks";
 export { shuffleQuestionOptions } from "./mc-shuffle";
-export { ENABLED_QUESTION_TYPES, OPTION_LABELS } from "@/lib/question-types";
-export type { OptionLabel } from "@/lib/question-types";
+export {
+  complexAnswer,
+  COMPLEX_VARIANTS,
+  ENABLED_QUESTION_TYPES,
+  OPTION_LABELS,
+  statementLabel,
+  statementWord,
+} from "@/lib/question-types";
+export type { ComplexVariant, OptionLabel } from "@/lib/question-types";
 export { isReviewableMcBody, multipleChoiceType } from "./mc";
 export type { McBody, McOption, ReviewableMcBody } from "./mc";
 export {
@@ -19,6 +26,25 @@ export {
 export type { ReviewableShortAnswerBody, ShortAnswerBody } from "./short-answer";
 export { shortAnswerBatchSchema, shortAnswerQuestionSchema } from "./short-answer-schema";
 export type { ShortAnswerBatch, ShortAnswerQuestion } from "./short-answer-schema";
+export {
+  COMPLEX_LIMITS,
+  complexChoiceType,
+  isReviewableComplexChoiceBody,
+} from "./complex-choice";
+export type {
+  ComplexBodyStatement,
+  ComplexChoiceBody,
+  ReviewableComplexChoiceBody,
+} from "./complex-choice";
+export {
+  complexChoiceBatchSchema,
+  complexChoiceQuestionSchema,
+} from "./complex-choice-schema";
+export type {
+  ComplexChoiceBatch,
+  ComplexChoiceQuestion,
+  ComplexStatement,
+} from "./complex-choice-schema";
 export { compareValues, isEvaluable, machineValueOf } from "./short-answer-value";
 export type { CompareOptions, ValueComparison, ValueFormat } from "./short-answer-value";
 export {

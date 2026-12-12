@@ -4,6 +4,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import {
   readStoredBody,
+  statementLabel,
   type OptionLabel,
   type QuestionBody,
 } from "@/features/question-types";
@@ -26,6 +27,8 @@ export interface EditorItem {
   correctLabel: OptionLabel | null;
   // An isian singkat has no options: its answer, else null.
   shortAnswerMd: string | null;
+  // A PG kompleks: its statements (or options to choose from) and its key.
+  complex?: { answerMd: string; statements: { label: string; textMd: string }[] };
   /**
    * `trashed`: the question is in the trash. `unbanked`: it left the bank. `pending`: it is in the
    * bank but its newer version waits for its check.
@@ -43,7 +46,10 @@ export interface EditorSection {
   items: EditorItem[];
 }
 
-type KeyedOptions = Pick<EditorItem, "options" | "correctLabel" | "shortAnswerMd">;
+type KeyedOptions = Pick<
+  EditorItem,
+  "options" | "correctLabel" | "shortAnswerMd" | "complex"
+>;
 
 // What the editor lists under the stem. Nothing for content that cannot be read or a type that is
 // not built.
@@ -56,6 +62,21 @@ function keyedOptions(body: QuestionBody | null): KeyedOptions {
         ? { options: mc.options, correctLabel: mc.correctLabel, shortAnswerMd: null }
         : none,
     short_answer: (short) => ({ ...none, shortAnswerMd: short.answerDisplayMd }),
+    complex_choice: (complex) => {
+      const { variant, statements, answerDisplayMd } = complex;
+      if (variant === null || statements === null || answerDisplayMd === null)
+        return none;
+      return {
+        ...none,
+        complex: {
+          answerMd: answerDisplayMd,
+          statements: statements.map((statement, index) => ({
+            label: statementLabel(variant, index),
+            textMd: statement.textMd,
+          })),
+        },
+      };
+    },
   });
 }
 

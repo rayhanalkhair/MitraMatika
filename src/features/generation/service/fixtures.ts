@@ -64,6 +64,45 @@ export function shortBatchJson(count: number, difficulty = "sedang"): string {
   });
 }
 
+export const COMPLEX_FIXTURE_BASE = 200;
+
+// A PG kompleks about "Hitung m + m": two statements right, two wrong, every one computable. It
+// reads as any of the three variants.
+export function complexQuestionJson(n: number, difficulty = "sedang") {
+  const m = COMPLEX_FIXTURE_BASE + n;
+  const expression = `${String(m)}+${String(m)}`;
+  const says = (value: number, correct: boolean) => ({
+    text_md: `Hasilnya ${String(value)}.`,
+    correct,
+    ...(correct ? {} : { mistake_md: "Salah menjumlahkan." }),
+    check: { expression, value: String(value) },
+  });
+  return {
+    stem_md: `Hitung $${String(m)} + ${String(m)}$.`,
+    statements: [
+      says(2 * m, true),
+      says(2 * m + 1, false),
+      {
+        text_md: `Hasilnya lebih dari ${String(m)}.`,
+        correct: true,
+        check: { expression, value: String(m), relation: ">" },
+      },
+      says(2 * m + 2, false),
+    ],
+    explanation_md: "Jumlahkan kedua bilangan.",
+    steps: ["Jumlahkan kedua bilangan."],
+    metadata: { difficulty },
+  };
+}
+
+export function complexBatchJson(count: number, difficulty = "sedang"): string {
+  return JSON.stringify({
+    questions: Array.from({ length: count }, (_, i) =>
+      complexQuestionJson(i + 1, difficulty),
+    ),
+  });
+}
+
 // A scripted answer for the solve_independent task: the solver's own pick and working.
 export function solverJson(label: "A" | "B" | "C" | "D", machine: string) {
   return {

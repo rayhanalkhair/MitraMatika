@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
+import { STATEMENT_RELATIONS } from "@/features/verification";
 import { COGNITIVE_LEVELS } from "@/lib/question-types";
 
 export const claimSchema = z.discriminatedUnion("type", [
@@ -25,6 +26,15 @@ export const claimSchema = z.discriminatedUnion("type", [
     options: z.array(z.string().min(1)).min(1),
     markedIndex: z.number().int().nonnegative(),
     answer: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal("statement_truth"),
+    index: z.number().int().nonnegative(),
+    truth: z.boolean(),
+    expression: z.string().min(1).optional(),
+    value: z.string().min(1).optional(),
+    relation: z.enum(STATEMENT_RELATIONS).optional(),
+    variables: z.array(z.string().min(1)).min(1).optional(),
   }),
 ]);
 
@@ -89,7 +99,13 @@ export const multipleChoiceQuestionSchema = z.object({
   }),
   explanation_md: markdown(),
   steps: z.array(markdown()).min(2),
-  verification_claims: z.array(claimSchema).min(1),
+  // A statement claim needs a statement list: a multiple-choice question has none.
+  verification_claims: z
+    .array(claimSchema)
+    .min(1)
+    .transform((claims) =>
+      claims.filter((claim): boolean => claim.type !== "statement_truth"),
+    ),
   metadata: metadataSchema,
   citations: citationsSchema,
 });

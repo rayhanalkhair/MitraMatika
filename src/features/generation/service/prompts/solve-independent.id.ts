@@ -42,6 +42,49 @@ ${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
   return { system, prompt };
 }
 
+export const SOLVE_COMPLEX_CHOICE_PROMPT_VERSION = "solve-complex-choice.id@1";
+
+export interface SolveComplexChoiceParams {
+  questionStemMd: string;
+  // On multi_select the lines are options to choose from, otherwise statements to judge.
+  multiSelect: boolean;
+  statementTexts_md: string[];
+  dataClass: "C0" | "C1" | "C2" | "C3";
+}
+
+export function buildSolveComplexChoicePrompt(params: SolveComplexChoiceParams): {
+  system: string;
+  prompt: string;
+} {
+  const system =
+    "Kamu adalah asisten yang menyelesaikan soal pilihan ganda kompleks matematika SMP secara " +
+    "mandiri, dalam Bahasa Indonesia. Kamu TIDAK diberi tahu jawaban resmi mana pun — nilai " +
+    "sendiri dari nol. Kembalikan HANYA satu objek JSON sesuai skema yang diminta, tanpa teks lain.";
+  const count = String(params.statementTexts_md.length);
+  const lines = params.statementTexts_md
+    .map((text, i) => `${String(i + 1)}. ${text}`)
+    .join("\n");
+  const rule = params.multiSelect
+    ? "Setiap nomor adalah sebuah pilihan, dan jawaban benar bisa lebih dari satu: true bila " +
+      "pilihan itu termasuk jawaban yang benar, false bila tidak."
+    : "Setiap nomor adalah sebuah pernyataan: true bila benar (sesuai dengan soal), false bila tidak.";
+
+  const prompt = `Nilai setiap nomor pada soal berikut secara mandiri.
+
+Soal: ${params.questionStemMd}
+${lines}
+
+Ketentuan wajib:
+- ${rule}
+- "truths" berisi tepat ${count} nilai true atau false, urut sesuai nomor.
+- Sertakan minimal 1 langkah penyelesaian (steps), gunakan LaTeX $...$ bila perlu. Field ini
+  nilai string JSON: setiap tanda backslash LaTeX HARUS ditulis dua kali.
+- Kembalikan objek JSON dengan bentuk persis:
+  { "truths": boolean[], "steps": string[] }`;
+
+  return { system, prompt };
+}
+
 export const SOLVE_SHORT_ANSWER_PROMPT_VERSION = "solve-short-answer.id@1";
 
 export interface SolveShortAnswerParams {

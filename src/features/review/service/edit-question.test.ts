@@ -1,4 +1,9 @@
-import { shortAnswerQuestionSchema, shortAnswerType } from "@/features/question-types";
+import {
+  complexChoiceQuestionSchema,
+  complexChoiceType,
+  shortAnswerQuestionSchema,
+  shortAnswerType,
+} from "@/features/question-types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, asc, eq } from "drizzle-orm";
 import {
@@ -35,7 +40,11 @@ import {
   type AnyDb,
 } from "@/features/generation";
 import { getBankQuestion } from "@/features/bank";
-import type { McEditInput, ShortAnswerEditInput } from "../schema/edit-input";
+import type {
+  ComplexChoiceEditInput,
+  McEditInput,
+  ShortAnswerEditInput,
+} from "../schema/edit-input";
 import { editQuestion, getEditableQuestion } from "./edit-question";
 
 let database: TestDatabase;
@@ -684,5 +693,102 @@ describe("editQuestion, short answer", () => {
       ok: false,
       error: { code: "notFound" },
     });
+  });
+});
+
+describe("editQuestion, PG kompleks", () => {
+  const CONTENT: ComplexChoiceEditInput = {
+    type: "complex_choice",
+    variant: "true_false",
+    stemMd: "Hitung $1 + 1$.",
+    statements: [
+      { textMd: "Hasilnya 2.", correct: true },
+      { textMd: "Hasilnya 3.", correct: false },
+      { textMd: "Hasilnya genap, yaitu 2.", correct: true },
+    ],
+    explanationMd: "Jumlahkan.",
+    steps: ["Jumlahkan."],
+  };
+
+  // The seeded question as a PG kompleks: a new version, since versions are immutable.
+  async function seedComplex() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const check = (value: string) => ({ expression: "1+1", value });
+    const stored = complexChoiceType.toVersion(
+      complexChoiceQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        variant: "true_false",
+        statements: [
+          { text_md: "Hasilnya 2.", correct: true, check: check("2") },
+          {
+            text_md: "Hasilnya 3.",
+            correct: false,
+            mistake_md: "Lebih satu.",
+            check: check("3"),
+          },
+          { text_md: "Hasilnya genap, yaitu 2.", correct: true, check: check("2") },
+        ],
+        explanation_md: "Jumlahkan.",
+        steps: ["Jumlahkan."],
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "complex_choice", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  const save = async (questionId: string, content: ComplexChoiceEditInput) =>
+    edit(questionId, {}, { content });
+  const latestOf = async (questionId: string) => (await versionsOf(questionId)).at(-1);
+
+  it("opens in the editor of its type", async () => {
+    const questionId = await seedComplex();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject({
+      type: "complex_choice",
+      variant: "true_false",
+      statements: CONTENT.statements,
+    });
+  });
+
+  it("keeps the claims and the mistake note while the math is unchanged", async () => {
+    const questionId = await seedComplex();
+    const result = await save(questionId, { ...CONTENT, explanationMd: "Tambahkan." });
+    expect(result).toMatchObject({ ok: true, data: { status: "terverifikasi" } });
+    const latest = await latestOf(questionId);
+    expect(latest?.answer).toEqual({
+      display_md: "(1) Benar, (2) Salah, (3) Benar",
+      machine: "benar,salah,benar",
+    });
+    expect(latest?.parts).toMatchObject({
+      statements: [{}, { mistake_md: "Lebih satu." }, {}],
+    });
+    expect(latest?.verificationClaims).toHaveLength(3);
+  });
+
+  it("works out the key again and drops the checks when a statement is re-keyed", async () => {
+    const questionId = await seedComplex();
+    const statements = CONTENT.statements.map((s, i) =>
+      i === 1 ? { ...s, correct: true } : s,
+    );
+    const result = await save(questionId, { ...CONTENT, statements });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: "belum_dapat_diverifikasi" },
+    });
+    const latest = await latestOf(questionId);
+    expect(latest?.answer).toMatchObject({ machine: "benar,benar,benar" });
+    // A statement that is now right carries no mistake.
+    expect(latest?.parts).not.toMatchObject({ statements: [{}, { mistake_md: "x" }] });
+    expect(JSON.stringify(latest?.parts)).not.toContain("Lebih satu.");
+    expect(JSON.stringify(latest?.verificationClaims)).not.toContain("expression");
   });
 });

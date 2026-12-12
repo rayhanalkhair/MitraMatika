@@ -13,8 +13,10 @@ export const goldenGenerationSpecSchema = z.object({
   topicTitle: z.string().min(1),
   difficulty: difficultySchema,
   count: z.number().int().positive(),
-  type: z.enum(["multiple_choice", "short_answer"]).default("multiple_choice"),
-  // The composition row's variant, e.g. "hitungan".
+  type: z
+    .enum(["multiple_choice", "short_answer", "complex_choice"])
+    .default("multiple_choice"),
+  // The composition row's variant, e.g. "hitungan" or "agree".
   variant: z.string().min(1).optional(),
   sourceRef: z.string().min(1),
 });

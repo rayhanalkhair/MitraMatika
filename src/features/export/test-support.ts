@@ -2,6 +2,7 @@
 import type { TemplateView } from "@/features/templates";
 import type { ExportSnapshot, ExportVersion } from "./service/document-model";
 import type { McExportVersion } from "./service/layouts/mc";
+import type { ComplexChoiceExportVersion } from "./service/layouts/complex-choice";
 import type { ShortAnswerExportVersion } from "./service/layouts/short-answer";
 
 type Label = "A" | "B" | "C" | "D";
@@ -39,6 +40,21 @@ export function shortVersion(
     steps: ["Langkah satu."],
     explanationMd: "",
     ...overrides,
+  };
+}
+
+export function complexVersion(
+  stemMd: string,
+  variant: ComplexChoiceExportVersion["variant"],
+  statements: [string, boolean][],
+): ComplexChoiceExportVersion {
+  return {
+    type: "complex_choice",
+    stemMd,
+    variant,
+    statements: statements.map(([textMd, correct]) => ({ textMd, correct })),
+    steps: ["Langkah satu."],
+    explanationMd: "",
   };
 }
 

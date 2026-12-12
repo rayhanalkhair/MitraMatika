@@ -343,6 +343,7 @@ export function ActiveFilters({
     const labels = {
       multiple_choice: () => t("pill.type"),
       short_answer: () => tTypes("short_answer"),
+      complex_choice: () => tTypes("complex_choice"),
     } satisfies Record<BuiltQuestionType, () => string>;
     add("type", labels[query.type]());
   }

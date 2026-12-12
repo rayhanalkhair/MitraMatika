@@ -1,6 +1,7 @@
 "use client";
 
 import { generateHref, type AnswerRows } from "@/lib/navigation/generate-href";
+import { ANSWER_ROWS, answerRowOf, HITUNGAN_VARIANT } from "@/lib/question-types";
 import type { RequestReview } from "../service/review";
 import { memo, useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -93,12 +94,22 @@ const ReviewItem = memo(function ReviewItem({
 
 // What was asked for and not written, per answer row.
 function missingRows(asked: AnswerRows, written: RequestReview["questions"]): AnswerRows {
-  const short = written.filter((question) => question.type === "short_answer");
-  const hitungan = short.filter((question) => question.hitungan).length;
-  return {
-    shortAnswer: Math.max(0, asked.shortAnswer - (short.length - hitungan)),
-    hitungan: Math.max(0, asked.hitungan - hitungan),
-  };
+  const keys = written.map((question) =>
+    answerRowOf(
+      question.type,
+      question.type === "complex_choice"
+        ? question.variant
+        : question.type === "short_answer" && question.hitungan
+          ? HITUNGAN_VARIANT
+          : undefined,
+    ),
+  );
+  return Object.fromEntries(
+    ANSWER_ROWS.map((row) => [
+      row.key,
+      Math.max(0, (asked[row.key] ?? 0) - keys.filter((key) => key === row.key).length),
+    ]),
+  );
 }
 
 export function ReviewList({

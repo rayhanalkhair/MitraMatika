@@ -130,6 +130,9 @@ export default async function BuatSoalPage({
           selectedRows={{
             shortAnswer: parseCountParam(raw.isian) ?? 0,
             hitungan: parseCountParam(raw.hitungan) ?? 0,
+            multiSelect: parseCountParam(raw.pgk) ?? 0,
+            trueFalse: parseCountParam(raw.bs) ?? 0,
+            agree: parseCountParam(raw.sesuai) ?? 0,
           }}
           returnTo={returnTo}
           materials={materials.materials}

@@ -41,6 +41,19 @@ export function keyTable(
     );
   // A value with math is typeset; an option letter stays plain text.
   const answerCell = (row: KeyRow): ReactElement => {
+    if (row.note) {
+      return cellOf(
+        <View>
+          {plainText(row.answer, lay.font, { style: { textAlign: "center" } })}
+          {plainText(row.note, lay.font, {
+            fontSize: 9,
+            style: { textAlign: "center" },
+          })}
+        </View>,
+        answer,
+        "answer",
+      );
+    }
     if (!row.rich) return cell(row.answer, answer, "answer");
     ctx.where = { part: "answer", number: row.number };
     const rich = richText(row.answer, ctx, {

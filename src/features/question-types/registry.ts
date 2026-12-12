@@ -1,3 +1,5 @@
+import { complexChoiceType, type ComplexChoiceBody } from "./complex-choice";
+import type { ComplexChoiceQuestion } from "./complex-choice-schema";
 import { multipleChoiceType, type McBody } from "./mc";
 import { shortAnswerType, type ShortAnswerBody } from "./short-answer";
 import type { StructuralFinding } from "./mc-checks";
@@ -12,12 +14,14 @@ import type { QuestionTypeDef, StoredVersion } from "./types";
 export const questionTypes = {
   multiple_choice: multipleChoiceType,
   short_answer: shortAnswerType,
+  complex_choice: complexChoiceType,
 } as const;
 
 export type BuiltQuestionType = keyof typeof questionTypes;
 
 /** One generated question of any built type. */
-export type GeneratedQuestion = MultipleChoiceQuestion | ShortAnswerQuestion;
+export type GeneratedQuestion =
+  MultipleChoiceQuestion | ShortAnswerQuestion | ComplexChoiceQuestion;
 
 /**
  * An entry seen as "some built type", for code that handles whichever type it was given. Only ever
@@ -37,7 +41,7 @@ export function builtQuestionType(type: string): BuiltQuestionType | null {
 }
 
 /** The typed body of a stored version, one member per built type. */
-export type QuestionBody = McBody | ShortAnswerBody;
+export type QuestionBody = McBody | ShortAnswerBody | ComplexChoiceBody;
 
 /** Null for a stored type that is not built: such a row is skipped, never read as another type. */
 export function readStoredBody(

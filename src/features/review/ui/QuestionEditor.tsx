@@ -25,23 +25,40 @@ import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { MathText } from "@/components/math/MathText";
-import { COGNITIVE_LEVELS } from "@/lib/question-types";
+import { COGNITIVE_LEVELS, COMPLEX_VARIANTS } from "@/lib/question-types";
 import { useFocusFirstInvalid } from "@/lib/forms/focus-first-invalid";
 import { editQuestionAction, type EditQuestionResult } from "../actions/edit-question";
 import {
+  COMPLEX_EDIT_LIMITS,
+  complexChoiceEditFormSchema,
   EDIT_LIMITS,
   editFormSchema,
   shortAnswerEditFormSchema,
   type EditFormValues,
   type EditInput,
 } from "../schema/edit-input";
+import { ComplexChoiceFields } from "./editors/complex-choice";
 import { ShortAnswerFields } from "./editors/short-answer";
 
 // The keys are in the draft schema's order: a draft is compared with this as JSON.
 const toForm = (input: EditInput): EditFormValues => {
   const steps = input.steps.map((textMd) => ({ textMd }));
   const level = input.level ?? "";
-  // An isian singkat has no options; the form's key field is then unused.
+  // An isian singkat and a PG kompleks have no options; the form's key field is then unused.
+  if (input.type === "complex_choice") {
+    return {
+      type: input.type,
+      variant: input.variant,
+      statements: input.statements,
+      stemMd: input.stemMd,
+      options: [],
+      correctLabel: "A",
+      answerDisplayMd: "",
+      explanationMd: input.explanationMd,
+      steps,
+      level,
+    };
+  }
   return input.type === "short_answer"
     ? {
         type: input.type,
@@ -85,9 +102,11 @@ function readRawDraft(questionId: string): string | null {
 
 const label = z.enum(["A", "B", "C", "D"]);
 const draftSchema = z.object({
-  type: z.literal("short_answer").optional(),
+  type: z.enum(["short_answer", "complex_choice"]).optional(),
   accepted: z.string().optional(),
   unit: z.string().optional(),
+  variant: z.enum(COMPLEX_VARIANTS).optional(),
+  statements: z.array(z.object({ textMd: z.string(), correct: z.boolean() })).optional(),
   stemMd: z.string(),
   options: z.array(z.object({ label, textMd: z.string() })),
   correctLabel: label,
@@ -185,10 +204,16 @@ export function QuestionEditor({
   // The server render and the first browser render show the saved question; an unsaved draft of
   // an earlier visit is applied right after hydration (see the effect below).
   const short = saved.type === "short_answer";
+  const complex = saved.type === "complex_choice";
+  const multipleChoice = saved.type === undefined;
   const form = useForm<EditFormValues, unknown, EditInput>({
     // One form shape for every type; the schema of the saved question's type parses it.
     resolver: zodResolver(
-      short ? shortAnswerEditFormSchema : editFormSchema,
+      short
+        ? shortAnswerEditFormSchema
+        : complex
+          ? complexChoiceEditFormSchema
+          : editFormSchema,
     ) as unknown as Resolver<EditFormValues, unknown, EditInput>,
     defaultValues: saved,
     mode: "onSubmit",
@@ -235,6 +260,7 @@ export function QuestionEditor({
       !draft ||
         draft.form.type !== saved.type ||
         draft.form.options.length !== saved.options.length ||
+        draft.form.statements?.length !== saved.statements?.length ||
         sameForm(draft.form, saved)
         ? null
         : // A draft started on another version is never applied silently, only offered.
@@ -452,7 +478,26 @@ export function QuestionEditor({
         </Preview>
       </div>
 
-      {!short && (
+      {complex && saved.variant && saved.statements && (
+        <ComplexChoiceFields
+          register={register}
+          variant={saved.variant}
+          saved={saved.statements}
+          errorText={errorText}
+          countError={
+            (get(errors, "statements.message") ?? get(errors, "statements.root.message"))
+              ? t("fieldCorrectCount", { min: COMPLEX_EDIT_LIMITS.minCorrect })
+              : undefined
+          }
+          preview={(index) => (
+            <Preview>
+              <MathText text={values.statements?.[index]?.textMd ?? ""} />
+            </Preview>
+          )}
+        />
+      )}
+
+      {multipleChoice && (
         <fieldset className="flex min-w-0 flex-col gap-4">
           <legend className="mb-1 font-heading text-sm font-semibold">
             {t("options")}
@@ -501,32 +546,34 @@ export function QuestionEditor({
         </fieldset>
       )}
 
-      <div className="flex min-w-0 flex-col gap-2">
-        <Field
-          id={ids.answer}
-          label={t("answer")}
-          error={errorText(
-            "answerDisplayMd",
-            EDIT_LIMITS.option,
-            t("fieldRequiredAnswer"),
-          )}
-        >
-          {(a11y) => (
-            <input
-              id={ids.answer}
-              type="text"
-              {...register("answerDisplayMd")}
-              defaultValue={saved.answerDisplayMd}
-              maxLength={EDIT_LIMITS.option}
-              {...a11y}
-              className={inputClass}
-            />
-          )}
-        </Field>
-        <Preview>
-          <MathText text={values.answerDisplayMd ?? ""} />
-        </Preview>
-      </div>
+      {!complex && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <Field
+            id={ids.answer}
+            label={t("answer")}
+            error={errorText(
+              "answerDisplayMd",
+              EDIT_LIMITS.option,
+              t("fieldRequiredAnswer"),
+            )}
+          >
+            {(a11y) => (
+              <input
+                id={ids.answer}
+                type="text"
+                {...register("answerDisplayMd")}
+                defaultValue={saved.answerDisplayMd}
+                maxLength={EDIT_LIMITS.option}
+                {...a11y}
+                className={inputClass}
+              />
+            )}
+          </Field>
+          <Preview>
+            <MathText text={values.answerDisplayMd ?? ""} />
+          </Preview>
+        </div>
+      )}
 
       {short && (
         <ShortAnswerFields register={register} saved={saved} errorText={errorText} />

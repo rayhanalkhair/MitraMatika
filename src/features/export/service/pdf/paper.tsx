@@ -4,6 +4,11 @@ import { Text, View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
 import { matchType } from "@/lib/match-type";
 import type { ExportDocument, ExportItem } from "../document-model";
+import {
+  CHOOSE_ALL,
+  STATEMENT_HEADING,
+  type ComplexChoiceItem,
+} from "../layouts/complex-choice";
 import type { McItem } from "../layouts/mc";
 import {
   WORKING_LABEL,
@@ -311,6 +316,125 @@ function shortAnswerBody(
   };
 }
 
+// The width of a tick column, enough for "Tidak sesuai" on two lines.
+const TICK_WIDTH = 54;
+const RULE = 0.75;
+const CELL_PAD = 4;
+
+/** Lettered options under the "choose all" line. */
+function chooseAllBody(
+  item: ComplexChoiceItem,
+  ctx: PdfContext,
+  lay: PdfLayout,
+): { node: ReactElement; heightPt: number } {
+  const textWidth = bodyWidth(lay) - LABEL_WIDTH - LABEL_GAP;
+  let heightPt = BODY_PT * LINE_HEIGHT + PARAGRAPH_GAP;
+  const rows = item.statements.map((statement) => {
+    const rich = richText(statement.textMd, ctx, {
+      font: lay.font,
+      widthPt: textWidth,
+      inline: true,
+    });
+    heightPt += Math.max(rich.heightPt, BODY_PT * LINE_HEIGHT) + 2;
+    return (
+      <View
+        key={statement.label}
+        wrap={false}
+        style={{ flexDirection: "row", marginBottom: 2 }}
+      >
+        <Text
+          style={textStyle(pdfFontFamily(lay.font), BODY_PT, {
+            width: LABEL_WIDTH,
+            marginRight: LABEL_GAP,
+            marginTop: rich.firstLineLiftPt,
+          })}
+        >{`${statement.label}.`}</Text>
+        <View style={{ width: textWidth }}>{rich.nodes}</View>
+      </View>
+    );
+  });
+  return {
+    node: (
+      <View key="complex-choice" style={{ marginTop: PARAGRAPH_GAP }}>
+        {plainText(CHOOSE_ALL, lay.font)}
+        {rows}
+      </View>
+    ),
+    heightPt,
+  };
+}
+
+/** The statements as a table with an empty cell to tick in each column. */
+function statementTable(
+  item: ComplexChoiceItem,
+  ctx: PdfContext,
+  lay: PdfLayout,
+): { node: ReactElement; heightPt: number } {
+  const statementWidth = bodyWidth(lay) - TICK_WIDTH * item.tickColumns.length;
+  const cellStyle = (width: number) => ({
+    width,
+    padding: CELL_PAD,
+    borderRightWidth: RULE,
+    borderBottomWidth: RULE,
+    borderColor: "#000000",
+  });
+  const centred = { style: { textAlign: "center" as const } };
+  let heightPt = BODY_PT * LINE_HEIGHT * 2 + CELL_PAD * 2 + PARAGRAPH_GAP;
+  const header = (
+    <View key="head" wrap={false} style={{ flexDirection: "row" }}>
+      <View style={cellStyle(statementWidth)}>
+        {plainText(STATEMENT_HEADING, lay.font, { bold: true })}
+      </View>
+      {item.tickColumns.map((column) => (
+        <View key={column} style={cellStyle(TICK_WIDTH)}>
+          {plainText(column, lay.font, { bold: true, ...centred })}
+        </View>
+      ))}
+    </View>
+  );
+  const rows = item.statements.map((statement) => {
+    const rich = richText(`${statement.label}. ${statement.textMd}`, ctx, {
+      font: lay.font,
+      widthPt: statementWidth - CELL_PAD * 2,
+      inline: true,
+    });
+    heightPt += Math.max(rich.heightPt, BODY_PT * LINE_HEIGHT) + CELL_PAD * 2;
+    return (
+      <View key={statement.label} wrap={false} style={{ flexDirection: "row" }}>
+        <View style={cellStyle(statementWidth)}>{rich.nodes}</View>
+        {item.tickColumns.map((column) => (
+          <View key={column} style={cellStyle(TICK_WIDTH)} />
+        ))}
+      </View>
+    );
+  });
+  return {
+    node: (
+      <View
+        key="complex-choice"
+        style={{
+          marginTop: PARAGRAPH_GAP,
+          borderLeftWidth: RULE,
+          borderTopWidth: RULE,
+          borderColor: "#000000",
+        }}
+      >
+        {header}
+        {rows}
+      </View>
+    ),
+    heightPt,
+  };
+}
+
+/** The PG kompleks body. */
+function complexChoiceBody(item: ComplexChoiceItem, ctx: PdfContext, lay: PdfLayout) {
+  ctx.where = { part: "stem", number: item.number };
+  return item.tickColumns.length === 0
+    ? chooseAllBody(item, ctx, lay)
+    : statementTable(item, ctx, lay);
+}
+
 /** One numbered question: stem, then its type's body. */
 export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): PlacedItem {
   ctx.where = { part: "stem", number: item.number };
@@ -320,6 +444,7 @@ export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): Pl
   const typed = matchType<ExportItem, ReturnType<typeof mcBody>>(item, {
     multiple_choice: (mc) => mcBody(mc, ctx, lay),
     short_answer: (short) => shortAnswerBody(short, ctx, lay),
+    complex_choice: (complex) => complexChoiceBody(complex, ctx, lay),
   });
   if (typed) {
     body.push(typed.node);

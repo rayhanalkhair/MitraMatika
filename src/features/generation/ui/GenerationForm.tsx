@@ -8,8 +8,7 @@ import { createGenerationRequestAction } from "@/features/generation/actions/cre
 import { FormError } from "@/components/forms/FormError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { formDataOf } from "@/lib/forms/form-data";
-import { ENABLED_QUESTION_TYPES } from "@/lib/question-types";
-import type { AnswerRows } from "@/lib/navigation/generate-href";
+import { ANSWER_ROWS, type AnswerRowKey, type AnswerRows } from "@/lib/question-types";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { choiceClass } from "./choice-class";
 import {
@@ -33,16 +32,21 @@ import {
   generationFormSchema,
 } from "@/features/generation/schema/request-input";
 
-// The rows a request may hold: the enabled types, with hitungan next to isian singkat.
-const COMPOSITION_ROWS = ENABLED_QUESTION_TYPES.flatMap(
-  (type): { type: CompositionKind }[] =>
-    type === "short_answer" ? [{ type }, { type: "hitungan" }] : [{ type }],
-);
+// The rows a request may hold: multiple choice, then each other type or variant.
+const COMPOSITION_ROWS: { type: CompositionKind }[] = [
+  { type: "multiple_choice" },
+  ...ANSWER_ROWS.map((row) => ({ type: row.kind })),
+];
 
 // The answer rows cut to a total: what the daily remainder no longer fits is left out.
-function fittedRows(rows: AnswerRows, total: number): AnswerRows {
-  const shortAnswer = Math.min(rows.shortAnswer, total);
-  return { shortAnswer, hitungan: Math.min(rows.hitungan, total - shortAnswer) };
+function fittedRows(rows: AnswerRows, total: number): Record<AnswerRowKey, number> {
+  let left = total;
+  const fitted = {} as Record<AnswerRowKey, number>;
+  for (const row of ANSWER_ROWS) {
+    fitted[row.key] = Math.min(rows[row.key] ?? 0, left);
+    left -= fitted[row.key];
+  }
+  return fitted;
 }
 
 // A change to any "Dari materi" field (or the source itself) re-checks the one material error,
@@ -116,22 +120,21 @@ export function GenerationForm({
   const { register } = form;
   const { errors, defaultValues: initial } = form.formState;
 
-  // The composition: a count per row. The total is posted as `count`, the isian singkat rows as
-  // fields of their own, and the rest is multiple choice. The start value is the form's default,
+  // The composition: a count per row. The total is posted as `count`, the other rows as fields of
+  // their own, and the rest is multiple choice. The start value is the form's default,
   // kept inside what is left today.
   const [counts, setCounts] = useState<Record<string, number | undefined>>(() => {
     const wanted = Number(initial?.count) || 5;
     const start = quota ? Math.min(wanted, Math.max(0, quota.remaining)) : wanted;
-    const asked = {
-      shortAnswer: Number(initial?.shortAnswer) || 0,
-      hitungan: Number(initial?.hitungan) || 0,
-    };
+    const asked: AnswerRows = Object.fromEntries(
+      ANSWER_ROWS.map((row) => [row.key, Number(initial?.[row.key]) || 0]),
+    );
     const rows = fittedRows(asked, start);
-    return {
-      multiple_choice: start - rows.shortAnswer - rows.hitungan,
-      short_answer: rows.shortAnswer,
-      hitungan: rows.hitungan,
-    };
+    const taken = ANSWER_ROWS.reduce((sum, row) => sum + rows[row.key], 0);
+    return Object.fromEntries([
+      ["multiple_choice", start - taken],
+      ...ANSWER_ROWS.map((row) => [row.kind, rows[row.key]]),
+    ]) as Record<string, number | undefined>;
   });
   const total = COMPOSITION_ROWS.reduce((sum, row) => sum + (counts[row.type] ?? 0), 0);
   const overRemainder = quota !== null && total > quota.remaining;
@@ -139,8 +142,7 @@ export function GenerationForm({
     const next: Record<string, number | undefined> = { ...counts, [type]: count };
     setCounts(next);
     const sum = COMPOSITION_ROWS.reduce((acc, row) => acc + (next[row.type] ?? 0), 0);
-    form.setValue("shortAnswer", String(next.short_answer ?? 0));
-    form.setValue("hitungan", String(next.hitungan ?? 0));
+    for (const row of ANSWER_ROWS) form.setValue(row.key, String(next[row.kind] ?? 0));
     form.setValue("count", String(sum), { shouldValidate: form.formState.isSubmitted });
   };
 
@@ -210,16 +212,14 @@ export function GenerationForm({
             <legend className="sr-only">{t("quantityLegend")}</legend>
             {/* The total is what the Server Action reads; the rows only change it. */}
             <input type="hidden" {...register("count")} value={String(total)} />
-            <input
-              type="hidden"
-              {...register("shortAnswer")}
-              value={String(counts.short_answer ?? 0)}
-            />
-            <input
-              type="hidden"
-              {...register("hitungan")}
-              value={String(counts.hitungan ?? 0)}
-            />
+            {ANSWER_ROWS.map((row) => (
+              <input
+                key={row.key}
+                type="hidden"
+                {...register(row.key)}
+                value={String(counts[row.kind] ?? 0)}
+              />
+            ))}
             <CompositionRows
               rows={COMPOSITION_ROWS}
               counts={counts}

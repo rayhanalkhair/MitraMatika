@@ -5,6 +5,7 @@ import {
   compareValues,
   OPTION_LABELS,
   readStoredBody,
+  statementWord,
   type BuiltQuestionType,
 } from "@/features/question-types";
 import {
@@ -14,10 +15,12 @@ import {
 } from "@/features/verification";
 import { matchType } from "@/lib/match-type";
 import {
+  SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
   SOLVE_INDEPENDENT_PROMPT_VERSION,
   SOLVE_SHORT_ANSWER_PROMPT_VERSION,
 } from "./prompts/solve-independent.id";
 import {
+  solveComplexChoice,
   solveIndependent,
   solveShortAnswer,
   type SolveIndependentOptions,
@@ -40,6 +43,7 @@ export function crossCheckPromptVersion(type: BuiltQuestionType): string {
     {
       multiple_choice: () => SOLVE_INDEPENDENT_PROMPT_VERSION,
       short_answer: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
+      complex_choice: () => SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
     },
   );
 }
@@ -135,6 +139,42 @@ export async function crossCheckVersion(
           details: { machine: clampText(machine, 100) },
         };
       },
+      complex_choice: async () => {
+        const stored = readStoredBody(version.type, {
+          stemMd: version.stemMd,
+          options: version.options,
+          answer: version.answer,
+          explanationMd: "",
+          steps: [],
+          parts: version.parts,
+        });
+        const body = stored?.type === "complex_choice" ? stored : null;
+        const variant = body?.variant ?? "true_false";
+        const statements = body?.statements ?? [];
+        const result = await solveComplexChoice(
+          gateway,
+          {
+            questionStemMd: version.stemMd,
+            multiSelect: variant === "multi_select",
+            statementTexts_md: statements.map((s) => s.textMd),
+            dataClass,
+          },
+          call,
+        );
+        const { truths } = result.value;
+        const agrees = statements.every((s, i) => truths[i] === s.correct);
+        return {
+          provider: result.provider,
+          model: result.model,
+          verdict: agrees ? "agree" : "disagree",
+          details: {
+            machine: truths
+              .map((truth) => statementWord(variant, truth))
+              .join(",")
+              .toLowerCase(),
+          },
+        };
+      },
     },
   );
 }
@@ -153,6 +193,7 @@ function isAboutAnswer(result: ClaimResult, answer: string): boolean {
     case "expression_equivalent":
       return same(claim.a) || same(claim.b);
     case "choice_matches_answer":
+    case "statement_truth":
       return false;
   }
 }
@@ -171,6 +212,12 @@ export function decidingClaims(
         results.filter(
           (result) => result.status !== "pass" || isAboutAnswer(result, answer),
         ),
+      // The numbers decide only when they settle every statement; one left open and the
+      // second solve has the say.
+      complex_choice: () =>
+        results.every((result) => result.status === "pass")
+          ? results
+          : results.filter((result) => result.status !== "pass"),
     },
   );
 }

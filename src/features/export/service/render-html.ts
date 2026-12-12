@@ -13,6 +13,11 @@ import {
   type ExportDocument,
   type ExportItem,
 } from "./document-model";
+import {
+  CHOOSE_ALL,
+  STATEMENT_HEADING,
+  type ComplexChoiceItem,
+} from "./layouts/complex-choice";
 import type { McItem } from "./layouts/mc";
 import { WORKING_LABEL, type ShortAnswerItem } from "./layouts/short-answer";
 import { katexInlineCss } from "./katex-assets";
@@ -108,12 +113,36 @@ function shortAnswerBody(item: ShortAnswerItem, ctx: RichContext): string {
   return `<div class="short-answer">${working}<p class="answer-line">${renderRich(item.answerLineMd, ctx, true)}</p></div>`;
 }
 
+/** The PG kompleks body: lettered options to choose from, or a table of statements to tick. */
+function complexChoiceBody(item: ComplexChoiceItem, ctx: RichContext): string {
+  ctx.where = { part: "stem", number: item.number };
+  const text = (md: string) => renderRich(md, ctx, true);
+  if (item.tickColumns.length === 0) {
+    const options = item.statements
+      .map(
+        (s) =>
+          `<div class="opt"><span class="lbl">${s.label}.</span><span class="txt">${text(s.textMd)}</span></div>`,
+      )
+      .join("");
+    return `<p class="choose-all">${CHOOSE_ALL}</p><div class="options cols-1">${options}</div>`;
+  }
+  const head = [STATEMENT_HEADING, ...item.tickColumns]
+    .map((heading) => `<th>${heading}</th>`)
+    .join("");
+  const ticks = item.tickColumns.map(() => '<td class="tick"></td>').join("");
+  const rows = item.statements
+    .map((s) => `<tr><td>${s.label}. ${text(s.textMd)}</td>${ticks}</tr>`)
+    .join("");
+  return `<table class="statements"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 function paperItem(item: ExportItem, ctx: RichContext): string {
   ctx.where = { part: "stem", number: item.number };
   const stem = renderRich(item.stemMd, ctx);
   const body = matchType<ExportItem, string>(item, {
     multiple_choice: (mc) => mcBody(mc, ctx),
     short_answer: (short) => shortAnswerBody(short, ctx),
+    complex_choice: (complex) => complexChoiceBody(complex, ctx),
   });
   return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${body}</div></div>`;
 }
@@ -143,6 +172,7 @@ function solutionItem(item: ExportItem, ctx: RichContext): string {
 }
 
 function keyAnswer(row: KeyRow, ctx: RichContext): string {
+  if (row.note) return `${esc(row.answer)}<br><small>${esc(row.note)}</small>`;
   if (!row.rich) return esc(row.answer);
   ctx.where = { part: "answer", number: row.number };
   return renderRich(row.answer, ctx, true);

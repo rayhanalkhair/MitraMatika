@@ -1,4 +1,4 @@
-import { isMultipleChoice, type EvalReport } from "./run-eval";
+import { isMultipleChoice, storedKey, type EvalReport } from "./run-eval";
 
 function pct(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
@@ -73,6 +73,10 @@ export function formatMarkdown(report: EvalReport): string {
       for (const option of question.options) {
         lines.push(`- ${option.label}. ${option.text_md}`);
       }
+    } else if ("statements" in question) {
+      question.statements.forEach((statement, i) => {
+        lines.push(`- ${String(i + 1)}. ${statement.text_md}`);
+      });
     }
     // Blank lines between each of these are required, not cosmetic: without
     // one, CommonMark's lazy-continuation rule treats the next line as part
@@ -83,7 +87,7 @@ export function formatMarkdown(report: EvalReport): string {
       "",
       isMultipleChoice(question)
         ? `Jawaban ditandai: ${question.correctLabel}`
-        : `Jawaban: ${question.answer.display_md}`,
+        : `Jawaban: ${storedKey(item.type, question).answer.display_md}`,
       "",
     );
     lines.push(`Penjelasan: ${item.question.explanation_md}`, "");

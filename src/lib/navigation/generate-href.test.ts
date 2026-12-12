@@ -15,3 +15,14 @@ describe("generateHref", () => {
     );
   });
 });
+
+describe("generateHref with PG kompleks rows", () => {
+  it("carries each variant under its own name, inside the total", () => {
+    expect(generateHref("spldv", 6, { multiSelect: 1, trueFalse: 2, agree: 1 })).toBe(
+      "/generate?topic=spldv&count=6&pgk=1&bs=2&sesuai=1",
+    );
+    expect(generateHref("spldv", 2, { shortAnswer: 1, multiSelect: 3 })).toBe(
+      "/generate?topic=spldv&count=2&isian=1&pgk=1",
+    );
+  });
+});

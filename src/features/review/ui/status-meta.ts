@@ -29,7 +29,7 @@ export function isPassed(status: DisplayStatus): boolean {
 
 export function checkTypeKey(
   type: ReviewCheck["type"],
-): "numeric" | "equivalent" | "equation" | "choice" | "other" {
+): "numeric" | "equivalent" | "equation" | "choice" | "statement" | "other" {
   switch (type) {
     case "numeric_eval":
       return "numeric";
@@ -39,6 +39,8 @@ export function checkTypeKey(
       return "equation";
     case "choice_matches_answer":
       return "choice";
+    case "statement_truth":
+      return "statement";
     default:
       return "other";
   }
