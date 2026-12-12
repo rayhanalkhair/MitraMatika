@@ -211,3 +211,56 @@ it("keeps an algebraic value the statement writes, and drops one it does not", (
   expect(claimOf("Bentuk sederhananya $5x$.")).toMatchObject({ value: "5*x" });
   expect(claimOf("Bentuk itu dapat disederhanakan.")).not.toHaveProperty("value");
 });
+
+describe("a value that is only part of a statement's answer", () => {
+  const claimOf = (text_md: string, value: string, variables?: string[]) =>
+    (
+      complexChoiceType.toVersion(
+        parse({
+          statements: [
+            {
+              text_md,
+              correct: true,
+              check: { expression: "5+6", value, ...(variables ? { variables } : {}) },
+            },
+            ...SAMPLE.statements.slice(1),
+          ],
+        }),
+      ).verificationClaims as Claim[]
+    )[0];
+
+  it.each([
+    ["Persegi bersisi 7 cm kelilingnya 28 cm.", "7"],
+    ["Titik potongnya $(3, 0)$.", "3"],
+    ["Titik potongnya $(3, 0)$.", "0"],
+    ["Penyelesaiannya $x = 2$ atau $x = 5$.", "5"],
+    ["Akarnya adalah 2 dan 5.", "5"],
+    ["Panjang diagonalnya $5\\sqrt{2}$ cm.", "5"],
+    ["Bentuk sederhananya $5x$.", "5"],
+    ["Hasilnya $2 + 9$.", "9"],
+    ["Hasilnya adalah 11 lebihnya dari 4.", "11"],
+    ["Perbandingannya 3 : 4.", "4"],
+  ])("does not verify %s by %s", (text, value) => {
+    expect(claimOf(text, value)).not.toHaveProperty("value");
+  });
+
+  it.each([
+    ["Luas persegi bersisi 5 cm adalah 25 cm².", "25"],
+    ["Jika $x = 3$, maka $y = 7$.", "7"],
+    ["Jika $a = 2$ dan $b = 3$, maka $a + b = 5$.", "5"],
+    ["Kelilingnya lebih dari 20 cm.", "20"],
+    ["Harga 3 buku ialah Rp12.000.", "12000"],
+    ["Kecepatannya 60 km per jam.", "60"],
+    ["Persegi bersisi 7 cm kelilingnya 28 cm.", "28"],
+    ["Nilai $2x$ sama dengan 2,5.", "2.5"],
+  ])("still verifies %s by %s", (text, value) => {
+    expect(claimOf(text, value)).toHaveProperty("value");
+  });
+
+  it.each([
+    ["Bentuk itu sama dengan $2x + 5x$.", "5*x"],
+    ["Bentuk sederhananya $5x + 1$.", "5*x"],
+  ])("does not verify %s by the expression %s", (text, value) => {
+    expect(claimOf(text, value, ["x"])).not.toHaveProperty("value");
+  });
+});
