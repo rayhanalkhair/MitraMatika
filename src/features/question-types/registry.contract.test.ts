@@ -245,12 +245,12 @@ describe("registry", () => {
       "short_answer",
       "complex_choice",
       "essay",
+      "matching",
       "two_tier",
     ]);
     expect(built.filter((type) => questionTypes[type].enabled)).toEqual(
       ENABLED_QUESTION_TYPES,
     );
-    expect(questionTypes.matching.enabled).toBe(false);
   });
 
   it("gives search texts for any stored type, built or not", () => {

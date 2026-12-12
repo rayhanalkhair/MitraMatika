@@ -1,6 +1,8 @@
 import {
   essayQuestionSchema,
   essayType,
+  matchingQuestionSchema,
+  matchingType,
   twoTierQuestionSchema,
   twoTierType,
 } from "@/features/question-types";
@@ -402,6 +404,24 @@ describe("restoreVersion", () => {
         }),
       ),
       "karena dijumlahkan.",
+    ],
+    [
+      "matching",
+      matchingType.toVersion(
+        matchingQuestionSchema.parse({
+          stem_md: "Jodohkan bangunnya.",
+          pairs: [
+            { premise_md: "Enam sisi persegi", response_md: "kubus" },
+            { premise_md: "Sisi alas segitiga", response_md: "prisma" },
+            { premise_md: "Alas lingkaran", response_md: "tabung" },
+          ],
+          extras: ["limas"],
+          explanation_md: "Lihat sisinya.",
+          steps: ["Cocokkan."],
+          metadata: { difficulty: "sedang" },
+        }),
+      ),
+      "sisi alas segitiga",
     ],
   ])(
     "restore keeps the parts of a %s question and finds it by them",

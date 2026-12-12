@@ -17,6 +17,7 @@ export const ENABLED_QUESTION_TYPES = [
   "short_answer",
   "complex_choice",
   "essay",
+  "matching",
   "two_tier",
 ] as const;
 export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
@@ -136,6 +137,7 @@ export const ANSWER_ROWS = [
     param: "sesuai",
   },
   { key: "essay", kind: "essay", type: "essay", param: "uraian" },
+  { key: "matching", kind: "matching", type: "matching", param: "jodoh" },
   { key: "twoTier", kind: "two_tier", type: "two_tier", param: "beralasan" },
 ] as const;
 

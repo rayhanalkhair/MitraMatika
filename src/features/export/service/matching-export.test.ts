@@ -83,7 +83,7 @@ describe("menjodohkan in the documents", () => {
     expect(paper).toContain("Jodohkan setiap pernyataan di kolom kiri");
     expect(paper).toContain('<table class="matching">');
     expect(paper).toContain("<th>Pernyataan</th><th>Jawab</th><th>Pilihan</th>");
-    const table = /<table class="matching">.*?<\/table>/s.exec(paper)?.[0] ?? "";
+    const table = /<table class="matching">[\s\S]*?<\/table>/.exec(paper)?.[0] ?? "";
     expect(table.match(/<tr>/g)).toHaveLength(1 + responses.length);
     expect(paper).not.toContain(KEY);
     expect(htmlOf("key")).toContain(KEY);

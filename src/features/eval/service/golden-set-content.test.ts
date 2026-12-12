@@ -154,6 +154,7 @@ describe("complex-choice-specs.v1.json", () => {
 describe.each([
   ["essay-specs.v1.json", "essay"],
   ["two-tier-specs.v1.json", "two_tier"],
+  ["matching-specs.v1.json", "matching"],
 ])("%s", (file, type) => {
   it("is well-formed, on known topics", async () => {
     const result = validateGoldenGenerationSet(await readJson(goldenSetDir, file));

@@ -44,6 +44,8 @@ export {
   complexQuestionJson,
   essayBatchJson,
   essayQuestionJson,
+  matchingBatchJson,
+  matchingQuestionJson,
   twoTierBatchJson,
   twoTierQuestionJson,
   questionJson,

@@ -4,6 +4,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import {
   readStoredBody,
+  responseLabel,
   statementLabel,
   type OptionLabel,
   type QuestionBody,
@@ -29,6 +30,12 @@ export interface EditorItem {
   shortAnswerMd: string | null;
   // A PG kompleks: its statements (or options to choose from) and its key.
   complex?: { answerMd: string; statements: { label: string; textMd: string }[] };
+  // A menjodohkan: its numbered premises, lettered responses and pairs.
+  matching?: {
+    answerMd: string;
+    premises: { label: string; textMd: string }[];
+    responses: { label: string; textMd: string }[];
+  };
   // An uraian: its model answer.
   essayAnswerMd?: string;
   // A two-tier question: the reasons under its options, and which of them is right.
@@ -55,7 +62,13 @@ export interface EditorSection {
 
 type KeyedOptions = Pick<
   EditorItem,
-  "options" | "correctLabel" | "shortAnswerMd" | "complex" | "essayAnswerMd" | "reason"
+  | "options"
+  | "correctLabel"
+  | "shortAnswerMd"
+  | "complex"
+  | "essayAnswerMd"
+  | "matching"
+  | "reason"
 >;
 
 // What the editor lists under the stem. Nothing for content that cannot be read or a type that is
@@ -82,7 +95,23 @@ function keyedOptions(body: QuestionBody | null): KeyedOptions {
             reason: tiers.reason,
           }
         : none,
-    matching: () => none,
+    matching: ({ premises, responses, answerDisplayMd }) =>
+      premises === null || responses === null || answerDisplayMd === null
+        ? none
+        : {
+            ...none,
+            matching: {
+              answerMd: answerDisplayMd,
+              premises: premises.map((premise, index) => ({
+                label: String(index + 1),
+                textMd: premise.textMd,
+              })),
+              responses: responses.map((textMd, index) => ({
+                label: responseLabel(index),
+                textMd,
+              })),
+            },
+          },
     complex_choice: (complex) => {
       const { variant, statements, answerDisplayMd } = complex;
       if (variant === null || statements === null || answerDisplayMd === null)

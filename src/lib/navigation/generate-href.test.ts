@@ -34,3 +34,11 @@ describe("generateHref with uraian and two-tier rows", () => {
     );
   });
 });
+
+describe("generateHref with a menjodohkan row", () => {
+  it("carries it under its own name", () => {
+    expect(generateHref("spldv", 4, { matching: 2 })).toBe(
+      "/generate?topic=spldv&count=4&jodoh=2",
+    );
+  });
+});

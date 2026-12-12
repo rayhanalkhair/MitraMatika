@@ -118,6 +118,26 @@ describe("ItemRow", () => {
     expect(row.textContent).toContain("Alasan: B");
     expect(row.textContent).toContain("B. Dijumlahkan.");
   });
+  it("shows both lists and the pairs of a menjodohkan", () => {
+    renderRow({
+      options: [],
+      correctLabel: null,
+      matching: {
+        answerMd: "(1) B",
+        premises: [{ label: "1", textMd: "Enam sisi persegi" }],
+        responses: [
+          { label: "A", textMd: "balok" },
+          { label: "B", textMd: "kubus" },
+        ],
+      },
+    });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("Menjodohkan");
+    expect(row.textContent).toContain("1. Enam sisi persegi");
+    expect(row.textContent).toContain("B. kubus");
+    expect(row.textContent).toContain("Jawaban akhir: (1) B");
+  });
+
   it("always has labelled up and down buttons, 44 px wide, that move within the section", async () => {
     renderRow();
     const up = screen.getByRole("button", { name: "Naikkan soal 3" });
