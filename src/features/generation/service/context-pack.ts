@@ -12,12 +12,13 @@ import type { GenerationParams } from "./request-params";
 export function buildContextPack(
   topic: TopicDetail,
   params: Pick<GenerationParams, "difficulty" | "quantity"> &
-    Partial<Pick<GenerationParams, "style" | "levels">>,
+    Partial<Pick<GenerationParams, "style" | "levels" | "figures">>,
   batch?: { count: number; levels: CognitiveLevel[]; variant?: string },
 ): GenerateMcParams {
   const count = batch?.count ?? params.quantity;
   return {
     ...(params.style ? { style: params.style } : {}),
+    ...(params.figures === "auto" ? { figures: true } : {}),
     ...(batch
       ? { levels: batch.levels }
       : params.levels

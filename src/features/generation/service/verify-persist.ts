@@ -1,5 +1,6 @@
 // question_versions is immutable (trigger in drizzle/0002), so verification state lives in
 // verification_runs; the status of a version is that of its latest real (non-marker) run.
+import { readFigure, type FigureSpec } from "@/features/figures/spec";
 import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { AiUsage } from "@/lib/ai";
@@ -45,6 +46,8 @@ export interface CurrentVersion {
   // The question's thinking level: a regeneration is written for it.
   cognitiveLevel: CognitiveLevel | null;
   stemMd: string;
+  // Its figure, or null: the second solve reads it as words, a regeneration may draw a new one.
+  figure: FigureSpec | null;
   options: { label: string; text_md: string }[];
   // `correctLabel` only on a type with options.
   answer: { display_md: string; machine: string; correctLabel?: string };
@@ -111,6 +114,7 @@ async function currentVersionsWhere(
       versionId: questionVersions.id,
       versionNo: questionVersions.versionNo,
       stemMd: questionVersions.stemMd,
+      figure: questionVersions.figure,
       options: questionVersions.options,
       answer: questionVersions.answer,
       claims: questionVersions.verificationClaims,
@@ -198,6 +202,7 @@ async function currentVersionsWhere(
       versionNo: row.versionNo,
       cognitiveLevel: row.cognitiveLevel as CognitiveLevel | null,
       stemMd: row.stemMd,
+      figure: readFigure(row.figure),
       options: row.options as CurrentVersion["options"],
       answer: row.answer as CurrentVersion["answer"],
       claims: row.claims,
@@ -319,8 +324,8 @@ export async function persistRegeneratedVersion(
 
   const type = typeDef(input.type ?? "multiple_choice");
   const content = type.toVersion(input.question);
-  // A question of a stimulus set stays in it. The figure is not carried: it describes the content
-  // being replaced.
+  // A question of a stimulus set stays in it. The figure is the new content's own: the old one
+  // described the content being replaced.
   const replaced = (
     await db
       .select({ stimulusId: questionVersions.stimulusId })

@@ -11,8 +11,6 @@ export type Gateway = ReturnType<typeof createGateway>;
 // A model call can take up to about a minute (two 30 s provider timeouts) and the function is
 // killed at 300 s, so a step must not start with less than this left of the runner's budget.
 export const MIN_REMAINING_MS = 90_000;
-// Output tokens reserved per question when the gateway estimates the cost of a call.
-export const OUTPUT_TOKENS_PER_QUESTION = 700;
 // When the per-minute (not the daily) budget refuses a call, try again after this long.
 export const QUOTA_RETRY_MS = 60_000;
 

@@ -24,6 +24,8 @@ export const SCENARIOS = [
   // Material mode: question 1 cites a passage id the prompt never gave (and so does its
   // regeneration), so its citations are rejected (plan decision 8).
   "invented_citation",
+  // Multiple choice with a figure on every question (the request must allow figures).
+  "figures",
 ] as const;
 
 export type Scenario = (typeof SCENARIOS)[number];

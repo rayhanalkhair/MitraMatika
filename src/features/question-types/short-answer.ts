@@ -185,4 +185,5 @@ export const shortAnswerType: QuestionTypeDef<
   },
   // Not measured yet: the same estimate as multiple choice until the owner eval.
   tokensPerQuestion: 1_600,
+  outputTokensPerQuestion: 700,
 };

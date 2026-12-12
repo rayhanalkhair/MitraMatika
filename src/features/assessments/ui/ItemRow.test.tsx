@@ -262,3 +262,10 @@ describe("ItemRow", () => {
     }
   });
 });
+
+describe("ItemRow with a figure", () => {
+  it("shows the figure under the stem", () => {
+    renderRow({ figure: { kind: "circle", radius: { label: "7 cm" } } });
+    expect(screen.getByRole("img", { name: "Lingkaran, jari-jari 7 cm." })).toBeTruthy();
+  });
+});

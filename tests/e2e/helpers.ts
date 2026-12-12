@@ -111,7 +111,8 @@ export type Scenario =
   | "malformed_twice"
   | "wrong_key_persistent"
   | "rate_limited"
-  | "invented_citation";
+  | "invented_citation"
+  | "figures";
 
 // CI runs the Next dev server, which compiles a route on its first request. A navigation to a page
 // the run has not visited yet (the other project may be first) can take longer than the default 5 s

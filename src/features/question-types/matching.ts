@@ -242,4 +242,5 @@ export const matchingType: QuestionTypeDef<
   // Not measured. Up to six pairs and two extras are longer than a pilihan ganda, so a batch of
   // four shares the output ceiling until the owner eval.
   tokensPerQuestion: 2_000,
+  outputTokensPerQuestion: 1_200,
 };

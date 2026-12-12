@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   GENERATION_WAIT,
   NAVIGATION_TIMEOUT,
@@ -318,5 +318,55 @@ test.describe("every built type in one request", () => {
       "srcdoc",
       /<table class="matching">/,
     );
+  });
+});
+
+test.describe("figures", () => {
+  test.beforeEach(async ({ request }) => {
+    await resetScenario(request);
+    await setScenario(request, "figures");
+  });
+  test.afterEach(async ({ request }) => {
+    await resetScenario(request);
+  });
+
+  test("a request that allows figures shows them up to review", async ({ page }) => {
+    await page.goto("/generate");
+    await pickTopic(page);
+    await page.getByText("Opsi lain", { exact: true }).click();
+    await page.getByText("Boleh bergambar", { exact: true }).click();
+    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
+    await waitForReviewReady(page, 5);
+
+    // One figure on each of the five cards; drafts of one batch have no fixed order.
+    const circle = "Lingkaran berpusat di O, jari-jari 1 cm.";
+    const holding = (figure: Locator) => questionCards(page).filter({ has: figure });
+    await expect(holding(page.getByRole("img", { name: circle }))).toHaveCount(1);
+    await expect(holding(page.getByRole("table"))).toHaveCount(1);
+    await expect(holding(page.getByRole("img", { name: /^Segitiga ABC/ }))).toHaveCount(
+      1,
+    );
+    await expect(holding(page.getByRole("img", { name: /^Diagram batang/ }))).toHaveCount(
+      1,
+    );
+    await expect(
+      holding(page.getByRole("img", { name: /^Bidang koordinat/ })),
+    ).toHaveCount(1);
+    // The second solve agreed with every question: figures did not get in its way.
+    await expectAllPassed(page);
+    await expectNoAxeViolations(page, "a review with figures");
+    await expectNoHorizontalScroll(page, "a review with figures");
+
+    await holding(page.getByRole("img", { name: circle }))
+      .getByRole("button", { name: /^Lainnya untuk soal/ })
+      .click();
+    await page.getByRole("menuitem", { name: "Ubah soal" }).click();
+    await expect(page.getByRole("button", { name: "Simpan versi baru" })).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(page.getByRole("img", { name: circle })).toBeVisible();
+    await expectNoAxeViolations(page, "the editor with a figure");
+    await expectNoHorizontalScroll(page, "the editor with a figure");
   });
 });

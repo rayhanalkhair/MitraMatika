@@ -253,6 +253,24 @@ describe("persistDrafts", () => {
     };
   };
 
+  it("stores a question's figure spec on its version, and null without one", async () => {
+    const { args } = await input(2);
+    const figure = { kind: "circle" as const, radius: { label: "7 cm" } };
+    const [first, second] = args.questions;
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ...args,
+        questions: [{ ...first, figure: { spec: figure } }, second],
+      }),
+    );
+    const stored = await database.db
+      .select({ figure: questionVersions.figure })
+      .from(questionVersions);
+    expect(stored.map((row) => row.figure)).toEqual(
+      expect.arrayContaining([figure, null]),
+    );
+  });
+
   it("writes the run, the questions, versions and sources, linked and owned", async () => {
     const { args, requestId, c } = await input(2);
     const result = await database.db.transaction(async (tx) =>

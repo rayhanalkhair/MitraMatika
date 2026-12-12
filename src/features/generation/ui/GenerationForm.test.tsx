@@ -149,6 +149,21 @@ describe("GenerationForm", () => {
     expect(data.get("style")).toBe("langsung");
   });
 
+  it("leaves figures off until the teacher turns them on", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await userEvent.click(screen.getByText("Opsi lain"));
+    const figures = screen.getByRole("group", { name: "Gambar" });
+    expect(
+      within(figures).getByRole<HTMLInputElement>("radio", { name: "Tanpa gambar" })
+        .checked,
+    ).toBe(true);
+    await userEvent.click(
+      within(figures).getByRole("radio", { name: "Boleh bergambar" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    expect(actionMock.fn.mock.calls[0][1].get("figures")).toBe("auto");
+  });
+
   it("announces how the chosen number of questions is split over the levels", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     const plan = screen.getByText("1 LOTS, 2 MOTS, 2 HOTS");

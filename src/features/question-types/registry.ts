@@ -1,5 +1,7 @@
 import { complexChoiceType, type ComplexChoiceBody } from "./complex-choice";
 import { essayType, type EssayBody } from "./essay";
+import { figureFindings, figureOf, type AiFigure } from "./figure-field";
+import type { QuestionType } from "@/lib/question-types";
 import type { EssayQuestion } from "./essay-schema";
 import type { ComplexChoiceQuestion } from "./complex-choice-schema";
 import { matchingType, type MatchingBody } from "./matching";
@@ -13,17 +15,31 @@ import { twoTierType, type TwoTierBody } from "./two-tier";
 import type { TwoTierQuestion } from "./two-tier-schema";
 import type { QuestionTypeDef, StoredVersion } from "./types";
 
+// A figure is not part of a type: every type may carry one, checked and stored the same way.
+function withFigure<
+  Id extends QuestionType,
+  Ai extends { figure?: AiFigure },
+  Body extends { type: Id },
+  Finding,
+>(def: QuestionTypeDef<Id, Ai, Body, Finding>) {
+  return {
+    ...def,
+    structuralChecks: (ai: Ai) => [...def.structuralChecks(ai), ...figureFindings(ai)],
+    toVersion: (ai: Ai) => ({ ...def.toVersion(ai), figure: figureOf(ai) }),
+  };
+}
+
 /**
  * One entry per built type. A new entry widens BuiltQuestionType, so every `switch` on the type
  * with a `never` default fails the type check until the new type is wired there.
  */
 export const questionTypes = {
-  multiple_choice: multipleChoiceType,
-  short_answer: shortAnswerType,
-  complex_choice: complexChoiceType,
-  essay: essayType,
-  matching: matchingType,
-  two_tier: twoTierType,
+  multiple_choice: withFigure(multipleChoiceType),
+  short_answer: withFigure(shortAnswerType),
+  complex_choice: withFigure(complexChoiceType),
+  essay: withFigure(essayType),
+  matching: withFigure(matchingType),
+  two_tier: withFigure(twoTierType),
 } as const;
 
 export type BuiltQuestionType = keyof typeof questionTypes;

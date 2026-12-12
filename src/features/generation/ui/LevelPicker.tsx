@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
 import {
+  FIGURE_MODES,
   GENERATION_STYLES,
   LEVEL_PRESETS,
   levelMixOf,
@@ -86,6 +87,31 @@ export function LevelPicker() {
           </div>
           <p id="style-hint" className="text-sm text-muted-foreground">
             {t("styleHint")}
+          </p>
+        </fieldset>
+        <fieldset aria-describedby="figures-hint" className="mt-4 flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-semibold text-foreground">
+            {t("figuresLegend")}
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {FIGURE_MODES.map((value) => (
+              <div key={value}>
+                <input
+                  type="radio"
+                  {...register("figures")}
+                  id={`figures-${value}`}
+                  value={value}
+                  defaultChecked={initial?.figures === value}
+                  className="peer sr-only"
+                />
+                <label htmlFor={`figures-${value}`} className={choiceClass}>
+                  {t(`figureModes.${value}`)}
+                </label>
+              </div>
+            ))}
+          </div>
+          <p id="figures-hint" className="text-sm text-muted-foreground">
+            {t("figuresHint")}
           </p>
         </fieldset>
       </details>

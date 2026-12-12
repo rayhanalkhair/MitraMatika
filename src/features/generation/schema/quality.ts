@@ -5,6 +5,10 @@ import type { CognitiveLevel } from "@/lib/question-types";
 export const GENERATION_STYLES = ["kontekstual", "langsung"] as const;
 export type GenerationStyle = (typeof GENERATION_STYLES)[number];
 
+/** Whether questions may come with a figure drawn from their numbers. */
+export const FIGURE_MODES = ["off", "auto"] as const;
+export type FigureMode = (typeof FIGURE_MODES)[number];
+
 /** Percentages of the request per thinking level; they add up to 100. */
 export type LevelMix = Record<CognitiveLevel, number>;
 

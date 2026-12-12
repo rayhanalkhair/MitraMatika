@@ -96,6 +96,47 @@ function contradicted(n: number, context: AnswerContext = {}) {
   };
 }
 
+// One figure per question of a batch, in turn. A measure repeats a number of question n's stem.
+function figureFor(n: number): unknown {
+  const figures = [
+    { kind: "circle", center: "O", radius: { label: `${String(n)} cm` } },
+    {
+      kind: "table",
+      headers: ["Nilai", "7", "8", "9"],
+      rows: [["Banyak siswa", "4", "9", "7"]],
+    },
+    {
+      kind: "triangle",
+      points: ["A", "B", "C"],
+      sides: [{ label: `${String(n)} cm` }, { label: `${String(n)} cm` }, { label: "x" }],
+      rightAngleAt: "B",
+    },
+    {
+      kind: "bar_chart",
+      categories: ["Senin", "Selasa", "Rabu", "Kamis"],
+      series: [{ values: [12, 18, 9, 15] }],
+      yLabel: "Buku",
+    },
+    {
+      kind: "coordinate",
+      x: [-5, 5],
+      y: [-5, 5],
+      points: [{ x: 2, y: 3, label: "P" }],
+      functions: [{ type: "linear", m: 2, c: -1 }],
+    },
+  ];
+  return figures[(n - 1) % figures.length];
+}
+
+function figureBatch(count: number): string {
+  return JSON.stringify({
+    questions: Array.from({ length: count }, (_, i) => ({
+      ...questionJson(i + 1),
+      figure: figureFor(i + 1),
+    })),
+  });
+}
+
 function noAnswer(scenario: Scenario, task: E2eTask, callIndex: number): Error {
   return new Error(
     `e2e scripted AI: scenario=${scenario} task=${task} call=${String(callIndex)} has no scripted answer`,
@@ -192,6 +233,8 @@ function topicAnswer(
     case "valid":
     case "invented_citation":
       return batchOf(count);
+    case "figures":
+      return figureBatch(count);
     case "malformed_repairable":
       // Call 0 is rejected, the repair (call 1) and any later call (a retried job) succeed.
       return callIndex === 0 ? "not json" : batchOf(count);

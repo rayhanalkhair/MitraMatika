@@ -609,3 +609,10 @@ describe("QuestionEditor", () => {
     expect(alert.textContent).not.toContain("Pembuatan soal masih berjalan");
   });
 });
+
+describe("QuestionEditor with a figure", () => {
+  it("shows the figure with the stem preview", () => {
+    renderEditor({ figure: { kind: "circle", radius: { label: "7 cm" } } });
+    expect(screen.getByRole("img", { name: "Lingkaran, jari-jari 7 cm." })).toBeTruthy();
+  });
+});

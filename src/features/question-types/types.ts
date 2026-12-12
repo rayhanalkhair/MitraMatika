@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { FigureSpec } from "@/features/figures/spec";
 import type { QuestionType } from "@/lib/question-types";
 
 /** The content columns of a stored question version, as the database returns them (jsonb unknown). */
@@ -14,6 +15,8 @@ export interface StoredVersion {
 /** The content columns written for a new version of an AI answer. */
 export interface VersionColumns extends StoredVersion {
   verificationClaims: unknown;
+  /** The question's figure spec; set by the registry for every type. */
+  figure?: FigureSpec | null;
 }
 
 /** One scored part of the answer key. A type with partial credit returns several (D-053). */
@@ -54,4 +57,6 @@ export interface QuestionTypeDef<
   searchText: (version: StoredVersion) => string[];
   /** The quota estimate for one question (prompt, reasoning and checks). */
   tokensPerQuestion: number;
+  /** The output reserved for one question of a call; the provider is capped at three times it. */
+  outputTokensPerQuestion: number;
 }

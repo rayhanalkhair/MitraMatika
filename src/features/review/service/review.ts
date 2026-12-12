@@ -1,3 +1,4 @@
+import { figureProp, type FigureSpec } from "@/features/figures/spec";
 import { and, eq, inArray } from "drizzle-orm";
 import { teacherSourceAnchor } from "@/features/curriculum";
 import {
@@ -90,6 +91,8 @@ interface ReviewCommon {
   // The thinking level; none on questions written before levels.
   level?: CognitiveLevel | null;
   stemMd: string;
+  // Drawn by code from this spec; absent on a question without one.
+  figure?: FigureSpec | null;
   answerDisplayMd: string;
   explanationMd: string;
   steps: string[];
@@ -197,6 +200,7 @@ export async function loadVersionContent(
       explanationMd: questionVersions.explanationMd,
       steps: questionVersions.steps,
       parts: questionVersions.parts,
+      figure: questionVersions.figure,
       difficulty: questions.difficulty,
       cognitiveLevel: questions.cognitiveLevel,
       status: questions.status,
@@ -363,6 +367,7 @@ export function projectReviewQuestion(
       : "sedang",
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
     stemMd: row.stemMd,
+    ...figureProp(row.figure),
     ...content,
     sources: projectSources(trace),
     verification: {

@@ -1,26 +1,35 @@
 import type { CognitiveLevel } from "@/lib/question-types";
 import type { GenerationStyle } from "../../schema/quality";
-import { GENERATE_QUOTA } from "../quota";
-import { OUTPUT_TOKENS_PER_QUESTION } from "../step-support";
+import type { BuiltQuestionType } from "@/features/question-types";
+import {
+  FIGURE_PROMPT_TOKENS,
+  GENERATE_QUOTA,
+  outputReservation,
+  PROMPT_RESERVE_TOKENS,
+} from "../quota";
+import { FIGURE_RULES } from "./figure-rules.id";
 
 export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@4";
 // The material variant (plan decision 8): passages of the teacher's material as untrusted data,
 // and a `citations` array of passage ids in every question.
 export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@5";
 
-// The prompt's own text (rules, schema example, topic, passage headers) is about 1,850 tokens;
-// this leaves room for it and a repair note.
-const PROMPT_RESERVE_TOKENS = 2_200;
-
 /**
  * The material tokens a call of `count` questions may carry: 3,500 (decision 8) when that fits,
  * less for a large batch so the prompt plus the output reservation stays within one minute of
  * the model's budget (8,000 tokens; otherwise the gateway could never afford the call).
  */
-export function materialContextBudget(count: number): number {
+export function materialContextBudget(
+  count: number,
+  type: BuiltQuestionType,
+  figures = false,
+): number {
   return Math.min(
     3_500,
-    GENERATE_QUOTA.perMinute - count * OUTPUT_TOKENS_PER_QUESTION - PROMPT_RESERVE_TOKENS,
+    GENERATE_QUOTA.perMinute -
+      outputReservation(type, count, figures) -
+      PROMPT_RESERVE_TOKENS -
+      (figures ? FIGURE_PROMPT_TOKENS : 0),
   );
 }
 
@@ -45,6 +54,8 @@ export interface GenerateMcParams {
   variant?: string;
   // Gaya soal; kontekstual when not given.
   style?: GenerationStyle;
+  // The model may add a figure to a question that is clearer with one.
+  figures?: boolean;
   // The target thinking level of question 1, 2, ...; none asked for when empty.
   levels?: CognitiveLevel[];
   dataClass: "C0" | "C1" | "C2" | "C3";
@@ -176,7 +187,11 @@ export function promptBlocks(params: GenerateMcParams) {
     regenerationBlock,
     levelBlock: levelBlock(levels),
     levelField,
-    styleRule: STYLE_RULES[params.style ?? "kontekstual"],
+    // Every prompt lists its style rule among the required rules: the figure rule goes with it.
+    styleRule: [
+      STYLE_RULES[params.style ?? "kontekstual"],
+      ...(params.figures ? [FIGURE_RULES] : []),
+    ].join("\n"),
   };
 }
 

@@ -211,3 +211,149 @@ it("keeps an algebraic value the statement writes, and drops one it does not", (
   expect(claimOf("Bentuk sederhananya $5x$.")).toMatchObject({ value: "5*x" });
   expect(claimOf("Bentuk itu dapat disederhanakan.")).not.toHaveProperty("value");
 });
+
+describe("a value that is only part of a statement's answer", () => {
+  const claimOf = (text_md: string, value: string, variables?: string[]) =>
+    (
+      complexChoiceType.toVersion(
+        parse({
+          statements: [
+            {
+              text_md,
+              correct: true,
+              check: { expression: "5+6", value, ...(variables ? { variables } : {}) },
+            },
+            ...SAMPLE.statements.slice(1),
+          ],
+        }),
+      ).verificationClaims as Claim[]
+    )[0];
+
+  it.each([
+    ["Persegi bersisi 7 cm kelilingnya 28 cm.", "7"],
+    ["Titik potongnya $(3, 0)$.", "3"],
+    ["Titik potongnya $(3, 0)$.", "0"],
+    ["Penyelesaiannya $x = 2$ atau $x = 5$.", "5"],
+    ["Akarnya adalah 2 dan 5.", "5"],
+    ["Panjang diagonalnya $5\\sqrt{2}$ cm.", "5"],
+    ["Bentuk sederhananya $5x$.", "5"],
+    ["Hasilnya $2 + 9$.", "9"],
+    ["Hasilnya adalah 11 lebihnya dari 4.", "11"],
+    ["Perbandingannya 3 : 4.", "4"],
+  ])("does not verify %s by %s", (text, value) => {
+    expect(claimOf(text, value)).not.toHaveProperty("value");
+  });
+
+  it.each([
+    ["Luas persegi bersisi 5 cm adalah 25 cm².", "25"],
+    ["Jika $x = 3$, maka $y = 7$.", "7"],
+    ["Jika $a = 2$ dan $b = 3$, maka $a + b = 5$.", "5"],
+    ["Kelilingnya sebesar 20 cm.", "20"],
+    ["Harga 3 buku ialah Rp12.000.", "12000"],
+    ["Kecepatannya 60 km per jam.", "60"],
+    ["Persegi bersisi 7 cm kelilingnya 28 cm.", "28"],
+    ["Nilai $2x$ sama dengan 2,5.", "2.5"],
+  ])("still verifies %s by %s", (text, value) => {
+    expect(claimOf(text, value)).toHaveProperty("value");
+  });
+
+  it.each([
+    ["Bentuk itu sama dengan $2x + 5x$.", "5*x"],
+    ["Bentuk sederhananya $5x + 1$.", "5*x"],
+  ])("does not verify %s by the expression %s", (text, value) => {
+    expect(claimOf(text, value, ["x"])).not.toHaveProperty("value");
+  });
+});
+
+describe("ordinary statements, and words that are not the answer", () => {
+  const claimOf = (text_md: string, value: string, relation?: string) =>
+    (
+      complexChoiceType.toVersion(
+        parse({
+          statements: [
+            {
+              text_md,
+              correct: true,
+              check: { expression: "5+6", value, ...(relation ? { relation } : {}) },
+            },
+            ...SAMPLE.statements.slice(1),
+          ],
+        }),
+      ).verificationClaims as Claim[]
+    )[0];
+
+  it.each([
+    ["Hasil dari $5 \\times 6$ adalah $30$.", "30"],
+    ["Nilai $3^2$ adalah $9$.", "9"],
+    ["20% dari 50 adalah 10.", "10"],
+    ["Keliling persegi dengan sisi 7 adalah 28 cm.", "28"],
+    ["Nilai $x$ yang memenuhi $2x+3=7$ adalah 2.", "2"],
+    ["Gradien garis $y = 2x + 1$ adalah 2.", "2"],
+    ["Hasilnya $-\\frac{1}{2}$.", "-1/2"],
+    ["Harganya Rp 12.000,-.", "12000"],
+  ])("verifies %s by %s", (text, value) => {
+    expect(claimOf(text, value)).toHaveProperty("value");
+  });
+
+  it.each([
+    ["Persegi yang luasnya 25 cm² memiliki keliling lebih besar dari luasnya.", "25"],
+    ["Bilangan 12 habis dibagi empat.", "12"],
+    ["Gradien garis tersebut bukan 2.", "2"],
+    ["Panjang sisinya adalah akar 2.", "2"],
+    ["Luas lingkaran itu kurang dari 154 cm².", "154"],
+    ["Luasnya sekitar 154 cm².", "154"],
+  ])("does not verify %s by %s", (text, value) => {
+    expect(claimOf(text, value)).not.toHaveProperty("value");
+  });
+
+  it("verifies a comparison or a denial by the relation that says it", () => {
+    expect(claimOf("Luasnya kurang dari 154 cm².", "154", "<")).toHaveProperty("value");
+    expect(claimOf("Gradiennya bukan 2.", "2", "!=")).toHaveProperty("value");
+  });
+});
+
+describe("a comparison and a condition", () => {
+  const claimOf = (text_md: string, value: string, relation: string) =>
+    (
+      complexChoiceType.toVersion(
+        parse({
+          statements: [
+            {
+              text_md,
+              correct: true,
+              check: { expression: "5+6", value, relation },
+            },
+            ...SAMPLE.statements.slice(1),
+          ],
+        }),
+      ).verificationClaims as Claim[]
+    )[0];
+
+  it.each([
+    ["Nilai x lebih dari 5.", "5", ">"],
+    ["Nilai x kurang dari 5.", "5", "<"],
+    ["Nilai x lebih besar dari atau sama dengan 5.", "5", ">="],
+    ["Nilai x kurang dari atau sama dengan 5.", "5", "<="],
+    ["Banyaknya siswa paling sedikit 5.", "5", ">="],
+    ["Banyaknya siswa paling banyak 5 orang.", "5", "<="],
+    ["Jadi $x \\geq 5$.", "5", ">="],
+    ["Jadi $x < 5$.", "5", "<"],
+  ])("verifies %s as %s %s", (text, value, relation) => {
+    expect(claimOf(text, value, relation)).toHaveProperty("value");
+  });
+
+  it.each([
+    ["Nilai x lebih dari 5.", "5", "<"],
+    ["Nilai x kurang dari 5.", "5", ">"],
+    ["Nilai x lebih besar dari atau sama dengan 5.", "5", "="],
+    ["Nilai x kurang dari atau sama dengan 5.", "5", "="],
+    ["Jadi $x \\geq 5$.", "5", "<"],
+    ["Jadi $x > 5$.", "5", "="],
+    ["Keliling persegi itu 30 cm jika panjang sisinya 5 cm.", "5", "="],
+    ["Kelilingnya 30 cm jika sisinya adalah 5 cm.", "5", "="],
+    ["Hasil dari 20 dikurangi setengahnya 10.", "10", "="],
+    ["Panjang $y = 7$ jika $x = 3$.", "3", "="],
+  ])("does not verify %s as %s %s", (text, value, relation) => {
+    expect(claimOf(text, value, relation)).not.toHaveProperty("value");
+  });
+});

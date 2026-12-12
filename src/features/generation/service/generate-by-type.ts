@@ -24,6 +24,7 @@ import {
   type GenerateMcOptions,
 } from "./generate-mc";
 import { findInvalidMathSpans } from "./katex-check";
+import { FIGURE_RULES_VERSION } from "./prompts/figure-rules.id";
 import {
   buildGenerateEssayPrompt,
   buildRegenerateEssayPrompt,
@@ -301,7 +302,13 @@ export function variantOf(type: BuiltQuestionType, parts: unknown): string | und
   return body?.type === "short_answer" && body.hitungan ? HITUNGAN_VARIANT : undefined;
 }
 
-export function generateBatchOf(
+// A figure the teacher did not ask for is dropped before anything looks at it.
+const withoutFigure = (question: GeneratedQuestion): GeneratedQuestion => ({
+  ...question,
+  figure: undefined,
+});
+
+export async function generateBatchOf(
   type: BuiltQuestionType,
   gateway: ReturnType<typeof createGateway>,
   params: GenerateMcParams,
@@ -311,7 +318,7 @@ export function generateBatchOf(
   model: string;
   value: { questions: GeneratedQuestion[] };
 }> {
-  return matchType<
+  const result = await matchType<
     TypeTag,
     Promise<{
       provider: string;
@@ -326,14 +333,20 @@ export function generateBatchOf(
     matching: () => generateMatchingBatch(gateway, params, options),
     two_tier: () => generateTwoTierBatch(gateway, params, options),
   });
+  if (params.figures) return result;
+  const questions = result.value.questions.map(withoutFigure);
+  return { ...result, value: { questions } };
 }
+
+const withFigureRules = (version: string, figures: boolean | undefined) =>
+  figures ? `${version}+${FIGURE_RULES_VERSION}` : version;
 
 /** The version a generation prompt of this type is recorded under. */
 export function generationPromptVersion(
   type: BuiltQuestionType,
   params: GenerateMcParams,
 ): string {
-  return matchType<TypeTag, string>(tag(type), {
+  const version = matchType<TypeTag, string>(tag(type), {
     multiple_choice: () => promptVersionOf(params),
     short_answer: () => shortAnswerPromptVersion(params),
     complex_choice: () => complexChoicePromptVersion(params),
@@ -341,19 +354,22 @@ export function generationPromptVersion(
     matching: () => matchingPromptVersion(params),
     two_tier: () => twoTierPromptVersion(params),
   });
+  return withFigureRules(version, params.figures);
+}
+
+interface Regeneration {
+  system: string;
+  prompt: string;
+  promptVersion: string;
+  parse: (raw: unknown) => { questions: GeneratedQuestion[] };
 }
 
 /** A teacher's regeneration of one question: its prompt, parser and recorded version. */
 export function regenerationOf(
   type: BuiltQuestionType,
   input: RegenerationInput,
-): {
-  system: string;
-  prompt: string;
-  promptVersion: string;
-  parse: (raw: unknown) => { questions: GeneratedQuestion[] };
-} {
-  return matchType<TypeTag, ReturnType<typeof regenerationOf>>(tag(type), {
+): Regeneration {
+  const regeneration = matchType<TypeTag, Regeneration>(tag(type), {
     multiple_choice: () => ({
       ...buildRegenerateMcPrompt(input),
       promptVersion: REGENERATE_MC_PROMPT_VERSION,
@@ -389,4 +405,12 @@ export function regenerationOf(
       }),
     }),
   });
+  const figures = input.pack.figures;
+  return {
+    ...regeneration,
+    promptVersion: withFigureRules(regeneration.promptVersion, figures),
+    parse: figures
+      ? regeneration.parse
+      : (raw) => ({ questions: regeneration.parse(raw).questions.map(withoutFigure) }),
+  };
 }

@@ -88,6 +88,12 @@
       "langsung": "Direct"
     },
     "styleHint": "Contextual: a story from daily life, sometimes with extra information. Direct: a question without a story.",
+    "figuresLegend": "Figures",
+    "figureModes": {
+      "off": "No figures",
+      "auto": "Allow figures"
+    },
+    "figuresHint": "Allow figures: a question that suits one gets a shape, graph, table or chart drawn from its numbers. PDF and Word files do not include figures yet.",
     "quantityLegend": "Number of questions",
     "difficultyLegend": "Difficulty level",
     "difficulties": {
@@ -630,6 +636,7 @@
       "version": "Curriculum version"
     },
     "edit": {
+      "figureKept": "The figure does not change when you edit the text. Check its numbers, or regenerate the question.",
       "heading": "Edit question",
       "description": "Your changes are saved as a new version. The previous version is kept.",
       "back": "Back",
@@ -1240,6 +1247,7 @@
       "moveTo": "Move question {n} to section",
       "remove": "Remove question {n}",
       "version": "Version {no}",
+      "figureNotExported": "This figure is not in the PDF and Word files yet.",
       "newer": "A newer version is available",
       "updateLatest": "Use the latest version of question {n}",
       "trashed": "This question is in the trash. Restore it from the trash or remove it from the assessment.",

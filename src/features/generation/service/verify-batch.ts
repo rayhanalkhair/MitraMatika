@@ -42,7 +42,9 @@ import {
   CROSS_CHECK_ESTIMATE_TOKENS,
   CROSS_CHECK_MAX_OUTPUT_TOKENS,
   estimateBatchTokens,
+  figureTokens,
   GENERATE_QUOTA,
+  outputReservation,
   planQuota,
   readRecentSpends,
   SOLVE_QUOTA,
@@ -53,7 +55,6 @@ import {
   lockWaitMs,
   MAX_PROVIDER_DEFERRALS,
   MIN_REMAINING_MS,
-  OUTPUT_TOKENS_PER_QUESTION,
   pgCodeOf,
   providerRetryDelayMs,
   QUOTA_RETRY_MS,
@@ -559,6 +560,7 @@ async function regenerateQuestion(
         // A material replacement also carries its passages.
         estimate:
           estimateBatchTokens(1, version.type) +
+          figureTokens(1, context.pack.figures === true) +
           (context.material
             ? context.material.passages.reduce(
                 (sum, passage) => sum + estimateTokens(passage.text),
@@ -605,7 +607,7 @@ async function regenerateQuestion(
             correctionNote: note,
           },
           {
-            maxOutputTokens: OUTPUT_TOKENS_PER_QUESTION,
+            maxOutputTokens: outputReservation(version.type, 1, pack.figures),
             onUsage: (usage) => {
               spent.inputTokens += usage.inputTokens;
               spent.outputTokens += usage.outputTokens;

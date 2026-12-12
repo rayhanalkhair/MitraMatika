@@ -136,4 +136,5 @@ export const multipleChoiceType: QuestionTypeDef<
     version.explanationMd,
   ],
   tokensPerQuestion: 1_600,
+  outputTokensPerQuestion: 700,
 };

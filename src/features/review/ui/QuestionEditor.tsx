@@ -24,6 +24,8 @@ import { z } from "zod";
 import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
 import { SubmitButton } from "@/components/forms/SubmitButton";
+import { FigureView } from "@/components/figure/FigureView";
+import type { FigureSpec } from "@/features/figures/spec";
 import { MathText } from "@/components/math/MathText";
 import { COGNITIVE_LEVELS, COMPLEX_VARIANTS } from "@/lib/question-types";
 import { useFocusFirstInvalid } from "@/lib/forms/focus-first-invalid";
@@ -239,6 +241,7 @@ export function QuestionEditor({
   questionId,
   rowVersion,
   initial,
+  figure,
   approved,
   banked,
   returnTo,
@@ -247,6 +250,7 @@ export function QuestionEditor({
   // The row version the page was loaded at: the save is refused when the question moved on.
   rowVersion: number;
   initial: EditInput;
+  figure?: FigureSpec;
   approved: boolean;
   banked: boolean;
   returnTo: string;
@@ -541,6 +545,12 @@ export function QuestionEditor({
         </Field>
         <Preview>
           <MathText text={values.stemMd ?? ""} />
+          {figure && (
+            <>
+              <FigureView figure={figure} />
+              <p className="text-sm text-muted-foreground">{t("figureKept")}</p>
+            </>
+          )}
         </Preview>
       </div>
 

@@ -88,6 +88,12 @@
       "langsung": "Langsung"
     },
     "styleHint": "Kontekstual: soal cerita dari kehidupan sehari-hari, kadang dengan informasi tambahan. Langsung: pertanyaan tanpa cerita.",
+    "figuresLegend": "Gambar",
+    "figureModes": {
+      "off": "Tanpa gambar",
+      "auto": "Boleh bergambar"
+    },
+    "figuresHint": "Boleh bergambar: soal yang cocok diberi bangun, grafik, tabel, atau diagram dari angka soal. Gambar belum ikut di file PDF dan Word.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
     "difficulties": {
@@ -630,6 +636,7 @@
       "version": "Versi kurikulum"
     },
     "edit": {
+      "figureKept": "Gambar tidak ikut berubah saat teks soal diubah. Periksa angkanya, atau buat ulang soal.",
       "heading": "Ubah soal",
       "description": "Perubahan disimpan sebagai versi baru. Versi sebelumnya tidak dihapus.",
       "back": "Kembali",
@@ -1240,6 +1247,7 @@
       "moveTo": "Pindahkan soal {n} ke bagian",
       "remove": "Keluarkan soal {n}",
       "version": "Versi {no}",
+      "figureNotExported": "Gambar ini belum ikut di file PDF dan Word.",
       "newer": "Ada versi terbaru",
       "updateLatest": "Pakai versi terbaru soal {n}",
       "trashed": "Soal ini ada di Sampah. Pulihkan di Sampah atau keluarkan dari asesmen.",

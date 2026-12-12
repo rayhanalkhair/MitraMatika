@@ -13,6 +13,7 @@ import {
   type ClaimResult,
   type CrossCheckVerdict,
 } from "@/features/verification";
+import { figureAlt } from "@/features/figures/alt";
 import { matchType } from "@/lib/match-type";
 import {
   SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
@@ -89,12 +90,20 @@ function shortAnswerVerdict(
   return final === "different" ? "disagree" : "unknown";
 }
 
+/** The stem as a reader without the drawing needs it: the figure follows in words. */
+export function stemWithFigure(version: Pick<CurrentVersion, "stemMd" | "figure">) {
+  return version.figure
+    ? `${version.stemMd}\n\nGambar pada soal: ${figureAlt(version.figure)}`
+    : version.stemMd;
+}
+
 export async function crossCheckVersion(
   gateway: ReturnType<typeof createGateway>,
-  version: CurrentVersion,
+  stored: CurrentVersion,
   options: SolveIndependentOptions & { dataClass: DataClass },
 ): Promise<CrossCheckResult> {
   const { dataClass, ...call } = options;
+  const version = { ...stored, stemMd: stemWithFigure(stored) };
   return matchType<TypeTag, Promise<CrossCheckResult>>(
     { type: version.type },
     {

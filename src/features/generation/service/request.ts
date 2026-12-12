@@ -7,6 +7,7 @@ import { err, ok, type Result } from "@/lib/result";
 import type { MaterialSelection } from "../schema/material-selection";
 import {
   DEFAULT_LEVEL_MIX,
+  type FigureMode,
   type GenerationStyle,
   type LevelMix,
 } from "../schema/quality";
@@ -16,9 +17,11 @@ import {
   type MaterialSelectionError,
 } from "./material-selection";
 import { buildMaterialContext } from "./material-context";
+import { planBatches } from "./plan-batches";
 import { materialContextBudget } from "./prompts/generate-mc.id";
 import {
   estimateRequestTokens,
+  figureTokens,
   GENERATE_QUOTA,
   jakartaDayWindow,
   planQuota,
@@ -37,6 +40,7 @@ export interface CreateRequestInput {
   difficulty: GenerationDifficulty;
   // The quality choices (D-052); the defaults when the caller has none.
   style?: GenerationStyle;
+  figures?: FigureMode;
   levels?: LevelMix;
   // The rows of a mixed request, adding up to `quantity`; multiple choice only when not given.
   composition?: GenerationParams["composition"];
@@ -66,6 +70,15 @@ const ACTIVE_STATUSES = ["queued", "running", "deferred"];
 // one oversized request.
 export const MIN_REQUEST_QUANTITY = 1;
 export const MAX_REQUEST_QUANTITY = 20;
+
+// The material a material request may carry, batch by batch (each batch loads its own).
+function materialEstimate(params: Parameters<typeof planBatches>[0]): number {
+  return planBatches(params).reduce(
+    (sum, batch) =>
+      sum + materialContextBudget(batch.count, batch.type, params.figures === "auto"),
+    0,
+  );
+}
 
 /**
  * Creates a generation request and its job in one transaction. An advisory lock serialises one
@@ -163,6 +176,13 @@ export async function createGenerationRequest<
       } as const);
     }
 
+    const figures = input.figures ?? "off";
+    const batches = {
+      composition,
+      levels: input.levels ?? DEFAULT_LEVEL_MIX,
+      quantity: input.quantity,
+      figures,
+    };
     const spends = await readRecentSpends(tx, GENERATE_QUOTA.model, input.now);
     const plan = planQuota({
       spends,
@@ -170,7 +190,13 @@ export async function createGenerationRequest<
       // still change before the job runs, so the budget, not today's text).
       estimate:
         estimateRequestTokens(composition) +
-        (input.material ? materialContextBudget(input.quantity) : 0),
+        (figures === "auto"
+          ? planBatches(batches).reduce(
+              (sum, batch) => sum + figureTokens(batch.count, true),
+              0,
+            )
+          : 0) +
+        (input.material ? materialEstimate(batches) : 0),
       perDay: GENERATE_QUOTA.perDay,
       now: input.now,
     });
@@ -195,7 +221,7 @@ export async function createGenerationRequest<
           difficulty: input.difficulty,
           version: 2,
           style: input.style ?? "kontekstual",
-          figures: "off",
+          figures,
           levels: input.levels ?? DEFAULT_LEVEL_MIX,
           composition,
         } satisfies GenerationParams,

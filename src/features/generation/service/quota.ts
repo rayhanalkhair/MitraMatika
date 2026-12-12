@@ -35,6 +35,33 @@ export const SOLVE_QUOTA = {
 export const CROSS_CHECK_ESTIMATE_TOKENS = 2_500;
 export const CROSS_CHECK_MAX_OUTPUT_TOKENS = 1_200;
 
+// The generation prompt's own text (rules, schema example, topic, passage headers) is about 1,850
+// tokens; this leaves room for it and a repair note.
+export const PROMPT_RESERVE_TOKENS = 2_200;
+// A full batch always leaves at least this much of the minute for the teacher's material.
+export const MATERIAL_FLOOR_TOKENS = 800;
+
+// What figures add: the drawing's data in each answer (not measured), and the rules in the
+// prompt (their length, as the budget counts it).
+export const FIGURE_OUTPUT_TOKENS = 150;
+export const FIGURE_PROMPT_TOKENS = 700;
+
+/** The output reserved for a call writing `count` questions of one type. */
+export function outputReservation(
+  type: BuiltQuestionType,
+  count: number,
+  figures = false,
+): number {
+  const perQuestion =
+    questionTypes[type].outputTokensPerQuestion + (figures ? FIGURE_OUTPUT_TOKENS : 0);
+  return count * perQuestion;
+}
+
+/** What figures add to the estimate of one call: nothing when they are off. */
+export function figureTokens(count: number, figures: boolean): number {
+  return figures ? FIGURE_PROMPT_TOKENS + count * FIGURE_OUTPUT_TOKENS : 0;
+}
+
 // How many questions one user may request per Asia/Jakarta calendar day, whatever the global Groq
 // budget allows. The compensating control for open sign-up (plan decision 8).
 export const USER_DAILY_QUESTION_LIMIT = 30;

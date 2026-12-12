@@ -1,5 +1,6 @@
 // The items of an assessment resolved to what the editor shows: the PINNED version's content plus
 // the state of the question now. Nothing here reads the machine answer or the verification detail.
+import { figureProp, type FigureSpec } from "@/features/figures/spec";
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import {
@@ -24,6 +25,7 @@ export interface EditorItem {
   points: number;
   difficulty: "mudah" | "sedang" | "sulit";
   stemMd: string;
+  figure?: FigureSpec;
   options: { label: OptionLabel; textMd: string }[];
   correctLabel: OptionLabel | null;
   // An isian singkat has no options: its answer, else null.
@@ -152,6 +154,7 @@ export async function loadItems(
       options: questionVersions.options,
       answer: questionVersions.answer,
       parts: questionVersions.parts,
+      figure: questionVersions.figure,
       difficulty: questionVersions.difficulty,
       status: questions.status,
       bankedAt: questions.bankedAt,
@@ -205,6 +208,7 @@ export async function loadItems(
       points: Number(row.points),
       difficulty: DIFFICULTIES.find((value) => value === row.difficulty) ?? "sedang",
       stemMd: row.stemMd,
+      ...figureProp(row.figure),
       ...keyedOptions(readStoredBody(row.type, row)),
       state,
       newerVersionAvailable: newer,

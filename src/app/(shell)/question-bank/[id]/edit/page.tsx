@@ -67,6 +67,7 @@ export default async function EditQuestionPage({
         questionId={editable.questionId}
         rowVersion={editable.rowVersion}
         initial={editable.content}
+        figure={editable.figure}
         approved={editable.approved}
         banked={editable.banked}
         returnTo={returnTo}
