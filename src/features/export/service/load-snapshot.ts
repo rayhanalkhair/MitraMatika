@@ -9,6 +9,7 @@ import {
   type ApprovalSnapshot,
   type AssessmentDb,
 } from "@/features/assessments";
+import { figureProp } from "@/features/figures/spec";
 import {
   isReviewableMatchingBody,
   readStoredBody,
@@ -134,6 +135,7 @@ export async function loadVersions(
             steps: questionVersions.steps,
             explanationMd: questionVersions.explanationMd,
             parts: questionVersions.parts,
+            figure: questionVersions.figure,
           })
           .from(questionVersions)
           .innerJoin(
@@ -154,7 +156,8 @@ export async function loadVersions(
     // A type that is not built stays out, so the count below refuses the whole paper.
     const body = readStoredBody(row.type, row);
     const version = body ? toExportVersion(body) : null;
-    if (version) versions.set(row.id, version);
+    // A figure that can no longer be read prints as none, as the screens show it.
+    if (version) versions.set(row.id, { ...version, ...figureProp(row.figure) });
   }
   if (versions.size !== versionIds.length) return err("missingVersion");
   return ok({ ...snapshot, versions });

@@ -10,6 +10,9 @@ import {
   snapshotPoints,
   type ApprovalSnapshot,
 } from "@/features/assessments";
+import { figureAlt } from "@/features/figures/alt";
+import { layoutFigure, type FigureLayout } from "@/features/figures/layout";
+import type { FigureSpec } from "@/features/figures/spec";
 import {
   sanitizeSvg,
   type PaperSize,
@@ -67,14 +70,18 @@ import {
 
 export type { OptionLabel };
 
-/** The content of one pinned question version, one member per built type. */
-export type ExportVersion =
+/** The content of one pinned question version, one member per built type, with its figure. */
+export type ExportVersion = (
   | McExportVersion
   | ShortAnswerExportVersion
   | ComplexChoiceExportVersion
   | EssayExportVersion
   | MatchingExportVersion
-  | TwoTierExportVersion;
+  | TwoTierExportVersion
+) & { figure?: FigureSpec };
+
+/** A figure ready to print: a drawing or a table, and the words that stand for it. */
+export type ExportFigure = FigureLayout & { alt: string };
 
 /** The approval snapshot (structure, order, seed, scoring) plus the content of each pinned version. */
 export interface ExportSnapshot extends ApprovalSnapshot {
@@ -98,7 +105,14 @@ export type ExportItem = ExportLayout & {
   /** The points after the scoring mode. */
   points: number;
   steps: string[];
+  /** Printed under the stem on the paper and the solutions. */
+  figure?: ExportFigure;
 };
+
+const exportFigure = (spec: FigureSpec): ExportFigure => ({
+  ...layoutFigure(spec),
+  alt: figureAlt(spec),
+});
 
 function toLayout(version: ExportVersion, answerLines: number): ExportLayout {
   return matchType<ExportVersion, ExportLayout>(version, {
@@ -295,6 +309,7 @@ export function buildDocumentModel(
         // Not computable (normalised with no points): the stored points stand in.
         points: points?.get(itemId) ?? item.storedPoints,
         steps: content.steps,
+        ...(content.figure ? { figure: exportFigure(content.figure) } : {}),
       };
     }),
   }));
