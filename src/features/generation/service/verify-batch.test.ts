@@ -32,6 +32,7 @@ import { GENERATE_QUOTA, SOLVE_QUOTA } from "./quota";
 import {
   multipleChoiceQuestionSchema,
   complexChoiceQuestionSchema,
+  matchingQuestionSchema,
   shortAnswerQuestionSchema,
   essayQuestionSchema,
   twoTierQuestionSchema,
@@ -1225,5 +1226,87 @@ describe("verifyRequest, pilihan ganda beralasan", () => {
     await verifyRequest(deps, await input(seeded));
     const { versions } = await versionsOf();
     expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+  });
+});
+
+describe("verifyRequest, menjodohkan", () => {
+  const pair = (premise_md: string, response_md: string, expression: string) => ({
+    premise_md,
+    response_md,
+    check: { expression, value: response_md },
+  });
+  const matching = (pairs: unknown[]) => ({
+    stem_md: "Jodohkan setiap operasi dengan hasilnya.",
+    pairs,
+    extras: ["99"],
+    explanation_md: "Hitung satu per satu.",
+    steps: ["Hitung."],
+    metadata: { difficulty: "sedang" },
+  });
+  const good = matching([
+    pair("$4 \\times 4$", "16", "4*4"),
+    pair("$3 + 3$", "6", "3+3"),
+    pair("$9 - 7$", "2", "9-7"),
+  ]);
+  const picked = (...pairs: string[]) =>
+    JSON.stringify({ pairs, steps: ["Selesaikan soalnya."] });
+
+  async function seedMatching(question: unknown) {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-matching.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "matching",
+        questions: [matchingQuestionSchema.parse(question)],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+  const statusOfFirst = async () => {
+    const { versions } = await versionsOf();
+    return effectiveStatus(versions[0].id);
+  };
+
+  it("shows the second model both lists and no key", async () => {
+    const seeded = await seedMatching(good);
+    const { provider, deps, input } = setup([picked("A", "B", "C")]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("D. 99");
+    expect(prompt).not.toContain("response_md");
+    expect(await statusOfFirst()).toBe("terverifikasi");
+  });
+
+  it("leaves a pair no computation covers to the second solve", async () => {
+    const seeded = await seedMatching(
+      matching([
+        { premise_md: "Bangun dengan 6 sisi persegi", response_md: "kubus" },
+        { premise_md: "Bangun dengan 6 sisi persegi panjang", response_md: "balok" },
+        { premise_md: "Bangun dengan sisi alas segitiga", response_md: "prisma" },
+      ]),
+    );
+    const { deps, input } = setup(["bukan json", "bukan json"]);
+    await verifyRequest(deps, await input(seeded));
+    expect(await statusOfFirst()).toBe("belum_dapat_diverifikasi");
   });
 });

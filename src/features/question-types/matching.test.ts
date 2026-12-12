@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { verifyClaims, type Claim } from "@/features/verification";
 import { matchingQuestionSchema, matchingType } from "./index";
 
 const SAMPLE = {
@@ -121,6 +122,36 @@ describe("menjodohkan entry", () => {
     expect(codes(parse({ extras: ["6,0"] }))).toContain("options_not_distinct");
     const twice = [pair("x", "1"), pair("x", "2"), pair("y", "3")];
     expect(codes(parse({ pairs: twice }))).toContain("options_not_distinct");
+  });
+
+  it("has one claim for every pair, and catches a wrong one", () => {
+    const claims = (question: ReturnType<typeof parse>) =>
+      matchingType.toVersion(question).verificationClaims as Claim[];
+    expect(verifyClaims(claims(parse())).results.map((r) => r.status)).toEqual([
+      "pass",
+      "pass",
+      "pass",
+    ]);
+    const swapped = parse();
+    swapped.premises[0].response = 1;
+    swapped.premises[1].response = 0;
+    // The computations name the right values, so they no longer cover the swapped responses.
+    expect(verifyClaims(claims(swapped)).results.map((r) => r.status)).toEqual([
+      "unsupported",
+      "unsupported",
+      "pass",
+    ]);
+    const wrong = parse({
+      pairs: [
+        {
+          premise_md: "$3 + 3$",
+          response_md: "7",
+          check: { expression: "3+3", value: "7" },
+        },
+        ...SAMPLE.pairs.slice(1),
+      ],
+    });
+    expect(verifyClaims(claims(wrong)).results[0].status).toBe("fail");
   });
 
   it("gives each pair an equal share of the points (D-053)", () => {

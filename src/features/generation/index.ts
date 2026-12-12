@@ -55,6 +55,7 @@ export { generateBatchOf } from "./service/generate-by-type";
 export {
   solveComplexChoice,
   solveShortAnswer,
+  solveMatching,
   solveTwoTier,
 } from "./service/solve-independent";
 export { loadObjectiveCodes, persistDrafts } from "./service/persist";

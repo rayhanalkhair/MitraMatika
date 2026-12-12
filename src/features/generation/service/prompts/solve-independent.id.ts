@@ -153,3 +153,48 @@ ${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
 
   return { system, prompt };
 }
+
+export const SOLVE_MATCHING_PROMPT_VERSION = "solve-matching.id@1";
+
+export interface SolveMatchingParams {
+  questionStemMd: string;
+  premiseTexts_md: string[];
+  // In letter order, A first; there are more of them than premises.
+  responseTexts_md: string[];
+  dataClass: "C0" | "C1" | "C2" | "C3";
+}
+
+export function buildSolveMatchingPrompt(params: SolveMatchingParams): {
+  system: string;
+  prompt: string;
+} {
+  const system =
+    "Kamu adalah asisten yang menyelesaikan soal menjodohkan matematika SMP secara mandiri, " +
+    "dalam Bahasa Indonesia. Kamu TIDAK diberi tahu jawaban resmi mana pun — selesaikan sendiri " +
+    "dari nol. Kembalikan HANYA satu objek JSON sesuai skema yang diminta, tanpa teks lain.";
+  const count = String(params.premiseTexts_md.length);
+  const premises = params.premiseTexts_md
+    .map((text, i) => `${String(i + 1)}. ${text}`)
+    .join("\n");
+  const responses = params.responseTexts_md
+    .map((text, i) => `${String.fromCharCode(65 + i)}. ${text}`)
+    .join("\n");
+
+  const prompt = `Jodohkan setiap pernyataan dengan satu pilihan jawaban, secara mandiri.
+
+Soal: ${params.questionStemMd}
+Pernyataan:
+${premises}
+Pilihan jawaban:
+${responses}
+
+Ketentuan wajib:
+- Setiap pernyataan punya tepat satu pasangan; ada pilihan jawaban yang tidak terpakai.
+- "pairs" berisi tepat ${count} huruf pilihan, urut sesuai nomor pernyataan.
+- Sertakan minimal 1 langkah penyelesaian (steps), gunakan LaTeX $...$ bila perlu. Field ini
+  nilai string JSON: setiap tanda backslash LaTeX HARUS ditulis dua kali.
+- Kembalikan objek JSON dengan bentuk persis:
+  { "pairs": string[], "steps": string[] }`;
+
+  return { system, prompt };
+}
