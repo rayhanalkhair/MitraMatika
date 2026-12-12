@@ -280,6 +280,7 @@ function draftEdit(
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
+  if (stored.type === "essay") return null;
   if (stored.type === "complex_choice") {
     return content.type === "complex_choice" &&
       content.variant === stored.variant &&
@@ -627,7 +628,7 @@ function editableContent(
   stored: QuestionBody,
   row: { version: CurrentRow; cognitiveLevel: string | null },
 ): EditInput | null {
-  if (stored.answerMachine === null) return null;
+  if (stored.answerMachine === null || stored.type === "essay") return null;
   const common = {
     stemMd: row.version.stemMd,
     explanationMd: row.version.explanationMd,

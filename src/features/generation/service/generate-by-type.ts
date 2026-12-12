@@ -180,6 +180,7 @@ export function generateBatchOf(
     multiple_choice: () => generateMultipleChoiceBatch(gateway, params, options),
     short_answer: () => generateShortAnswerBatch(gateway, params, options),
     complex_choice: () => generateComplexChoiceBatch(gateway, params, options),
+    essay: () => Promise.reject(new Error("uraian is not written yet")),
   });
 }
 
@@ -192,6 +193,7 @@ export function generationPromptVersion(
     multiple_choice: () => promptVersionOf(params),
     short_answer: () => shortAnswerPromptVersion(params),
     complex_choice: () => complexChoicePromptVersion(params),
+    essay: () => "",
   });
 }
 
@@ -218,6 +220,9 @@ export function regenerationOf(
         questions: withVariant(parseShortAnswerBatch(raw), input.pack.variant),
       }),
     }),
+    essay: () => {
+      throw new Error("uraian is not written yet");
+    },
     complex_choice: () => ({
       ...buildRegenerateComplexChoicePrompt(input),
       promptVersion: REGENERATE_COMPLEX_CHOICE_PROMPT_VERSION,

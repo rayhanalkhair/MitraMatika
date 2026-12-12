@@ -111,6 +111,23 @@ const SAMPLES = {
       length_out_of_bounds: { stem_md: "x".repeat(2_000) },
     },
   },
+  essay: {
+    ai: {
+      stem_md: "Hitung $3 + 3$ dan jelaskan caranya.",
+      answer: { display_md: "$3 + 3 = 6$", machine: "6" },
+      key_points: ["Menulis operasi.", "Menghitung hasil."],
+      explanation_md: "Jumlahkan kedua bilangan.",
+      steps: ["Tulis soalnya.", "Jumlahkan."],
+      verification_claims: [{ type: "numeric_eval", expression: "3+3", expected: "6" }],
+      metadata: { difficulty: "sedang" },
+    },
+    faults: {
+      key_point_count: { key_points: ["Satu."] },
+      answer_not_evaluable: { answer: { display_md: "enam", machine: "enam" } },
+      steps_missing: { steps: ["Jumlahkan."] },
+      length_out_of_bounds: { stem_md: "x".repeat(2_000) },
+    },
+  },
 } satisfies Record<
   BuiltQuestionType,
   { ai: unknown; faults: Record<string, Record<string, unknown>> }
@@ -187,7 +204,7 @@ describe("registry", () => {
       "Lima",
       "Penjelasan",
     ]);
-    expect(versionSearchTexts("essay", version)).toEqual(["Soal", "Penjelasan"]);
+    expect(versionSearchTexts("matching", version)).toEqual(["Soal", "Penjelasan"]);
     expect(versionSearchTexts("multiple_choice", { ...version, options: null })).toEqual([
       "Soal",
       "Penjelasan",
@@ -196,7 +213,7 @@ describe("registry", () => {
 
   it("knows which stored types are built", () => {
     expect(builtQuestionType("multiple_choice")).toBe("multiple_choice");
-    expect(builtQuestionType("essay")).toBeNull();
+    expect(builtQuestionType("matching")).toBeNull();
     expect(builtQuestionType("toString")).toBeNull();
   });
 });

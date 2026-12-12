@@ -379,7 +379,7 @@ describe("editQuestion", () => {
     const { questionId } = await seed(USER_A);
     await database.db
       .update(questions)
-      .set({ type: "essay" })
+      .set({ type: "matching" })
       .where(eq(questions.id, questionId));
     const q = await loadQuestion(questionId);
     const result = await editQuestion(db(), {

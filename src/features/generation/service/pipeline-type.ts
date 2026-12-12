@@ -6,6 +6,7 @@ const PIPELINE = {
   multiple_choice: true,
   short_answer: true,
   complex_choice: true,
+  essay: true,
 } as const satisfies Record<BuiltQuestionType, true>;
 
 /** The only stored types those steps may touch; a question of another type is left alone. */

@@ -216,7 +216,7 @@ describe("regenerate one question", () => {
     const { questionId } = await seed();
     await database.db
       .update(questions)
-      .set({ type: "essay" })
+      .set({ type: "matching" })
       .where(eq(questions.id, questionId));
     expect(await request(questionId)).toEqual({
       ok: false,

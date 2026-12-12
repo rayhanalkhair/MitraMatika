@@ -344,6 +344,7 @@ export function ActiveFilters({
       multiple_choice: () => t("pill.type"),
       short_answer: () => tTypes("short_answer"),
       complex_choice: () => tTypes("complex_choice"),
+      essay: () => tTypes("essay"),
     } satisfies Record<BuiltQuestionType, () => string>;
     add("type", labels[query.type]());
   }

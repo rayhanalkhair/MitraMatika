@@ -62,6 +62,7 @@ function keyedOptions(body: QuestionBody | null): KeyedOptions {
         ? { options: mc.options, correctLabel: mc.correctLabel, shortAnswerMd: null }
         : none,
     short_answer: (short) => ({ ...none, shortAnswerMd: short.answerDisplayMd }),
+    essay: () => none,
     complex_choice: (complex) => {
       const { variant, statements, answerDisplayMd } = complex;
       if (variant === null || statements === null || answerDisplayMd === null)

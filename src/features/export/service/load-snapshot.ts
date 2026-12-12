@@ -24,6 +24,7 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
       steps: mc.steps ?? [],
       explanationMd: mc.explanationMd,
     }),
+    essay: () => null,
     short_answer: (short) =>
       short.answerDisplayMd === null
         ? null

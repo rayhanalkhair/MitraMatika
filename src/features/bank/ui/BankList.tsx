@@ -117,6 +117,7 @@ export function BankList({
                       multiple_choice: () => t("bank.type"),
                       short_answer: () => tTypes("short_answer"),
                       complex_choice: () => tTypes("complex_choice"),
+                      essay: () => tTypes("essay"),
                     })}
                   </span>
                   <span className="inline-flex items-center gap-1">

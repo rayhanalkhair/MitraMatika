@@ -23,6 +23,14 @@ export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
 export const OPTION_LABELS = ["A", "B", "C", "D"] as const;
 export type OptionLabel = (typeof OPTION_LABELS)[number];
 
+/** The bounds of an uraian (D-010), shared by the checks and the editor. */
+export const ESSAY_LIMITS = {
+  answer: 2_000,
+  keyPoint: 300,
+  minKeyPoints: 2,
+  maxKeyPoints: 5,
+} as const;
+
 /** The PG kompleks variants: choose every right option, Benar/Salah, Sesuai/Tidak sesuai. */
 export const COMPLEX_VARIANTS = ["multi_select", "true_false", "agree"] as const;
 export type ComplexVariant = (typeof COMPLEX_VARIANTS)[number];

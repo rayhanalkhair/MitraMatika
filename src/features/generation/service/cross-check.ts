@@ -44,6 +44,7 @@ export function crossCheckPromptVersion(type: BuiltQuestionType): string {
       multiple_choice: () => SOLVE_INDEPENDENT_PROMPT_VERSION,
       short_answer: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
       complex_choice: () => SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
+      essay: () => SOLVE_SHORT_ANSWER_PROMPT_VERSION,
     },
   );
 }
@@ -111,6 +112,7 @@ export async function crossCheckVersion(
           details: { correctLabel, machine: clampText(answer.machine, 100) },
         };
       },
+      essay: () => Promise.reject(new Error("uraian is not checked yet")),
       short_answer: async () => {
         const stored = readStoredBody(version.type, {
           stemMd: version.stemMd,
@@ -204,14 +206,15 @@ export function decidingClaims(
   results: ClaimResult[],
   answer: string,
 ): ClaimResult[] {
+  const aboutAnswer = () =>
+    results.filter((result) => result.status !== "pass" || isAboutAnswer(result, answer));
   return matchType<TypeTag, ClaimResult[]>(
     { type },
     {
       multiple_choice: () => results,
-      short_answer: () =>
-        results.filter(
-          (result) => result.status !== "pass" || isAboutAnswer(result, answer),
-        ),
+      short_answer: aboutAnswer,
+      // The same rule: without options only a claim about the answer counts.
+      essay: aboutAnswer,
       // The numbers decide only when they settle every statement; one left open and the
       // second solve has the say.
       complex_choice: () =>

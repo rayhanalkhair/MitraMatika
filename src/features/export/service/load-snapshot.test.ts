@@ -138,7 +138,7 @@ describe("loadExportSnapshot", () => {
     "prints nothing when a pinned question has a type that is not built",
     async () => {
       const { assessmentId } = await seed();
-      await database.db.update(questions).set({ type: "essay" });
+      await database.db.update(questions).set({ type: "matching" });
       const result = await asUser(USER_A, (tx) =>
         loadExportSnapshot(tx, { ownerId: USER_A, assessmentId }),
       );

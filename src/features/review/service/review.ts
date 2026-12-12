@@ -244,6 +244,7 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             steps: mc.steps,
           }
         : null,
+    essay: () => null,
     short_answer: (short) =>
       isReviewableShortAnswerBody(short)
         ? {
