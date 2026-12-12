@@ -81,6 +81,10 @@ const questionSchemas = {
       }),
     ),
   }),
+  essay: commonQuestion.extend({
+    type: z.literal("essay"),
+    keyPoints: z.array(z.string()),
+  }),
 } satisfies Record<ReviewQuestion["type"], z.ZodType>;
 
 const reviewSchema = z.object({

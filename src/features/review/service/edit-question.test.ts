@@ -2,6 +2,8 @@ import {
   complexChoiceQuestionSchema,
   complexChoiceType,
   shortAnswerQuestionSchema,
+  essayQuestionSchema,
+  essayType,
   shortAnswerType,
 } from "@/features/question-types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -42,6 +44,7 @@ import {
 import { getBankQuestion } from "@/features/bank";
 import type {
   ComplexChoiceEditInput,
+  EssayEditInput,
   McEditInput,
   ShortAnswerEditInput,
 } from "../schema/edit-input";
@@ -790,5 +793,72 @@ describe("editQuestion, PG kompleks", () => {
     expect(latest?.parts).not.toMatchObject({ statements: [{}, { mistake_md: "x" }] });
     expect(JSON.stringify(latest?.parts)).not.toContain("Lebih satu.");
     expect(JSON.stringify(latest?.verificationClaims)).not.toContain("expression");
+  });
+});
+
+describe("editQuestion, uraian", () => {
+  const CONTENT: EssayEditInput = {
+    type: "essay",
+    stemMd: "Hitung $1 + 1$.",
+    answerDisplayMd: "$1 + 1 = 2$",
+    keyPoints: ["Menulis operasi.", "Menghitung hasil."],
+    explanationMd: "Jumlahkan.",
+    steps: ["Tulis.", "Jumlahkan."],
+  };
+
+  // The seeded question as an uraian: a new version, since versions are immutable.
+  async function seedEssay() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const stored = essayType.toVersion(
+      essayQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        answer: { display_md: CONTENT.answerDisplayMd, machine: "2" },
+        key_points: CONTENT.keyPoints,
+        explanation_md: CONTENT.explanationMd,
+        steps: CONTENT.steps,
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "essay", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  it("opens in the editor of its type", async () => {
+    const questionId = await seedEssay();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject(CONTENT);
+  });
+
+  it("keeps the claims while the math is unchanged, and never passes the key points", async () => {
+    const questionId = await seedEssay();
+    const result = await edit(
+      questionId,
+      {},
+      { content: { ...CONTENT, keyPoints: ["Satu.", "Dua."] } },
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: "belum_dapat_diverifikasi" },
+    });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest?.parts).toEqual({ key_points: ["Satu.", "Dua."], unit: null });
+    expect(latest?.verificationClaims).toHaveLength(1);
+  });
+
+  it("drops the claims when the model answer changes", async () => {
+    const questionId = await seedEssay();
+    await edit(questionId, {}, { content: { ...CONTENT, answerDisplayMd: "Tiga." } });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest?.answer).toEqual({ display_md: "Tiga.", machine: "2" });
+    expect(latest?.verificationClaims).toEqual([]);
   });
 });

@@ -18,15 +18,18 @@ import {
 import {
   complexAnswer,
   isReviewableComplexChoiceBody,
+  isReviewableEssayBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
   machineValueOf,
   readStoredBody,
   typeDef,
   versionSearchTexts,
+  withUncheckedPart,
   type GeneratedQuestion,
   type QuestionBody,
   type ReviewableComplexChoiceBody,
+  type ReviewableEssayBody,
   type ReviewableMcBody,
   type ReviewableShortAnswerBody,
 } from "@/features/question-types";
@@ -51,6 +54,7 @@ import { buildSearchText } from "@/lib/search/search-text";
 import type {
   ComplexChoiceEditInput,
   EditInput,
+  EssayEditInput,
   McEditInput,
   ShortAnswerEditInput,
 } from "../schema/edit-input";
@@ -80,6 +84,9 @@ function mathFields(content: EditInput): [string, string][] {
     ...(content.type === "complex_choice"
       ? rows("statements", content.statements)
       : [["answerDisplayMd", content.answerDisplayMd] satisfies [string, string]]),
+    ...(content.type === "essay"
+      ? [["keyPoints", content.keyPoints.join("\n")] satisfies [string, string]]
+      : []),
     ...(content.type === "short_answer"
       ? [
           ["unit", content.unit] satisfies [string, string],
@@ -272,6 +279,38 @@ function draftComplexChoice(
   };
 }
 
+function draftEssay(
+  stored: ReviewableEssayBody & { answerMachine: string },
+  current: CurrentRow,
+  content: EssayEditInput,
+  difficulty: Difficulty,
+): DraftedEdit {
+  const mathChanged =
+    content.stemMd !== current.stemMd.trim() ||
+    content.answerDisplayMd !== stored.answerDisplayMd.trim();
+  // The final result is never typed; its claims describe it only while the math stays.
+  const machine = stored.answerMachine;
+  const claims = mathChanged ? [] : storedClaims(current.verificationClaims);
+  return {
+    mathChanged,
+    machine,
+    claims,
+    question: {
+      stem_md: content.stemMd,
+      answer: {
+        display_md: content.answerDisplayMd,
+        machine,
+        unit: stored.unit ?? undefined,
+      },
+      key_points: content.keyPoints,
+      explanation_md: content.explanationMd,
+      steps: content.steps,
+      verification_claims: claims,
+      metadata: { difficulty },
+    },
+  };
+}
+
 function draftEdit(
   stored: QuestionBody,
   current: CurrentRow,
@@ -280,7 +319,11 @@ function draftEdit(
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
-  if (stored.type === "essay") return null;
+  if (stored.type === "essay") {
+    return content.type === "essay" && isReviewableEssayBody(stored)
+      ? draftEssay({ ...stored, answerMachine }, current, content, difficulty)
+      : null;
+  }
   if (stored.type === "complex_choice") {
     return content.type === "complex_choice" &&
       content.variant === stored.variant &&
@@ -441,13 +484,16 @@ export async function editQuestion(
           crossVerdict = priorVerdict;
         }
       }
-      const status: QuestionStatus =
+      const open = withUncheckedPart(
+        stored.type,
         findings.length > 0
           ? "ketidaksesuaian"
           : decideStatus(
               decidingClaims(stored.type, verdict.results, edit.machine),
               crossVerdict,
-            ).status;
+            ).status,
+      );
+      const status: QuestionStatus = open.status;
 
       const columns = type.toVersion(edit.question);
       const [version] = await tx
@@ -514,6 +560,7 @@ export async function editQuestion(
             status: "fail",
             detail: finding.message,
           })),
+          ...open.checks,
         ],
         crossCheck,
         now,
@@ -628,12 +675,23 @@ function editableContent(
   stored: QuestionBody,
   row: { version: CurrentRow; cognitiveLevel: string | null },
 ): EditInput | null {
-  if (stored.answerMachine === null || stored.type === "essay") return null;
+  if (stored.answerMachine === null) return null;
   const common = {
     stemMd: row.version.stemMd,
     explanationMd: row.version.explanationMd,
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
   };
+  if (stored.type === "essay") {
+    return isReviewableEssayBody(stored)
+      ? {
+          ...common,
+          type: stored.type,
+          answerDisplayMd: stored.answerDisplayMd,
+          keyPoints: stored.keyPoints,
+          steps: stored.steps,
+        }
+      : null;
+  }
   if (stored.type === "complex_choice") {
     return isReviewableComplexChoiceBody(stored)
       ? {

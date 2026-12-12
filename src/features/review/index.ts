@@ -27,6 +27,7 @@ export type {
   RequestReview,
   ReviewCheck,
   ReviewComplexChoiceQuestion,
+  ReviewEssayQuestion,
   ReviewMcQuestion,
   ReviewQuestion,
   ReviewShortAnswerQuestion,

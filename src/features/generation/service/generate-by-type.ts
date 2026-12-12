@@ -3,10 +3,12 @@ import type { createGateway } from "@/lib/ai";
 import {
   compareValues,
   complexChoiceBatchSchema,
+  essayBatchSchema,
   readStoredBody,
   shortAnswerBatchSchema,
   type BuiltQuestionType,
   type ComplexChoiceBatch,
+  type EssayBatch,
   type GeneratedQuestion,
   type ShortAnswerBatch,
 } from "@/features/question-types";
@@ -18,6 +20,12 @@ import {
   type GenerateMcOptions,
 } from "./generate-mc";
 import { findInvalidMathSpans } from "./katex-check";
+import {
+  buildGenerateEssayPrompt,
+  buildRegenerateEssayPrompt,
+  essayPromptVersion,
+  REGENERATE_ESSAY_PROMPT_VERSION,
+} from "./prompts/blocks/essay";
 import {
   buildGenerateComplexChoicePrompt,
   buildRegenerateComplexChoicePrompt,
@@ -145,6 +153,49 @@ async function generateComplexChoiceBatch(
   };
 }
 
+export function parseEssayBatch(raw: unknown): EssayBatch {
+  const batch = essayBatchSchema.parse(raw);
+  const invalidSpans = batch.questions.flatMap((question) =>
+    [
+      question.stem_md,
+      question.explanation_md,
+      question.answer.display_md,
+      ...question.key_points,
+      ...question.steps,
+    ].flatMap((text) => findInvalidMathSpans(text)),
+  );
+  if (invalidSpans.length > 0) {
+    throw new Error(
+      `Ditemukan notasi matematika yang tidak valid: ${invalidSpans.join(", ")}`,
+    );
+  }
+  // An unreadable unit is dropped: the answer itself is still good.
+  for (const question of batch.questions) {
+    const { unit } = question.answer;
+    if (unit !== undefined && findInvalidMathSpans(unit).length > 0) {
+      delete question.answer.unit;
+    }
+  }
+  return batch;
+}
+
+async function generateEssayBatch(
+  gateway: ReturnType<typeof createGateway>,
+  params: GenerateMcParams,
+  options: GenerateMcOptions,
+) {
+  const { system, prompt } = buildGenerateEssayPrompt(params);
+  return gateway.generate({
+    task: "generate_questions",
+    dataClass: effectiveDataClass(params),
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: parseEssayBatch,
+  });
+}
+
 /** The composition variant a stored version was written for, if any. */
 export function variantOf(type: BuiltQuestionType, parts: unknown): string | undefined {
   const body = readStoredBody(type, {
@@ -180,7 +231,7 @@ export function generateBatchOf(
     multiple_choice: () => generateMultipleChoiceBatch(gateway, params, options),
     short_answer: () => generateShortAnswerBatch(gateway, params, options),
     complex_choice: () => generateComplexChoiceBatch(gateway, params, options),
-    essay: () => Promise.reject(new Error("uraian is not written yet")),
+    essay: () => generateEssayBatch(gateway, params, options),
   });
 }
 
@@ -193,7 +244,7 @@ export function generationPromptVersion(
     multiple_choice: () => promptVersionOf(params),
     short_answer: () => shortAnswerPromptVersion(params),
     complex_choice: () => complexChoicePromptVersion(params),
-    essay: () => "",
+    essay: () => essayPromptVersion(params),
   });
 }
 
@@ -220,9 +271,11 @@ export function regenerationOf(
         questions: withVariant(parseShortAnswerBatch(raw), input.pack.variant),
       }),
     }),
-    essay: () => {
-      throw new Error("uraian is not written yet");
-    },
+    essay: () => ({
+      ...buildRegenerateEssayPrompt(input),
+      promptVersion: REGENERATE_ESSAY_PROMPT_VERSION,
+      parse: parseEssayBatch,
+    }),
     complex_choice: () => ({
       ...buildRegenerateComplexChoicePrompt(input),
       promptVersion: REGENERATE_COMPLEX_CHOICE_PROMPT_VERSION,

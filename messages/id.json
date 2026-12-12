@@ -687,6 +687,10 @@
       "statements": "Pernyataan",
       "statementLabel": "Pernyataan {number}",
       "fieldRequiredStatement": "Isi pernyataan ini.",
+      "modelAnswer": "Jawaban model",
+      "keyPoints": "Poin penilaian",
+      "keyPointsHint": "Satu poin per baris, {min} sampai {max} poin.",
+      "fieldKeyPoints": "Tulis {min} sampai {max} poin, satu per baris, paling banyak {limit} karakter per poin.",
       "fieldCorrectCount": "Pilih minimal {min} pilihan sebagai kunci.",
       "keyStatement": {
         "multi_select": "Pilihan {name} termasuk kunci",
@@ -789,6 +793,11 @@
       "working": "Tulis cara pengerjaannya.",
       "accepted": "Juga diterima",
       "hitungan": "Hitungan"
+    },
+    "essay": {
+      "blank": "Tulis jawaban beserta caranya.",
+      "modelAnswer": "Jawaban model",
+      "keyPoints": "Poin penilaian"
     },
     "complexChoice": {
       "statement": "Pernyataan",

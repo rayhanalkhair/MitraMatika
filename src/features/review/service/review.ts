@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { teacherSourceAnchor } from "@/features/curriculum";
 import {
   isReviewableComplexChoiceBody,
+  isReviewableEssayBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
   readStoredBody,
@@ -46,7 +47,9 @@ export type ReviewTypeContent =
       variant: ComplexVariant;
       // The options of a multi_select, the statements of the other variants.
       statements: ComplexBodyStatement[];
-    };
+    }
+  // The model answer is the question's answer.
+  | { type: "essay"; keyPoints: string[] };
 
 export type ReviewQuestion = ReviewCommon & ReviewTypeContent;
 export type ReviewMcQuestion = Extract<ReviewQuestion, { type: "multiple_choice" }>;
@@ -55,6 +58,8 @@ export type ReviewComplexChoiceQuestion = Extract<
   ReviewQuestion,
   { type: "complex_choice" }
 >;
+
+export type ReviewEssayQuestion = Extract<ReviewQuestion, { type: "essay" }>;
 
 interface ReviewCommon {
   questionId: string;
@@ -244,7 +249,16 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
             steps: mc.steps,
           }
         : null,
-    essay: () => null,
+    essay: (essay) =>
+      isReviewableEssayBody(essay)
+        ? {
+            type: essay.type,
+            keyPoints: essay.keyPoints,
+            answerDisplayMd: essay.answerDisplayMd,
+            explanationMd: essay.explanationMd,
+            steps: essay.steps,
+          }
+        : null,
     short_answer: (short) =>
       isReviewableShortAnswerBody(short)
         ? {

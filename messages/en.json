@@ -687,6 +687,10 @@
       "statements": "Statements",
       "statementLabel": "Statement {number}",
       "fieldRequiredStatement": "Fill in this statement.",
+      "modelAnswer": "Model answer",
+      "keyPoints": "Key points",
+      "keyPointsHint": "One point per line, {min} to {max} points.",
+      "fieldKeyPoints": "Write {min} to {max} points, one per line, at most {limit} characters each.",
       "fieldCorrectCount": "Mark at least {min} choices as the key.",
       "keyStatement": {
         "multi_select": "Choice {name} is part of the key",
@@ -789,6 +793,11 @@
       "working": "Show your working.",
       "accepted": "Also accepted",
       "hitungan": "Calculation"
+    },
+    "essay": {
+      "blank": "Write the answer and the working.",
+      "modelAnswer": "Model answer",
+      "keyPoints": "Key points"
     },
     "complexChoice": {
       "statement": "Statement",

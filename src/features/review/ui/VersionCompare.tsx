@@ -6,6 +6,7 @@ import { MathText } from "@/components/math/MathText";
 import { matchType } from "@/lib/match-type";
 import type { ReviewQuestion } from "../service/review";
 import { ComplexStatements } from "./bodies/complex-choice";
+import { EssayKeyPoints } from "./bodies/essay";
 import { McOptions } from "./bodies/mc";
 import { ShortAnswerAccepted } from "./bodies/short-answer";
 
@@ -39,6 +40,7 @@ export function VersionColumn({
         multiple_choice: (mc) => <McOptions question={mc} compact />,
         short_answer: (short) => <ShortAnswerAccepted question={short} />,
         complex_choice: (complex) => <ComplexStatements question={complex} compact />,
+        essay: (essay) => <EssayKeyPoints question={essay} />,
       })}
       <p className="text-sm">
         <span className="font-medium text-muted-foreground">{t("answerLabel")}: </span>

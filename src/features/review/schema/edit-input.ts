@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   COGNITIVE_LEVELS,
   COMPLEX_VARIANTS,
+  ESSAY_LIMITS,
   OPTION_LABELS,
   type CognitiveLevel,
   type ComplexVariant,
@@ -53,7 +54,20 @@ export interface ComplexChoiceEditInput {
   level?: CognitiveLevel | null;
 }
 
-export type EditInput = McEditInput | ShortAnswerEditInput | ComplexChoiceEditInput;
+/** What the teacher can change on an uraian. The final result is never typed. */
+export interface EssayEditInput {
+  type: "essay";
+  stemMd: string;
+  /** The model answer. */
+  answerDisplayMd: string;
+  keyPoints: string[];
+  explanationMd: string;
+  steps: string[];
+  level?: CognitiveLevel | null;
+}
+
+export type EditInput =
+  McEditInput | ShortAnswerEditInput | ComplexChoiceEditInput | EssayEditInput;
 
 /** What the teacher can change on a question. The machine answer and the claims are never typed. */
 export interface McEditInput {
@@ -154,6 +168,23 @@ function checkStatements(
   }
 }
 
+const essayFields = {
+  type: z.literal("essay"),
+  stemMd: fields.stemMd,
+  answerDisplayMd: text(ESSAY_LIMITS.answer),
+  explanationMd: fields.explanationMd,
+};
+const keyPointList = z
+  .array(text(ESSAY_LIMITS.keyPoint))
+  .min(ESSAY_LIMITS.minKeyPoints)
+  .max(ESSAY_LIMITS.maxKeyPoints);
+// One point per line in the form; blank lines do not count.
+const splitKeyPoints = (value: string) =>
+  value
+    .split("\n")
+    .map((point) => point.trim())
+    .filter((point) => point !== "");
+
 /** What the service stores: the steps are plain strings. */
 export const editInputSchema = z.object({ ...fields, level, steps: storedSteps });
 export const shortAnswerEditInputSchema = z.object({
@@ -166,6 +197,13 @@ export const shortAnswerEditInputSchema = z.object({
 export const complexChoiceEditInputSchema = z
   .object({ ...complexFields, level, steps: storedSteps })
   .superRefine(checkStatements);
+
+export const essayEditInputSchema = z.object({
+  ...essayFields,
+  keyPoints: keyPointList,
+  level,
+  steps: storedSteps,
+});
 
 /**
  * What the editor form holds: the same fields with the steps as rows (`{ textMd }`, so each row
@@ -190,6 +228,17 @@ export const complexChoiceEditFormSchema = z
   .object({ ...complexFields, level: formLevel.optional(), steps: formSteps })
   .superRefine(checkStatements);
 
+// A refused point is reported on the one field that holds them all.
+export const essayEditFormSchema = z.object({
+  ...essayFields,
+  keyPoints: z
+    .string()
+    .refine((value) => keyPointList.safeParse(splitKeyPoints(value)).success)
+    .transform(splitKeyPoints),
+  level: formLevel.optional(),
+  steps: formSteps,
+});
+
 const typeNamed = (raw: unknown) => (raw as { type?: unknown } | null)?.type;
 
 /** The form schema for what the editor sent: by the type it names, else multiple choice. */
@@ -198,7 +247,9 @@ export const editFormSchemaFor = (raw: unknown) =>
     ? shortAnswerEditFormSchema
     : typeNamed(raw) === "complex_choice"
       ? complexChoiceEditFormSchema
-      : editFormSchema;
+      : typeNamed(raw) === "essay"
+        ? essayEditFormSchema
+        : editFormSchema;
 
 /**
  * The values of the editor form (what it holds before it is parsed). One shape for every type:
@@ -206,7 +257,8 @@ export const editFormSchemaFor = (raw: unknown) =>
  * accepted forms and the unit.
  */
 export interface EditFormValues extends Omit<z.input<typeof editFormSchema>, "options"> {
-  type?: "short_answer" | "complex_choice";
+  type?: "short_answer" | "complex_choice" | "essay";
+  keyPoints?: string;
   variant?: ComplexVariant;
   statements?: { textMd: string; correct: boolean }[];
   options: { label: OptionLabel; textMd: string }[];
@@ -224,7 +276,9 @@ export function parseEditInput(raw: unknown): ParsedEditInput {
       ? shortAnswerEditInputSchema
       : typeNamed(raw) === "complex_choice"
         ? complexChoiceEditInputSchema
-        : editInputSchema;
+        : typeNamed(raw) === "essay"
+          ? essayEditInputSchema
+          : editInputSchema;
   const parsed = schema.safeParse(raw);
   if (parsed.success) return { ok: true, value: parsed.data };
   const fields = new Set<string>();
