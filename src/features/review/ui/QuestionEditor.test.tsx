@@ -611,8 +611,79 @@ describe("QuestionEditor", () => {
 });
 
 describe("QuestionEditor with a figure", () => {
-  it("shows the figure with the stem preview", () => {
-    renderEditor({ figure: { kind: "circle", radius: { label: "7 cm" } } });
+  const circle = { kind: "circle", radius: { label: "7 cm" } } as const;
+  const save = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+  const sent = () => mocks.editQuestionAction.mock.calls[0][0] as { figure?: unknown };
+
+  it("shows the figure and a field for what is written on it", () => {
+    renderEditor({ figure: circle });
     expect(screen.getByRole("img", { name: "Lingkaran, jari-jari 7 cm." })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Label jari-jari").value).toBe("7 cm");
+  });
+
+  it("redraws as the teacher types, and sends the new figure", async () => {
+    const user = userEvent.setup();
+    renderEditor({ figure: circle });
+    const field = screen.getByLabelText("Label jari-jari");
+    await user.clear(field);
+    await user.type(field, "10 cm");
+    expect(screen.getByRole("img", { name: "Lingkaran, jari-jari 10 cm." })).toBeTruthy();
+    await save(user);
+    await waitFor(() => {
+      expect(mocks.editQuestionAction).toHaveBeenCalled();
+    });
+    expect(sent().figure).toEqual({ kind: "circle", radius: { label: "10 cm" } });
+  });
+
+  it("sends no figure when only the text changed", async () => {
+    const user = userEvent.setup();
+    renderEditor({ figure: circle });
+    await user.type(screen.getByLabelText("Pembahasan"), "x");
+    await save(user);
+    await waitFor(() => {
+      expect(mocks.editQuestionAction).toHaveBeenCalled();
+    });
+    expect(sent()).not.toHaveProperty("figure");
+  });
+
+  it("removes the figure", async () => {
+    const user = userEvent.setup();
+    renderEditor({ figure: circle });
+    await user.click(screen.getByLabelText("Hapus gambar dari soal ini"));
+    expect(screen.queryByRole("img")).toBeNull();
+    await save(user);
+    await waitFor(() => {
+      expect(mocks.editQuestionAction).toHaveBeenCalled();
+    });
+    expect(sent().figure).toBeNull();
+  });
+
+  it("does not save values that make no figure", async () => {
+    const user = userEvent.setup();
+    renderEditor({
+      figure: { kind: "bar_chart", categories: ["A"], series: [{ values: [3] }] },
+    });
+    const field = screen.getByLabelText("Data 1, A");
+    await user.clear(field);
+    await user.type(field, "banyak");
+    await save(user);
+    expect(screen.getByText(/belum dapat dipakai/)).toBeTruthy();
+    expect(mocks.editQuestionAction).not.toHaveBeenCalled();
+  });
+
+  it("restores a figure value from the draft", async () => {
+    const user = userEvent.setup();
+    const first = renderEditor({ figure: circle });
+    const field = screen.getByLabelText("Label jari-jari");
+    await user.clear(field);
+    await user.type(field, "9 cm");
+    first.unmount();
+    renderEditor({ figure: circle });
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Label jari-jari").value).toBe(
+        "9 cm",
+      );
+    });
   });
 });

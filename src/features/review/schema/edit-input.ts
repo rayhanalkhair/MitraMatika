@@ -360,6 +360,8 @@ export interface EditFormValues extends Omit<z.input<typeof editFormSchema>, "op
   options: { label: OptionLabel; textMd: string }[];
   accepted?: string;
   unit?: string;
+  /** The figure editor's values, in the order of `figureFields`; a check is a boolean. */
+  figure?: { values: (string | boolean)[]; removed: boolean };
 }
 
 export type ParsedEditInput =

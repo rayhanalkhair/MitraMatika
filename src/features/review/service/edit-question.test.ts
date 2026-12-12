@@ -568,6 +568,90 @@ describe("editQuestion checks and guards", () => {
   });
 });
 
+describe("editQuestion with a figure", () => {
+  // The stem names 6 and 8, so a triangle with those sides agrees with it.
+  const TRIANGLE = {
+    kind: "triangle",
+    points: ["A", "B", "C"],
+    sides: [{ label: "6 cm" }, { label: "8 cm" }],
+  } as const;
+  const STEM = "Segitiga siku-siku bersisi 6 cm dan 8 cm. Hitung $1 + 1$.";
+
+  async function seedFigure() {
+    const { questionId } = await seed(USER_A, {
+      ...questionJson(1),
+      stem_md: STEM,
+      figure: TRIANGLE,
+    });
+    const [first] = await versionsOf(questionId);
+    expect(first.figure).toMatchObject(TRIANGLE);
+    return { questionId, first };
+  }
+
+  const save = (questionId: string, figure?: unknown, content = { stemMd: STEM }) =>
+    edit(questionId, content, figure === undefined ? {} : { figure: figure as never });
+
+  const checksOf = async (versionId: string) =>
+    (
+      await database.db
+        .select()
+        .from(verificationRuns)
+        .where(eq(verificationRuns.questionVersionId, versionId))
+    )[0];
+
+  it("stores a changed figure on a new version and leaves the old one as it was", async () => {
+    const { questionId, first } = await seedFigure();
+    const next = { ...TRIANGLE, sides: [{ label: "8 cm" }, { label: "6 cm" }] };
+
+    const result = await save(questionId, next);
+
+    expect(result.ok).toBe(true);
+    const versions = await versionsOf(questionId);
+    expect(versions).toHaveLength(2);
+    expect(versions[0].figure).toEqual(first.figure);
+    expect(versions[1].figure).toEqual(next);
+    // The claims and the second solve were about the old drawing.
+    expect(versions[1].verificationClaims).toEqual([]);
+  });
+
+  it("fails the check of a figure that disagrees with the question", async () => {
+    const { questionId } = await seedFigure();
+    const result = await save(questionId, {
+      ...TRIANGLE,
+      sides: [{ label: "7 cm" }, { label: "8 cm" }],
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.data.status).toBe("ketidaksesuaian");
+    const run = await checksOf(result.data.versionId);
+    expect(JSON.stringify(run.checks)).toContain(
+      "Angka 7 pada gambar tidak ada di soal.",
+    );
+  });
+
+  it("checks a kept figure against the new text", async () => {
+    const { questionId } = await seedFigure();
+    const result = await save(questionId, undefined, {
+      stemMd: "Segitiga siku-siku bersisi 9 cm dan 8 cm. Hitung $1 + 1$.",
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.data.status).toBe("ketidaksesuaian");
+  });
+
+  it("removes the figure", async () => {
+    const { questionId } = await seedFigure();
+    const result = await save(questionId, null);
+    expect(result.ok).toBe(true);
+    expect((await versionsOf(questionId)).at(-1)?.figure).toBeNull();
+  });
+
+  it("keeps the claims when the figure comes back unchanged", async () => {
+    const { questionId, first } = await seedFigure();
+    await save(questionId, TRIANGLE);
+    const last = (await versionsOf(questionId)).at(-1);
+    expect(last?.verificationClaims).toEqual(first.verificationClaims);
+  });
+});
+
 describe("getEditableQuestion", () => {
   it("returns the current version's content and row version, owner only, never a trashed one", async () => {
     const { questionId } = await seed();
