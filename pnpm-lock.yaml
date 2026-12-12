@@ -198,7 +198,7 @@ importers:
         specifier: 4.9.0
         version: 4.9.0(react@19.2.8)
       '@resvg/resvg-js':
-        specifier: ^2.6.2
+        specifier: 2.6.2
         version: 2.6.2
       '@t3-oss/env-nextjs':
         specifier: ^0.13.11
