@@ -51,6 +51,7 @@ import { sanitizeHintText, targetDifficulty } from "./prompts/regenerate-mc.id";
 import {
   createGenerationBudget,
   estimateBatchTokens,
+  figureTokens,
   GENERATE_QUOTA,
   outputReservation,
   jakartaDayWindow,
@@ -74,7 +75,7 @@ import {
 } from "./step-support";
 import { typeDef } from "@/features/question-types";
 import { verifyVersion } from "./verify-batch";
-import type { GenerationStyle } from "../schema/quality";
+import type { FigureMode, GenerationStyle } from "../schema/quality";
 import { generationParamsSchema } from "./request-params";
 import {
   materialSelectionSchema,
@@ -90,13 +91,15 @@ import {
   type MaterialSourceRow,
 } from "./material-sources";
 import { materialContextBudget } from "./prompts/generate-mc.id";
+import { stemWithFigure } from "./cross-check";
 
-// The style of the request a question was generated from (owner-filtered).
-async function requestStyle(
+// The style and figure mode of the request a question was generated from (owner-filtered).
+async function requestQuality(
   db: AnyDb,
   input: { ownerId: string; requestId: string | null },
-): Promise<GenerationStyle> {
-  if (input.requestId === null) return "kontekstual";
+): Promise<{ style: GenerationStyle; figures: FigureMode }> {
+  const fallback = { style: "kontekstual", figures: "off" } as const;
+  if (input.requestId === null) return fallback;
   const row = (
     await db
       .select({ params: generationRequests.params })
@@ -110,7 +113,9 @@ async function requestStyle(
       .limit(1)
   ).at(0);
   const params = generationParamsSchema.safeParse(row?.params);
-  return params.success ? params.data.style : "kontekstual";
+  return params.success
+    ? { style: params.data.style, figures: params.data.figures }
+    : fallback;
 }
 
 // The material selection of the request a question was generated from, if it was a material
@@ -756,7 +761,7 @@ async function generateVersion(
       materialId: selection.materialId,
       selection,
       topicId: topic.id,
-      maxTokens: materialContextBudget(1, previous.type),
+      maxTokens: materialContextBudget(1, previous.type, previous.figure !== null),
     });
     if (context.unrelated) {
       throw new PermanentJobError(
@@ -774,14 +779,17 @@ async function generateVersion(
   }
   // C1: the prompt carries the teacher's draft question and hint, so only zero-retention routes;
   // C2 for a material question (its stem and passages are the teacher's material).
+  const quality = await requestQuality(db, {
+    ownerId,
+    requestId: target.generationRequestId,
+  });
   const pack = {
     ...buildContextPack(topic, {
       difficulty: target.difficulty,
       quantity: 1,
-      style: await requestStyle(db, {
-        ownerId,
-        requestId: target.generationRequestId,
-      }),
+      style: quality.style,
+      // A question that has a figure may get a new one even if its request has since gone.
+      figures: previous.figure ? "auto" : quality.figures,
     }),
     levels: previous.cognitiveLevel ? [previous.cognitiveLevel] : [],
     dataClass: selection ? ("C2" as const) : ("C1" as const),
@@ -797,7 +805,7 @@ async function generateVersion(
   const variant = variantOf(previous.type, previous.parts);
   const { system, prompt, promptVersion, parse } = regenerationOf(previous.type, {
     pack: { ...pack, ...(variant ? { variant } : {}) },
-    previousStemMd: previous.stemMd,
+    previousStemMd: stemWithFigure(previous),
     hint,
   });
   const difficulty = targetDifficulty(target.difficulty, hint);
@@ -821,7 +829,8 @@ async function generateVersion(
       const spends = await readRecentSpends(tx, GENERATE_QUOTA.model, now());
       const plan = planQuota({
         spends,
-        estimate: estimateBatchTokens(1, previous.type),
+        estimate:
+          estimateBatchTokens(1, previous.type) + figureTokens(1, pack.figures === true),
         perDay: GENERATE_QUOTA.perDay,
         now: now(),
       });
@@ -860,7 +869,7 @@ async function generateVersion(
             dataClass: pack.dataClass,
             system,
             prompt,
-            maxOutputTokens: outputReservation(previous.type, 1),
+            maxOutputTokens: outputReservation(previous.type, 1, pack.figures),
             onUsage: (usage) => {
               spent.inputTokens += usage.inputTokens;
               spent.outputTokens += usage.outputTokens;

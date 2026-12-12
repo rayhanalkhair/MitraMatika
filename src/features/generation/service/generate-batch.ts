@@ -46,6 +46,7 @@ import type { TopicDetail } from "@/features/curriculum";
 import {
   createGenerationBudget,
   estimateBatchTokens,
+  figureTokens,
   GENERATE_QUOTA,
   outputReservation,
   planQuota,
@@ -244,7 +245,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         materialId: selection.materialId,
         selection,
         topicId,
-        maxTokens: materialContextBudget(count, type),
+        maxTokens: materialContextBudget(count, type, params.figures === "auto"),
       });
       return {
         pack:
@@ -496,6 +497,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
     const batchEstimate =
       estimateBatchTokens(batch.count, batch.type) +
       (verifyEnabled ? estimateBatchTokens(1, batch.type) : 0) +
+      figureTokens(batch.count, params.figures === "auto") +
+      (verifyEnabled ? figureTokens(1, params.figures === "auto") : 0) +
       loaded.tokens;
 
     const waitMs = lockWaitMs(ctx.deadline, now().getTime());
@@ -550,7 +553,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             deps.createGateway(createGenerationBudget(spends, () => now().getTime())),
             pack,
             {
-              maxOutputTokens: outputReservation(batch.type, batch.count),
+              maxOutputTokens: outputReservation(batch.type, batch.count, pack.figures),
               onUsage: (usage) => {
                 spent.inputTokens += usage.inputTokens;
                 spent.outputTokens += usage.outputTokens;

@@ -88,6 +88,12 @@
       "langsung": "Direct"
     },
     "styleHint": "Contextual: a story from daily life, sometimes with extra information. Direct: a question without a story.",
+    "figuresLegend": "Figures",
+    "figureModes": {
+      "off": "No figures",
+      "auto": "Allow figures"
+    },
+    "figuresHint": "Allow figures: a question that suits one gets a shape, graph, table or chart drawn from its numbers. PDF and Word files do not include figures yet.",
     "quantityLegend": "Number of questions",
     "difficultyLegend": "Difficulty level",
     "difficulties": {

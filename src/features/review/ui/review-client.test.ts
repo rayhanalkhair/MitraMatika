@@ -66,6 +66,41 @@ describe("fetchRequestReview", () => {
       review: body,
     });
   });
+  it("keeps a question's figure and refuses one that is not a figure", async () => {
+    const figure = { kind: "circle", radius: { label: "7 cm" } };
+    const short = {
+      type: "essay",
+      keyPoints: [],
+      questionId: "q",
+      versionId: "v",
+      versionNo: 1,
+      rowVersion: 1,
+      decision: "draft",
+      override: false,
+      banked: false,
+      difficulty: "sedang",
+      stemMd: "Soal",
+      answerDisplayMd: "2",
+      explanationMd: "Jawab",
+      steps: [],
+      sources: [],
+      verification: {
+        status: "terverifikasi",
+        checked: true,
+        checks: [],
+        crossCheck: null,
+        regenerated: false,
+        regenerationFailed: false,
+      },
+    };
+    const body = { ...review, questions: [{ ...short, figure }] };
+    expect(await fetchRequestReview("r", json(200, body))).toEqual({
+      kind: "ok",
+      review: body,
+    });
+    const bad = { ...review, questions: [{ ...short, figure: { kind: "svg" } }] };
+    await expect(fetchRequestReview("r", json(200, bad))).rejects.toThrow();
+  });
   it("maps 401/403 to signed-out and 404 to not-found", async () => {
     expect(await fetchRequestReview("r", json(401, {}))).toEqual({ kind: "signed-out" });
     expect(await fetchRequestReview("r", json(403, {}))).toEqual({ kind: "signed-out" });

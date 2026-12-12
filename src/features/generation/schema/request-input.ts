@@ -18,7 +18,9 @@ import {
   type MaterialSelection,
 } from "./material-selection";
 import {
+  FIGURE_MODES,
   GENERATION_STYLES,
+  type FigureMode,
   LEVEL_PRESETS,
   type GenerationStyle,
   type LevelPreset,
@@ -41,6 +43,8 @@ export interface GenerationInput {
   difficulty: (typeof DIFFICULTIES)[number];
   level: LevelPreset;
   style: GenerationStyle;
+  // Only when figures were asked for.
+  figures?: FigureMode;
   // Present only when the teacher chose "Dari materi".
   material?: MaterialSelection;
 }
@@ -168,6 +172,11 @@ export const generationFormSchema = z
     style: z
       .string()
       .transform((v) => GENERATION_STYLES.find((s) => s === v) ?? "kontekstual"),
+    // Off unless asked for: the PDF and Word files do not carry figures yet.
+    figures: z
+      .string()
+      .default("off")
+      .transform((v) => FIGURE_MODES.find((m) => m === v) ?? "off"),
     source: z.enum(GENERATION_SOURCES),
     materialId: z.string(),
     materialScope: z.enum(MATERIAL_SCOPES),
@@ -201,7 +210,7 @@ export const generationFormSchema = z
     },
   )
   .transform((values, ctx): GenerationInput => {
-    const { topic, count, difficulty, level, style } = values;
+    const { topic, count, difficulty, level, style, figures } = values;
     const composition = compositionOf(count, values);
     const input = {
       topic,
@@ -209,6 +218,7 @@ export const generationFormSchema = z
       difficulty,
       level,
       style,
+      ...(figures === "auto" ? { figures } : {}),
       ...(composition ? { composition } : {}),
     };
     if (values.source !== "material") return input;
@@ -256,6 +266,7 @@ export function generationFormDefaults(
     difficulty: "sedang",
     level: "mix",
     style: "kontekstual",
+    figures: "off",
     source: "topic",
     materialId: "",
     materialScope: "all",
@@ -285,6 +296,7 @@ export function generationFormValues(data: FormData): GenerationFormValues {
     difficulty: stringOr(data.get("difficulty"), "sedang"),
     level: stringOr(data.get("level"), "mix"),
     style: stringOr(data.get("style"), "kontekstual"),
+    figures: stringOr(data.get("figures"), "off"),
     source: text(data, "source") === "material" ? "material" : "topic",
     materialId: text(data, "materialId"),
     materialScope: scope === "sections" || scope === "pages" ? scope : "all",

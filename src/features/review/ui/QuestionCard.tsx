@@ -4,6 +4,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { ChevronDown, Pencil } from "lucide-react";
+import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
 import type { DecisionAction } from "@/features/review/service/decision";
 import type { ReviewQuestion } from "@/features/review/service/review";
@@ -147,6 +148,7 @@ export function QuestionCard({
             text={question.stemMd}
             className="block min-w-0 overflow-x-auto break-words"
           />
+          {question.figure && <FigureView figure={question.figure} />}
           <MaterialSource sources={question.sources} />
 
           {matchType(question, {

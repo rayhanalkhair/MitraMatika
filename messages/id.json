@@ -88,6 +88,12 @@
       "langsung": "Langsung"
     },
     "styleHint": "Kontekstual: soal cerita dari kehidupan sehari-hari, kadang dengan informasi tambahan. Langsung: pertanyaan tanpa cerita.",
+    "figuresLegend": "Gambar",
+    "figureModes": {
+      "off": "Tanpa gambar",
+      "auto": "Boleh bergambar"
+    },
+    "figuresHint": "Boleh bergambar: soal yang cocok diberi bangun, grafik, tabel, atau diagram dari angka soal. Gambar belum ikut di file PDF dan Word.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
     "difficulties": {

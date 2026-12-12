@@ -591,6 +591,18 @@ describe("getEditableQuestion", () => {
   });
 });
 
+describe("getEditableQuestion, figure", () => {
+  it("gives the stored figure with the content, and none for a question without one", async () => {
+    const figure = { kind: "circle", radius: { label: "7 cm" } };
+    const drawn = await seed(USER_A, { ...questionJson(1), figure });
+    const plain = await seed();
+    const find = (questionId: string) =>
+      getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect((await find(drawn.questionId))?.figure).toEqual(figure);
+    expect(await find(plain.questionId)).not.toHaveProperty("figure");
+  });
+});
+
 describe("editQuestion, short answer", () => {
   const CONTENT: ShortAnswerEditInput = {
     type: "short_answer",

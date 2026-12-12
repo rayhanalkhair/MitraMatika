@@ -74,6 +74,7 @@ export async function createGenerationRequestAction(
     difficulty,
     level,
     style,
+    figures,
     material,
   } = parsed.value;
 
@@ -100,6 +101,7 @@ export async function createGenerationRequestAction(
       difficulty,
       levels: levelMixOf(level),
       style,
+      figures,
       // Checked by the service for this owner (not trashed, ingested, pages readable).
       ...(material ? { material } : {}),
       now: new Date(),

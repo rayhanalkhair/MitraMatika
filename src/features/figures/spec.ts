@@ -254,7 +254,9 @@ const lineChart = z
     xLabel: label,
     yLabel: label,
   })
-  .refine((f) => sameLength(f.xs.length, f.series), "series length");
+  .refine((f) => sameLength(f.xs.length, f.series), "series length")
+  // Lines are told apart by their dashes and markers: two is what stays readable.
+  .refine((f) => f.series.length <= 2, "too many lines");
 
 const pieChart = z
   .object({
@@ -307,4 +309,10 @@ export function readFigure(stored: unknown): FigureSpec | null {
   if (stored === null || stored === undefined) return null;
   const parsed = parseFigure(stored);
   return parsed.ok ? parsed.spec : null;
+}
+
+/** `{ figure }` for a stored figure that can be read, nothing otherwise. */
+export function figureProp(stored: unknown): { figure?: FigureSpec } {
+  const figure = readFigure(stored);
+  return figure ? { figure } : {};
 }

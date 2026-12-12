@@ -6,6 +6,7 @@ import {
   MATERIAL_FLOOR_TOKENS,
   outputReservation,
   PROMPT_RESERVE_TOKENS,
+  FIGURE_PROMPT_TOKENS,
 } from "./quota";
 import type { GenerationParams } from "./request-params";
 
@@ -31,15 +32,20 @@ export interface BatchPlan {
  * the batch, and the output reserved for it beside the prompt and some material, stay inside the
  * per-minute budget. At least one.
  */
-export function batchCapacity(type: BuiltQuestionType, perMinute: number): number {
+export function batchCapacity(
+  type: BuiltQuestionType,
+  perMinute: number,
+  figures = false,
+): number {
   const perQuestion = questionTypes[type].tokensPerQuestion;
-  const forOutput = perMinute - PROMPT_RESERVE_TOKENS - MATERIAL_FLOOR_TOKENS;
+  const prompt = PROMPT_RESERVE_TOKENS + (figures ? FIGURE_PROMPT_TOKENS : 0);
+  const forOutput = perMinute - prompt - MATERIAL_FLOOR_TOKENS;
   return Math.max(
     1,
     Math.min(
       MAX_BATCH_SIZE,
       Math.floor(perMinute / perQuestion),
-      Math.floor(forOutput / outputReservation(type, 1)),
+      Math.floor(forOutput / outputReservation(type, 1, figures)),
     ),
   );
 }
@@ -51,7 +57,8 @@ export function batchCapacity(type: BuiltQuestionType, perMinute: number): numbe
  * the request and not per batch. Pure and deterministic: a resumed job rebuilds the same plan.
  */
 export function planBatches(
-  params: Pick<GenerationParams, "composition" | "levels" | "quantity">,
+  params: Pick<GenerationParams, "composition" | "levels" | "quantity"> &
+    Partial<Pick<GenerationParams, "figures">>,
   options: { perMinute?: number } = {},
 ): BatchPlan[] {
   const perMinute = options.perMinute ?? GENERATE_QUOTA.perMinute;
@@ -59,7 +66,7 @@ export function planBatches(
   const plan: BatchPlan[] = [];
   let start = 0;
   for (const row of params.composition) {
-    const capacity = batchCapacity(row.type, perMinute);
+    const capacity = batchCapacity(row.type, perMinute, params.figures === "auto");
     for (let done = 0; done < row.count; done += capacity) {
       const count = Math.min(capacity, row.count - done);
       plan.push({

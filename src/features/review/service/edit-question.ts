@@ -2,6 +2,7 @@
 // again before it is shown. The service connection does not enforce RLS and the `authenticated`
 // role may not insert versions, so every statement names owner_id and the caller passes the
 // service connection (the generation pipeline writes versions the same way).
+import { figureProp, type FigureSpec } from "@/features/figures/spec";
 import { and, asc, eq, sql } from "drizzle-orm";
 import {
   claimSchema,
@@ -725,6 +726,8 @@ export async function editQuestion(
 }
 
 export interface EditableQuestion {
+  // Shown with the stem; a figure is not edited here yet.
+  figure?: FigureSpec;
   questionId: string;
   versionId: string;
   versionNo: number;
@@ -777,6 +780,7 @@ export async function getEditableQuestion(
     rowVersion: row.rowVersion,
     approved: row.status === "approved",
     banked: row.status === "approved" && row.bankedAt !== null,
+    ...figureProp(row.version.figure),
     content,
   };
 }

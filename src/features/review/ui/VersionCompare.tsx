@@ -2,6 +2,7 @@
 import { useId } from "react";
 import { useTranslations } from "next-intl";
 import { Undo2 } from "lucide-react";
+import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
 import { matchType } from "@/lib/match-type";
 import type { ReviewQuestion } from "../service/review";
@@ -38,6 +39,7 @@ export function VersionColumn({
         {label}
       </p>
       <MathText text={version.stemMd} className="block min-w-0 break-words" />
+      {version.figure && <FigureView figure={version.figure} />}
       {matchType(version, {
         multiple_choice: (mc) => <McOptions question={mc} compact />,
         short_answer: (short) => <ShortAnswerAccepted question={short} />,

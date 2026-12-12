@@ -65,3 +65,21 @@ describe("VersionCompare", () => {
     expect(onRestore).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("VersionCompare with a figure", () => {
+  it("shows each version's own figure", () => {
+    const figure = (label: string) => ({ kind: "circle" as const, radius: { label } });
+    renderWithIntl(
+      <VersionCompare
+        previous={{ ...version(1, "A"), figure: figure("7 cm") }}
+        current={{ ...version(2, "B"), figure: figure("14 cm") }}
+        onKeep={vi.fn()}
+        onRestore={vi.fn()}
+        restoring={false}
+      />,
+    );
+    expect(
+      screen.getAllByRole("img").map((img) => img.getAttribute("aria-label")),
+    ).toEqual(["Lingkaran, jari-jari 7 cm.", "Lingkaran, jari-jari 14 cm."]);
+  });
+});

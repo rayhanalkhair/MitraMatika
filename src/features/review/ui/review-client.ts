@@ -1,3 +1,4 @@
+import { figureSchema } from "@/features/figures/spec";
 import { z } from "zod";
 import type { RequestReview, ReviewQuestion } from "@/features/review/service/review";
 import { isTerminal } from "@/lib/jobs/client/status";
@@ -19,6 +20,7 @@ const commonQuestion = z.object({
   difficulty: z.enum(["mudah", "sedang", "sulit"]),
   level: z.enum(COGNITIVE_LEVELS).nullable().optional(),
   stemMd: z.string(),
+  figure: figureSchema.nullable().optional(),
   answerDisplayMd: z.string(),
   explanationMd: z.string(),
   steps: z.array(z.string()),

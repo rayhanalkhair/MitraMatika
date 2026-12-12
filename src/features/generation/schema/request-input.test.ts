@@ -33,6 +33,16 @@ const form = (fields: Record<string, string>) => {
 const QUALITY = { level: "mix", style: "kontekstual" };
 
 describe("parseGenerationInput", () => {
+  it("carries the figure mode only when figures are asked for", () => {
+    const parse = (figures: string) =>
+      parseGenerationInput(form({ grade: "8", topic: "spldv", ...QUALITY, figures }));
+    expect(parse("auto")).toMatchObject({ value: { figures: "auto" } });
+    for (const off of ["off", "always", ""]) {
+      const parsed = parse(off);
+      expect(parsed.ok && parsed.value).not.toHaveProperty("figures");
+    }
+  });
+
   it("reads the thinking level and the style, and falls back on unknown values", () => {
     const base = { grade: "8", topic: "spldv" };
     expect(
@@ -192,6 +202,7 @@ describe("generationFormSchema: client and server agree", () => {
       difficulty: "mudah",
       level: "mix",
       style: "kontekstual",
+      figures: "off",
       source: "topic" as const,
       materialId: "",
       materialScope: "pages" as const,
@@ -220,6 +231,7 @@ describe("generationFormSchema: client and server agree", () => {
       difficulty: "sedang",
       level: "mix",
       style: "kontekstual",
+      figures: "off",
       source: "topic",
       materialId: "",
       materialScope: "all",

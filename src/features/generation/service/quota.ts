@@ -41,9 +41,24 @@ export const PROMPT_RESERVE_TOKENS = 2_200;
 // A full batch always leaves at least this much of the minute for the teacher's material.
 export const MATERIAL_FLOOR_TOKENS = 800;
 
+// What figures add, not measured: the drawing's data in each answer, and the rules in the prompt.
+export const FIGURE_OUTPUT_TOKENS = 200;
+export const FIGURE_PROMPT_TOKENS = 600;
+
 /** The output reserved for a call writing `count` questions of one type. */
-export function outputReservation(type: BuiltQuestionType, count: number): number {
-  return count * questionTypes[type].outputTokensPerQuestion;
+export function outputReservation(
+  type: BuiltQuestionType,
+  count: number,
+  figures = false,
+): number {
+  const perQuestion =
+    questionTypes[type].outputTokensPerQuestion + (figures ? FIGURE_OUTPUT_TOKENS : 0);
+  return count * perQuestion;
+}
+
+/** What figures add to the estimate of one call: nothing when they are off. */
+export function figureTokens(count: number, figures: boolean): number {
+  return figures ? FIGURE_PROMPT_TOKENS + count * FIGURE_OUTPUT_TOKENS : 0;
 }
 
 // How many questions one user may request per Asia/Jakarta calendar day, whatever the global Groq

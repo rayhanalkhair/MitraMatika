@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { AlertTriangle, ArrowDown, ArrowUp, RefreshCw, Trash2 } from "lucide-react";
+import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
@@ -103,6 +104,7 @@ export function ItemRow({
         text={item.stemMd}
         className="block min-w-0 overflow-x-auto text-sm break-words"
       />
+      {item.figure && <FigureView figure={item.figure} />}
       {item.shortAnswerMd !== null && (
         <p className="min-w-0 text-sm break-words text-muted-foreground">
           <span className="font-semibold">{tr("answerLabel")}: </span>

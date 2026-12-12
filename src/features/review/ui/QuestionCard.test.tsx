@@ -434,3 +434,35 @@ describe("QuestionCard", () => {
     expect(container.querySelectorAll("sup").length).toBe(5);
   });
 });
+
+describe("QuestionCard with a figure", () => {
+  const figure = { kind: "circle" as const, radius: { label: "7 cm" } };
+
+  it("shows the figure with the stem, above the options", () => {
+    renderWithIntl(
+      <QuestionCard
+        number={1}
+        question={{ ...question, figure }}
+        jobState="finished"
+        {...wiring()}
+      />,
+    );
+    const drawing = screen.getByRole("img", { name: "Lingkaran, jari-jari 7 cm." });
+    const options = screen.getByRole("list", { name: "Pilihan jawaban" });
+    expect(
+      drawing.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("shows none when the question has none", () => {
+    renderWithIntl(
+      <QuestionCard
+        number={1}
+        question={{ ...question, figure: null }}
+        jobState="finished"
+        {...wiring()}
+      />,
+    );
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+});
