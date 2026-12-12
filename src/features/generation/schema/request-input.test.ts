@@ -33,14 +33,14 @@ const form = (fields: Record<string, string>) => {
 const QUALITY = { level: "mix", style: "kontekstual" };
 
 describe("parseGenerationInput", () => {
-  it("carries the figure mode only when figures are asked for", () => {
+  it("asks for figures unless the teacher turns them off", () => {
     const parse = (figures: string) =>
       parseGenerationInput(form({ grade: "8", topic: "spldv", ...QUALITY, figures }));
-    expect(parse("auto")).toMatchObject({ value: { figures: "auto" } });
-    for (const off of ["off", "always", ""]) {
-      const parsed = parse(off);
-      expect(parsed.ok && parsed.value).not.toHaveProperty("figures");
+    for (const on of ["auto", "always", ""]) {
+      expect(parse(on)).toMatchObject({ value: { figures: "auto" } });
     }
+    const off = parse("off");
+    expect(off.ok && off.value).not.toHaveProperty("figures");
   });
 
   it("reads the thinking level and the style, and falls back on unknown values", () => {
@@ -60,14 +60,26 @@ describe("parseGenerationInput", () => {
       ),
     ).toEqual({
       ok: true,
-      value: { topic: "spldv", count: 3, difficulty: "sulit", ...QUALITY },
+      value: {
+        topic: "spldv",
+        count: 3,
+        difficulty: "sulit",
+        ...QUALITY,
+        figures: "auto",
+      },
     });
   });
 
   it("defaults the quantity to 5 and the difficulty to sedang when absent", () => {
     expect(parseGenerationInput(form({ grade: "8", topic: "spldv" }))).toEqual({
       ok: true,
-      value: { topic: "spldv", count: 5, difficulty: "sedang", ...QUALITY },
+      value: {
+        topic: "spldv",
+        count: 5,
+        difficulty: "sedang",
+        ...QUALITY,
+        figures: "auto",
+      },
     });
   });
 
@@ -231,7 +243,7 @@ describe("generationFormSchema: client and server agree", () => {
       difficulty: "sedang",
       level: "mix",
       style: "kontekstual",
-      figures: "off",
+      figures: "auto",
       source: "topic",
       materialId: "",
       materialScope: "all",

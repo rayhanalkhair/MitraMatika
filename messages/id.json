@@ -93,7 +93,7 @@
       "off": "Tanpa gambar",
       "auto": "Boleh bergambar"
     },
-    "figuresHint": "Boleh bergambar: soal yang cocok diberi bangun, grafik, tabel, atau diagram dari angka soal. Gambar belum ikut di file PDF dan Word.",
+    "figuresHint": "Boleh bergambar: soal yang cocok diberi bangun, grafik, tabel, atau diagram dari angka soal.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
     "difficulties": {

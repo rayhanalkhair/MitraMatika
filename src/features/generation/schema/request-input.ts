@@ -172,11 +172,11 @@ export const generationFormSchema = z
     style: z
       .string()
       .transform((v) => GENERATION_STYLES.find((s) => s === v) ?? "kontekstual"),
-    // Off unless asked for: the PDF and Word files do not carry figures yet.
+    // On unless turned off: every document carries the figures.
     figures: z
       .string()
-      .default("off")
-      .transform((v) => FIGURE_MODES.find((m) => m === v) ?? "off"),
+      .default("auto")
+      .transform((v) => FIGURE_MODES.find((m) => m === v) ?? "auto"),
     source: z.enum(GENERATION_SOURCES),
     materialId: z.string(),
     materialScope: z.enum(MATERIAL_SCOPES),
@@ -266,7 +266,7 @@ export function generationFormDefaults(
     difficulty: "sedang",
     level: "mix",
     style: "kontekstual",
-    figures: "off",
+    figures: "auto",
     source: "topic",
     materialId: "",
     materialScope: "all",
@@ -296,7 +296,7 @@ export function generationFormValues(data: FormData): GenerationFormValues {
     difficulty: stringOr(data.get("difficulty"), "sedang"),
     level: stringOr(data.get("level"), "mix"),
     style: stringOr(data.get("style"), "kontekstual"),
-    figures: stringOr(data.get("figures"), "off"),
+    figures: stringOr(data.get("figures"), "auto"),
     source: text(data, "source") === "material" ? "material" : "topic",
     materialId: text(data, "materialId"),
     materialScope: scope === "sections" || scope === "pages" ? scope : "all",

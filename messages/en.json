@@ -93,7 +93,7 @@
       "off": "No figures",
       "auto": "Allow figures"
     },
-    "figuresHint": "Allow figures: a question that suits one gets a shape, graph, table or chart drawn from its numbers. PDF and Word files do not include figures yet.",
+    "figuresHint": "Allow figures: a question that suits one gets a shape, graph, table or chart drawn from its numbers.",
     "quantityLegend": "Number of questions",
     "difficultyLegend": "Difficulty level",
     "difficulties": {
