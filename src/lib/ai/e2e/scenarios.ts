@@ -139,6 +139,18 @@ function figureBatch(count: number): string {
   });
 }
 
+function storyBatch(count: number): string {
+  return JSON.stringify({
+    questions: Array.from({ length: count }, (_, i) => {
+      const question = questionJson(i + 1);
+      return {
+        ...question,
+        stem_md: `Sebuah kebun bunga ada di belakang rumah. ${question.stem_md}`,
+      };
+    }),
+  });
+}
+
 /** The stimulus of every scripted set. */
 export const E2E_STIMULUS = "Tarif parkir di pasar adalah Rp2.000 per jam.";
 
@@ -250,6 +262,8 @@ function topicAnswer(
       return batchOf(count);
     case "figures":
       return figureBatch(count);
+    case "stories":
+      return storyBatch(count);
     case "malformed_repairable":
       // Call 0 is rejected, the repair (call 1) and any later call (a retried job) succeed.
       return callIndex === 0 ? "not json" : batchOf(count);

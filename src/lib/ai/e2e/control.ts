@@ -26,6 +26,8 @@ export const SCENARIOS = [
   "invented_citation",
   // Multiple choice with a figure on every question (the request must allow figures).
   "figures",
+  // Multiple choice with a story in every stem, so that a decorative picture can be asked for.
+  "stories",
 ] as const;
 
 export type Scenario = (typeof SCENARIOS)[number];
