@@ -94,7 +94,7 @@ beforeEach(() => {
 });
 
 const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByRole("button", { name: /lainnya untuk soal 1/i }));
+  await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
   await screen.findAllByRole("menuitem");
 };
 const items = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
@@ -226,7 +226,7 @@ describe("usePictureControl", () => {
     ["limit", /batas gambar hari ini/i],
     ["unavailable", /sedang tidak tersedia/i],
     ["generic", /coba lagi/i],
-    ["signed_out", /masuk lagi/i],
+    ["signed_out", /Silakan masuk lagi/],
   ])("explains a refusal (%s)", async (reason, text) => {
     mocks.addPictureAction.mockResolvedValue({ ok: false, reason });
     const user = userEvent.setup();
