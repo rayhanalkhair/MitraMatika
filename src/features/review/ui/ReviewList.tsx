@@ -96,17 +96,17 @@ const ReviewItem = memo(function ReviewItem({
   );
 });
 
-// Neighbours of one stimulus set go together; every other question is a run of its own.
+// The questions of one stimulus set go together, where its first one stands; every other question
+// is a run of its own.
 function setRuns<T extends { question: ReviewQuestion }>(entries: T[]): T[][] {
-  const runs: T[][] = [];
+  const runs = new Map<string, T[]>();
   for (const entry of entries) {
-    const last = runs.at(-1);
-    const id = entry.question.stimulus?.id;
-    if (last && id !== undefined && last[0].question.stimulus?.id === id) {
-      last.push(entry);
-    } else runs.push([entry]);
+    const key = entry.question.stimulus?.id ?? entry.question.questionId;
+    const run = runs.get(key);
+    if (run) run.push(entry);
+    else runs.set(key, [entry]);
   }
-  return runs;
+  return [...runs.values()];
 }
 
 // What was asked for and not written, per answer row.
@@ -293,7 +293,7 @@ export function ReviewList({
                   .map((question, index) => ({ question, number: index + 1 }))
                   .filter(({ question }) => question.stimulus?.id === stimulus.id);
                 return (
-                  <li key={stimulus.id}>
+                  <li key={run[0].question.questionId}>
                     <StimulusGroup
                       stimulus={stimulus}
                       from={set[0].number}

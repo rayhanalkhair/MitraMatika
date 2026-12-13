@@ -13,6 +13,7 @@ import {
   dailyQuestionRemainder,
   USER_DAILY_QUESTION_LIMIT,
   questionsRequestedToday,
+  GENERATE_QUOTA,
 } from "./quota";
 import { generationParamsSchema } from "./request-params";
 
@@ -454,6 +455,31 @@ describe("per-user daily question limit", () => {
     await expect(
       createGenerationRequest(database.db, input({ now: TODAY, quantity: 21 })),
     ).rejects.toThrow(RangeError);
+  });
+
+  it("counts no figure for a set too large to draw one", async () => {
+    // Room for three uraian and their stimulus, not for figures as well.
+    await database.db.insert(aiCalls).values({
+      ownerId: USER_B,
+      task: "generate_questions",
+      provider: "groq",
+      model: GENERATE_QUOTA.model,
+      promptVersion: "x",
+      inputTokens: GENERATE_QUOTA.perDay - 7_700,
+      outputTokens: 0,
+      outcome: "ok",
+      createdAt: new Date(TODAY.getTime() - 3_600_000),
+    });
+    const result = await createGenerationRequest(
+      database.db,
+      input({
+        now: TODAY,
+        quantity: 3,
+        figures: "auto",
+        composition: [{ type: "essay", count: 3, stimulusSet: true }],
+      }),
+    );
+    expect(result.ok && result.data.deferredUntil).toBeNull();
   });
 
   it("refuses a stimulus set of the wrong size, writing nothing", async () => {

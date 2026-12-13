@@ -917,7 +917,7 @@
       "headingOne": "Stimulus (question {number})",
       "label": "Stimulus",
       "edit": "Edit stimulus",
-      "editHint": "The change applies to every question of this set. Check their keys again.",
+      "editHint": "The change applies to every question of this set and resets their automatic checks. Approved questions not yet saved go back to review.",
       "textLabel": "Stimulus text",
       "save": "Save stimulus",
       "saving": "Saving…",

@@ -145,7 +145,7 @@ export function SectionEditor({
             if (!stimulus) return rows;
             return (
               <li
-                key={stimulus.id}
+                key={block.entries[0].item.itemId}
                 className="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 p-2"
               >
                 <StimulusBox

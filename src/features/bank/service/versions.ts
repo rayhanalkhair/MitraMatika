@@ -7,6 +7,7 @@ import {
   buildTraces,
   findPendingRegeneration,
   fromDbStatus,
+  toDbStatus,
   insertVerificationRun,
   isRegenerationMarker,
   loadObjectiveCodes,
@@ -97,6 +98,22 @@ export async function restoreVersion(
             .limit(1)
         ).at(0);
         if (!source) return err<RestoreFailure>("notFound");
+        // A question of a stimulus set stays in the set it is in now. Restored under another
+        // stimulus, what was checked was checked against the old one.
+        const inSet = (
+          await tx
+            .select({ stimulusId: questionVersions.stimulusId })
+            .from(questionVersions)
+            .where(
+              and(
+                eq(questionVersions.id, question.currentVersionId),
+                eq(questionVersions.ownerId, ownerId),
+              ),
+            )
+            .limit(1)
+        ).at(0);
+        const stimulusId = inSet?.stimulusId ?? null;
+        const moved = stimulusId !== source.stimulusId;
 
         const runs = await tx
           .select({
@@ -147,10 +164,12 @@ export async function restoreVersion(
             steps: source.steps,
             parts: source.parts,
             figure: source.figure,
-            stimulusId: source.stimulusId,
-            answerRules: source.answerRules,
-            verificationClaims: source.verificationClaims,
-            verificationStatus: source.verificationStatus,
+            stimulusId,
+            answerRules: moved ? null : source.answerRules,
+            verificationClaims: moved ? [] : source.verificationClaims,
+            verificationStatus: moved
+              ? toDbStatus("belum_dapat_diverifikasi")
+              : source.verificationStatus,
             generationRunId: source.generationRunId,
             createdAt: now,
           })
@@ -183,7 +202,7 @@ export async function restoreVersion(
         }
 
         // The copy is the same math: it carries the verification the restored version had.
-        if (latest) {
+        if (latest && !moved) {
           await insertVerificationRun(tx, {
             ownerId,
             versionId: version.id,

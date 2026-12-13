@@ -74,6 +74,15 @@ describe("StimulusGroup", () => {
     expect(onSaved).toHaveBeenCalled();
   });
 
+  it("returns to the edit button when the form closes", async () => {
+    view();
+    await userEvent.click(screen.getByRole("button", { name: "Ubah stimulus" }));
+    await userEvent.click(screen.getByRole("button", { name: "Batal" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Ubah stimulus" }),
+    );
+  });
+
   it("says why a save was refused and keeps the form open", async () => {
     save.mockResolvedValue({ ok: false, reason: "stale" });
     const { onSaved } = view();

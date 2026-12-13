@@ -917,7 +917,7 @@
       "headingOne": "Stimulus (soal {number})",
       "label": "Stimulus",
       "edit": "Ubah stimulus",
-      "editHint": "Perubahan dipakai semua soal dalam kelompok ini. Periksa kembali kuncinya.",
+      "editHint": "Perubahan dipakai semua soal dalam kelompok ini dan pemeriksaan otomatisnya dimulai lagi dari awal. Soal yang disetujui tetapi belum disimpan kembali perlu ditinjau.",
       "textLabel": "Teks stimulus",
       "save": "Simpan stimulus",
       "saving": "Menyimpan…",

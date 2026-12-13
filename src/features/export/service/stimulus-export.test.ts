@@ -1,10 +1,13 @@
 // A stimulus set on paper: the stimulus once, above the questions that share it.
 import JSZip from "jszip";
+import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import { parseFigure, type FigureSpec } from "@/features/figures/spec";
 import { snapshot, template, version } from "../test-support";
 import { buildDocumentModel, type ExportDocument } from "./document-model";
-import { readPages, renderForTest } from "./pdf/test-pdf";
+import { ExportPdfDocument } from "./pdf/document";
+import { loadPdfFonts } from "./pdf/fonts";
+import { newContext, readPages, renderForTest } from "./pdf/test-pdf";
 import { renderDocxDocument } from "./render-docx";
 import { renderHtml } from "./render-html";
 import { documentSize } from "./render-pdf";
@@ -55,6 +58,33 @@ describe("a stimulus set in the document model", () => {
     expect(documentSize(withSet(), "paper").chars).toBeGreaterThan(
       documentSize(plain, "paper").chars,
     );
+  });
+});
+
+// The React-PDF elements under `node`, depth first.
+function* elements(node: unknown): Generator<ReactElement<Record<string, unknown>>> {
+  if (Array.isArray(node)) {
+    for (const child of node) yield* elements(child);
+    return;
+  }
+  if (!isValidElement<Record<string, unknown>>(node)) return;
+  yield node;
+  yield* elements(node.props.children);
+}
+
+describe("a stimulus set on a PDF page", () => {
+  it("is one unbreakable block with its first question", async () => {
+    await loadPdfFonts();
+    const tree = ExportPdfDocument({ doc: withSet(), kind: "paper", ctx: newContext() });
+    const together = [...elements(tree)].some((element) => {
+      if (element.props.wrap !== false) return false;
+      const inside = [...elements(element.props.children)];
+      return (
+        inside.some((child) => String(child.key).includes("stimulus-i2")) &&
+        inside.some((child) => child.props.id === "q-2")
+      );
+    });
+    expect(together).toBe(true);
   });
 });
 

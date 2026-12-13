@@ -203,7 +203,7 @@ export async function createGenerationRequest<
           STIMULUS_OUTPUT_TOKENS +
         (figures === "auto"
           ? planBatches(batches).reduce(
-              (sum, batch) => sum + figureTokens(batch.count, true),
+              (sum, batch) => sum + figureTokens(batch.count, batch.figures !== false),
               0,
             )
           : 0) +

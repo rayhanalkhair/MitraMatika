@@ -177,6 +177,22 @@ describe("editStimulus", () => {
     expect(second).toMatchObject({ status: "draft", approvedVersionId: null });
   });
 
+  it("takes a trashed question of the set along, so a restore finds the set whole", async () => {
+    const set = await seed();
+    const [, , trashed] = set.ids;
+    await database.db
+      .update(questions)
+      .set({ deletedAt: NOW, purgeAfter: LATER })
+      .where(eq(questions.id, trashed));
+
+    const result = await edit(set, { members: await membersOf(set.ids.slice(0, 2)) });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const latest = (await versionsOf(trashed)).at(-1);
+    expect(latest?.stimulusId).toBe(result.data.stimulusId);
+  });
+
   it("changes nothing when the text is the same", async () => {
     const set = await seed();
     expect(await edit(set, { bodyMd: "Tarif Rp2.000." })).toMatchObject({ ok: true });

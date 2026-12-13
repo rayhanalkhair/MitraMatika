@@ -692,6 +692,51 @@ describe("a stimulus set", () => {
     expect(await order()).toEqual({ first: [0, 1], second: [4, 5, 6] });
   });
 
+  it("stores the order it prints in, when a set question was left on an old stimulus", async () => {
+    const { s, ids, put, order, at } = await seedSet();
+    await database.db
+      .update(questions)
+      .set({ bankedAt: null })
+      .where(eq(questions.id, ids[6]));
+    await put(s.first, [4]);
+    const [stimulus] = await database.db.select().from(stimuli);
+    const members = await database.db
+      .select()
+      .from(questions)
+      .where(inArray(questions.id, ids.slice(4)));
+    await editStimulus(db(), {
+      ownerId: USER_A,
+      stimulusId: stimulus.id,
+      members: members.map((q) => ({ questionId: q.id, rowVersion: q.rowVersion })),
+      bodyMd: "Tarif baru.",
+      now: NOW,
+    });
+    // The edit sent the unbanked one back to review: approve and bank it again.
+    const [third] = await database.db
+      .select()
+      .from(questions)
+      .where(eq(questions.id, ids[6]));
+    await database.db
+      .update(questions)
+      .set({
+        status: "approved",
+        approvedVersionId: third.currentVersionId,
+        approvedAt: NOW,
+        bankedAt: NOW,
+      })
+      .where(eq(questions.id, ids[6]));
+    // An unrelated question, then the third of the set on the new stimulus.
+    await put(s.first, [0]);
+    await put(s.first, [6]);
+
+    const item = await at(4);
+    await asUser(USER_A, (tx) =>
+      updateItemToLatest(tx, { ownerId: USER_A, itemId: item.id }),
+    );
+
+    expect((await order()).first).toEqual([4, 5, 6, 0]);
+  });
+
   it("takes every question of the set to the stimulus of the one updated", async () => {
     const { s, ids, put, at } = await seedSet();
     await put(s.first, [4]);

@@ -262,6 +262,15 @@ describe("restoreVersion", () => {
           stimulusId: stimulus.id,
         })
         .returning();
+      // The question is in that set now too.
+      const [current] = await database.db
+        .insert(questionVersions)
+        .values({ ...source, id: undefined, versionNo: 4 })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: current.id })
+        .where(eq(questions.id, questionId));
 
       const result = await restore(questionId, source.id);
 
@@ -501,6 +510,36 @@ describe("restoreVersion", () => {
         versionNo: 4,
         stimulusId: stimulus.id,
         figure: null,
+      });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "restoring keeps the question in the set it is in now, unchecked against it",
+    async () => {
+      const { questionId, v1 } = await seed();
+      const [now] = await database.db
+        .insert(stimuli)
+        .values({ ownerId: USER_A, kind: "text", bodyMd: "Bacaan baru" })
+        .returning({ id: stimuli.id });
+      const last = (await versionsOf(questionId)).at(-1)!;
+      const [inSet] = await database.db
+        .insert(questionVersions)
+        .values({ ...last, id: undefined, versionNo: 3, stimulusId: now.id })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: inSet.id })
+        .where(eq(questions.id, questionId));
+
+      expect((await restore(questionId, v1)).ok).toBe(true);
+
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      expect(restored).toMatchObject({
+        stimulusId: now.id,
+        verificationClaims: [],
+        verificationStatus: "belum_dapat_diverifikasi",
       });
     },
     DB_TEST_TIMEOUT,

@@ -197,6 +197,21 @@ describe("generate_batch handler", () => {
     expect(await requestStatus(requestId)).toBe("succeeded");
   });
 
+  it("refuses a set with fewer than three usable questions", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedSet(c);
+    const questions_ = [questionJson(1), duplicateOptions(2), duplicateOptions(3)];
+    const { handler } = setup([
+      JSON.stringify({ stimulus: { body_md: "Tarif." }, questions: questions_ }),
+    ]);
+
+    await expect(
+      handler(await buildContext(database.db, jobId, { now: NOW })),
+    ).rejects.toThrow(RetryableJobError);
+    expect(await database.db.select().from(stimuli)).toEqual([]);
+    expect(await database.db.select().from(questions)).toEqual([]);
+  });
+
   it("refuses a set whose answer has no stimulus, saving nothing", async () => {
     const c = await seedCurriculum(database.db);
     const { jobId } = await seedSet(c);

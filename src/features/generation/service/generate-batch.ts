@@ -20,6 +20,7 @@ import {
 } from "@/lib/jobs/handler";
 import type { Progress } from "@/lib/jobs/types";
 import { createCurriculumRepository } from "@/features/curriculum";
+import { MIN_SET_SIZE } from "@/lib/question-types";
 import { AUDIT_DRAFTS_GENERATED } from "./audit";
 import { buildContextPack } from "./context-pack";
 import { generateBatchOf, generationPromptVersion } from "./generate-by-type";
@@ -687,7 +688,9 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
               hashSeed(`${requestId}:${String(batch.start + index)}`),
             );
           });
-        if (drafts.length === 0) {
+        // A set is three questions or more: with fewer left, the whole call is tried again.
+        const least = batch.stimulusSet ? Math.min(MIN_SET_SIZE, batch.count) : 1;
+        if (drafts.length < least) {
           // The call succeeded and cost tokens, but nothing is usable: record the spend as an error
           // row (no drafts, no generation run) and let the runner retry.
           await insertAiCall(tx, {

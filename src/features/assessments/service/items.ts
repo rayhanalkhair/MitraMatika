@@ -13,6 +13,7 @@ import {
 } from "@/lib/db/schema";
 import { err, ok, type Result } from "@/lib/result";
 import { isUuid, lockAssessment, touchAssessment, type AssessmentDb } from "./lock";
+import { setBlocks } from "./shuffle";
 
 export type ItemFailure =
   | "notFound"
@@ -85,6 +86,27 @@ const sectionItemIds = async (
   tx: AssessmentDb,
   input: { ownerId: string; sectionId: string },
 ): Promise<string[]> => (await sectionEntries(tx, input)).map((entry) => entry.id);
+
+/**
+ * Rewrites a section so the stored order is the printed one: the items of a set stand together,
+ * where its first one is.
+ */
+async function gatherSets(
+  tx: AssessmentDb,
+  input: { ownerId: string; sectionId: string },
+): Promise<void> {
+  const entries = await sectionEntries(tx, input);
+  const sets = new Map(
+    entries.flatMap((entry) =>
+      entry.stimulusId ? [[entry.id, entry.stimulusId] as const] : [],
+    ),
+  );
+  const ids = entries.map((entry) => entry.id);
+  const gathered = setBlocks(ids, sets).flat();
+  if (gathered.some((id, index) => id !== ids[index])) {
+    await writeSectionOrder(tx, { ...input, itemIds: gathered });
+  }
+}
 
 /** The banked questions of these stimulus sets, in their order inside the set. */
 async function bankedSetMembers(
@@ -287,6 +309,9 @@ export async function addItems(
       const source = await sectionItemIds(tx, { ownerId, sectionId });
       await writeSectionOrder(tx, { ownerId, sectionId, itemIds: source });
     }
+  }
+  for (const section of new Set([sectionId, ...home.values()])) {
+    await gatherSets(tx, { ownerId, sectionId: section });
   }
   await touchAssessment(tx, { ownerId, assessmentId });
   return ok({ added: toAdd.length, skipped });
@@ -538,6 +563,19 @@ export async function updateItemToLatest(
       .set({ questionVersionId: pin.versionId, updatedAt: sql`now()` })
       .where(and(eq(assessmentItems.id, pin.id), eq(assessmentItems.ownerId, ownerId)));
   }
+  const touched = await tx
+    .selectDistinct({ sectionId: assessmentItems.sectionId })
+    .from(assessmentItems)
+    .where(
+      and(
+        eq(assessmentItems.ownerId, ownerId),
+        inArray(
+          assessmentItems.id,
+          pins.map((pin) => pin.id),
+        ),
+      ),
+    );
+  for (const { sectionId } of touched) await gatherSets(tx, { ownerId, sectionId });
   await touchAssessment(tx, { ownerId, assessmentId: item.assessmentId });
   return ok({ changed: true });
 }

@@ -2,7 +2,7 @@
 // new one and a new version of every question of the set pointing at it: an assessment that pins an
 // old version keeps the old stimulus. What the machine checked was checked against the old
 // stimulus, so the claims and the second solve are dropped.
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { questions, questionVersions, stimuli } from "@/lib/db/schema";
 import {
   findInvalidMathSpans,
@@ -73,7 +73,8 @@ export async function editStimulus(
       ).at(0);
       if (!stored) throw new Refused("notFound");
 
-      // The set: the teacher's questions whose current version points at this stimulus.
+      // The set: the teacher's questions whose current version points at this stimulus. Those in
+      // the trash go along, so a restore finds the set whole.
       const set = await tx
         .select({ question: questions, version: questionVersions })
         .from(questions)
@@ -88,19 +89,19 @@ export async function editStimulus(
           and(
             eq(questions.ownerId, ownerId),
             eq(questionVersions.stimulusId, stimulusId),
-            isNull(questions.deletedAt),
           ),
         )
         .orderBy(asc(questions.setPosition), asc(questions.id))
         .for("update", { of: questions });
-      if (set.length === 0) throw new Refused("notFound");
+      const visible = set.filter(({ question }) => question.deletedAt === null);
+      if (visible.length === 0) throw new Refused("notFound");
 
       const seen = new Map(
         input.members.map((member) => [member.questionId, member.rowVersion]),
       );
       if (
-        seen.size !== set.length ||
-        set.some(({ question }) => seen.get(question.id) !== question.rowVersion)
+        seen.size !== visible.length ||
+        visible.some(({ question }) => seen.get(question.id) !== question.rowVersion)
       ) {
         throw new Refused("stale");
       }

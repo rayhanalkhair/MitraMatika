@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { Pencil } from "lucide-react";
@@ -168,6 +168,13 @@ export function StimulusGroup({
   // Only rendered once the list has loaded on the client, so reading storage here is safe.
   const [open, setOpen] = useState(() => !seenBefore(stimulus.id));
   const [editing, setEditing] = useState(false);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  // The form takes the focus with it when it closes: hand it back to what opened it.
+  useEffect(() => {
+    if (editing) wasEditing.current = true;
+    else if (wasEditing.current) editRef.current?.focus();
+  }, [editing]);
   useEffect(() => {
     try {
       window.localStorage.setItem(seenKey(stimulus.id), "1");
@@ -211,6 +218,7 @@ export function StimulusGroup({
               <StimulusBody bodyMd={stimulus.bodyMd} figure={stimulus.figure} />
               {editable && (
                 <button
+                  ref={editRef}
                   type="button"
                   onClick={() => {
                     setEditing(true);
