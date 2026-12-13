@@ -144,6 +144,19 @@ describe("privacy page", () => {
     expect(text).not.toMatch(/\bkamu\b/i);
   });
 
+  it.each([
+    ["id", "Gambar ilustrasi", "tanpa angka, nama, atau rumus", "tidak dikirim"],
+    ["en", "Illustrations", "without numbers, names or formulas", "is not sent"],
+  ] as const)("says what a picture sends to Cloudflare (%s)", async (lang, ...parts) => {
+    locale.current = lang;
+    renderWithIntl(await PrivacyPage(), { locale: lang });
+    const text = document.body.textContent;
+    for (const part of [...parts, "Workers AI"]) expect(text).toContain(part);
+    expect(text).toContain(
+      `${String(constant("src/features/generation/service/illustration-quota.ts", "TEACHER_DAILY_PICTURES"))} ${lang === "id" ? "gambar" : "pictures"}`,
+    );
+  });
+
   it("covers the same topics in English", async () => {
     locale.current = "en";
     renderWithIntl(await PrivacyPage(), { locale: "en" });
