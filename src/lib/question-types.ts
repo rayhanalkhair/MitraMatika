@@ -22,6 +22,31 @@ export const ENABLED_QUESTION_TYPES = [
 ] as const;
 export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
 
+/**
+ * A stimulus set holds 3 questions of one type, up to as many as the per-minute model budget can
+ * write in one call (plan-batches.ts `setCapacity`).
+ */
+export const MIN_SET_SIZE = 3;
+export const MAX_SET_SIZE: Record<EnabledQuestionType, number> = {
+  multiple_choice: 5,
+  short_answer: 5,
+  complex_choice: 4,
+  essay: 3,
+  matching: 3,
+  two_tier: 3,
+};
+
+/** Whether a composition row holds a number of questions it may. */
+export function isCompositionRowSize(row: {
+  type: EnabledQuestionType;
+  count: number;
+  stimulusSet?: boolean;
+}): boolean {
+  if (!Number.isInteger(row.count) || row.count < 1) return false;
+  if (row.stimulusSet !== true) return true;
+  return row.count >= MIN_SET_SIZE && row.count <= MAX_SET_SIZE[row.type];
+}
+
 /** The option letters of a multiple-choice question. */
 export const OPTION_LABELS = ["A", "B", "C", "D"] as const;
 export type OptionLabel = (typeof OPTION_LABELS)[number];

@@ -456,6 +456,20 @@ describe("per-user daily question limit", () => {
     ).rejects.toThrow(RangeError);
   });
 
+  it("refuses a stimulus set of the wrong size, writing nothing", async () => {
+    await expect(
+      createGenerationRequest(
+        database.db,
+        input({
+          now: TODAY,
+          quantity: 2,
+          composition: [{ type: "multiple_choice", count: 2, stimulusSet: true }],
+        }),
+      ),
+    ).rejects.toThrow(RangeError);
+    expect(await database.db.select().from(generationRequests)).toEqual([]);
+  });
+
   it("refuses 20 when 11 are already used today and names the remainder of 19", async () => {
     await seedRequested(USER_A, 11, new Date("2026-11-10T03:00:00.000Z"));
     const result = await createGenerationRequest(

@@ -18,12 +18,16 @@ import {
 } from "@/features/question-types";
 import { matchType } from "@/lib/match-type";
 import {
-  generateMultipleChoiceBatch,
   parseMultipleChoiceBatch,
   effectiveDataClass,
   type GenerateMcOptions,
 } from "./generate-mc";
 import { findInvalidMathSpans } from "./katex-check";
+import { parseStimulusSet, type GeneratedStimulus } from "../schema/stimulus-set";
+import {
+  STIMULUS_SET_PROMPT_VERSION,
+  withStimulusSetRules,
+} from "./prompts/blocks/stimulus-set";
 import { FIGURE_RULES_VERSION } from "./prompts/figure-rules.id";
 import {
   buildGenerateEssayPrompt,
@@ -57,7 +61,11 @@ import {
   REGENERATE_TWO_TIER_PROMPT_VERSION,
   twoTierPromptVersion,
 } from "./prompts/blocks/two-tier";
-import { promptVersionOf, type GenerateMcParams } from "./prompts/generate-mc.id";
+import {
+  buildGenerateMcPrompt,
+  promptVersionOf,
+  type GenerateMcParams,
+} from "./prompts/generate-mc.id";
 import {
   buildRegenerateMcPrompt,
   REGENERATE_MC_PROMPT_VERSION,
@@ -97,27 +105,6 @@ export function parseShortAnswerBatch(raw: unknown): ShortAnswerBatch {
   return batch;
 }
 
-async function generateShortAnswerBatch(
-  gateway: ReturnType<typeof createGateway>,
-  params: GenerateMcParams,
-  options: GenerateMcOptions,
-) {
-  const { system, prompt } = buildGenerateShortAnswerPrompt(params);
-  const result = await gateway.generate({
-    task: "generate_questions",
-    dataClass: effectiveDataClass(params),
-    system,
-    prompt,
-    maxOutputTokens: options.maxOutputTokens,
-    onUsage: options.onUsage,
-    parse: parseShortAnswerBatch,
-  });
-  return {
-    ...result,
-    value: { questions: withVariant(result.value, params.variant) },
-  };
-}
-
 // The variant is the teacher's choice, not the model's.
 const withVariant = (batch: ShortAnswerBatch, variant: string | undefined) =>
   batch.questions.map((question) => ({
@@ -149,27 +136,6 @@ const withComplexVariant = (batch: ComplexChoiceBatch, variant: string | undefin
     variant: complexVariantOf(variant),
   }));
 
-async function generateComplexChoiceBatch(
-  gateway: ReturnType<typeof createGateway>,
-  params: GenerateMcParams,
-  options: GenerateMcOptions,
-) {
-  const { system, prompt } = buildGenerateComplexChoicePrompt(params);
-  const result = await gateway.generate({
-    task: "generate_questions",
-    dataClass: effectiveDataClass(params),
-    system,
-    prompt,
-    maxOutputTokens: options.maxOutputTokens,
-    onUsage: options.onUsage,
-    parse: parseComplexChoiceBatch,
-  });
-  return {
-    ...result,
-    value: { questions: withComplexVariant(result.value, params.variant) },
-  };
-}
-
 export function parseEssayBatch(raw: unknown): EssayBatch {
   const batch = essayBatchSchema.parse(raw);
   const invalidSpans = batch.questions.flatMap((question) =>
@@ -196,23 +162,6 @@ export function parseEssayBatch(raw: unknown): EssayBatch {
   return batch;
 }
 
-async function generateEssayBatch(
-  gateway: ReturnType<typeof createGateway>,
-  params: GenerateMcParams,
-  options: GenerateMcOptions,
-) {
-  const { system, prompt } = buildGenerateEssayPrompt(params);
-  return gateway.generate({
-    task: "generate_questions",
-    dataClass: effectiveDataClass(params),
-    system,
-    prompt,
-    maxOutputTokens: options.maxOutputTokens,
-    onUsage: options.onUsage,
-    parse: parseEssayBatch,
-  });
-}
-
 export function parseMatchingBatch(raw: unknown): MatchingBatch {
   const batch = matchingBatchSchema.parse(raw);
   const invalidSpans = batch.questions.flatMap((question) =>
@@ -230,23 +179,6 @@ export function parseMatchingBatch(raw: unknown): MatchingBatch {
     );
   }
   return batch;
-}
-
-async function generateMatchingBatch(
-  gateway: ReturnType<typeof createGateway>,
-  params: GenerateMcParams,
-  options: GenerateMcOptions,
-) {
-  const { system, prompt } = buildGenerateMatchingPrompt(params);
-  return gateway.generate({
-    task: "generate_questions",
-    dataClass: effectiveDataClass(params),
-    system,
-    prompt,
-    maxOutputTokens: options.maxOutputTokens,
-    onUsage: options.onUsage,
-    parse: parseMatchingBatch,
-  });
 }
 
 export function parseTwoTierBatch(raw: unknown): TwoTierBatch {
@@ -271,23 +203,6 @@ export function parseTwoTierBatch(raw: unknown): TwoTierBatch {
   return batch;
 }
 
-async function generateTwoTierBatch(
-  gateway: ReturnType<typeof createGateway>,
-  params: GenerateMcParams,
-  options: GenerateMcOptions,
-) {
-  const { system, prompt } = buildGenerateTwoTierPrompt(params);
-  return gateway.generate({
-    task: "generate_questions",
-    dataClass: effectiveDataClass(params),
-    system,
-    prompt,
-    maxOutputTokens: options.maxOutputTokens,
-    onUsage: options.onUsage,
-    parse: parseTwoTierBatch,
-  });
-}
-
 /** The composition variant a stored version was written for, if any. */
 export function variantOf(type: BuiltQuestionType, parts: unknown): string | undefined {
   const body = readStoredBody(type, {
@@ -303,10 +218,47 @@ export function variantOf(type: BuiltQuestionType, parts: unknown): string | und
 }
 
 // A figure the teacher did not ask for is dropped before anything looks at it.
-const withoutFigure = (question: GeneratedQuestion): GeneratedQuestion => ({
-  ...question,
+const withoutFigure = <T extends { figure?: unknown }>(item: T): T => ({
+  ...item,
   figure: undefined,
 });
+
+interface GenerationCall {
+  system: string;
+  prompt: string;
+  parse: (raw: unknown) => { questions: GeneratedQuestion[] };
+}
+
+/** The prompt and parser of a generation call of one type. */
+function generationOf(type: BuiltQuestionType, params: GenerateMcParams): GenerationCall {
+  return matchType<TypeTag, GenerationCall>(tag(type), {
+    multiple_choice: () => ({
+      ...buildGenerateMcPrompt(params),
+      parse: parseMultipleChoiceBatch,
+    }),
+    short_answer: () => ({
+      ...buildGenerateShortAnswerPrompt(params),
+      parse: (raw) => ({
+        questions: withVariant(parseShortAnswerBatch(raw), params.variant),
+      }),
+    }),
+    complex_choice: () => ({
+      ...buildGenerateComplexChoicePrompt(params),
+      parse: (raw) => ({
+        questions: withComplexVariant(parseComplexChoiceBatch(raw), params.variant),
+      }),
+    }),
+    essay: () => ({ ...buildGenerateEssayPrompt(params), parse: parseEssayBatch }),
+    matching: () => ({
+      ...buildGenerateMatchingPrompt(params),
+      parse: parseMatchingBatch,
+    }),
+    two_tier: () => ({
+      ...buildGenerateTwoTierPrompt(params),
+      parse: parseTwoTierBatch,
+    }),
+  });
+}
 
 export async function generateBatchOf(
   type: BuiltQuestionType,
@@ -316,26 +268,37 @@ export async function generateBatchOf(
 ): Promise<{
   provider: string;
   model: string;
-  value: { questions: GeneratedQuestion[] };
+  value: { questions: GeneratedQuestion[]; stimulus?: GeneratedStimulus };
 }> {
-  const result = await matchType<
-    TypeTag,
-    Promise<{
-      provider: string;
-      model: string;
-      value: { questions: GeneratedQuestion[] };
-    }>
-  >(tag(type), {
-    multiple_choice: () => generateMultipleChoiceBatch(gateway, params, options),
-    short_answer: () => generateShortAnswerBatch(gateway, params, options),
-    complex_choice: () => generateComplexChoiceBatch(gateway, params, options),
-    essay: () => generateEssayBatch(gateway, params, options),
-    matching: () => generateMatchingBatch(gateway, params, options),
-    two_tier: () => generateTwoTierBatch(gateway, params, options),
+  const call = generationOf(type, params);
+  const set = params.stimulusSet === true;
+  const { system, prompt } = set
+    ? withStimulusSetRules(call, params.figures === true)
+    : call;
+  const result = await gateway.generate<{
+    questions: GeneratedQuestion[];
+    stimulus?: GeneratedStimulus;
+  }>({
+    task: "generate_questions",
+    dataClass: effectiveDataClass(params),
+    system,
+    prompt,
+    maxOutputTokens: options.maxOutputTokens,
+    onUsage: options.onUsage,
+    parse: set ? (raw) => parseStimulusSet(raw, call.parse) : call.parse,
   });
-  if (params.figures) return result;
-  const questions = result.value.questions.map(withoutFigure);
-  return { ...result, value: { questions } };
+  const { stimulus } = result.value;
+  // A set's figure belongs to its stimulus; a figure the teacher did not ask for is dropped.
+  if (params.figures && !set) return result;
+  return {
+    ...result,
+    value: {
+      questions: result.value.questions.map(withoutFigure),
+      ...(stimulus
+        ? { stimulus: params.figures ? stimulus : withoutFigure(stimulus) }
+        : {}),
+    },
+  };
 }
 
 const withFigureRules = (version: string, figures: boolean | undefined) =>
@@ -354,7 +317,10 @@ export function generationPromptVersion(
     matching: () => matchingPromptVersion(params),
     two_tier: () => twoTierPromptVersion(params),
   });
-  return withFigureRules(version, params.figures);
+  const withFigures = withFigureRules(version, params.figures);
+  return params.stimulusSet
+    ? `${withFigures}+${STIMULUS_SET_PROMPT_VERSION}`
+    : withFigures;
 }
 
 interface Regeneration {

@@ -3,6 +3,7 @@ import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import { generationRequests, jobs } from "@/lib/db/schema";
 import { createJobQueue } from "@/lib/jobs/queue";
+import { isCompositionRowSize } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import type { MaterialSelection } from "../schema/material-selection";
 import {
@@ -27,6 +28,7 @@ import {
   planQuota,
   questionsRequestedToday,
   readRecentSpends,
+  STIMULUS_OUTPUT_TOKENS,
   USER_DAILY_QUESTION_LIMIT,
 } from "./quota";
 
@@ -108,7 +110,7 @@ export async function createGenerationRequest<
     { type: "multiple_choice" as const, count: input.quantity },
   ];
   if (
-    composition.some((row) => !Number.isInteger(row.count) || row.count < 1) ||
+    composition.some((row) => !isCompositionRowSize(row)) ||
     composition.reduce((sum, row) => sum + row.count, 0) !== input.quantity
   ) {
     throw new RangeError("composition rows must add up to the quantity");
@@ -190,6 +192,8 @@ export async function createGenerationRequest<
       // still change before the job runs, so the budget, not today's text).
       estimate:
         estimateRequestTokens(composition) +
+        composition.filter((row) => row.stimulusSet === true).length *
+          STIMULUS_OUTPUT_TOKENS +
         (figures === "auto"
           ? planBatches(batches).reduce(
               (sum, batch) => sum + figureTokens(batch.count, true),

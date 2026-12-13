@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { planBatches, MAX_BATCH_SIZE } from "./plan-batches";
+import { ENABLED_QUESTION_TYPES, MAX_SET_SIZE, MIN_SET_SIZE } from "@/lib/question-types";
+import { planBatches, MAX_BATCH_SIZE, setCapacity } from "./plan-batches";
 import { levelSlots } from "./level-slots";
 
 const MIX = { lots: 20, mots: 40, hots: 40 };
@@ -82,6 +83,29 @@ describe("planBatches", () => {
       );
       expect(plan.reduce((sum, batch) => sum + batch.count, 0)).toBe(total);
     }
+  });
+
+  it("offers each type a set the per-minute budget can write in one call", () => {
+    for (const type of ENABLED_QUESTION_TYPES) {
+      expect(MAX_SET_SIZE[type]).toBeGreaterThanOrEqual(MIN_SET_SIZE);
+      expect(MAX_SET_SIZE[type]).toBeLessThanOrEqual(setCapacity(type, 8_000, false));
+    }
+  });
+
+  it("leaves figures out of a set that is too large to afford them", () => {
+    const plan = planBatches({
+      composition: [
+        { type: "essay", count: 3, stimulusSet: true },
+        { type: "multiple_choice", count: 5, stimulusSet: true },
+      ],
+      levels: MIX,
+      quantity: 8,
+      figures: "auto",
+    });
+    expect(plan.map((batch) => [batch.count, batch.figures])).toEqual([
+      [3, false],
+      [5, undefined],
+    ]);
   });
 
   it("is deterministic", () => {
