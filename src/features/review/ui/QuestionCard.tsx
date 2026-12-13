@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ChevronDown, Pencil } from "lucide-react";
 import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
+import { StimulusBox } from "@/components/stimulus/StimulusBox";
 import type { DecisionAction } from "@/features/review/service/decision";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { matchType } from "@/lib/match-type";
@@ -40,6 +41,7 @@ export function QuestionCard({
   editHref,
   regenerate,
   footer,
+  inSet = false,
 }: {
   number: number;
   question: ReviewQuestion;
@@ -58,6 +60,8 @@ export function QuestionCard({
   regenerate?: ReactNode;
   // Rendered last inside the card (the regenerate form and its progress).
   footer?: ReactNode;
+  // The card sits under its set's stimulus, which it then does not repeat.
+  inSet?: boolean;
 }) {
   const t = useTranslations("review");
   const tTypes = useTranslations("generate.types");
@@ -144,6 +148,13 @@ export function QuestionCard({
 
       {!collapsed && (
         <>
+          {!inSet && question.stimulus && (
+            <StimulusBox
+              label={t("stimulus.label")}
+              bodyMd={question.stimulus.bodyMd}
+              figure={question.stimulus.figure}
+            />
+          )}
           <MathText
             text={question.stemMd}
             className="block min-w-0 overflow-x-auto break-words"

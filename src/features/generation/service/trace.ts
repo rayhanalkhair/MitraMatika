@@ -383,8 +383,8 @@ export async function getQuestionTrace(
   return trace ?? null;
 }
 
-// The current version of every question of one request that is not in the trash, in a stable order (created_at, then id;
-// a batch shares created_at, so this is not insertion order).
+// The current version of every question of one request that is not in the trash, in a stable order:
+// created_at, then batch and place in a stimulus set (so a set stays together), then id.
 export async function getRequestTraces(
   db: AnyDb,
   input: { ownerId: string; requestId: string },
@@ -403,7 +403,12 @@ export async function getRequestTraces(
         isNull(questions.deletedAt),
       ),
     )
-    .orderBy(asc(questions.createdAt), asc(questions.id));
+    .orderBy(
+      asc(questions.createdAt),
+      asc(questions.batchNo),
+      asc(questions.setPosition),
+      asc(questions.id),
+    );
   return build(
     db,
     input.ownerId,

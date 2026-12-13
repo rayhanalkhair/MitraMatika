@@ -901,6 +901,25 @@
         "true_false": "True/False",
         "agree": "Agrees/Does not agree"
       }
+    },
+    "stimulus": {
+      "heading": "Stimulus (questions {from}–{to})",
+      "headingOne": "Stimulus (question {number})",
+      "label": "Stimulus",
+      "edit": "Edit stimulus",
+      "editHint": "The change applies to every question of this set. Check their keys again.",
+      "textLabel": "Stimulus text",
+      "save": "Save stimulus",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "errors": {
+        "stale": "A question of this set has changed. Reload the page and try again.",
+        "not_ready": "The questions are still being worked on. Try again once they are done.",
+        "regenerating": "One of the questions is being regenerated. Try again once it is done.",
+        "invalid": "The text or figure cannot be used. Check the formulas and the figure values.",
+        "signed_out": "You are signed out. Sign in again and retry.",
+        "generic": "The stimulus could not be saved. Try again."
+      }
     }
   },
   "approval": {

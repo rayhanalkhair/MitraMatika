@@ -33,6 +33,7 @@ export type {
   ReviewMcQuestion,
   ReviewQuestion,
   ReviewShortAnswerQuestion,
+  ReviewStimulus,
 } from "./service/review";
 export { handleReviewRequest } from "./service/review-route";
 export { parseEditInput } from "./schema/edit-input";

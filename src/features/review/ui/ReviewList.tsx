@@ -21,6 +21,7 @@ import { ApproveAllPassed } from "./ApproveAllPassed";
 import { ReviewToastProvider } from "./ReviewToasts";
 import { SaveToBankBar } from "./SaveToBankBar";
 import { StandingNotice } from "./StandingNotice";
+import { StimulusGroup } from "./StimulusGroup";
 import type { ReviewJobStatus } from "./review-client";
 import type { JobState } from "./status-meta";
 import { useQuestionDecision } from "./use-question-decision";
@@ -61,7 +62,9 @@ const ReviewItem = memo(function ReviewItem({
   pending,
   error,
   onSettled,
+  inSet,
 }: {
+  inSet: boolean;
   number: number;
   requestId: string;
   question: ReviewQuestion;
@@ -88,9 +91,23 @@ const ReviewItem = memo(function ReviewItem({
       }
       regenerate={finished ? regenerate.toggle : undefined}
       footer={finished ? regenerate.panel : undefined}
+      inSet={inSet}
     />
   );
 });
+
+// Neighbours of one stimulus set go together; every other question is a run of its own.
+function setRuns<T extends { question: ReviewQuestion }>(entries: T[]): T[][] {
+  const runs: T[][] = [];
+  for (const entry of entries) {
+    const last = runs.at(-1);
+    const id = entry.question.stimulus?.id;
+    if (last && id !== undefined && last[0].question.stimulus?.id === id) {
+      last.push(entry);
+    } else runs.push([entry]);
+  }
+  return runs;
+}
 
 // What was asked for and not written, per answer row.
 function missingRows(asked: AnswerRows, written: RequestReview["questions"]): AnswerRows {
@@ -253,20 +270,46 @@ export function ReviewList({
             </p>
           ) : (
             <ol className="flex flex-col gap-4">
-              {visible.map(({ question, number }) => (
-                <li key={question.questionId}>
-                  <ReviewItem
-                    number={number}
-                    requestId={requestId}
-                    question={question}
-                    jobState={jobState}
-                    decide={decision.decide}
-                    pending={decision.isPending(question.questionId)}
-                    error={decision.errorFor(question.questionId)}
-                    onSettled={refreshReview}
-                  />
-                </li>
-              ))}
+              {setRuns(visible).map((run) => {
+                const items = run.map(({ question, number }) => (
+                  <li key={question.questionId}>
+                    <ReviewItem
+                      number={number}
+                      requestId={requestId}
+                      question={question}
+                      jobState={jobState}
+                      decide={decision.decide}
+                      pending={decision.isPending(question.questionId)}
+                      error={decision.errorFor(question.questionId)}
+                      onSettled={refreshReview}
+                      inSet={question.stimulus !== undefined}
+                    />
+                  </li>
+                ));
+                const { stimulus } = run[0].question;
+                if (!stimulus) return items;
+                // The whole set, also the questions a filter leaves out.
+                const set = review.questions
+                  .map((question, index) => ({ question, number: index + 1 }))
+                  .filter(({ question }) => question.stimulus?.id === stimulus.id);
+                return (
+                  <li key={stimulus.id}>
+                    <StimulusGroup
+                      stimulus={stimulus}
+                      from={set[0].number}
+                      to={set[set.length - 1].number}
+                      members={set.map(({ question }) => ({
+                        questionId: question.questionId,
+                        rowVersion: question.rowVersion,
+                      }))}
+                      editable={jobState === "finished"}
+                      onSaved={refreshReview}
+                    >
+                      {items}
+                    </StimulusGroup>
+                  </li>
+                );
+              })}
             </ol>
           )}
           {review.curriculum && <CurriculumPanel curriculum={review.curriculum} />}
