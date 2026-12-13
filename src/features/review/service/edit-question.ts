@@ -647,6 +647,8 @@ export async function editQuestion(
           ...columns,
           // The stimulus is not part of this form: it stays with the question.
           figure: figureChanged ? figure : current.figure,
+          // The decorative picture is not part of this form either.
+          illustration: current.illustration,
           stimulusId: current.stimulusId,
           // Rules describe the old answer: they follow only an unchanged one.
           answerRules: mathChanged ? null : current.answerRules,

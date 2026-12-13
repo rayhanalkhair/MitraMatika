@@ -402,7 +402,7 @@ describe("editQuestion", () => {
     expect(await versionsOf(questionId)).toHaveLength(1);
   });
 
-  it("an edit keeps the figure and the stimulus", async () => {
+  it("an edit keeps the figure, the picture and the stimulus", async () => {
     const { questionId } = await seed(USER_A);
     const [stimulus] = await database.db
       .insert(stimuli)
@@ -416,6 +416,7 @@ describe("editQuestion", () => {
         id: undefined,
         versionNo: 2,
         figure: { kind: "gambar" },
+        illustration: { key: "illustrations/a/q/one.png" },
         stimulusId: stimulus.id,
       })
       .returning({ id: questionVersions.id });
@@ -436,6 +437,7 @@ describe("editQuestion", () => {
     expect(result.ok).toBe(true);
     expect((await versionsOf(questionId)).at(-1)).toMatchObject({
       figure: { kind: "gambar" },
+      illustration: { key: "illustrations/a/q/one.png" },
       stimulusId: stimulus.id,
     });
     expect(

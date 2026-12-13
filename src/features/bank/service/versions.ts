@@ -164,6 +164,7 @@ export async function restoreVersion(
             steps: source.steps,
             parts: source.parts,
             figure: source.figure,
+            illustration: source.illustration,
             stimulusId,
             answerRules: moved ? null : source.answerRules,
             verificationClaims: moved ? [] : source.verificationClaims,
