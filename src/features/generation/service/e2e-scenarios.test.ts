@@ -28,6 +28,7 @@ import {
   learningObjectives,
   questions,
   questionVersions,
+  stimuli,
   topics,
   usageEvents,
   verificationRuns,
@@ -60,6 +61,7 @@ beforeEach(async () => {
   const d = database.db;
   await d.delete(verificationRuns);
   await d.delete(questions);
+  await d.delete(stimuli);
   await d.delete(generationRuns);
   await d.delete(aiCalls);
   await d.delete(usageEvents);
@@ -182,6 +184,39 @@ describe("e2e scenarios against the real generate_batch pipeline", () => {
     expect(await requestStatus(requestId)).toBe("succeeded");
     // One generate call, five solver calls, nothing regenerated.
     expect(getE2eAiState().calls).toEqual({ generate: 1, regenerate: 0, solver: 5 });
+  });
+
+  it("valid: a stimulus set is written and verified with its stimulus", async () => {
+    setScenario("valid");
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      ...c,
+      params: {
+        grade: 8,
+        topicId: c.topicId,
+        topicStableKey: "spldv",
+        topicTitle: "SPLDV",
+        curriculumVersionId: c.versionId,
+        quantity: 3,
+        difficulty: "sedang",
+        version: 2,
+        style: "kontekstual",
+        figures: "off",
+        levels: { lots: 20, mots: 40, hots: 40 },
+        composition: [{ type: "multiple_choice", count: 3, stimulusSet: true }],
+      },
+    });
+
+    await handlerWithRuntimeGateway()(
+      await buildContext(database.db, jobId, { now: NOW }),
+    );
+
+    expect((await currentStatuses()).map((s) => s.status)).toEqual(
+      Array(3).fill("terverifikasi"),
+    );
+    expect(await database.db.select().from(stimuli)).toHaveLength(1);
+    expect(await requestStatus(requestId)).toBe("succeeded");
   });
 
   it("malformed_repairable: the repair call yields five drafts", async () => {

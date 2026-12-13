@@ -160,6 +160,17 @@ function buildFakeResponses(
 ): string[] {
   const responses: string[] = [];
   for (const spec of specs) {
+    if (spec.stimulusSet) {
+      const batch = spec.type === "short_answer" ? fakeShortBatchJson() : fakeBatchJson();
+      responses.push(
+        JSON.stringify({
+          stimulus: { body_md: "Data untuk ketiga soal." },
+          ...(JSON.parse(batch) as object),
+        }),
+        fakeSolveJson(),
+      );
+      continue;
+    }
     if (spec.type === "complex_choice") {
       responses.push(fakeComplexBatchJson(), fakeComplexSolveJson());
       continue;
@@ -215,6 +226,7 @@ async function main() {
     "complex-choice-specs.v1.json",
     "essay-specs.v1.json",
     "two-tier-specs.v1.json",
+    "stimulus-set-specs.v1.json",
   ]) {
     const result = validateGoldenGenerationSet(
       await loadJson(join(process.cwd(), "data/golden-set", file)),

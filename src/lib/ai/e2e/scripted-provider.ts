@@ -99,6 +99,7 @@ function classify(
       ...(twoTier ? { twoTier: true } : {}),
       ...(matching ? { matching: true } : {}),
       ...(ids === undefined ? {} : { passageIds: ids.split(/,\s*/) }),
+      ...(prompt.includes("Soal berstimulus:") ? { set: true } : {}),
     };
     return {
       task: prompt.includes(CORRECTION_MARKER) ? "regenerate" : "generate",
@@ -106,7 +107,8 @@ function classify(
     };
   }
   if (SOLVE_MODELS.includes(model)) {
-    const n = /Soal: Hitung \$(\d+) \+ \1\$/.exec(prompt)?.[1];
+    // A question of a stimulus set has its stimulus above the stem.
+    const n = /Soal: (?:[^\n]*\n\n)?Hitung \$(\d+) \+ \1\$/.exec(prompt)?.[1];
     if (n === undefined) return { task: "solver", context: {} };
     // A PG kompleks lists numbered statements: those that say 2n, or "more than n", are right.
     if (prompt.includes('"truths"')) {

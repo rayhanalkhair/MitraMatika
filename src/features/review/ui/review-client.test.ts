@@ -193,3 +193,47 @@ describe("patchReviewDecision", () => {
     expect(patchReviewDecision(base, "zzz", "rejected", false)).toEqual(base);
   });
 });
+
+describe("a question of a stimulus set", () => {
+  it("keeps its stimulus through the list's schema", async () => {
+    const stimulus = { id: "s1", bodyMd: "Tarif parkir.", figure: null };
+    const body = {
+      requested: 1,
+      curriculum: null,
+      questions: [
+        {
+          type: "essay",
+          questionId: "q1",
+          versionId: "v1",
+          versionNo: 1,
+          rowVersion: 1,
+          decision: "draft",
+          override: false,
+          banked: false,
+          difficulty: "sedang",
+          stemMd: "S",
+          stimulus,
+          answerDisplayMd: "A",
+          explanationMd: "E",
+          steps: [],
+          keyPoints: ["a", "b"],
+          sources: [],
+          verification: {
+            status: "belum_dapat_diverifikasi",
+            checked: true,
+            checks: [],
+            crossCheck: null,
+            regenerated: false,
+            regenerationFailed: false,
+          },
+        },
+      ],
+    };
+
+    const result = await fetchRequestReview("r", () =>
+      Promise.resolve(new Response(JSON.stringify(body))),
+    );
+
+    expect(result).toMatchObject({ review: { questions: [{ stimulus }] } });
+  });
+});

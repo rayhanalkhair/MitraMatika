@@ -21,6 +21,13 @@ const commonQuestion = z.object({
   level: z.enum(COGNITIVE_LEVELS).nullable().optional(),
   stemMd: z.string(),
   figure: figureSchema.nullable().optional(),
+  stimulus: z
+    .object({
+      id: z.string(),
+      bodyMd: z.string(),
+      figure: figureSchema.nullable(),
+    })
+    .optional(),
   answerDisplayMd: z.string(),
   explanationMd: z.string(),
   steps: z.array(z.string()),

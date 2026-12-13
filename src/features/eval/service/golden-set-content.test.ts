@@ -167,3 +167,18 @@ describe.each([
     }
   });
 });
+
+describe("stimulus-set-specs.v1.json", () => {
+  it("is well-formed, with sets of three on known topics", async () => {
+    const result = validateGoldenGenerationSet(
+      await readJson(goldenSetDir, "stimulus-set-specs.v1.json"),
+    );
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const known = await knownTopicKeys();
+    for (const item of result.value.items) {
+      expect(item.stimulusSet).toBe(true);
+      expect(item.count).toBeGreaterThanOrEqual(3);
+      expect(known.has(item.topicStableKey), item.topicStableKey).toBe(true);
+    }
+  });
+});

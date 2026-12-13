@@ -441,3 +441,107 @@ test.describe("figures", () => {
     await expect(preview).toHaveAttribute("srcdoc", /class="figure-table"/);
   });
 });
+
+test.describe("a stimulus set", () => {
+  test.beforeEach(async ({ request }) => {
+    await resetScenario(request);
+  });
+  test.afterEach(async ({ request }) => {
+    await resetScenario(request);
+  });
+
+  const STIMULUS = "Tarif parkir di pasar adalah Rp2.000 per jam.";
+  const CHANGED = "Tarif parkir di pasar naik menjadi Rp3.000 per jam.";
+
+  test("a set is written, edited, banked, assessed and printed once", async ({
+    page,
+  }) => {
+    // Two questions of their own and one set of three.
+    await page.goto("/generate");
+    await pickTopic(page);
+    for (let i = 0; i < 3; i += 1) {
+      await page
+        .getByRole("button", { name: "Kurangi Pilihan ganda", exact: true })
+        .click();
+    }
+    await page.getByRole("button", { name: "Tambah soal berstimulus" }).click();
+    await expect(page.getByText("Total 5 soal", { exact: true })).toBeVisible();
+    await expectNoAxeViolations(page, "the composition with a set");
+    await expectNoHorizontalScroll(page, "the composition with a set");
+    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
+    await waitForReviewReady(page, 5);
+
+    const group = page.getByRole("group", { name: "Stimulus (soal 3–5)" });
+    await expect(group.getByRole("article")).toHaveCount(3);
+    await expect(group.getByText(STIMULUS)).toBeVisible();
+    // The second solve read the stimulus and agreed.
+    await expectAllPassed(page);
+    await expectNoAxeViolations(page, "a review with a set");
+    await expectNoHorizontalScroll(page, "a review with a set");
+
+    await group.getByRole("button", { name: "Ubah stimulus" }).click();
+    await group.getByLabel("Teks stimulus").fill(CHANGED);
+    await expectNoAxeViolations(page, "the stimulus editor");
+    await group.getByRole("button", { name: "Simpan stimulus" }).click();
+    await expect(page.getByText(CHANGED)).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+
+    for (const n of [1, 2, 3, 4, 5]) {
+      const card = page.getByRole("article", { name: `Soal ${String(n)}`, exact: true });
+      await card.getByRole("button", { name: "Setujui", exact: true }).click();
+      await expect(card.getByText("Disetujui", { exact: true })).toBeVisible();
+    }
+    await saveButton(page).click();
+    await expect(page.getByText("5 soal tersimpan", { exact: true })).toBeVisible();
+
+    await page.goto("/question-bank?stimulus=1");
+    await expect(
+      page.getByRole("group", { name: "Soal berstimulus" }).first(),
+    ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await expectNoAxeViolations(page, "a bank with a set");
+    await expectNoHorizontalScroll(page, "a bank with a set");
+
+    await page.goto("/assessment-builder");
+    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await form
+      .getByLabel("Judul", { exact: true })
+      .fill(`Berstimulus ${String(Date.now())}`);
+    await form.getByRole("button", { name: "Buat asesmen" }).click();
+    await expect(page).toHaveURL(/\/assessment-builder\/[0-9a-f-]{36}$/, {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
+    const picker = page.getByRole("region", { name: /^Tambah soal ke / });
+    await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    // Among questions saved together, those of the set are listed first: one brings all three.
+    await picker.getByRole("checkbox", { name: "Pilih soal 1", exact: true }).check();
+    await picker.getByRole("button", { name: "Tambahkan 1 soal" }).click();
+    await expect(page.getByText("3 soal dalam 1 bagian", { exact: true })).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(page.getByText(CHANGED)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Turunkan soal 1" })).toBeDisabled();
+    await expectNoAxeViolations(page, "an assessment with a set");
+    await expectNoHorizontalScroll(page, "an assessment with a set");
+
+    const approval = page.getByRole("region", { name: "Persetujuan" });
+    await approval.getByRole("button", { name: "Setujui asesmen" }).click();
+    const exports = page.getByRole("region", { name: "Ekspor dokumen" });
+    await expect(exports).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await exports.getByRole("button", { name: "Ekspor dokumen" }).click();
+    const files = page.getByRole("list", { name: "Berkas ekspor" });
+    for (const name of ["Unduh Naskah soal (PDF)", "Unduh Naskah soal (Word)"]) {
+      await expect(files.getByRole("link", { name, exact: true })).toBeVisible({
+        timeout: 180_000,
+      });
+    }
+
+    await page.getByRole("link", { name: "Pratinjau dokumen" }).click();
+    await expect(page.locator("iframe")).toHaveAttribute(
+      "srcdoc",
+      /Bacalah teks berikut untuk menjawab soal nomor 1–3\./,
+      { timeout: NAVIGATION_TIMEOUT },
+    );
+  });
+});
