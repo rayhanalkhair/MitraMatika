@@ -24,7 +24,10 @@ const bankTotal = (page: Page) =>
 async function bankCount(page: Page): Promise<number> {
   await page.goto("/question-bank");
   await expect(page.getByRole("heading", { level: 1, name: "Bank Soal" })).toBeVisible();
-  return Number(await bankTotal(page).innerText());
+  // An empty bank has no summary.
+  const empty = page.getByText("Belum ada soal di Bank Soal", { exact: true });
+  await expect(bankTotal(page).or(empty)).toBeVisible();
+  return (await empty.isVisible()) ? 0 : Number(await bankTotal(page).innerText());
 }
 
 test.describe("happy path", () => {
