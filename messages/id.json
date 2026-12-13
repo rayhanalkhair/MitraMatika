@@ -204,6 +204,13 @@
       "none": "Belum ada materi yang siap dipakai.",
       "noneLink": "Buka Materi",
       "truncated": "Hanya 100 materi terbaru yang ditampilkan."
+    },
+    "sets": {
+      "add": "Tambah soal berstimulus",
+      "name": "Soal berstimulus {number}",
+      "kind": "Jenis soal berstimulus {number}",
+      "remove": "Hapus Soal berstimulus {number}",
+      "hint": "Satu bacaan, tabel, atau gambar untuk 3 soal atau lebih."
     }
   },
   "bank": {

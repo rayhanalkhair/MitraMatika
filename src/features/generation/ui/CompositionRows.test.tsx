@@ -97,3 +97,64 @@ describe("CompositionRows", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+describe("stimulus sets", () => {
+  const add = () =>
+    screen.getByRole<HTMLButtonElement>("button", {
+      name: "Tambah soal berstimulus",
+    });
+
+  it("adds a set of three pilihan ganda", async () => {
+    const onSetsChange = vi.fn();
+    setup({ sets: [], onSetsChange });
+    await userEvent.click(add());
+    expect(onSetsChange).toHaveBeenCalledWith([
+      { id: 1, kind: "multiple_choice", count: 3 },
+    ]);
+  });
+
+  it("counts toward the total", () => {
+    setup({
+      counts: { multiple_choice: 5 },
+      sets: [{ id: 1, kind: "multiple_choice", count: 4 }],
+      onSetsChange: vi.fn(),
+    });
+    expect(screen.getByText("Total 9 soal")).toBeTruthy();
+    const set = screen.getByRole("group", { name: "Soal berstimulus 1" });
+    expect(within(set).getByText("4")).toBeTruthy();
+  });
+
+  it("keeps a set between three and what its type allows", async () => {
+    const onSetsChange = vi.fn();
+    setup({ sets: [{ id: 1, kind: "essay", count: 3 }], onSetsChange });
+    const button = (name: string) =>
+      screen.getByRole<HTMLButtonElement>("button", { name });
+    expect(button("Kurangi Soal berstimulus 1").disabled).toBe(true);
+    expect(button("Tambah Soal berstimulus 1").disabled).toBe(true);
+    await userEvent.click(button("Hapus Soal berstimulus 1"));
+    expect(onSetsChange).toHaveBeenCalledWith([]);
+  });
+
+  it("brings the count down when the set changes to a smaller type", async () => {
+    const onSetsChange = vi.fn();
+    setup({ sets: [{ id: 2, kind: "multiple_choice", count: 5 }], onSetsChange });
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Jenis soal berstimulus 1" }),
+      "essay",
+    );
+    expect(onSetsChange).toHaveBeenCalledWith([{ id: 2, kind: "essay", count: 3 }]);
+  });
+
+  it("offers no new set that would pass the total or the remainder", () => {
+    setup({ counts: { multiple_choice: 18 }, sets: [], onSetsChange: vi.fn() });
+    expect(add().disabled).toBe(true);
+    cleanup();
+    setup({
+      counts: { multiple_choice: 0 },
+      sets: [],
+      onSetsChange: vi.fn(),
+      quota: { limit: 30, remaining: 2 },
+    });
+    expect(add().disabled).toBe(true);
+  });
+});

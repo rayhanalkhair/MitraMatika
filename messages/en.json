@@ -204,6 +204,13 @@
       "none": "No material is ready to use yet.",
       "noneLink": "Open materials",
       "truncated": "Only the newest 100 materials are listed."
+    },
+    "sets": {
+      "add": "Add a stimulus set",
+      "name": "Stimulus set {number}",
+      "kind": "Question type of stimulus set {number}",
+      "remove": "Remove stimulus set {number}",
+      "hint": "One text, table or figure for 3 or more questions."
     }
   },
   "bank": {

@@ -180,3 +180,21 @@ export function answerRowOf(type: unknown, variant: unknown): AnswerRowKey | nul
   if (type === "complex_choice") return "trueFalse";
   return rows.at(0)?.key ?? null;
 }
+
+/** What a row of the composition counts: multiple choice, or one of the other rows. */
+export type CompositionKind = "multiple_choice" | AnswerRowKind;
+
+export const COMPOSITION_KINDS: readonly CompositionKind[] = [
+  "multiple_choice",
+  ...ANSWER_ROWS.map((row) => row.kind),
+];
+
+/** The type and variant a kind stands for; null for anything else. */
+export function compositionKindOf(
+  kind: string,
+): { type: EnabledQuestionType; variant?: string } | null {
+  if (kind === "multiple_choice") return { type: kind };
+  const row = ANSWER_ROWS.find((candidate) => candidate.kind === kind);
+  if (!row) return null;
+  return { type: row.type, ...("variant" in row ? { variant: row.variant } : {}) };
+}

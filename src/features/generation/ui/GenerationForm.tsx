@@ -15,6 +15,7 @@ import {
   CompositionRows,
   type CompositionKind,
   type DailyQuota,
+  type StimulusSetRow,
 } from "./CompositionRows";
 import { LevelPicker } from "./LevelPicker";
 import { SourcePicker } from "./SourcePicker";
@@ -136,15 +137,30 @@ export function GenerationForm({
       ...ANSWER_ROWS.map((row) => [row.kind, rows[row.key]]),
     ]) as Record<string, number | undefined>;
   });
-  const total = COMPOSITION_ROWS.reduce((sum, row) => sum + (counts[row.type] ?? 0), 0);
+  const [sets, setSets] = useState<StimulusSetRow[]>([]);
+  const totalOf = (
+    rowCounts: Record<string, number | undefined>,
+    setRows: readonly StimulusSetRow[],
+  ) =>
+    COMPOSITION_ROWS.reduce((sum, row) => sum + (rowCounts[row.type] ?? 0), 0) +
+    setRows.reduce((sum, set) => sum + set.count, 0);
+  const total = totalOf(counts, sets);
+  const posted = (set: StimulusSetRow) => `${set.kind}:${String(set.count)}`;
   const overRemainder = quota !== null && total > quota.remaining;
   const changeCount = (type: CompositionKind, count: number) => {
     const next: Record<string, number | undefined> = { ...counts, [type]: count };
     setCounts(next);
-    const sum = COMPOSITION_ROWS.reduce((acc, row) => acc + (next[row.type] ?? 0), 0);
     for (const row of ANSWER_ROWS) form.setValue(row.key, String(next[row.kind] ?? 0));
-    form.setValue("count", String(sum), { shouldValidate: form.formState.isSubmitted });
+    setTotal(totalOf(next, sets));
   };
+  const changeSets = (next: StimulusSetRow[]) => {
+    setSets(next);
+    form.setValue("sets", next.map(posted));
+    setTotal(totalOf(counts, next));
+  };
+  function setTotal(sum: number) {
+    form.setValue("count", String(sum), { shouldValidate: form.formState.isSubmitted });
+  }
 
   // `material` is an error of several fields together, not a field of its own.
   const fieldErrors = errors as Partial<Record<GenerationFieldName, FieldError>>;
@@ -220,7 +236,12 @@ export function GenerationForm({
                 value={String(counts[row.kind] ?? 0)}
               />
             ))}
+            {sets.map((set) => (
+              <input key={set.id} type="hidden" name="sets" value={posted(set)} />
+            ))}
             <CompositionRows
+              sets={sets}
+              onSetsChange={changeSets}
               rows={COMPOSITION_ROWS}
               counts={counts}
               onChange={changeCount}
