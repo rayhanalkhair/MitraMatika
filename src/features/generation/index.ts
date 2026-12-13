@@ -30,6 +30,8 @@ export type { StructuralFinding, StructuralFindingCode } from "@/features/questi
 export { buildTraces, getQuestionTrace, getRequestTraces } from "./service/trace";
 export type { QuestionTrace } from "./service/trace";
 export {
+  AUDIT_PICTURE_REMOVED,
+  AUDIT_PICTURE_REQUESTED,
   AUDIT_QUESTION_APPROVED,
   AUDIT_QUESTION_DECISION_RESET,
   AUDIT_QUESTION_EDITED,

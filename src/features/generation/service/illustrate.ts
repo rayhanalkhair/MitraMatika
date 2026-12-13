@@ -66,12 +66,12 @@ export async function findPendingPicture(
   return pending.find((job) => job.questionId === input.questionId)?.id ?? null;
 }
 
-/** The questions of this owner whose picture is still being drawn. */
+/** The questions of this owner whose picture is still being drawn, each with its job. */
 export async function questionsAwaitingPicture(
   db: AnyDb,
   ownerId: string,
-): Promise<Set<string>> {
-  return new Set((await pendingJobs(db, ownerId)).map((job) => job.questionId));
+): Promise<Map<string, string>> {
+  return new Map((await pendingJobs(db, ownerId)).map((job) => [job.questionId, job.id]));
 }
 
 /** The question and its current version, the row locked when `lock` is set. */

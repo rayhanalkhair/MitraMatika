@@ -24,7 +24,13 @@ import {
   questionVersions,
   stimuli,
 } from "@/lib/db/schema";
-import type { AnyDb } from "@/features/generation";
+import {
+  illustrationScene,
+  questionsAwaitingPicture,
+  type AnyDb,
+} from "@/features/generation";
+import { picturesAvailable } from "@/lib/ai/illustration";
+import { readPicture } from "@/lib/illustration";
 import { generationParamsSchema } from "@/features/generation";
 import { getRequestTraces, type QuestionTrace } from "@/features/generation";
 
@@ -104,6 +110,10 @@ interface ReviewCommon {
   stemMd: string;
   // Drawn by code from this spec; absent on a question without one.
   figure?: FigureSpec | null;
+  // A decorative picture (D-053), read through the app's own route.
+  illustration?: { src: string; alt: string; width: number; height: number };
+  // Only where the teacher may ask for one: whether it can be drawn, and the job still drawing it.
+  pictureOptions?: { canDraw: boolean; pendingJobId: string | null };
   // The shared stimulus of its set; absent on a question of its own.
   stimulus?: ReviewStimulus;
   // A version of the history written under an earlier stimulus: `stimulus` is the current one.
@@ -216,6 +226,7 @@ export async function loadVersionContent(
       steps: questionVersions.steps,
       parts: questionVersions.parts,
       figure: questionVersions.figure,
+      illustration: questionVersions.illustration,
       stimulusId: stimuli.id,
       stimulusBodyMd: stimuli.bodyMd,
       stimulusFigure: stimuli.figure,
@@ -352,6 +363,15 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
   });
 }
 
+function pictureProp(versionId: string, stored: unknown) {
+  const picture = readPicture(stored);
+  if (!picture) return {};
+  const { alt, width, height } = picture;
+  return {
+    illustration: { src: `/api/illustrations/${versionId}`, alt, width, height },
+  };
+}
+
 /**
  * The one place a stored version becomes what the teacher may see. Nothing about models, providers,
  * tokens, prompts or the machine answer leaves this function. Returns null for malformed stored
@@ -393,6 +413,7 @@ export function projectReviewQuestion(
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
     stemMd: row.stemMd,
     ...figureProp(row.figure),
+    ...pictureProp(row.id, row.illustration),
     ...(row.stimulusId === null
       ? {}
       : {
@@ -412,7 +433,13 @@ export function projectReviewQuestion(
         verdict === "agree" || verdict === "disagree" || verdict === "unknown"
           ? verdict
           : null,
-      regenerated: trace.versionNo >= 2,
+      // A picture change is a version of its own, not a rewrite of the question.
+      regenerated:
+        trace.versionNo -
+          trace.versions.filter(
+            (v) => v.changeKind === "illustrated" && v.versionNo <= trace.versionNo,
+          ).length >=
+        2,
       regenerationFailed: trace.verification.regenerationFailed,
     },
   };
@@ -424,7 +451,12 @@ export function projectReviewQuestion(
  */
 export async function getRequestReview(
   db: AnyDb,
-  input: { ownerId: string; requestId: string },
+  input: {
+    ownerId: string;
+    requestId: string;
+    /** Whether pictures are offered; the configured feature by default. */
+    pictures?: () => boolean;
+  },
 ): Promise<RequestReview | null> {
   const request = (
     await db
@@ -454,6 +486,20 @@ export async function getRequestReview(
       content.find((candidate) => candidate.id === trace.versionId),
     );
     if (projected) reviewQuestions.push(projected);
+  }
+
+  if ((input.pictures ?? picturesAvailable)()) {
+    const drawing = await questionsAwaitingPicture(db, input.ownerId);
+    for (const question of reviewQuestions) {
+      const fromMaterial = traces.some(
+        (trace) =>
+          trace.versionId === question.versionId && trace.materialSources.length > 0,
+      );
+      question.pictureOptions = {
+        canDraw: !fromMaterial && illustrationScene(question.stemMd) !== null,
+        pendingJobId: drawing.get(question.questionId) ?? null,
+      };
+    }
   }
 
   const requestParams = generationParamsSchema.safeParse(request.params);

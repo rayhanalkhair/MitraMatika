@@ -407,3 +407,89 @@ describe("getRequestReview", () => {
     },
   );
 });
+
+describe("pictures in a review", () => {
+  const STORY = "Sebuah kebun bunga ada di belakang rumah. Berapakah $1 + 1$?";
+
+  // Versions are immutable, so a picture is written on the insert of a new one.
+  async function withPicture(questionId: string) {
+    const [current] = await database.db
+      .select()
+      .from(questionVersions)
+      .where(eq(questionVersions.questionId, questionId));
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...current,
+        id: undefined,
+        versionNo: 2,
+        changeKind: "illustrated",
+        stemMd: STORY,
+        illustration: {
+          key: `illustrations/${USER_A}/${questionId}/a.png`,
+          contentType: "image/png",
+          width: 480,
+          height: 320,
+          bytes: 10,
+          alt: "Sebuah kebun bunga",
+          promptHash: "x",
+        },
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: next.id })
+      .where(eq(questions.id, questionId));
+    return next.id;
+  }
+
+  it("shows the picture by its version, and does not call it a regeneration", async () => {
+    const { requestId, questionIds } = await seed(1);
+    const versionId = await withPicture(questionIds[0]);
+    const review = await getRequestReview(db(), {
+      ownerId: USER_A,
+      requestId,
+      pictures: () => false,
+    });
+    const [question] = review!.questions;
+    expect(question.illustration).toEqual({
+      src: `/api/illustrations/${versionId}`,
+      alt: "Sebuah kebun bunga",
+      width: 480,
+      height: 320,
+    });
+    expect(question.verification.regenerated).toBe(false);
+    // Off: nothing to offer, though the picture it has still shows.
+    expect(question.pictureOptions).toBeUndefined();
+    expect(JSON.stringify(question)).not.toContain("illustrations/1");
+  });
+
+  it("offers a picture for a story, and names the job still drawing one", async () => {
+    const { requestId, questionIds } = await seed(2);
+    await withPicture(questionIds[0]);
+    const [job] = await database.db
+      .insert(jobs)
+      .values({
+        ownerId: USER_A,
+        type: "illustrate_question",
+        payload: { questionId: questionIds[0] },
+        status: "queued",
+      })
+      .returning({ id: jobs.id });
+    const review = await getRequestReview(db(), {
+      ownerId: USER_A,
+      requestId,
+      pictures: () => true,
+    });
+    const byId = new Map(review!.questions.map((q) => [q.questionId, q]));
+    expect(byId.get(questionIds[0])?.pictureOptions).toEqual({
+      canDraw: true,
+      pendingJobId: job.id,
+    });
+    // "Hitung ..." tells no story.
+    expect(byId.get(questionIds[1])?.pictureOptions).toEqual({
+      canDraw: false,
+      pendingJobId: null,
+    });
+  });
+});
