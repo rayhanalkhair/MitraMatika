@@ -25,6 +25,8 @@ export function LevelPicker() {
   const chosen = useWatch({ control, name: "level" });
   const preset = LEVEL_PRESETS.find((value) => value === chosen) ?? "mix";
   const slots = levelSlots(levelMixOf(preset), count);
+  // A material's text needs the room figures would take: no figures from a material (D-054).
+  const fromMaterial = useWatch({ control, name: "source" }) === "material";
   const of = (level: string) => slots.filter((slot) => slot === level).length;
 
   return (
@@ -93,7 +95,30 @@ export function LevelPicker() {
           <legend className="mb-2 text-sm font-semibold text-foreground">
             {t("figuresLegend")}
           </legend>
-          <div className="grid grid-cols-2 gap-2">
+          {fromMaterial && (
+            <div className="grid grid-cols-2 gap-2">
+              {FIGURE_MODES.map((value) => (
+                <div key={value}>
+                  <input
+                    type="radio"
+                    id={`figures-material-${value}`}
+                    checked={value === "off"}
+                    disabled
+                    readOnly
+                    className="peer sr-only"
+                  />
+                  <label
+                    htmlFor={`figures-material-${value}`}
+                    className={`${choiceClass} peer-disabled:cursor-not-allowed peer-disabled:opacity-60`}
+                  >
+                    {t(`figureModes.${value}`)}
+                  </label>
+                </div>
+              ))}
+            </div>
+          )}
+          {/* Hidden, not removed: the teacher's own choice is kept for a topic request. */}
+          <div hidden={fromMaterial} className="grid grid-cols-2 gap-2">
             {FIGURE_MODES.map((value) => (
               <div key={value}>
                 <input
@@ -111,7 +136,7 @@ export function LevelPicker() {
             ))}
           </div>
           <p id="figures-hint" className="text-sm text-muted-foreground">
-            {t("figuresHint")}
+            {t(fromMaterial ? "figuresMaterialHint" : "figuresHint")}
           </p>
         </fieldset>
       </details>

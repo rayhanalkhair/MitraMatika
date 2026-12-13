@@ -761,7 +761,7 @@ async function generateVersion(
       materialId: selection.materialId,
       selection,
       topicId: topic.id,
-      maxTokens: materialContextBudget(1, previous.type, previous.figure !== null),
+      maxTokens: materialContextBudget(1, previous.type),
     });
     if (context.unrelated) {
       throw new PermanentJobError(
@@ -788,8 +788,9 @@ async function generateVersion(
       difficulty: target.difficulty,
       quantity: 1,
       style: quality.style,
-      // A question that has a figure may get a new one even if its request has since gone.
-      figures: previous.figure ? "auto" : quality.figures,
+      // A question that has a figure may get a new one even if its request has since gone; a
+      // material question gets none (D-054).
+      figures: selection ? "off" : previous.figure ? "auto" : quality.figures,
     }),
     levels: previous.cognitiveLevel ? [previous.cognitiveLevel] : [],
     dataClass: selection ? ("C2" as const) : ("C1" as const),

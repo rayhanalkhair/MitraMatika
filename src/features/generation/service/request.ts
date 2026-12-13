@@ -184,7 +184,8 @@ export async function createGenerationRequest<
       } as const);
     }
 
-    const figures = input.figures ?? "off";
+    // A material's text needs the room figures would take: no figures from a material (D-054).
+    const figures = input.material ? "off" : (input.figures ?? "off");
     const batches = {
       composition,
       levels: input.levels ?? DEFAULT_LEVEL_MIX,

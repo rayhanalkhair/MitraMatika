@@ -94,6 +94,7 @@
       "auto": "Allow figures"
     },
     "figuresHint": "Allow figures: a question that suits one gets a shape, graph, table or chart drawn from its numbers.",
+    "figuresMaterialHint": "Figures are not used when questions are made from a material.",
     "quantityLegend": "Number of questions",
     "difficultyLegend": "Difficulty level",
     "difficulties": {

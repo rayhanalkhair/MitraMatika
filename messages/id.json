@@ -94,6 +94,7 @@
       "auto": "Boleh bergambar"
     },
     "figuresHint": "Boleh bergambar: soal yang cocok diberi bangun, grafik, tabel, atau diagram dari angka soal.",
+    "figuresMaterialHint": "Gambar tidak dipakai bila soal dibuat dari materi.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
     "difficulties": {
