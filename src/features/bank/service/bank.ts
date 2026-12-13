@@ -1,5 +1,6 @@
 // Saving to the Bank Soal. The caller applies `runAsUser`, so the statement also runs under RLS;
 // it names owner_id as well because the service connection does not enforce RLS.
+import { COGNITIVE_LEVELS, type CognitiveLevel } from "@/lib/question-types";
 import {
   and,
   asc,
@@ -74,6 +75,8 @@ export interface BankListItem {
   difficulty: ReviewQuestion["difficulty"];
   type: BuiltQuestionType;
   status: ReviewQuestion["verification"]["status"];
+  // None on questions written before levels.
+  level?: CognitiveLevel;
   stemExcerptMd: string;
   versionNo: number;
   bankedAt: string;
@@ -276,6 +279,7 @@ export async function getBankList(
       versionNo: questionVersions.versionNo,
       difficulty: questions.difficulty,
       type: questions.type,
+      cognitiveLevel: questions.cognitiveLevel,
       stemMd: questionVersions.stemMd,
       bankedAt: questions.bankedAt,
       stimulusId: stimuli.id,
@@ -336,6 +340,7 @@ export async function getBankList(
     const trace = traces.find((candidate) => candidate.versionId === row.versionId);
     const type = builtQuestionType(row.type);
     if (!trace || !row.bankedAt || !type) continue;
+    const level = COGNITIVE_LEVELS.find((value) => value === row.cognitiveLevel);
     items.push({
       questionId: row.id,
       topicTitle: trace.curriculum?.topicTitle ?? "",
@@ -345,6 +350,7 @@ export async function getBankList(
         : "sedang",
       type,
       status: toReviewStatus(trace.verification.status),
+      ...(level ? { level } : {}),
       stemExcerptMd: stemExcerpt(row.stemMd, EXCERPT_MAX),
       versionNo: row.versionNo,
       bankedAt: row.bankedAt.toISOString(),

@@ -33,35 +33,46 @@ describe("BankList", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
-  it("shows total and verified counts from real data", () => {
-    renderWithIntl(
-      <BankList
-        items={[
-          item(),
-          item({
-            questionId: "22222222-2222-4222-8222-222222222222",
-            status: "ketidaksesuaian",
-          }),
-          item({ questionId: "33333333-3333-4333-8333-333333333333" }),
-        ]}
-        bankTotal={3}
-      />,
-    );
-    const tiles = screen.getByRole("group", { name: "Ringkasan Bank Soal" });
-    expect(tiles.textContent).toContain("Total soal");
-    expect(tiles.textContent).toContain("3");
-    expect(tiles.textContent).toContain("Terverifikasi");
-    expect(tiles.textContent).toContain("2");
-  });
-
-  it("hides the verified tile when the list is shorter than the total", () => {
+  it("shows one count line instead of the summary tiles", () => {
     renderWithIntl(<BankList items={[item()]} bankTotal={150} />);
-    const tiles = screen.getByRole("group", { name: "Ringkasan Bank Soal" });
-    expect(tiles.textContent).toContain("150");
-    expect(tiles.textContent).not.toContain("Terverifikasi");
+    expect(screen.getByTestId("bank-count").textContent).toBe("150 soal tersimpan");
+    expect(screen.queryByRole("group", { name: "Ringkasan Bank Soal" })).toBeNull();
+    expect(screen.queryByText("Terverifikasi")).toBeNull();
   });
 
-  it("renders a linked row with topic, TP, difficulty, type, status text, date and excerpt", () => {
+  it("counts the matches against the whole bank when a filter narrows the list", () => {
+    renderWithIntl(<BankList items={[item()]} bankTotal={40} matching={3} />);
+    expect(screen.getByTestId("bank-count").textContent).toBe("3 dari 40 soal");
+  });
+
+  it("leads with the question text, clamped to two lines, then the tags", () => {
+    renderWithIntl(<BankList items={[item({ level: "mots" })]} bankTotal={1} />);
+    const link = screen.getByRole("link");
+    const text = link.firstElementChild!;
+    expect(text.textContent).toContain("Hitung");
+    expect(text.className).toContain("line-clamp-2");
+    const tags = within(link)
+      .getAllByRole("listitem")
+      .map((tag) => tag.textContent);
+    expect(tags).toEqual(["Bilangan Bulat", "TP-7.1", "Pilihan ganda", "MOTS", "Sedang"]);
+  });
+
+  it("shows no level tag on a question without a level", () => {
+    renderWithIntl(<BankList items={[item()]} bankTotal={1} />);
+    expect(screen.queryByText(/^(LOTS|MOTS|HOTS)$/)).toBeNull();
+  });
+
+  it("puts a badge only on an exception", () => {
+    renderWithIntl(<BankList items={[item()]} bankTotal={1} />);
+    expect(screen.queryByText("Terverifikasi otomatis")).toBeNull();
+    cleanup();
+    renderWithIntl(
+      <BankList items={[item({ status: "ketidaksesuaian" })]} bankTotal={1} />,
+    );
+    expect(screen.getByText("Bertentangan")).toBeTruthy();
+  });
+
+  it("renders a linked row with topic, TP, difficulty, type, date and excerpt", () => {
     renderWithIntl(<BankList items={[item()]} bankTotal={1} />);
     const link = screen.getByRole("link");
     expect(link.getAttribute("href")).toBe(
@@ -73,7 +84,6 @@ describe("BankList", () => {
     expect(text).toContain("TP-7.1");
     expect(text).toContain("Sedang");
     expect(text).toContain("Pilihan ganda");
-    expect(text).toContain("Terverifikasi otomatis");
     expect(text).toContain("Disimpan 9 November 2026");
     expect(link.querySelector(".katex")).not.toBeNull();
   });
@@ -114,7 +124,7 @@ describe("BankList", () => {
       />,
     );
     expect(screen.getAllByRole("link")).toHaveLength(2);
-    expect(screen.getByText("Ditemukan ketidaksesuaian")).toBeTruthy();
+    expect(screen.getByText("Bertentangan")).toBeTruthy();
   });
 
   it("shows the empty state with its hint", () => {
@@ -123,29 +133,22 @@ describe("BankList", () => {
     expect(
       screen.getByText("Setujui soal di halaman tinjau lalu pilih Simpan ke Bank Soal."),
     ).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Ringkasan Bank Soal" })).toBeNull();
+    expect(screen.queryByTestId("bank-count")).toBeNull();
     const create = screen.getByRole("link", { name: "Buat soal" });
     expect(create.getAttribute("href")).toBe("/generate");
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
   it('no-match state shows "no questions match" with reset', () => {
-    renderWithIntl(<BankList items={[]} bankTotal={12} resetHref="/question-bank" />);
+    renderWithIntl(
+      <BankList items={[]} bankTotal={12} matching={0} resetHref="/question-bank" />,
+    );
     expect(screen.getByText("Tidak ada soal yang cocok")).toBeTruthy();
     expect(screen.queryByText("Belum ada soal di Bank Soal")).toBeNull();
     expect(
       screen.getByRole("link", { name: "Atur ulang filter" }).getAttribute("href"),
     ).toBe("/question-bank");
-    const tiles = screen.getByRole("group", { name: "Ringkasan Bank Soal" });
-    expect(tiles.textContent).toContain("12");
-    expect(tiles.textContent).not.toContain("Terverifikasi");
-  });
-
-  it("keeps the real bank size in the tile when a filter narrows the list", () => {
-    renderWithIntl(<BankList items={[item()]} bankTotal={40} />);
-    const tiles = screen.getByRole("group", { name: "Ringkasan Bank Soal" });
-    expect(tiles.textContent).toContain("40");
-    expect(tiles.textContent).not.toContain("Terverifikasi");
+    expect(screen.getByTestId("bank-count").textContent).toBe("0 dari 12 soal");
   });
 
   it("shows the date in the viewer's timezone and language", () => {
