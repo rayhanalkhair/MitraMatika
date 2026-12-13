@@ -288,7 +288,7 @@ export function ExportPanel({
   );
 }
 
-/** What to check in the files: formulas written as text (per file), and an omitted logo (once). */
+/** What to check in the files: formulas and figures (per file), and an omitted logo (once). */
 function Warnings({
   files,
   t,
@@ -302,10 +302,10 @@ function Warnings({
     files.some((file) => file.warnings.some((warning) => warning.code === code));
   const logo = has("logoOmitted");
   const logoMissing = has("logoMissing");
-  const listOf = (code: "mathFailed" | "mathTooWide") =>
+  const listOf = (code: "mathFailed" | "mathTooWide" | "figureOmitted") =>
     files.flatMap((file) =>
       file.warnings.flatMap((warning: PanelWarning, index) =>
-        warning.code === code
+        warning.code === code && "where" in warning
           ? [
               {
                 key: `${file.id}-${String(index)}`,
@@ -320,7 +320,9 @@ function Warnings({
     );
   const math = listOf("mathFailed");
   const tooWide = listOf("mathTooWide");
-  if (math.length === 0 && tooWide.length === 0 && !logo && !logoMissing) return null;
+  const figures = listOf("figureOmitted");
+  const none = math.length + tooWide.length + figures.length === 0;
+  if (none && !logo && !logoMissing) return null;
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm text-warning-foreground">
       <p className="font-semibold">{t("warningsHeading")}</p>
@@ -331,6 +333,16 @@ function Warnings({
           <p>{t("warningsHint")}</p>
           <ul className="list-disc pl-5">
             {math.map((entry) => (
+              <li key={entry.key}>{entry.text}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {figures.length > 0 && (
+        <>
+          <p>{t("figureOmittedHint")}</p>
+          <ul className="list-disc pl-5">
+            {figures.map((entry) => (
               <li key={entry.key}>{entry.text}</li>
             ))}
           </ul>

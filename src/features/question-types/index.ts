@@ -73,3 +73,4 @@ export {
 } from "./registry";
 export type { BuiltQuestionType, GeneratedQuestion, QuestionBody } from "./registry";
 export type { KeyPart, QuestionTypeDef, StoredVersion, VersionColumns } from "./types";
+export { figureFindings } from "./figure-field";

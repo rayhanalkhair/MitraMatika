@@ -1,15 +1,18 @@
 // Preview (HTML) and PDF are two layouts of one model. Line and page breaks may differ; what must
 // not drift is pinned here: item numbering, key rows and total, option columns, the set of
 // formulas that fail, letterhead and student-field text (plan 2026-11-22-react-pdf, decision 13).
+import JSZip from "jszip";
 import katex from "katex";
 import { describe, expect, it } from "vitest";
 import { withDecimalComma } from "@/components/math/decimal-comma";
+import { parseFigure } from "@/features/figures/spec";
 import { SMP_CORPUS } from "../test-fixtures/smp-corpus";
 import { snapshot, template, version } from "../test-support";
 import { buildDocumentModel, keyRows, type ExportDocument } from "./document-model";
 import { latexToMathBox, MathBoxError } from "./pdf/math-box";
 import { readPages, type TextItem } from "./pdf/test-pdf";
 import { formatPoints, renderDocument, type DocumentKind } from "./render-html";
+import { renderDocxDocument } from "./render-docx";
 import { renderPdf } from "./render-pdf";
 import { KATEX_EXPORT_OPTIONS } from "./rich-text";
 import type { McItem } from "./layouts/mc";
@@ -328,6 +331,55 @@ describe("letterhead and student fields", () => {
         const positions = heading.map((text) => haystack.indexOf(text.toLowerCase()));
         expect(positions.every((position) => position >= 0)).toBe(true);
         expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+      }
+    },
+    SLOW,
+  );
+});
+
+describe("figures", () => {
+  const figures = {
+    i1: {
+      kind: "solid",
+      shape: "cube",
+      side: { label: "57 cm" },
+    },
+    i2: { kind: "table", headers: ["Hari", "Buku"], rows: [["Senin", "83"]] },
+  } as const;
+
+  it.each(["paper", "solutions"] as const)(
+    "the preview, the PDF and Word carry the same figures (%s)",
+    async (kind) => {
+      const doc = buildDocumentModel(
+        snapshot(
+          {},
+          Object.fromEntries(
+            Object.entries(figures).map(([id, input]) => {
+              const parsed = parseFigure(input);
+              if (!parsed.ok) throw new Error(parsed.error);
+              return [
+                id,
+                version(`Perhatikan gambar ${id}.`, "A", { figure: parsed.spec }),
+              ];
+            }),
+          ),
+        ),
+        template,
+      );
+      const preview = html(doc, kind).html;
+      const pdf = (await pdfLines(doc, kind)).text;
+      const word = await renderDocxDocument(doc, kind, doc.page);
+      const zip = await JSZip.loadAsync(word.bytes);
+      const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
+
+      // The drawing's label is text in the preview and the PDF, and a described picture in Word.
+      expect(preview).toContain(">57 cm</text>");
+      expect(pdf).toContain("57 cm");
+      expect(xml).toContain('descr="Kubus, sisi 57 cm."');
+      for (const cell of ["Hari", "Buku", "Senin", "83"]) {
+        expect(htmlText(preview), cell).toContain(cell);
+        expect(pdf, cell).toContain(cell);
+        expect(xml, cell).toContain(`>${cell}</w:t>`);
       }
     },
     SLOW,

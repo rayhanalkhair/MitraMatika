@@ -4,7 +4,7 @@
 // data: images and fonts. The text is Indonesian whatever the UI language is.
 import "server-only";
 import type { PaperSize, TemplateFont } from "@/features/templates";
-import { printCss } from "../assets/print-css";
+import { FONT_STACKS, printCss } from "../assets/print-css";
 import { matchType } from "@/lib/match-type";
 import {
   solutionAnswer,
@@ -30,6 +30,7 @@ import {
 } from "./layouts/matching";
 import { REASON_LABEL, type TwoTierItem } from "./layouts/two-tier";
 import { WORKING_LABEL, type ShortAnswerItem } from "./layouts/short-answer";
+import { sceneSvg } from "./figure-svg";
 import { katexInlineCss } from "./katex-assets";
 import {
   escapeHtml as esc,
@@ -196,7 +197,25 @@ function essayKeyBlock(doc: ExportDocument, ctx: RichContext): string {
   return `<section><h2>${ESSAY_KEY_HEADING}</h2>${items}</section>`;
 }
 
-function paperItem(item: ExportItem, ctx: RichContext): string {
+/** The item's figure under its stem: an inline drawing, or a table. */
+function figureBlock(item: ExportItem, font: TemplateFont): string {
+  const figure = item.figure;
+  if (!figure) return "";
+  if (figure.type === "scene") {
+    const svg = sceneSvg(figure.scene, {
+      font: FONT_STACKS[font],
+      alt: figure.alt,
+      inline: true,
+    });
+    return `<div class="figure">${svg}</div>`;
+  }
+  const row = (cells: string[], tag: "th" | "td") =>
+    `<tr>${cells.map((cell) => `<${tag}>${esc(cell)}</${tag}>`).join("")}</tr>`;
+  const { headers, rows } = figure.table;
+  return `<table class="figure-table" aria-label="${esc(figure.alt)}"><thead>${row(headers, "th")}</thead><tbody>${rows.map((cells) => row(cells, "td")).join("")}</tbody></table>`;
+}
+
+function paperItem(item: ExportItem, ctx: RichContext, font: TemplateFont): string {
   ctx.where = { part: "stem", number: item.number };
   const stem = renderRich(item.stemMd, ctx);
   const body = matchType<ExportItem, string>(item, {
@@ -207,10 +226,10 @@ function paperItem(item: ExportItem, ctx: RichContext): string {
     matching: (matching) => matchingBody(matching, ctx),
     two_tier: (tiers) => twoTierBody(tiers, ctx),
   });
-  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${body}</div></div>`;
+  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${figureBlock(item, font)}${body}</div></div>`;
 }
 
-function solutionItem(item: ExportItem, ctx: RichContext): string {
+function solutionItem(item: ExportItem, ctx: RichContext, font: TemplateFont): string {
   const n = String(item.number);
   ctx.where = { part: "stem", number: item.number };
   const stem = renderRich(item.stemMd, ctx);
@@ -230,7 +249,7 @@ function solutionItem(item: ExportItem, ctx: RichContext): string {
       return `<li>${renderRich(step, ctx, true)}</li>`;
     })
     .join("");
-  return `<div class="item" id="q-${n}"><div class="num">${n}.</div><div class="body"><div class="stem">${stem}</div><p class="answer">${answer}</p>${extras}${
+  return `<div class="item" id="q-${n}"><div class="num">${n}.</div><div class="body"><div class="stem">${stem}</div>${figureBlock(item, font)}<p class="answer">${answer}</p>${extras}${
     steps ? `<ol class="steps">${steps}</ol>` : ""
   }</div></div>`;
 }
@@ -255,7 +274,12 @@ function keyTable(doc: ExportDocument, ctx: RichContext): string {
     )}</tbody><tfoot><tr><td colspan="2">Total</td><td>${formatPoints(total)}</td></tr></tfoot></table>`;
 }
 
-function body(doc: ExportDocument, kind: DocumentKind, ctx: RichContext): string {
+function body(
+  doc: ExportDocument,
+  kind: DocumentKind,
+  ctx: RichContext,
+  font: TemplateFont,
+): string {
   const parts = [letterhead(doc), titleBlock(doc, kind)];
   if (kind === "key") {
     parts.push(keyTable(doc, ctx), essayKeyBlock(doc, ctx));
@@ -280,7 +304,7 @@ function body(doc: ExportDocument, kind: DocumentKind, ctx: RichContext): string
     }
     parts.push(
       ...section.items.map((item) =>
-        kind === "paper" ? paperItem(item, ctx) : solutionItem(item, ctx),
+        kind === "paper" ? paperItem(item, ctx, font) : solutionItem(item, ctx, font),
       ),
       "</section>",
     );
@@ -299,7 +323,7 @@ export function renderDocument(
     where: { part: "instructions" },
     usedMath: false,
   };
-  const content = body(doc, kind, ctx);
+  const content = body(doc, kind, ctx, options.font);
   const html = `<!doctype html>
 <html lang="id" data-paper="${options.paper}" data-footer="${FOOTER}">
 <head>

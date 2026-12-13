@@ -16,11 +16,18 @@ import {
 } from "./helpers";
 
 // Saved questions are shared across runs of this file (both device projects use one database),
-// so the bank assertions are relative to what was there before.
-async function bankRowCount(page: Page): Promise<number> {
+// so the bank assertions are relative to what was there before. The total, not the rows: a page
+// holds 20.
+const bankTotal = (page: Page) =>
+  page.getByRole("group", { name: "Ringkasan Bank Soal" }).locator("p").last();
+
+async function bankCount(page: Page): Promise<number> {
   await page.goto("/question-bank");
   await expect(page.getByRole("heading", { level: 1, name: "Bank Soal" })).toBeVisible();
-  return page.locator('a[href^="/question-bank/"]').count();
+  // An empty bank has no summary.
+  const empty = page.getByText("Belum ada soal di Bank Soal", { exact: true });
+  await expect(bankTotal(page).or(empty)).toBeVisible();
+  return (await empty.isVisible()) ? 0 : Number(await bankTotal(page).innerText());
 }
 
 test.describe("happy path", () => {
@@ -29,7 +36,7 @@ test.describe("happy path", () => {
   test("generate, review, save to the bank, find it again", async ({ page, request }) => {
     await resetScenario(request);
     await setScenario(request, "valid");
-    const banked = await bankRowCount(page);
+    const banked = await bankCount(page);
 
     const requestId = await createRequest(page);
     await expect(
@@ -73,9 +80,8 @@ test.describe("happy path", () => {
     // The bank has one more row, newest first; its detail has no decision controls.
     await page.getByRole("link", { name: "Buka Bank Soal", exact: true }).click();
     await expect(page).toHaveURL(/\/question-bank$/, { timeout: NAVIGATION_TIMEOUT });
-    const rows = page.locator('a[href^="/question-bank/"]');
-    await expect(rows).toHaveCount(banked + 1);
-    await rows.first().click();
+    await expect(bankTotal(page)).toHaveText(String(banked + 1));
+    await page.locator('a[href^="/question-bank/"]').first().click();
     await expect(page).toHaveURL(/\/question-bank\/[0-9a-f-]{36}$/, {
       timeout: NAVIGATION_TIMEOUT,
     });
@@ -330,11 +336,12 @@ test.describe("figures", () => {
     await resetScenario(request);
   });
 
-  test("a request that allows figures shows them up to review", async ({ page }) => {
+  test("figures reach review, the editor, the assessment and its files", async ({
+    page,
+  }) => {
+    // Figures are on without the teacher asking.
     await page.goto("/generate");
     await pickTopic(page);
-    await page.getByText("Opsi lain", { exact: true }).click();
-    await page.getByText("Boleh bergambar", { exact: true }).click();
     await page.getByRole("button", { name: T.submit, exact: true }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
     await waitForReviewReady(page, 5);
@@ -368,5 +375,69 @@ test.describe("figures", () => {
     await expect(page.getByRole("img", { name: circle })).toBeVisible();
     await expectNoAxeViolations(page, "the editor with a figure");
     await expectNoHorizontalScroll(page, "the editor with a figure");
+
+    // The centre gets another name; the drawing follows, and the save makes a new version.
+    await page.getByLabel("Nama pusat").fill("P");
+    const renamed = "Lingkaran berpusat di P, jari-jari 1 cm.";
+    await expect(page.getByRole("img", { name: renamed })).toBeVisible();
+    await page.getByRole("button", { name: "Simpan versi baru" }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
+    await waitForReviewReady(page, 5);
+    await expect(holding(page.getByRole("img", { name: renamed }))).toHaveCount(1);
+
+    for (const n of [1, 2, 3, 4, 5]) {
+      const card = page.getByRole("article", { name: `Soal ${String(n)}`, exact: true });
+      await card.getByRole("button", { name: "Setujui", exact: true }).click();
+      await expect(card.getByText("Disetujui", { exact: true })).toBeVisible();
+    }
+    await saveButton(page).click();
+    await expect(page.getByText("5 soal tersimpan", { exact: true })).toBeVisible();
+
+    await page.goto("/assessment-builder");
+    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await form
+      .getByLabel("Judul", { exact: true })
+      .fill(`Bergambar ${String(Date.now())}`);
+    await form.getByRole("button", { name: "Buat asesmen" }).click();
+    await expect(page).toHaveURL(/\/assessment-builder\/[0-9a-f-]{36}$/, {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
+    const picker = page.getByRole("region", { name: /^Tambah soal ke / });
+    await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    for (const n of [1, 2, 3, 4, 5]) {
+      await picker
+        .getByRole("checkbox", { name: `Pilih soal ${String(n)}`, exact: true })
+        .check();
+    }
+    await picker.getByRole("button", { name: "Tambahkan 5 soal" }).click();
+    await expect(page.getByText("5 soal dalam 1 bagian", { exact: true })).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(page.getByRole("img", { name: renamed })).toBeVisible();
+    await expectNoAxeViolations(page, "an assessment with figures");
+    await expectNoHorizontalScroll(page, "an assessment with figures");
+
+    const approval = page.getByRole("region", { name: "Persetujuan" });
+    await approval.getByRole("button", { name: "Setujui asesmen" }).click();
+    const exports = page.getByRole("region", { name: "Ekspor dokumen" });
+    await expect(exports).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await exports.getByRole("button", { name: "Ekspor dokumen" }).click();
+    const files = page.getByRole("list", { name: "Berkas ekspor" });
+    for (const name of ["Unduh Naskah soal (PDF)", "Unduh Naskah soal (Word)"]) {
+      await expect(files.getByRole("link", { name, exact: true })).toBeVisible({
+        timeout: 180_000,
+      });
+    }
+    // No figure was left out of a file (the Word picture is drawn inside the server).
+    await expect(exports.getByText("Perlu diperiksa", { exact: true })).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Pratinjau dokumen" }).click();
+    const preview = page.locator("iframe");
+    await expect(preview).toHaveAttribute("srcdoc", /aria-label="Segitiga ABC/, {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(preview).toHaveAttribute("srcdoc", /class="figure-table"/);
   });
 });

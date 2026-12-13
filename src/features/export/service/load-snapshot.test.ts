@@ -31,12 +31,13 @@ const db = () => database.db as unknown as AssessmentDb;
 const asUser = <T>(userId: string, fn: (tx: AssessmentDb) => Promise<T>) =>
   runAsUser(db(), userId, (tx) => fn(tx as unknown as AssessmentDb));
 
-async function seed() {
+async function seed(figure?: () => unknown) {
   const curriculum = await seedCurriculum(database.db);
   const questionIds = await seedBankedQuestions(database, {
     ownerId: USER_A,
     count: 4,
     curriculum,
+    figure,
   });
   const created = await asUser(USER_A, async (tx) => {
     const result = await createAssessment(tx, {
@@ -68,6 +69,28 @@ beforeEach(async () => {
 });
 
 describe("loadExportSnapshot", () => {
+  it(
+    "carries the pinned version's figure into the printed item",
+    async () => {
+      const { assessmentId } = await seed(() => ({
+        kind: "solid",
+        shape: "cube",
+        side: { label: "5 cm" },
+      }));
+      const loaded = await asUser(USER_A, (tx) =>
+        loadExportSnapshot(tx, { ownerId: USER_A, assessmentId }),
+      );
+      if (!loaded.ok) throw new Error(loaded.error);
+      const items = buildDocumentModel(loaded.data, null).sections.flatMap(
+        (s) => s.items,
+      );
+      expect(items.map((item) => item.figure?.alt)).toEqual(
+        Array.from({ length: 4 }, () => "Kubus, sisi 5 cm."),
+      );
+    },
+    DB_TEST_TIMEOUT,
+  );
+
   it(
     "reads the pinned versions' content and builds a paper whose key matches it (shuffle on)",
     async () => {

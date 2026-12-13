@@ -87,6 +87,9 @@ export default function config(phase: string): NextConfig {
   return withNextIntl({
     // Security response headers on every page and API route (src/lib/security-headers.ts).
     headers: () => Promise.resolve(securityHeaders()),
+    // The figure rasteriser of the Word export is a native addon: it is loaded from node_modules at
+    // run time, never bundled.
+    serverExternalPackages: ["@resvg/resvg-js"],
     outputFileTracingIncludes: {
       // Every function that starts the job runner carries the parsers (ingestion): the scheduled
       // tick, the job status poll (it kicks a due job) and the builder page (its export action

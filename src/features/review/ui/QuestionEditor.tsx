@@ -24,7 +24,6 @@ import { z } from "zod";
 import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
 import { SubmitButton } from "@/components/forms/SubmitButton";
-import { FigureView } from "@/components/figure/FigureView";
 import type { FigureSpec } from "@/features/figures/spec";
 import { MathText } from "@/components/math/MathText";
 import { COGNITIVE_LEVELS, COMPLEX_VARIANTS } from "@/lib/question-types";
@@ -44,12 +43,18 @@ import {
 } from "../schema/edit-input";
 import { ComplexChoiceFields } from "./editors/complex-choice";
 import { EssayFields } from "./editors/essay";
+import { figureChange, FigureFields, figureForm } from "./editors/figure";
 import { MatchingFields } from "./editors/matching";
 import { ShortAnswerFields } from "./editors/short-answer";
 import { TwoTierReasonFields } from "./editors/two-tier";
 
 // The keys are in the draft schema's order: a draft is compared with this as JSON.
-const toForm = (input: EditInput): EditFormValues => {
+const toForm = (input: EditInput, figure?: FigureSpec): EditFormValues => ({
+  ...toFields(input),
+  ...(figure ? { figure: figureForm(figure) } : {}),
+});
+
+const toFields = (input: EditInput): EditFormValues => {
   const steps = input.steps.map((textMd) => ({ textMd }));
   const level = input.level ?? "";
   // An isian singkat and a PG kompleks have no options; the form's key field is then unused.
@@ -170,6 +175,12 @@ const draftSchema = z.object({
   explanationMd: z.string(),
   steps: z.array(z.object({ textMd: z.string() })),
   level: z.enum(["", ...COGNITIVE_LEVELS]).optional(),
+  figure: z
+    .object({
+      values: z.array(z.union([z.string(), z.boolean()])),
+      removed: z.boolean(),
+    })
+    .optional(),
   // The row version of the question the draft was started from.
   baseRowVersion: z.number().int(),
 });
@@ -258,7 +269,7 @@ export function QuestionEditor({
   const t = useTranslations("review.edit");
   const router = useRouter();
   const base = useId();
-  const [saved] = useState(() => toForm(initial));
+  const [saved] = useState(() => toForm(initial, figure));
   // The server render and the first browser render show the saved question; an unsaved draft of
   // an earlier visit is applied right after hydration (see the effect below).
   const short = saved.type === "short_answer";
@@ -305,6 +316,7 @@ export function QuestionEditor({
   const [serverRefusals, setServerRefusals] = useState(0);
   useFocusFirstInvalid(formRef, submitCount + serverRefusals);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [figureRefused, setFigureRefused] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   // The unsaved draft of an earlier visit is read once, on the browser after hydration (the
@@ -320,9 +332,17 @@ export function QuestionEditor({
   if (hydrated && draftNotice === undefined) {
     const parsedDraft = parseDraft(readRawDraft(questionId));
     // A draft without a level (stored before the field existed) keeps the saved one.
+    // The figure's values go by position, so only a draft of this very version may carry them.
+    const figureFits =
+      parsedDraft?.base === rowVersion &&
+      parsedDraft.form.figure?.values.length === saved.figure?.values.length;
     const draft = parsedDraft && {
       ...parsedDraft,
-      form: { ...parsedDraft.form, level: parsedDraft.form.level ?? saved.level },
+      form: {
+        ...parsedDraft.form,
+        level: parsedDraft.form.level ?? saved.level,
+        figure: figureFits ? parsedDraft.form.figure : saved.figure,
+      },
     };
     setDraftNotice(
       !draft ||
@@ -356,6 +376,7 @@ export function QuestionEditor({
 
   const clearNotices = () => {
     setFailure(null);
+    setFigureRefused(false);
     setDraftNotice(null);
   };
 
@@ -373,6 +394,15 @@ export function QuestionEditor({
 
   const onValid = async () => {
     setFailure(null);
+    setFigureRefused(false);
+    const current = form.getValues().figure;
+    const change = figure && current ? figureChange(figure, current) : undefined;
+    if (change && "invalid" in change) {
+      setFigureRefused(true);
+      setServerRefusals((count) => count + 1);
+      setFailure("invalid");
+      return;
+    }
     let result: EditQuestionResult;
     try {
       // The values as the form holds them: the action parses them with the same schema.
@@ -380,6 +410,7 @@ export function QuestionEditor({
         questionId,
         expectedRowVersion: rowVersion,
         content: form.getValues(),
+        ...(change?.figure === undefined ? {} : { figure: change.figure }),
       });
     } catch {
       result = { ok: false, reason: "generic" };
@@ -395,6 +426,7 @@ export function QuestionEditor({
       result.fields.length > 0
     ) {
       const message = result.reason === "invalid_math" ? "math" : "invalid";
+      setFigureRefused(result.fields.includes("figure"));
       for (const path of result.fields) {
         // The server's paths are the form's own names; a refusal of the step count is the list's.
         setError(path === "steps" ? "root.steps" : (path as FieldPath<EditFormValues>), {
@@ -545,14 +577,21 @@ export function QuestionEditor({
         </Field>
         <Preview>
           <MathText text={values.stemMd ?? ""} />
-          {figure && (
-            <>
-              <FigureView figure={figure} />
-              <p className="text-sm text-muted-foreground">{t("figureKept")}</p>
-            </>
-          )}
         </Preview>
       </div>
+
+      {figure && saved.figure && (
+        <FigureFields
+          saved={figure}
+          value={{
+            values: values.figure?.values ?? saved.figure.values,
+            removed: values.figure?.removed ?? false,
+          }}
+          register={register}
+          refused={figureRefused}
+          idPrefix={`${base}-figure`}
+        />
+      )}
 
       {complex && saved.variant && saved.statements && (
         <ComplexChoiceFields

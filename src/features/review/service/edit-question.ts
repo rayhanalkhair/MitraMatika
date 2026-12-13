@@ -2,7 +2,7 @@
 // again before it is shown. The service connection does not enforce RLS and the `authenticated`
 // role may not insert versions, so every statement names owner_id and the caller passes the
 // service connection (the generation pipeline writes versions the same way).
-import { figureProp, type FigureSpec } from "@/features/figures/spec";
+import { figureProp, readFigure, type FigureSpec } from "@/features/figures/spec";
 import { and, asc, eq, sql } from "drizzle-orm";
 import {
   claimSchema,
@@ -18,6 +18,7 @@ import {
 } from "@/features/generation";
 import {
   complexAnswer,
+  figureFindings,
   matchingAnswer,
   responseLabel,
   isReviewableMatchingBody,
@@ -145,9 +146,11 @@ function draftMc(
   current: CurrentRow,
   content: McEditInput,
   difficulty: Difficulty,
+  figureChanged: boolean,
 ): DraftedEdit {
   const newKeyText = keyText(content.options, content.correctLabel);
   const mathChanged =
+    figureChanged ||
     content.stemMd !== current.stemMd.trim() ||
     content.answerDisplayMd !== stored.answerDisplayMd.trim() ||
     newKeyText !== keyText(stored.options, stored.correctLabel);
@@ -202,10 +205,12 @@ function draftShortAnswer(
   current: CurrentRow,
   content: ShortAnswerEditInput,
   difficulty: Difficulty,
+  figureChanged: boolean,
 ): DraftedEdit {
   // The unit is part of the answer: "12 cm" and "12 m" are different questions' answers.
   const displayChanged = content.answerDisplayMd !== stored.answerDisplayMd.trim();
   const mathChanged =
+    figureChanged ||
     content.stemMd !== current.stemMd.trim() ||
     displayChanged ||
     content.unit !== (stored.unit ?? "").trim();
@@ -243,8 +248,10 @@ function draftComplexChoice(
   current: CurrentRow,
   content: ComplexChoiceEditInput,
   difficulty: Difficulty,
+  figureChanged: boolean,
 ): DraftedEdit {
   const mathChanged =
+    figureChanged ||
     content.stemMd !== current.stemMd.trim() ||
     content.statements.length !== stored.statements.length ||
     content.statements.some((s, i) => {
@@ -299,8 +306,10 @@ function draftMatching(
   current: CurrentRow,
   content: MatchingEditInput,
   difficulty: Difficulty,
+  figureChanged: boolean,
 ): DraftedEdit {
   const mathChanged =
+    figureChanged ||
     content.stemMd !== current.stemMd.trim() ||
     content.premises.length !== stored.premises.length ||
     content.premises.some((premise, i) => {
@@ -347,8 +356,10 @@ function draftEssay(
   current: CurrentRow,
   content: EssayEditInput,
   difficulty: Difficulty,
+  figureChanged: boolean,
 ): DraftedEdit {
   const mathChanged =
+    figureChanged ||
     content.stemMd !== current.stemMd.trim() ||
     content.answerDisplayMd !== stored.answerDisplayMd.trim();
   // The final result is never typed; its claims describe it only while the math stays.
@@ -380,12 +391,14 @@ function draftTwoTier(
   current: CurrentRow,
   content: TwoTierEditInput,
   difficulty: Difficulty,
+  figureChanged: boolean,
 ): DraftedEdit {
   const answer = draftMc(
     { ...stored, type: "multiple_choice" },
     current,
     { ...content, type: undefined },
     difficulty,
+    figureChanged,
   );
   const reasonKeyChanged =
     keyText(content.reasonOptions, content.reasonLabel) !==
@@ -418,38 +431,57 @@ function draftEdit(
   current: CurrentRow,
   content: EditInput,
   difficulty: Difficulty,
+  figureChanged: boolean,
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
   if (stored.type === "matching") {
     return content.type === "matching" && isReviewableMatchingBody(stored)
-      ? draftMatching(stored, current, content, difficulty)
+      ? draftMatching(stored, current, content, difficulty, figureChanged)
       : null;
   }
   if (stored.type === "two_tier") {
     return content.type === "two_tier" && isReviewableTwoTierBody(stored)
-      ? draftTwoTier({ ...stored, answerMachine }, current, content, difficulty)
+      ? draftTwoTier(
+          { ...stored, answerMachine },
+          current,
+          content,
+          difficulty,
+          figureChanged,
+        )
       : null;
   }
   if (stored.type === "essay") {
     return content.type === "essay" && isReviewableEssayBody(stored)
-      ? draftEssay({ ...stored, answerMachine }, current, content, difficulty)
+      ? draftEssay(
+          { ...stored, answerMachine },
+          current,
+          content,
+          difficulty,
+          figureChanged,
+        )
       : null;
   }
   if (stored.type === "complex_choice") {
     return content.type === "complex_choice" &&
       content.variant === stored.variant &&
       isReviewableComplexChoiceBody(stored)
-      ? draftComplexChoice(stored, current, content, difficulty)
+      ? draftComplexChoice(stored, current, content, difficulty, figureChanged)
       : null;
   }
   if (stored.type === "short_answer") {
     return content.type === "short_answer" && isReviewableShortAnswerBody(stored)
-      ? draftShortAnswer({ ...stored, answerMachine }, current, content, difficulty)
+      ? draftShortAnswer(
+          { ...stored, answerMachine },
+          current,
+          content,
+          difficulty,
+          figureChanged,
+        )
       : null;
   }
   return content.type === undefined && isReviewableMcBody(stored)
-    ? draftMc({ ...stored, answerMachine }, current, content, difficulty)
+    ? draftMc({ ...stored, answerMachine }, current, content, difficulty, figureChanged)
     : null;
 }
 
@@ -470,6 +502,8 @@ export async function editQuestion(
     questionId: string;
     expectedRowVersion: number;
     content: EditInput;
+    /** The figure to store: null removes it, left out it stays as it is. */
+    figure?: FigureSpec | null;
     now: Date;
   },
 ): Promise<Result<EditSuccess, EditFailure>> {
@@ -547,9 +581,16 @@ export async function editQuestion(
         (["mudah", "sedang", "sulit"] as const).find(
           (value) => value === question.difficulty,
         ) ?? "sedang";
+      // A stored figure that cannot be read stays as it is unless a new one replaces it.
+      const kept = readFigure(current?.figure);
+      const figure = input.figure === undefined ? kept : input.figure;
+      const figureChanged =
+        input.figure !== undefined && JSON.stringify(figure) !== JSON.stringify(kept);
       // The edit as a question of its own type; null when the content is not of that type.
       const edit =
-        current && stored ? draftEdit(stored, current, content, difficulty) : null;
+        current && stored
+          ? draftEdit(stored, current, content, difficulty, figureChanged)
+          : null;
       if (!current || !stored || !edit) return err<EditFailure>({ code: "notFound" });
 
       const nextNo =
@@ -567,7 +608,11 @@ export async function editQuestion(
 
       const { mathChanged, claims } = edit;
       const type = typeDef(stored.type);
-      const findings = type.contentChecks(edit.question);
+      // The figure is checked again whatever changed: the text around it may have.
+      const findings = [
+        ...type.contentChecks(edit.question),
+        ...(figure ? figureFindings({ ...edit.question, figure: { spec: figure } }) : []),
+      ];
       const verdict = verifyClaims(claims);
 
       // The independent solver's verdict belongs to the math it solved: carried while the math is
@@ -618,8 +663,8 @@ export async function editQuestion(
           changeKind: "edited",
           difficulty: current.difficulty,
           ...columns,
-          // The figure and the stimulus are not part of this form: they stay with the question.
-          figure: current.figure,
+          // The stimulus is not part of this form: it stays with the question.
+          figure: figureChanged ? figure : current.figure,
           stimulusId: current.stimulusId,
           // Rules describe the old answer: they follow only an unchanged one.
           answerRules: mathChanged ? null : current.answerRules,
@@ -726,7 +771,7 @@ export async function editQuestion(
 }
 
 export interface EditableQuestion {
-  // Shown with the stem; a figure is not edited here yet.
+  // Shown with the stem and edited beside it.
   figure?: FigureSpec;
   questionId: string;
   versionId: string;

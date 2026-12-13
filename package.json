@@ -40,6 +40,7 @@
     "@better-auth/drizzle-adapter": "1.7.25",
     "@hookform/resolvers": "7.0.7",
     "@react-pdf/renderer": "4.9.0",
+    "@resvg/resvg-js": "2.6.2",
     "@t3-oss/env-nextjs": "^0.13.11",
     "@tanstack/react-query": "^5.104.1",
     "better-auth": "1.7.25",

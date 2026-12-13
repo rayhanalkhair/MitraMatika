@@ -34,7 +34,13 @@ const NOW = new Date("2026-11-08T10:00:00.000Z");
 /** `count` approved and banked questions of the owner, one fixture question each. */
 export async function seedBankedQuestions(
   database: TestDatabase,
-  input: { ownerId: string; count: number; curriculum: Curriculum; bankedAt?: Date },
+  input: {
+    ownerId: string;
+    count: number;
+    curriculum: Curriculum;
+    bankedAt?: Date;
+    figure?: (index: number) => unknown;
+  },
 ): Promise<string[]> {
   const { db } = database;
   const { requestId, jobId } = await seedGenerationRequest(db, {
@@ -59,7 +65,10 @@ export async function seedBankedQuestions(
         latencyMs: 5,
       },
       questions: Array.from({ length: input.count }, (_, i) =>
-        multipleChoiceQuestionSchema.parse(questionJson(i + 1)),
+        multipleChoiceQuestionSchema.parse({
+          ...questionJson(i + 1),
+          figure: input.figure?.(i),
+        }),
       ),
       now: NOW,
     }),

@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { solutionAnswer, solutionExtras, type ExportItem } from "../document-model";
 import { parseRich, type RichBlock } from "../rich-blocks";
 import type { PdfContext, PdfLayout } from "./context";
+import { figureBlock, stemWithFigure } from "./figure";
 import { pdfFontFamily } from "./fonts";
 import { bodyWidth, itemShell, type PlacedItem } from "./paper";
 import { richBlocks, richText } from "./rich";
@@ -49,13 +50,15 @@ export function solutionItem(
     bold: true,
     inline: true,
   });
+  const figure = item.figure && figureBlock(item.figure, lay, width);
+  const head = stemWithFigure(stem, figure, lay);
   const body: ReactElement[] = [
-    <View key="stem">{stem.nodes}</View>,
+    head.node,
     <View key="answer" style={{ marginVertical: 2 }}>
       {answer.nodes}
     </View>,
   ];
-  let heightPt = stem.heightPt + answer.heightPt + 4;
+  let heightPt = head.heightPt + answer.heightPt + 4;
   solutionExtras(item).forEach((line, index) => {
     ctx.where = { part: "answer", number: item.number };
     const rich = richText(line, ctx, { font: lay.font, widthPt: width, inline: true });

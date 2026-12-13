@@ -60,8 +60,10 @@ describe("warning sources", () => {
       font: "times",
     });
     expect(warnings).toHaveLength(1);
-    expect(warnings[0].source).not.toMatch(LONE_SURROGATE);
-    expect(warnings[0].source.endsWith("\u{1F600}...")).toBe(true);
+    const sources = warnings.flatMap((w) => ("source" in w ? [w.source] : []));
+    expect(sources).toHaveLength(1);
+    expect(sources[0]).not.toMatch(LONE_SURROGATE);
+    expect(sources[0].endsWith("\u{1F600}...")).toBe(true);
     expect(JSON.parse(JSON.stringify(warnings))).toEqual(warnings);
   });
 

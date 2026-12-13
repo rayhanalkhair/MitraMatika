@@ -24,6 +24,7 @@ import {
   type ShortAnswerItem,
 } from "../layouts/short-answer";
 import { DOCUMENT_TITLES, type DocumentKind } from "../render-html";
+import { figureBlock, stemWithFigure } from "./figure";
 import { pdfFontFamily } from "./fonts";
 import type { PdfContext, PdfLayout } from "./context";
 import { plainText, richText } from "./rich";
@@ -565,8 +566,10 @@ function essayBody(item: EssayItem): { node: ReactElement; heightPt: number } {
 export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): PlacedItem {
   ctx.where = { part: "stem", number: item.number };
   const stem = richText(item.stemMd, ctx, { font: lay.font, widthPt: bodyWidth(lay) });
-  const body: ReactElement[] = [<View key="stem">{stem.nodes}</View>];
-  let heightPt = stem.heightPt;
+  const figure = item.figure && figureBlock(item.figure, lay, bodyWidth(lay));
+  const head = stemWithFigure(stem, figure, lay);
+  const body: ReactElement[] = [head.node];
+  let heightPt = head.heightPt;
   const typed = matchType<ExportItem, ReturnType<typeof mcBody>>(item, {
     multiple_choice: (mc) => mcBody(mc, ctx, lay),
     short_answer: (short) => shortAnswerBody(short, ctx, lay),

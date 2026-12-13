@@ -10,7 +10,7 @@ const form = (fields: [string, string][]) => {
   for (const [key, value] of fields) data.append(key, value);
   return data;
 };
-const QUALITY = { level: "mix", style: "kontekstual" };
+const QUALITY = { level: "mix", style: "kontekstual", figures: "auto" };
 const base: [string, string][] = [
   ["grade", "8"],
   ["topic", "spldv"],
