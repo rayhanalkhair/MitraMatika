@@ -87,7 +87,7 @@ describe("APP_STORAGE_CAP_BYTES", () => {
 
 describe("appStorageUsage", () => {
   it(
-    "sums each of the six sources over every owner",
+    "sums each of the seven sources over every owner",
     async () => {
       await seedBoth();
       const usage = await appStorageUsage(db());
@@ -99,6 +99,7 @@ describe("appStorageUsage", () => {
         exports: 40400,
         logos: 5050,
         photos: 60600,
+        pictures: 0,
       });
       expect(usage.usedBytes).toBe(1010 + 220 + 3030 + 40400 + 5050 + 60600);
     },
@@ -152,7 +153,7 @@ describe("appStorageUsage", () => {
       );
       const usage = await appStorageUsage(db());
       expect(usage.usedBytes).toBe(0);
-      expect(Object.values(usage.parts)).toEqual([0, 0, 0, 0, 0, 0]);
+      expect(Object.values(usage.parts)).toEqual([0, 0, 0, 0, 0, 0, 0]);
     },
     DB_TEST_TIMEOUT,
   );
@@ -181,6 +182,37 @@ describe("appStorageUsage", () => {
       );
       const after = await appStorageUsage(db());
       expect(before.usedBytes - after.usedBytes).toBe(40000 + 600);
+    },
+    DB_TEST_TIMEOUT,
+  );
+});
+
+describe("question pictures", () => {
+  const picture = (o: 1 | 2, key: string, bytes: number, versionNo: number) =>
+    run(`insert into question_versions
+      (owner_id, question_id, version_no, author, change_kind, difficulty, stem_md, options, answer,
+       explanation_md, steps, verification_claims, verification_status, illustration)
+      select owner_id, question_id, ${String(versionNo)}, 'teacher', 'illustrated', difficulty,
+        stem_md, options, answer, explanation_md, steps, verification_claims, verification_status,
+        jsonb_build_object('key', '${key}', 'bytes', ${String(bytes)})
+      from question_versions where id = '${FIXTURE.version(o)}'`);
+
+  it(
+    "count each stored object once, whatever number of versions name it",
+    async () => {
+      // A restore or an edit copies the picture to the next version.
+      await picture(1, "illustrations/a/q/one.jpg", 700, 2);
+      await picture(1, "illustrations/a/q/one.jpg", 700, 3);
+      await picture(1, "illustrations/a/q/two.jpg", 90, 4);
+      await picture(2, "illustrations/b/q/one.jpg", 5, 2);
+      const usage = await appStorageUsage(db());
+      expect(usage.parts.pictures).toBe(795);
+      const now = new Date();
+      expect(await ownerStoredBytes(db(), USER_A)).toBeGreaterThanOrEqual(790);
+      expect(
+        (await ownerStorageBytes(db(), USER_B, now)) -
+          (await ownerStorageBytes(db(), USER_A, now)),
+      ).toBe(5 - 790);
     },
     DB_TEST_TIMEOUT,
   );

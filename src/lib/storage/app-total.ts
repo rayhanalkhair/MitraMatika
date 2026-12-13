@@ -8,6 +8,7 @@ import {
   materialPages,
   materials,
   materialUploads,
+  questionVersions,
   schoolTemplates,
   solverSessions,
 } from "@/lib/db/schema";
@@ -29,6 +30,8 @@ import { err, ok, type Result } from "@/lib/result";
 //   exports            exports.size_bytes of every stored file, the ZIP included
 //   logos              school_templates.logo_bytes while the row exists (trashed ones too)
 //   photos             solver_sessions.input_bytes while input_key is not null
+//   pictures           question_versions.illustration, once per stored object (several versions of
+//                      a question may name the same one)
 // Cost, measured on PGlite (single-threaded WebAssembly, so slower than Postgres 16: an upper
 // bound), six tables seeded with generate_series, median of 5 runs of appStorageUsage():
 //   1,000 materials + 10,000 pages + 1,000 photos + 500 exports        4 ms
@@ -49,7 +52,8 @@ export { APP_STORAGE_CAP_BYTES };
 export type AppTotalDb = PgAsyncDatabase<PgQueryResultHKT, AnyRelations>;
 
 /** Who asked for room (a field of the refusal's log line; never an owner or a file). */
-export type StorageWriter = "materials" | "solver" | "logo" | "export" | "ocr";
+export type StorageWriter =
+  "materials" | "solver" | "logo" | "export" | "ocr" | "illustration";
 
 export interface AppStorageUsage {
   usedBytes: number;
@@ -61,6 +65,7 @@ export interface AppStorageUsage {
     exports: number;
     logos: number;
     photos: number;
+    pictures: number;
   };
 }
 
@@ -76,7 +81,7 @@ interface Scope {
   now?: Date;
 }
 
-/** The six sources, in one statement (one snapshot, so the parts agree), for one scope. */
+/** The seven sources, in one statement (one snapshot, so the parts agree), for one scope. */
 async function sumParts(db: AppTotalDb, scope: Scope): Promise<AppStorageUsage["parts"]> {
   const { ownerId } = scope;
   const part = (name: Part) => sql<string>`${name}::text`.as("part");
@@ -88,6 +93,20 @@ async function sumParts(db: AppTotalDb, scope: Scope): Promise<AppStorageUsage["
       : scope.uploads === "live"
         ? gt(materialUploads.expiresAt, scope.now ?? new Date())
         : undefined;
+  // One row per stored picture object.
+  const picture = db
+    .selectDistinct({
+      key: sql<string>`${questionVersions.illustration}->>'key'`.as("key"),
+      size: sql<string>`(${questionVersions.illustration}->>'bytes')::bigint`.as("size"),
+    })
+    .from(questionVersions)
+    .where(
+      and(
+        of(questionVersions.ownerId),
+        sql`${questionVersions.illustration} is not null`,
+      ),
+    )
+    .as("picture");
   const rows = await unionAll(
     db
       .select({ part: part("materials"), bytes: total(materials.sizeBytes).as("bytes") })
@@ -124,6 +143,12 @@ async function sumParts(db: AppTotalDb, scope: Scope): Promise<AppStorageUsage["
       .where(
         and(of(solverSessions.ownerId), sql`${solverSessions.inputKey} is not null`),
       ),
+    db
+      .select({
+        part: part("pictures"),
+        bytes: sql<string>`coalesce(sum(${picture.size}), 0)::text`.as("bytes"),
+      })
+      .from(picture),
   );
   const parts: AppStorageUsage["parts"] = {
     materials: 0,
@@ -132,6 +157,7 @@ async function sumParts(db: AppTotalDb, scope: Scope): Promise<AppStorageUsage["
     exports: 0,
     logos: 0,
     photos: 0,
+    pictures: 0,
   };
   for (const row of rows) parts[row.part as Part] = Number(row.bytes);
   return parts;
@@ -140,7 +166,7 @@ async function sumParts(db: AppTotalDb, scope: Scope): Promise<AppStorageUsage["
 const sumOf = (parts: AppStorageUsage["parts"]) =>
   Object.values(parts).reduce((sum, bytes) => sum + bytes, 0);
 
-/** The sum of the six sources over every owner, in one statement. */
+/** The sum of the seven sources over every owner, in one statement. */
 export async function appStorageUsage(db: AppTotalDb): Promise<AppStorageUsage> {
   const parts = await sumParts(db, { uploads: "all" });
   return { usedBytes: sumOf(parts), capBytes: APP_STORAGE_CAP_BYTES, parts };

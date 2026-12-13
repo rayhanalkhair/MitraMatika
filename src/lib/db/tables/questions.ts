@@ -133,7 +133,7 @@ export const questionVersions = pgTable.withRLS(
     check("question_versions_author_check", sql`${t.author} in ('ai', 'teacher')`),
     check(
       "question_versions_change_kind_check",
-      sql`${t.changeKind} in ('generated', 'edited', 'regenerated', 'restored')`,
+      sql`${t.changeKind} in ('generated', 'edited', 'regenerated', 'restored', 'illustrated')`,
     ),
     check(
       "question_versions_difficulty_check",

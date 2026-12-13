@@ -43,6 +43,7 @@ import {
   settleRegenerationApproval,
   type AnyDb,
 } from "@/features/generation";
+import { questionPicturePrefix } from "@/lib/illustration";
 import { logger } from "@/lib/logger";
 import { purgeExpiredAssessments, type StoreSource } from "./assessment-trash";
 import { boundedStore } from "./bounded-store";
@@ -183,10 +184,19 @@ export const isInUse = (value: PurgeCounts | InUse): value is InUse => "code" in
  */
 export async function purgeQuestion(
   db: AnyDb,
-  input: { questionId: string; ownerId?: string; expiredBy?: Date; now: Date },
+  input: {
+    questionId: string;
+    ownerId?: string;
+    expiredBy?: Date;
+    now: Date;
+    /** Where the question's pictures are; asked for only when it has one. */
+    store?: StoreSource;
+  },
 ): Promise<PurgeCounts | InUse | null> {
   const { questionId, now } = input;
-  return db.transaction(async (tx) => {
+  // The prefix to remove once the rows are gone.
+  const pictures: { prefix?: string } = {};
+  const outcome = await db.transaction(async (tx) => {
     const guard = and(
       eq(questions.id, questionId),
       isNotNull(questions.deletedAt),
@@ -209,7 +219,11 @@ export async function purgeQuestion(
     if (pinnedBy.length > 0) return { code: "inUse", assessments: pinnedBy } as const;
 
     const versions = await tx
-      .select({ id: questionVersions.id, stimulusId: questionVersions.stimulusId })
+      .select({
+        id: questionVersions.id,
+        stimulusId: questionVersions.stimulusId,
+        pictured: sql<boolean>`${questionVersions.illustration} is not null`,
+      })
       .from(questionVersions)
       .where(
         and(
@@ -220,6 +234,9 @@ export async function purgeQuestion(
     const versionIds = versions.map((row) => row.id);
     const stimulusIds = [...new Set(versions.flatMap((row) => row.stimulusId ?? []))];
     await lockStimuli(tx, { ownerId, ids: stimulusIds });
+    if (versions.some((row) => row.pictured)) {
+      pictures.prefix = questionPicturePrefix(ownerId, questionId);
+    }
     const countOf = async (
       table: typeof verificationRuns | typeof questionSources,
     ): Promise<number> => {
@@ -257,6 +274,28 @@ export async function purgeQuestion(
     });
     return counts;
   });
+  if (pictures.prefix && outcome !== null && !isInUse(outcome)) {
+    await removePictures(questionId, pictures.prefix, input.store);
+  }
+  return outcome;
+}
+
+// After the commit, so a failed transaction never loses a picture. A failure leaves objects no row
+// names: logged by question id, for the runbook's manual cleanup.
+async function removePictures(
+  questionId: string,
+  prefix: string,
+  store: StoreSource | undefined,
+): Promise<void> {
+  try {
+    if (!store) throw new Error("trash: no object store given");
+    await store().deletePrefix(prefix);
+  } catch (error) {
+    logger.error(
+      { module: "trash", questionId, err: safeErrorSummary(error) },
+      "trash: a purged question's pictures were not removed",
+    );
+  }
 }
 
 /**
@@ -271,7 +310,12 @@ export async function purgeQuestion(
 export async function purgeExpired(
   db: AnyDb,
   now: Date,
-  options: { batch?: number; outOfTime?: () => boolean; skip?: Set<string> } = {},
+  options: {
+    batch?: number;
+    outOfTime?: () => boolean;
+    skip?: Set<string>;
+    store?: StoreSource;
+  } = {},
 ): Promise<{ purged: number; failed: number }> {
   const expired = and(isNotNull(questions.deletedAt), lte(questions.purgeAfter, now));
   // A pinned question can wait in the trash for as long as its assessment exists: it is left out
@@ -311,7 +355,12 @@ export async function purgeExpired(
     // The run's time budget is spent: the rest waits for the next run (nothing failed).
     if (options.outOfTime?.()) break;
     try {
-      const outcome = await purgeQuestion(db, { questionId: id, expiredBy: now, now });
+      const outcome = await purgeQuestion(db, {
+        questionId: id,
+        expiredBy: now,
+        now,
+        store: options.store,
+      });
       if (outcome === null) continue;
       if (isInUse(outcome)) {
         logger.info(
@@ -432,7 +481,8 @@ export async function purgeTrashOncePerDay(
       purgeExpiredAssessments(db, bounded, now, { outOfTime: late, skip }),
     templates: (late, skip) =>
       purgeExpiredTemplates(db, bounded, now, { outOfTime: late, skip }),
-    questions: (late, skip) => purgeExpired(db, now, { outOfTime: late, skip }),
+    questions: (late, skip) =>
+      purgeExpired(db, now, { outOfTime: late, skip, store: bounded }),
     materials: (late, skip) =>
       purgeExpiredMaterials(db, bounded, now, { outOfTime: late, skip }),
     folders: (late, skip) => purgeExpiredFolders(db, now, { outOfTime: late, skip }),

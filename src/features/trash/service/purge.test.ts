@@ -24,6 +24,7 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { logger } from "@/lib/logger";
+import type { ObjectStore } from "@/lib/storage/types";
 import {
   insertVerificationRun,
   multipleChoiceQuestionSchema,
@@ -177,6 +178,78 @@ const versionCount = async (questionId: string) =>
       .from(questionVersions)
       .where(eq(questionVersions.questionId, questionId))
   ).length;
+
+describe("purging a question with pictures", () => {
+  // A picture version of a question: the column is written on insert only (versions are immutable).
+  async function addPicture(ownerId: string, questionId: string) {
+    const prefix = `illustrations/${ownerId}/${questionId}/`;
+    const [current] = await database.db
+      .select()
+      .from(questionVersions)
+      .where(eq(questionVersions.questionId, questionId))
+      .limit(1);
+    await database.db.insert(questionVersions).values({
+      ...current,
+      id: undefined,
+      versionNo: 9,
+      changeKind: "illustrated",
+      illustration: { key: `${prefix}a.png` },
+    });
+    return prefix;
+  }
+
+  it(
+    "deletes the question's picture folder after the rows, and asks for no store otherwise",
+    async () => {
+      const [plain, pictured] = await seed(USER_A, 2);
+      const prefix = await addPicture(USER_A, pictured);
+      await trashAt(USER_A, plain, NOW);
+      await trashAt(USER_A, pictured, NOW);
+      const deleted: string[] = [];
+      let asked = 0;
+      const store = () => {
+        asked += 1;
+        return {
+          deletePrefix: async (value: string) => {
+            expect(await exists(pictured)).toBe(false);
+            deleted.push(value);
+            return 1;
+          },
+        } as unknown as ObjectStore;
+      };
+      await purgeQuestion(db(), { questionId: plain, now: NOW, store });
+      expect(asked).toBe(0);
+      await deletePermanently(db(), {
+        ownerId: USER_A,
+        questionId: pictured,
+        now: NOW,
+        store,
+      });
+      expect(deleted).toEqual([prefix]);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "keeps the rows deleted when the files cannot be removed, and logs it",
+    async () => {
+      const [pictured] = await seed(USER_A, 1);
+      await addPicture(USER_A, pictured);
+      await trashAt(USER_A, pictured, NOW);
+      const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+      const outcome = await purgeExpired(db(), new Date(NOW.getTime() + 40 * DAY_MS), {
+        store: () => {
+          throw new Error("no store");
+        },
+      });
+      expect(outcome).toEqual({ purged: 1, failed: 0 });
+      expect(await exists(pictured)).toBe(false);
+      expect(error).toHaveBeenCalledOnce();
+      error.mockRestore();
+    },
+    DB_TEST_TIMEOUT,
+  );
+});
 
 describe("purging a question of a stimulus set", () => {
   const stimulusCount = async () => (await database.db.select().from(stimuli)).length;

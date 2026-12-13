@@ -1,0 +1,50 @@
+// The decorative picture of a question version (D-053): what the column holds, and where the object
+// lives. Every key sits under the owner's and the question's own folder, so a purge or an account
+// deletion can remove them by prefix.
+import { z } from "zod";
+
+const pictureSchema = z.object({
+  key: z.string().min(1).max(512),
+  contentType: z.enum(["image/png", "image/jpeg"]),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  bytes: z.number().int().positive(),
+  alt: z.string().max(300),
+  promptHash: z.string().max(64),
+});
+
+export type StoredPicture = z.infer<typeof pictureSchema>;
+
+/** The stored picture, or null when the column is empty or cannot be read. */
+export function readPicture(value: unknown): StoredPicture | null {
+  const parsed = pictureSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+export const PICTURE_ROOT = "illustrations";
+
+export function questionPicturePrefix(ownerId: string, questionId: string): string {
+  return `${PICTURE_ROOT}/${ownerId.toLowerCase()}/${questionId.toLowerCase()}/`;
+}
+
+export function pictureKey(
+  ownerId: string,
+  questionId: string,
+  jobId: string,
+  contentType: StoredPicture["contentType"],
+): string {
+  const extension = contentType === "image/png" ? "png" : "jpg";
+  return `${questionPicturePrefix(ownerId, questionId)}${jobId.toLowerCase()}.${extension}`;
+}
+
+/** Whether a stored key may be read for this owner and question (never anyone else's object). */
+export function isOwnPictureKey(
+  key: string,
+  ownerId: string,
+  questionId: string,
+): boolean {
+  const prefix = questionPicturePrefix(ownerId, questionId);
+  return (
+    key.startsWith(prefix) && /^[0-9a-f-]+\.(?:png|jpg)$/.test(key.slice(prefix.length))
+  );
+}

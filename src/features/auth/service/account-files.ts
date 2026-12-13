@@ -1,8 +1,8 @@
 // The stored files of a deleted account (decision 9: the account and everything it owns). The
 // rows go in deleteAccountData's transaction; the object store cannot join it, so the owner's
 // folders, `templates/<ownerId>/` (school logos), `exports/<ownerId>/` (exported documents),
-// `materials/<ownerId>/` (learning materials), `uploads/<ownerId>/` (uploads not finalised) and
-// `solver/<ownerId>/` (solver photos), are
+// `materials/<ownerId>/` (learning materials), `uploads/<ownerId>/` (uploads not finalised),
+// `solver/<ownerId>/` (solver photos) and `illustrations/<ownerId>/` (question pictures), are
 // deleted after the commit. Best effort: a storage failure is logged by counts only and never
 // undoes or fails the deletion (the rows are gone, the account is gone). Export files would also
 // go with the bucket's 8-day lifecycle rule; logos have none, so a failure leaves a logo for the
@@ -11,8 +11,15 @@ import { logger } from "@/lib/logger";
 import { assertSafePrefix, type ObjectStore } from "@/lib/storage/types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** The roots of everything stored per owner (templates/service/logo.ts, export/service/file-names.ts, materials/service/upload.ts, solver/service/keys.ts). */
-const OWNER_ROOTS = ["templates", "exports", "materials", "uploads", "solver"] as const;
+/** The roots of everything stored per owner (templates/service/logo.ts, export/service/file-names.ts, materials/service/upload.ts, solver/service/keys.ts, lib/illustration.ts). */
+const OWNER_ROOTS = [
+  "templates",
+  "exports",
+  "materials",
+  "uploads",
+  "solver",
+  "illustrations",
+] as const;
 /** One folder's deletion may take at most this long (it runs inside the Settings action). */
 export const ACCOUNT_FILES_TIMEOUT_MS = 20_000;
 
