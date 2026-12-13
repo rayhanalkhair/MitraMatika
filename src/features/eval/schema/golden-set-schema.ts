@@ -6,6 +6,17 @@ const idSchema = z
   .string()
   .regex(/^[a-z0-9-]+$/, "hanya huruf kecil, angka, dan tanda hubung");
 
+// One file per question type family, under data/golden-set.
+export const GENERATION_SPEC_FILES = [
+  "generation-specs.v1.json",
+  "short-answer-specs.v1.json",
+  "complex-choice-specs.v1.json",
+  "essay-specs.v1.json",
+  "two-tier-specs.v1.json",
+  "matching-specs.v1.json",
+  "stimulus-set-specs.v1.json",
+] as const;
+
 export const goldenGenerationSpecSchema = z.object({
   id: idSchema,
   grade: z.literal(8),
