@@ -46,6 +46,9 @@ export function VersionColumn({
           figure={version.stimulus.figure}
         />
       )}
+      {version.stimulusReplaced && (
+        <p className="text-sm font-medium">{t("stimulus.kept")}</p>
+      )}
       <MathText text={version.stemMd} className="block min-w-0 break-words" />
       {version.figure && <FigureView figure={version.figure} />}
       {matchType(version, {

@@ -533,8 +533,33 @@ describe("restoreVersion", () => {
         .set({ currentVersionId: inSet.id })
         .where(eq(questions.id, questionId));
 
+      // The history shows the old version as restoring it would write it, and says so.
+      const preview = await getVersionQuestion(db(), {
+        ownerId: USER_A,
+        questionId,
+        versionId: v1,
+      });
+      expect(preview).toMatchObject({
+        stimulus: { id: now.id, bodyMd: "Bacaan baru" },
+        stimulusReplaced: true,
+      });
+      await database.db
+        .update(questions)
+        .set({
+          status: "approved",
+          approvedVersionId: inSet.id,
+          approvedAt: NOW,
+          bankedAt: NOW,
+        })
+        .where(eq(questions.id, questionId));
+
       expect((await restore(questionId, v1)).ok).toBe(true);
 
+      // Its key was not checked against this stimulus: the teacher decides again.
+      expect(await loadQuestion(questionId)).toMatchObject({
+        status: "draft",
+        bankedAt: null,
+      });
       const restored = (await versionsOf(questionId)).at(-1)!;
       expect(restored).toMatchObject({
         stimulusId: now.id,

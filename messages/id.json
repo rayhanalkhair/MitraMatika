@@ -929,7 +929,8 @@
         "invalid": "Teks atau gambar tidak dapat dipakai. Periksa rumus dan isian gambar.",
         "signed_out": "Anda sudah keluar. Masuk lagi, lalu coba lagi.",
         "generic": "Stimulus tidak dapat disimpan. Coba lagi."
-      }
+      },
+      "kept": "Stimulus tetap yang sekarang. Memulihkan versi ini mengembalikan soal ke tinjauan."
     }
   },
   "approval": {

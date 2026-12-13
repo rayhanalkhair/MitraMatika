@@ -929,7 +929,8 @@
         "invalid": "The text or figure cannot be used. Check the formulas and the figure values.",
         "signed_out": "You are signed out. Sign in again and retry.",
         "generic": "The stimulus could not be saved. Try again."
-      }
+      },
+      "kept": "The stimulus stays as it is now. Restoring this version sends the question back to review."
     }
   },
   "approval": {

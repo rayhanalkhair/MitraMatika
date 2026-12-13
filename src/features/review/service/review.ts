@@ -106,6 +106,8 @@ interface ReviewCommon {
   figure?: FigureSpec | null;
   // The shared stimulus of its set; absent on a question of its own.
   stimulus?: ReviewStimulus;
+  // A version of the history written under an earlier stimulus: `stimulus` is the current one.
+  stimulusReplaced?: boolean;
   answerDisplayMd: string;
   explanationMd: string;
   steps: string[];
