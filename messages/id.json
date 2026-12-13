@@ -857,6 +857,10 @@
       "added": "Gambar ditambahkan.",
       "addedReapprove": "Gambar ditambahkan. Soal perlu disetujui lagi.",
       "removed": "Gambar dihapus.",
+      "skipped": {
+        "limit": "Gambar tidak dibuat: batas harian ({limit}) sudah tercapai. Coba lagi besok.",
+        "unavailable": "Gambar tidak tersedia saat ini."
+      },
       "storyChanged": "Gambar dihapus karena cerita berubah. Tambahkan gambar baru jika perlu.",
       "errors": {
         "unavailable": "Gambar ilustrasi sedang tidak tersedia.",

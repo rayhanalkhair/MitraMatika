@@ -262,6 +262,18 @@ export function ReviewList({
               )}
             </p>
           )}
+          {review.pictureSkips?.limit !== undefined && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.limit", {
+                limit: String(review.pictureSkips.limit),
+              })}
+            </p>
+          )}
+          {review.pictureSkips?.unavailable && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.unavailable")}
+            </p>
+          )}
           {query.isError && (
             <p className="text-sm text-muted-foreground">{tStatus("reconnecting")}</p>
           )}

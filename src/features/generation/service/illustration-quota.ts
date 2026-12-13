@@ -34,14 +34,27 @@ async function usedToday<Q extends PgQueryResultHKT, R extends AnyRelations>(
   return row.n;
 }
 
+/** What is left for this teacher today, and which daily cap it is counted against. */
+export async function pictureAllowance<
+  Q extends PgQueryResultHKT,
+  R extends AnyRelations,
+>(
+  db: Db<Q, R>,
+  input: { ownerId: string; now: Date },
+): Promise<{ left: number; limit: number }> {
+  const own = TEACHER_DAILY_PICTURES - (await usedToday(db, input.now, input.ownerId));
+  const app = APP_DAILY_PICTURES - (await usedToday(db, input.now));
+  return app < own
+    ? { left: Math.max(0, app), limit: APP_DAILY_PICTURES }
+    : { left: Math.max(0, own), limit: TEACHER_DAILY_PICTURES };
+}
+
 /** How many more pictures this teacher may ask for today, the app-wide cap included. */
 export async function picturesLeftToday<
   Q extends PgQueryResultHKT,
   R extends AnyRelations,
 >(db: Db<Q, R>, input: { ownerId: string; now: Date }): Promise<number> {
-  const own = await usedToday(db, input.now, input.ownerId);
-  const all = await usedToday(db, input.now);
-  return Math.max(0, Math.min(TEACHER_DAILY_PICTURES - own, APP_DAILY_PICTURES - all));
+  return (await pictureAllowance(db, input)).left;
 }
 
 /**

@@ -125,6 +125,33 @@ describe("ReviewList", () => {
     expect(screen.queryByText(/Soal berikutnya masih ditulis/)).toBeNull();
   });
 
+  it.each([
+    [
+      { limit: 10 },
+      ["Gambar tidak dibuat: batas harian (10) sudah tercapai. Coba lagi besok."],
+    ],
+    [{ unavailable: true }, ["Gambar tidak tersedia saat ini."]],
+    [
+      { limit: 100, unavailable: true },
+      [
+        "Gambar tidak dibuat: batas harian (100) sudah tercapai. Coba lagi besok.",
+        "Gambar tidak tersedia saat ini.",
+      ],
+    ],
+    [undefined, []],
+  ])("says which pictures were skipped (%j)", (pictureSkips, lines) => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    const result = review([q(1)]);
+    hooks.useRequestReview.mockReturnValue({
+      ...result,
+      data: { ...result.data, review: { ...result.data.review, pictureSkips } },
+    });
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    expect(screen.queryAllByText(/^Gambar tidak/).map((el) => el.textContent)).toEqual(
+      lines,
+    );
+  });
+
   it("renders nothing until a question exists", () => {
     hooks.useJobStatus.mockReturnValue(job("running"));
     hooks.useRequestReview.mockReturnValue(review([]));

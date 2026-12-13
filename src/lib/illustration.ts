@@ -48,3 +48,18 @@ export function isOwnPictureKey(
     key.startsWith(prefix) && /^[0-9a-f-]+\.(?:png|jpg)$/.test(key.slice(prefix.length))
   );
 }
+
+const skipsSchema = z.object({
+  // The daily cap that was reached.
+  limit: z.number().int().positive().optional(),
+  // No token, a refused one, or a provider that failed.
+  unavailable: z.literal(true).optional(),
+});
+
+export type PictureSkips = z.infer<typeof skipsSchema>;
+
+/** What a request says was skipped of the pictures it asked for, or undefined for nothing. */
+export function readPictureSkips(value: unknown): PictureSkips | undefined {
+  const parsed = skipsSchema.safeParse(value);
+  return parsed.success && Object.keys(parsed.data).length > 0 ? parsed.data : undefined;
+}

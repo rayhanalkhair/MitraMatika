@@ -69,6 +69,19 @@ describe("fetchRequestReview", () => {
     expect(result.kind === "ok" && result.review.questions[0]).toEqual(question);
   });
 
+  it("keeps what was skipped of the pictures", async () => {
+    const body = {
+      requested: 1,
+      curriculum: null,
+      questions: [],
+      pictureSkips: { limit: 10, unavailable: true },
+    };
+    expect(await fetchRequestReview("r", json(200, body))).toEqual({
+      kind: "ok",
+      review: body,
+    });
+  });
+
   it("keeps a question's level and mistake notes", async () => {
     const question = {
       type: "multiple_choice",

@@ -17,7 +17,12 @@ import {
   verificationRuns,
 } from "@/lib/db/schema";
 import { drawPicture, MAX_PICTURE_BYTES, picturesAvailable } from "@/lib/ai/illustration";
-import { pictureKey, readPicture, type StoredPicture } from "@/lib/illustration";
+import {
+  pictureKey,
+  readPicture,
+  type PictureSkips,
+  type StoredPicture,
+} from "@/lib/illustration";
 import type { JobHandler, HandlerResult } from "@/lib/jobs/handler";
 import { PermanentJobError } from "@/lib/jobs/handler";
 import { createJobQueue } from "@/lib/jobs/queue";
@@ -29,7 +34,13 @@ import type { ObjectStore } from "@/lib/storage/types";
 import { ILLUSTRATE_JOB_TYPE, illustratePayloadSchema } from "../schema/illustrate-input";
 import { REGENERATE_JOB_TYPE } from "../schema/regenerate-input";
 import { illustrationPrompt } from "./illustration-prompt";
-import { picturesLeftToday, reservePicture } from "./illustration-quota";
+import {
+  APP_DAILY_PICTURES,
+  pictureAllowance,
+  picturesLeftToday,
+  reservePicture,
+  TEACHER_DAILY_PICTURES,
+} from "./illustration-quota";
 import type { AnyDb } from "./persist";
 
 const ACTIVE = ["queued", "running", "deferred"];
@@ -190,6 +201,23 @@ const lockOwner = (tx: AnyDb, ownerId: string) =>
     sql`select pg_advisory_xact_lock(hashtextextended(${`generation_request:${ownerId}`}, 0))`,
   );
 
+/** Adds to what the review page says was skipped of the request's pictures. */
+async function noteSkip(
+  db: AnyDb,
+  ownerId: string,
+  requestId: string,
+  skip: PictureSkips,
+): Promise<void> {
+  await db
+    .update(generationRequests)
+    .set({
+      pictureSkips: sql`coalesce(${generationRequests.pictureSkips}, '{}'::jsonb) || ${JSON.stringify(skip)}::jsonb`,
+    })
+    .where(
+      and(eq(generationRequests.id, requestId), eq(generationRequests.ownerId, ownerId)),
+    );
+}
+
 /** Queues a picture for one of the teacher's questions; a pending one is handed back. */
 export async function requestPicture(
   db: AnyDb,
@@ -235,7 +263,7 @@ export async function enqueueRequestPictures(
   input: { ownerId: string; requestId: string; now: Date } & Availability,
 ): Promise<number> {
   const { ownerId, requestId, now } = input;
-  if (!(input.available ?? picturesAvailable)()) return 0;
+  const available = (input.available ?? picturesAvailable)();
   return db.transaction(async (rawTx) => {
     const tx = rawTx as unknown as AnyDb;
     await lockOwner(tx, ownerId);
@@ -273,18 +301,26 @@ export async function enqueueRequestPictures(
         asc(questions.id),
       );
     const pending = await pendingJobs(tx, ownerId);
-    let left = (await picturesLeftToday(tx, { ownerId, now })) - pending.length;
     const allowed = await questionsFromCurriculum(
       tx,
       ownerId,
       drafts.map((draft) => draft.questionId),
     );
-    let queued = 0;
-    for (const draft of drafts) {
-      if (left <= 0) break;
-      if (pending.some((job) => job.questionId === draft.questionId)) continue;
-      if (sceneWordsFor(draft).length === 0) continue;
-      if (!allowed.has(draft.questionId)) continue;
+    // The drafts that would get a picture, were nothing in the way.
+    const wanted = drafts.filter(
+      (draft) =>
+        !pending.some((job) => job.questionId === draft.questionId) &&
+        sceneWordsFor(draft).length > 0 &&
+        allowed.has(draft.questionId),
+    );
+    if (wanted.length === 0) return 0;
+    if (!available) {
+      await noteSkip(tx, ownerId, requestId, { unavailable: true });
+      return 0;
+    }
+    const allowance = await pictureAllowance(tx, { ownerId, now });
+    const taken = wanted.slice(0, Math.max(0, allowance.left - pending.length));
+    for (const draft of taken) {
       await createJobQueue(tx, () => now).enqueue({
         ownerId,
         type: ILLUSTRATE_JOB_TYPE,
@@ -296,10 +332,11 @@ export async function enqueueRequestPictures(
         priority: PRIORITY,
         maxAttempts: MAX_ATTEMPTS,
       });
-      left -= 1;
-      queued += 1;
     }
-    return queued;
+    if (taken.length < wanted.length) {
+      await noteSkip(tx, ownerId, requestId, { limit: allowance.limit });
+    }
+    return taken.length;
   });
 }
 
@@ -462,7 +499,16 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
 
     const target = await stillWanted(db, false);
     if (!target) return finished("skipped");
-    if (!(deps.available ?? picturesAvailable)()) return finished("unavailable");
+    // Only a picture asked for with a request is noted there: the card reports the others.
+    const requestId = origin === "request" ? target.question.generationRequestId : null;
+    const skip = async (note: PictureSkips) => {
+      if (requestId) await noteSkip(db, ownerId, requestId, note);
+    };
+    const unavailable = async (step: "unavailable" | "storage" | "failed") => {
+      await skip({ unavailable: true });
+      return finished(step);
+    };
+    if (!(deps.available ?? picturesAvailable)()) return unavailable("unavailable");
     // Listed words only: nothing the question says reaches the provider.
     const words = sceneWordsFor(target.version);
     const prompt = illustrationPrompt(words);
@@ -475,27 +521,32 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
       extraBytes: MAX_PICTURE_BYTES,
       now: clock(),
     });
-    if (!own.ok) return finished("storage");
+    if (!own.ok) return unavailable("storage");
     const room = await assertAppStorageRoom(db, MAX_PICTURE_BYTES, "illustration");
-    if (!room.ok) return finished("storage");
+    if (!room.ok) return unavailable("storage");
     const reserved = await reservePicture(db, {
       ownerId,
       jobId: ctx.job.id,
       now: clock(),
     });
-    if (!reserved.ok) return finished("limit");
+    if (!reserved.ok) {
+      await skip({
+        limit: reserved.error === "app" ? APP_DAILY_PICTURES : TEACHER_DAILY_PICTURES,
+      });
+      return finished("limit");
+    }
 
     const drawn = await draw(prompt);
     if (!drawn.ok) {
-      return finished(drawn.error === "unavailable" ? "unavailable" : "failed");
+      return unavailable(drawn.error === "unavailable" ? "unavailable" : "failed");
     }
 
     const { bytes, contentType, width, height } = drawn.data;
     const key = pictureKey(ownerId, questionId, ctx.job.id, contentType);
-    await store.put(key, bytes, contentType);
     // Whatever stops the save (a changed question, a database error), the object goes.
     let saved = false;
     try {
+      await store.put(key, bytes, contentType);
       saved = await db.transaction(async (rawTx) => {
         const tx = rawTx as unknown as AnyDb;
         const current = await stillWanted(tx, true);
@@ -516,6 +567,10 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
         );
         return true;
       });
+    } catch (error) {
+      // The last try: the teacher is told rather than left waiting for a picture.
+      if (ctx.job.attempts + 1 >= ctx.job.maxAttempts) await skip({ unavailable: true });
+      throw error;
     } finally {
       if (!saved) await discard(db, store, { ownerId, questionId, key });
     }

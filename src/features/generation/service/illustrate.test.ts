@@ -30,7 +30,7 @@ import {
   removePicture,
   requestPicture,
 } from "./illustrate";
-import { TEACHER_DAILY_PICTURES } from "./illustration-quota";
+import { APP_DAILY_PICTURES, TEACHER_DAILY_PICTURES } from "./illustration-quota";
 import { persistDrafts, type AnyDb } from "./persist";
 import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
 import { insertVerificationRun } from "./verify-persist";
@@ -579,5 +579,121 @@ describe("what leaves for the picture service", () => {
     for (const part of ["Budi", "Santoso", "Melati", "Siti", "125", "3,5", "Berapakah"]) {
       expect(sent).not.toContain(part);
     }
+  });
+});
+
+describe("skipped pictures are noted on the request", () => {
+  const skipsOf = async (requestId: string) =>
+    (
+      await database.db
+        .select({ skips: generationRequests.pictureSkips })
+        .from(generationRequests)
+        .where(eq(generationRequests.id, requestId))
+    )[0].skips;
+  const spend = (ownerId: string, count: number) =>
+    database.db.insert(usageEvents).values(
+      Array.from({ length: count }, () => ({
+        ownerId,
+        event: "illustration_reserved",
+        createdAt: NOW,
+      })),
+    );
+  const enqueue = (requestId: string, available = true) =>
+    enqueueRequestPictures(db(), {
+      ownerId: USER_A,
+      requestId,
+      now: NOW,
+      available: () => available,
+    });
+
+  it("notes the teacher's limit when not every picture fits", async () => {
+    const { requestId } = await seed([STORY, STORY]);
+    await spend(USER_A, TEACHER_DAILY_PICTURES - 1);
+    expect(await enqueue(requestId)).toBe(1);
+    expect(await skipsOf(requestId)).toEqual({ limit: TEACHER_DAILY_PICTURES });
+  });
+
+  it("notes the app's limit when that is the one reached", async () => {
+    const { requestId } = await seed();
+    await spend(USER_B, APP_DAILY_PICTURES);
+    expect(await enqueue(requestId)).toBe(0);
+    expect(await skipsOf(requestId)).toEqual({ limit: APP_DAILY_PICTURES });
+  });
+
+  it("notes that pictures are unavailable without a token", async () => {
+    const { requestId } = await seed();
+    expect(await enqueue(requestId, false)).toBe(0);
+    expect(await skipsOf(requestId)).toEqual({ unavailable: true });
+  });
+
+  it("notes nothing when everything fits, or no question could have one", async () => {
+    const fits = await seed();
+    await enqueue(fits.requestId);
+    expect(await skipsOf(fits.requestId)).toBeNull();
+    const plain = await seed(["Hitunglah $1 + 1$."]);
+    await enqueue(plain.requestId, false);
+    expect(await skipsOf(plain.requestId)).toBeNull();
+  });
+
+  const queued = async (requestId: string) => {
+    await enqueue(requestId);
+    return (await pictureJobs())[0].id;
+  };
+
+  it.each(["unavailable", "failed", "invalid"] as const)(
+    "notes a job the provider answered with %s",
+    async (error) => {
+      const { requestId } = await seed();
+      const jobId = await queued(requestId);
+      const { run } = setup(
+        vi.fn(() => Promise.resolve({ ok: false as const, error })) as never,
+      );
+      await run(jobId);
+      expect(await skipsOf(requestId)).toEqual({ unavailable: true });
+    },
+  );
+
+  it("notes a job that found the cap full, keeping an earlier note", async () => {
+    const { requestId } = await seed();
+    const jobId = await queued(requestId);
+    await database.db
+      .update(generationRequests)
+      .set({ pictureSkips: { unavailable: true } })
+      .where(eq(generationRequests.id, requestId));
+    await spend(USER_A, TEACHER_DAILY_PICTURES);
+    await setup().run(jobId);
+    expect(await skipsOf(requestId)).toEqual({
+      unavailable: true,
+      limit: TEACHER_DAILY_PICTURES,
+    });
+  });
+
+  it("notes a picture that could not be stored, on the last attempt only", async () => {
+    const { requestId } = await seed();
+    const jobId = await queued(requestId);
+    const { store, run } = setup();
+    store.put = () => Promise.reject(new Error("down"));
+    await expect(run(jobId)).rejects.toThrow("down");
+    expect(await skipsOf(requestId)).toBeNull();
+    await database.db.update(jobs).set({ attempts: 1 }).where(eq(jobs.id, jobId));
+    await expect(run(jobId)).rejects.toThrow("down");
+    expect(await skipsOf(requestId)).toEqual({ unavailable: true });
+  });
+
+  it("notes nothing for a picture the teacher asked for, or one approved first", async () => {
+    const { requestId, ids } = await seed();
+    const failing = () =>
+      setup(
+        vi.fn(() =>
+          Promise.resolve({ ok: false as const, error: "failed" as const }),
+        ) as never,
+      );
+    await failing().run(await jobFor(ids[0]));
+    expect(await skipsOf(requestId)).toBeNull();
+
+    const jobId = await queued(requestId);
+    await database.db.update(questions).set({ status: "approved" });
+    await failing().run(jobId);
+    expect(await skipsOf(requestId)).toBeNull();
   });
 });

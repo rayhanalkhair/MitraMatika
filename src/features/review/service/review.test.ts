@@ -502,6 +502,21 @@ describe("pictures in a review", () => {
     expect((await read()).pictureRemoved).toBeUndefined();
   });
 
+  it("carries what was skipped of the pictures asked for", async () => {
+    const { requestId } = await seed(1);
+    const read = async () =>
+      (await getRequestReview(db(), {
+        ownerId: USER_A,
+        requestId,
+        pictures: () => false,
+      }))!.pictureSkips;
+    expect(await read()).toBeUndefined();
+    await database.db
+      .update(generationRequests)
+      .set({ pictureSkips: { limit: 10, unavailable: true, other: "x" } });
+    expect(await read()).toEqual({ limit: 10, unavailable: true });
+  });
+
   it("offers no picture for a question of a material request", async () => {
     const { requestId, questionIds } = await seed(1);
     await withPicture(questionIds[0]);

@@ -129,6 +129,12 @@ const reviewSchema = z.object({
     })
     .nullable(),
   questions: z.array(z.union(Object.values(questionSchemas))),
+  pictureSkips: z
+    .object({
+      limit: z.number().optional(),
+      unavailable: z.literal(true).optional(),
+    })
+    .optional(),
 });
 
 export type ReviewResult =

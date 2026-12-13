@@ -31,7 +31,7 @@ import {
 } from "@/features/generation";
 import { picturesAvailable } from "@/lib/ai/illustration";
 import { sceneWordsFor } from "@/lib/scene-words";
-import { readPicture } from "@/lib/illustration";
+import { readPicture, readPictureSkips, type PictureSkips } from "@/lib/illustration";
 import { generationParamsSchema } from "@/features/generation";
 import { getRequestTraces, type QuestionTrace } from "@/features/generation";
 
@@ -150,6 +150,8 @@ export interface RequestReview {
     sourceAnchor: string | null;
   } | null;
   questions: ReviewQuestion[];
+  // What was skipped of the pictures the request asked for.
+  pictureSkips?: PictureSkips;
 }
 
 const CHECK_TYPES = [
@@ -512,6 +514,18 @@ export async function getRequestReview(
     }
   }
 
+  // Read after the pending jobs: a job notes its skip before it finishes.
+  const [noted] = await db
+    .select({ pictureSkips: generationRequests.pictureSkips })
+    .from(generationRequests)
+    .where(
+      and(
+        eq(generationRequests.id, input.requestId),
+        eq(generationRequests.ownerId, input.ownerId),
+      ),
+    );
+  const pictureSkips = readPictureSkips(noted.pictureSkips);
+
   const requestParams = generationParamsSchema.safeParse(request.params);
   return {
     requested: requestParams.success
@@ -519,5 +533,6 @@ export async function getRequestReview(
       : reviewQuestions.length,
     curriculum: projectCurriculum(traces[0]),
     questions: reviewQuestions,
+    ...(pictureSkips ? { pictureSkips } : {}),
   };
 }
