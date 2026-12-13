@@ -29,6 +29,9 @@ export function usePictureControl({
   const [started, setStarted] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [sending, startSending] = useTransition();
+  const [removing, startRemoving] = useTransition();
+  // Whether the teacher approved the question after asking: the new picture reopens it.
+  const [wasApproved, setWasApproved] = useState(false);
 
   const jobId = started ?? question.pictureOptions?.pendingJobId ?? null;
   const status = useJobStatus(jobId);
@@ -49,18 +52,20 @@ export function usePictureControl({
   }, [job, finished, onSettled]);
 
   const drawing = sending || (jobId !== null && !finished);
+  if (drawing && question.decision === "approved" && !wasApproved) setWasApproved(true);
   let ended: string | null = null;
   if (finished && job.id === started) {
     const refused = STEPS.find((value) => value === step);
     ended =
       step === "saved"
-        ? t("added")
+        ? t(wasApproved && question.decision === "draft" ? "addedReapprove" : "added")
         : t(`errors.${job.status === "succeeded" ? (refused ?? "failed") : "failed"}`);
   }
 
   function add() {
     startSending(async () => {
       setMessage(null);
+      setWasApproved(false);
       const result = await addPictureAction({ questionId: question.questionId });
       if (result.ok) {
         setStarted(result.jobId);
@@ -81,7 +86,7 @@ export function usePictureControl({
   }
 
   function remove() {
-    startSending(async () => {
+    startRemoving(async () => {
       setMessage(null);
       const result = await removePictureAction({
         questionId: question.questionId,
@@ -105,7 +110,7 @@ export function usePictureControl({
   }
 
   const actions: PictureAction[] = [];
-  if (enabled && !drawing) {
+  if (enabled && !drawing && !removing) {
     if (question.pictureOptions?.canDraw) {
       const id = question.illustration ? "replace" : "add";
       actions.push({ id, label: t(`menu.${id}`), onSelect: add });

@@ -144,8 +144,8 @@ export {
 } from "./service/step-support";
 export type { Gateway } from "./service/step-support";
 export {
-  findPendingPicture,
   questionsAwaitingPicture,
+  questionsFromCurriculum,
   removePicture,
   requestPicture,
 } from "./service/illustrate";

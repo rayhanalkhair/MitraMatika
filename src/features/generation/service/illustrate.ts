@@ -58,14 +58,6 @@ async function pendingJobs(db: AnyDb, ownerId: string) {
     );
 }
 
-export async function findPendingPicture(
-  db: AnyDb,
-  input: { ownerId: string; questionId: string },
-): Promise<string | null> {
-  const pending = await pendingJobs(db, input.ownerId);
-  return pending.find((job) => job.questionId === input.questionId)?.id ?? null;
-}
-
 /** The questions of this owner whose picture is still being drawn, each with its job. */
 export async function questionsAwaitingPicture(
   db: AnyDb,
@@ -104,20 +96,57 @@ async function loadTarget(
 
 type Target = NonNullable<Awaited<ReturnType<typeof loadTarget>>>;
 
-async function fromMaterial(db: AnyDb, ownerId: string, versionId: string) {
-  const rows = await db
-    .select({ id: questionSources.id })
+/**
+ * Of these questions, the ones a picture may be drawn for: written from the curriculum. The
+ * request's own mode decides, since a material question whose citations failed has no material
+ * source row. No request, or a material citation on any version, refuses too.
+ */
+export async function questionsFromCurriculum(
+  db: AnyDb,
+  ownerId: string,
+  questionIds: string[],
+): Promise<Set<string>> {
+  if (questionIds.length === 0) return new Set();
+  const topic = await db
+    .select({ id: questions.id })
+    .from(questions)
+    .innerJoin(
+      generationRequests,
+      and(
+        eq(generationRequests.id, questions.generationRequestId),
+        eq(generationRequests.ownerId, questions.ownerId),
+      ),
+    )
+    .where(
+      and(
+        eq(questions.ownerId, ownerId),
+        inArray(questions.id, questionIds),
+        eq(generationRequests.mode, "topic"),
+      ),
+    );
+  const cited = await db
+    .selectDistinct({ id: questionVersions.questionId })
     .from(questionSources)
+    .innerJoin(
+      questionVersions,
+      and(
+        eq(questionVersions.id, questionSources.questionVersionId),
+        eq(questionVersions.ownerId, questionSources.ownerId),
+      ),
+    )
     .where(
       and(
         eq(questionSources.ownerId, ownerId),
-        eq(questionSources.questionVersionId, versionId),
         eq(questionSources.kind, "material"),
+        inArray(questionVersions.questionId, questionIds),
       ),
-    )
-    .limit(1);
-  return rows.length > 0;
+    );
+  const refused = new Set(cited.map((row) => row.id));
+  return new Set(topic.map((row) => row.id).filter((id) => !refused.has(id)));
 }
+
+const mayDraw = async (db: AnyDb, ownerId: string, questionId: string) =>
+  (await questionsFromCurriculum(db, ownerId, [questionId])).has(questionId);
 
 /** The pipeline or a regeneration may still replace the current version. */
 async function beingWritten(db: AnyDb, ownerId: string, question: Target["question"]) {
@@ -180,7 +209,7 @@ export async function requestPicture(
       const own = pending.find((job) => job.questionId === questionId);
       if (own) return ok({ jobId: own.id });
       if (await beingWritten(tx, ownerId, question)) return err("notReady");
-      if (await fromMaterial(tx, ownerId, version.id)) return err("material");
+      if (!(await mayDraw(tx, ownerId, questionId))) return err("material");
       if (illustrationScene(version.stemMd) === null) return err("noScene");
       const left = await picturesLeftToday(tx, { ownerId, now });
       if (left - pending.length <= 0) return err("limit");
@@ -243,12 +272,17 @@ export async function enqueueRequestPictures(
       );
     const pending = await pendingJobs(tx, ownerId);
     let left = (await picturesLeftToday(tx, { ownerId, now })) - pending.length;
+    const allowed = await questionsFromCurriculum(
+      tx,
+      ownerId,
+      drafts.map((draft) => draft.questionId),
+    );
     let queued = 0;
     for (const draft of drafts) {
       if (left <= 0) break;
       if (pending.some((job) => job.questionId === draft.questionId)) continue;
       if (illustrationScene(draft.stemMd) === null) continue;
-      if (await fromMaterial(tx, ownerId, draft.versionId)) continue;
+      if (!allowed.has(draft.questionId)) continue;
       await createJobQueue(tx, () => now).enqueue({
         ownerId,
         type: ILLUSTRATE_JOB_TYPE,
@@ -420,7 +454,7 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
       if (target.version.id !== versionId) return null;
       // Asked for with the request: never changes what the teacher already decided on.
       if (origin === "request" && target.question.status !== "draft") return null;
-      if (await fromMaterial(tx, ownerId, versionId)) return null;
+      if (!(await mayDraw(tx, ownerId, questionId))) return null;
       return target;
     };
 
@@ -456,29 +490,33 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
     const { bytes, contentType, width, height } = drawn.data;
     const key = pictureKey(ownerId, questionId, ctx.job.id, contentType);
     await store.put(key, bytes, contentType);
-    const saved = await db.transaction(async (rawTx) => {
-      const tx = rawTx as unknown as AnyDb;
-      const current = await stillWanted(tx, true);
-      if (!current) return false;
-      await writePictureVersion(
-        tx,
-        current,
-        {
-          key,
-          contentType,
-          width,
-          height,
-          bytes: bytes.byteLength,
-          alt: scene,
-          promptHash: createHash("sha256").update(prompt).digest("hex").slice(0, 16),
-        },
-        clock(),
-      );
-      return true;
-    });
-    if (saved) return finished("saved");
-    await discard(db, store, { ownerId, questionId, key });
-    return finished("skipped");
+    // Whatever stops the save (a changed question, a database error), the object goes.
+    let saved = false;
+    try {
+      saved = await db.transaction(async (rawTx) => {
+        const tx = rawTx as unknown as AnyDb;
+        const current = await stillWanted(tx, true);
+        if (!current) return false;
+        await writePictureVersion(
+          tx,
+          current,
+          {
+            key,
+            contentType,
+            width,
+            height,
+            bytes: bytes.byteLength,
+            alt: scene,
+            promptHash: createHash("sha256").update(prompt).digest("hex").slice(0, 16),
+          },
+          clock(),
+        );
+        return true;
+      });
+    } finally {
+      if (!saved) await discard(db, store, { ownerId, questionId, key });
+    }
+    return finished(saved ? "saved" : "skipped");
   };
 }
 

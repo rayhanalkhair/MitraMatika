@@ -100,7 +100,7 @@
       "off": "No",
       "on": "Yes"
     },
-    "picturesHint": "Yes: story questions get a decorative picture with no numbers or text, at most 10 pictures a day. They are drawn after the questions are ready.",
+    "picturesHint": "Yes: story questions get a decorative picture with no numbers or text, at most 10 pictures a day. They are drawn after the questions are ready; a question you approve first gets none.",
     "picturesMaterialHint": "Illustrations are not used when questions come from your material.",
     "quantityLegend": "Number of questions",
     "difficultyLegend": "Difficulty level",
@@ -855,6 +855,7 @@
       },
       "drawing": "Drawing the picture. You can review other questions meanwhile.",
       "added": "Picture added.",
+      "addedReapprove": "Picture added. Approve the question again.",
       "removed": "Picture removed.",
       "errors": {
         "unavailable": "Pictures are not available right now.",

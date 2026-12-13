@@ -25,7 +25,7 @@ import { multipleChoiceQuestionSchema } from "@/features/question-types";
 import {
   createIllustrateHandler,
   enqueueRequestPictures,
-  findPendingPicture,
+  questionsAwaitingPicture,
   removePicture,
   requestPicture,
 } from "./illustrate";
@@ -153,9 +153,7 @@ describe("requestPicture", () => {
       status: "queued",
       maxAttempts: 2,
     });
-    expect(await findPendingPicture(db(), { ownerId: USER_A, questionId: id })).toBe(
-      first,
-    );
+    expect(await questionsAwaitingPicture(db(), USER_A)).toEqual(new Map([[id, first]]));
   });
 
   it("refuses when off, foreign, trashed, running, storyless or from a material", async () => {
@@ -190,6 +188,61 @@ describe("requestPicture", () => {
       .where(eq(questions.id, id));
     expect(await ask(id)).toEqual({ ok: false, error: "trashed" });
     expect(await pictureJobs()).toEqual([]);
+  });
+
+  // Invalid citations leave a material question with no material source row at all.
+  it("refuses a question of a material request even with no material citation", async () => {
+    const { requestId, ids } = await seed();
+    await database.db.update(generationRequests).set({ mode: "material" });
+    expect(await ask(ids[0])).toEqual({ ok: false, error: "material" });
+    expect(
+      await enqueueRequestPictures(db(), {
+        ownerId: USER_A,
+        requestId,
+        now: NOW,
+        available: () => true,
+      }),
+    ).toBe(0);
+    // A job queued before is stopped too.
+    const [current] = await versionsOf(ids[0]);
+    const [job] = await database.db
+      .insert(jobs)
+      .values({
+        ownerId: USER_A,
+        type: "illustrate_question",
+        payload: { questionId: ids[0], versionId: current.id, origin: "teacher" },
+        status: "queued",
+      })
+      .returning({ id: jobs.id });
+    const { draw, run } = setup();
+    expect(await run(job.id)).toBe("skipped");
+    expect(draw).not.toHaveBeenCalled();
+  });
+
+  it("refuses a question that names no request, or cites material in any version", async () => {
+    const [first, second] = (await seed([STORY, STORY])).ids;
+    await database.db
+      .update(questions)
+      .set({ generationRequestId: null })
+      .where(eq(questions.id, first));
+    expect(await ask(first)).toEqual({ ok: false, error: "material" });
+
+    const [old] = await versionsOf(second);
+    await database.db.insert(questionSources).values({
+      ownerId: USER_A,
+      questionVersionId: old.id,
+      kind: "material",
+      anchorLabel: "hal. 2",
+    });
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({ ...old, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: next.id })
+      .where(eq(questions.id, second));
+    expect(await ask(second)).toEqual({ ok: false, error: "material" });
   });
 
   it("counts pictures already queued against the daily cap", async () => {
@@ -284,6 +337,23 @@ describe("the illustrate job", () => {
       expect(await versionsOf(id)).toHaveLength(1);
     },
   );
+
+  it("removes the stored object when the version cannot be saved", async () => {
+    const [id] = (await seed()).ids;
+    const jobId = await jobFor(id);
+    const { store, run } = setup();
+    await database.db.execute(
+      "alter table question_versions add constraint test_block check (version_no < 2) not valid",
+    );
+    try {
+      await expect(run(jobId)).rejects.toThrow();
+    } finally {
+      await database.db.execute(
+        "alter table question_versions drop constraint test_block",
+      );
+    }
+    expect(store.keys()).toEqual([]);
+  });
 
   it("does not call the provider past the daily cap", async () => {
     const [id] = (await seed()).ids;

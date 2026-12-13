@@ -16,7 +16,6 @@ vi.mock("@/features/generation/service/illustrate", () => ({
   requestPicture: mocks.requestPicture,
   removePicture: mocks.removePicture,
   questionsAwaitingPicture: vi.fn(),
-  findPendingPicture: vi.fn(),
 }));
 vi.mock("@/lib/events", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/jobs/trigger", () => ({ scheduleRun: mocks.scheduleRun }));

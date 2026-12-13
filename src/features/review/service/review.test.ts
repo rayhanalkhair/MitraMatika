@@ -464,6 +464,18 @@ describe("pictures in a review", () => {
     expect(JSON.stringify(question)).not.toContain("illustrations/1");
   });
 
+  it("offers no picture for a question of a material request", async () => {
+    const { requestId, questionIds } = await seed(1);
+    await withPicture(questionIds[0]);
+    await database.db.update(generationRequests).set({ mode: "material" });
+    const review = await getRequestReview(db(), {
+      ownerId: USER_A,
+      requestId,
+      pictures: () => true,
+    });
+    expect(review!.questions[0].pictureOptions?.canDraw).toBe(false);
+  });
+
   it("offers a picture for a story, and names the job still drawing one", async () => {
     const { requestId, questionIds } = await seed(2);
     await withPicture(questionIds[0]);

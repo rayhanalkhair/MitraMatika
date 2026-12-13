@@ -135,6 +135,36 @@ describe("usePictureControl", () => {
     expect(screen.getByText("Gambar dihapus.")).toBeDefined();
   });
 
+  it("does not claim to be drawing while a picture is removed", async () => {
+    let answer: (value: { ok: true }) => void = vi.fn();
+    mocks.removePictureAction.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithIntl(<Card value={question({ illustration: PICTURE })} />);
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Hapus gambar" }));
+    expect(screen.queryByText(/sedang menggambar/i)).toBeNull();
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan"]);
+    answer({ ok: true });
+    expect(await screen.findByText("Gambar dihapus.")).toBeDefined();
+  });
+
+  it("says to approve again when the picture lands on a question approved meanwhile", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithIntl(<Card value={question()} />);
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
+    await screen.findByText(/sedang menggambar/i);
+    rerender(<Card value={question({ decision: "approved" })} />);
+    mocks.job.mockReturnValue(job("succeeded", "saved"));
+    rerender(<Card value={question({ illustration: PICTURE })} />);
+    expect(await screen.findByText(/setujui lagi/i)).toBeDefined();
+  });
+
   it("still offers to remove a picture when drawing is off", async () => {
     const user = userEvent.setup();
     renderWithIntl(

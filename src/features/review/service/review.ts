@@ -27,6 +27,7 @@ import {
 import {
   illustrationScene,
   questionsAwaitingPicture,
+  questionsFromCurriculum,
   type AnyDb,
 } from "@/features/generation";
 import { picturesAvailable } from "@/lib/ai/illustration";
@@ -490,13 +491,16 @@ export async function getRequestReview(
 
   if ((input.pictures ?? picturesAvailable)()) {
     const drawing = await questionsAwaitingPicture(db, input.ownerId);
+    const fromCurriculum = await questionsFromCurriculum(
+      db,
+      input.ownerId,
+      reviewQuestions.map((question) => question.questionId),
+    );
     for (const question of reviewQuestions) {
-      const fromMaterial = traces.some(
-        (trace) =>
-          trace.versionId === question.versionId && trace.materialSources.length > 0,
-      );
       question.pictureOptions = {
-        canDraw: !fromMaterial && illustrationScene(question.stemMd) !== null,
+        canDraw:
+          fromCurriculum.has(question.questionId) &&
+          illustrationScene(question.stemMd) !== null,
         pendingJobId: drawing.get(question.questionId) ?? null,
       };
     }

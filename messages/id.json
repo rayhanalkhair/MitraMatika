@@ -100,7 +100,7 @@
       "off": "Tidak",
       "on": "Ya"
     },
-    "picturesHint": "Ya: soal cerita diberi gambar hiasan tanpa angka atau tulisan, paling banyak 10 gambar per hari. Gambar digambar setelah soal selesai.",
+    "picturesHint": "Ya: soal cerita diberi gambar hiasan tanpa angka atau tulisan, paling banyak 10 gambar per hari. Gambar digambar setelah soal selesai; soal yang sudah Anda setujui lebih dulu tidak diberi gambar.",
     "picturesMaterialHint": "Gambar ilustrasi tidak dipakai bila soal dibuat dari materi.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
@@ -855,6 +855,7 @@
       },
       "drawing": "Sedang menggambar. Anda boleh meninjau soal lain.",
       "added": "Gambar ditambahkan.",
+      "addedReapprove": "Gambar ditambahkan. Soal perlu disetujui lagi.",
       "removed": "Gambar dihapus.",
       "errors": {
         "unavailable": "Gambar ilustrasi sedang tidak tersedia.",
