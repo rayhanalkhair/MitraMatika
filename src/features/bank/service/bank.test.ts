@@ -797,3 +797,47 @@ describe("stemExcerpt", () => {
     expect(stemExcerpt("a".repeat(200), 140)).toBe(`${"a".repeat(140)}…`);
   });
 });
+
+describe("getBankList with stimulus sets", () => {
+  it("names each question's stimulus and can list the sets only", async () => {
+    const s = await seedBank();
+    const c = await seedCurriculum(database.db, "set");
+    const { requestId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 2,
+      ...c,
+    });
+    const saved = await persistDrafts(database.db, {
+      ownerId: USER_A,
+      requestId,
+      topicId: c.topicId,
+      sourceRef: c.sourceRef,
+      grade: 8,
+      difficulty: "sedang",
+      run: RUN(c),
+      questions: [1, 2].map((n) => multipleChoiceQuestionSchema.parse(questionJson(n))),
+      stimulus: { bodyMd: "Tarif parkir di pasar." },
+      now: NOW,
+    });
+    for (const id of saved.questionIds) {
+      await approve(id);
+      await setBanked([id], NOW);
+    }
+    const handle = database.db as unknown as AnyDb;
+
+    const list = await getBankList(handle, {
+      ownerId: USER_A,
+      query: parse({ stimulus: "1" }),
+    });
+
+    // In the set's own order, whatever their ids.
+    expect(list.items.map((item) => item.questionId)).toEqual(saved.questionIds);
+    expect(list.items[0].stimulus?.excerptMd).toBe("Tarif parkir di pasar.");
+    expect(list.items[0].stimulus?.id).toBe(list.items[1].stimulus?.id);
+    const all = await getBankList(handle, { ownerId: USER_A, query: parse({}) });
+    expect(all.total).toBe(4);
+    expect(
+      all.items.find((item) => item.questionId === s.older)?.stimulus,
+    ).toBeUndefined();
+  });
+});

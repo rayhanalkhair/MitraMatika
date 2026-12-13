@@ -10,6 +10,18 @@ import { DEFAULT_TIMEZONE } from "@/lib/timezone-shared";
 import type { BankListItem } from "@/features/bank/service/bank";
 import { TrashQuestionButton } from "@/features/trash/ui/TrashQuestionButton";
 
+// The questions of one set on this page go together, where its first one stands.
+function setGroups(items: BankListItem[]): BankListItem[][] {
+  const groups = new Map<string, BankListItem[]>();
+  for (const item of items) {
+    const key = item.stimulus?.id ?? item.questionId;
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return [...groups.values()];
+}
+
 const LINK_CLASS =
   "inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary-hover";
 
@@ -46,6 +58,57 @@ export function BankList({
       </div>
     );
   }
+  const card = (item: BankListItem) => (
+    <li key={item.questionId} className="relative min-w-0">
+      <Link
+        href={`/question-bank/${item.questionId}`}
+        className="flex h-full min-h-11 min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 pr-14 shadow-card transition-colors duration-150 hover:border-primary/40 hover:bg-accent/30"
+      >
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="min-w-0 font-heading font-semibold break-words">
+            {item.topicTitle}
+          </span>
+          {item.objectiveCode && <CurriculumChip code={item.objectiveCode} />}
+        </span>
+        <MathText
+          text={item.stemExcerptMd}
+          className="block min-w-0 overflow-x-auto text-sm break-words"
+        />
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <span>{t(`review.difficulty.${item.difficulty}`)}</span>
+          <span>
+            {matchType(item, {
+              multiple_choice: () => t("bank.type"),
+              short_answer: () => tTypes("short_answer"),
+              complex_choice: () => tTypes("complex_choice"),
+              essay: () => tTypes("essay"),
+              matching: () => tTypes("matching"),
+              two_tier: () => tTypes("two_tier"),
+            })}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <CalendarDays aria-hidden="true" className="size-4" />
+            {t("bank.savedOn", { date: formatBankDate(item.bankedAt, view) })}
+          </span>
+        </span>
+        <span className="mt-auto flex items-center justify-between gap-2">
+          <VerificationBadge status={item.status} />
+          <ChevronRight
+            aria-hidden="true"
+            className="size-5 shrink-0 text-muted-foreground"
+          />
+        </span>
+      </Link>
+      {/* The card's menu: outside the link, so it is its own control. */}
+      <span className="absolute top-2 right-2">
+        <TrashQuestionButton
+          questionId={item.questionId}
+          topic={item.topicTitle}
+          compact
+        />
+      </span>
+    </li>
+  );
   const verified =
     items.length === bankTotal
       ? items.filter((item) => item.status === "terverifikasi").length
@@ -94,57 +157,31 @@ export function BankList({
         </div>
       ) : (
         <ul className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
-          {items.map((item) => (
-            <li key={item.questionId} className="relative min-w-0">
-              <Link
-                href={`/question-bank/${item.questionId}`}
-                className="flex h-full min-h-11 min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 pr-14 shadow-card transition-colors duration-150 hover:border-primary/40 hover:bg-accent/30"
-              >
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="min-w-0 font-heading font-semibold break-words">
-                    {item.topicTitle}
-                  </span>
-                  {item.objectiveCode && <CurriculumChip code={item.objectiveCode} />}
-                </span>
-                <MathText
-                  text={item.stemExcerptMd}
-                  className="block min-w-0 overflow-x-auto text-sm break-words"
-                />
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                  <span>{t(`review.difficulty.${item.difficulty}`)}</span>
-                  <span>
-                    {matchType(item, {
-                      multiple_choice: () => t("bank.type"),
-                      short_answer: () => tTypes("short_answer"),
-                      complex_choice: () => tTypes("complex_choice"),
-                      essay: () => tTypes("essay"),
-                      matching: () => tTypes("matching"),
-                      two_tier: () => tTypes("two_tier"),
-                    })}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <CalendarDays aria-hidden="true" className="size-4" />
-                    {t("bank.savedOn", { date: formatBankDate(item.bankedAt, view) })}
-                  </span>
-                </span>
-                <span className="mt-auto flex items-center justify-between gap-2">
-                  <VerificationBadge status={item.status} />
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-5 shrink-0 text-muted-foreground"
+          {setGroups(items).map((group) => {
+            const cards = group.map((item) => card(item));
+            const { stimulus } = group[0];
+            if (!stimulus) return cards;
+            return (
+              <li key={stimulus.id} className="min-w-0 lg:col-span-2">
+                <div
+                  role="group"
+                  aria-label={t("bank.set")}
+                  className="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 bg-accent/30 p-3"
+                >
+                  <p className="text-sm font-semibold text-muted-foreground">
+                    {t("bank.set")}
+                  </p>
+                  <MathText
+                    text={stimulus.excerptMd}
+                    className="block min-w-0 overflow-x-auto text-sm break-words"
                   />
-                </span>
-              </Link>
-              {/* The card's menu: outside the link, so it is its own control. */}
-              <span className="absolute top-2 right-2">
-                <TrashQuestionButton
-                  questionId={item.questionId}
-                  topic={item.topicTitle}
-                  compact
-                />
-              </span>
-            </li>
-          ))}
+                  <ul className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
+                    {cards}
+                  </ul>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

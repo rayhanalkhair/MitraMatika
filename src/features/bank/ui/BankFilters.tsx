@@ -56,7 +56,16 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
   const formRef = useRef<HTMLFormElement>(null);
   const wasOpen = useRef(false);
   const active = (
-    ["grade", "elementId", "topicId", "difficulty", "status", "from", "to"] as const
+    [
+      "grade",
+      "elementId",
+      "topicId",
+      "difficulty",
+      "status",
+      "stimulus",
+      "from",
+      "to",
+    ] as const
   ).filter((key) => query[key] !== undefined).length;
 
   useEffect(() => {
@@ -161,6 +170,7 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
           "topicId",
           "difficulty",
           "status",
+          "stimulus",
           "from",
           "to",
           "sort",
@@ -243,6 +253,16 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
             ))}
           </select>
         </Field>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+          <input
+            type="checkbox"
+            name="stimulus"
+            value="1"
+            defaultChecked={query.stimulus === "1"}
+            className="size-6 shrink-0 accent-primary"
+          />
+          {t("stimulus")}
+        </label>
         <Field label={t("from")} htmlFor="bank-from">
           <input
             id="bank-from"
@@ -335,6 +355,7 @@ export function ActiveFilters({
   if (query.difficulty !== undefined)
     add("difficulty", tr(`difficulty.${query.difficulty}`));
   if (query.status !== undefined) add("status", tr(`statuses.${query.status}`));
+  if (query.stimulus !== undefined) add("stimulus", t("stimulus"));
   if (query.from !== undefined) add("from", t("pill.from", { date: day(query.from) }));
   if (query.to !== undefined) add("to", t("pill.to", { date: day(query.to) }));
   if (query.origin !== undefined) add("origin", t(`origins.${query.origin}`));

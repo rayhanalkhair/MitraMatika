@@ -12,6 +12,7 @@ export const FILTER_KEYS = [
   "level",
   "status",
   "origin",
+  "stimulus",
   "from",
   "to",
   "q",

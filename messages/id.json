@@ -276,7 +276,8 @@
         "from": "Dari {date}",
         "to": "Sampai {date}",
         "type": "Pilihan ganda"
-      }
+      },
+      "stimulus": "Berstimulus saja"
     },
     "noMatch": "Tidak ada soal yang cocok",
     "noMatchHint": "Coba ubah kata kunci atau kurangi filter.",
@@ -317,7 +318,8 @@
         "generic": "Versi belum dipulihkan. Coba lagi."
       }
     },
-    "historyLink": "Riwayat versi"
+    "historyLink": "Riwayat versi",
+    "set": "Soal berstimulus"
   },
   "trash": {
     "title": "Sampah",
@@ -1364,7 +1366,8 @@
       "next": "Berikutnya",
       "pending": "Versi baru menunggu pemeriksaan",
       "refusedNotBanked": "Soal {n} tidak lagi ada di Bank Soal, jadi tidak ada yang ditambahkan.",
-      "refusedPending": "Versi baru soal {n} masih menunggu pemeriksaan, jadi tidak ada yang ditambahkan."
+      "refusedPending": "Versi baru soal {n} masih menunggu pemeriksaan, jadi tidak ada yang ditambahkan.",
+      "set": "berstimulus, ditambahkan sekelompok"
     },
     "create": {
       "link": "Buat soal baru",

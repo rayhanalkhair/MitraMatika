@@ -276,7 +276,8 @@
         "from": "From {date}",
         "to": "To {date}",
         "type": "Multiple choice"
-      }
+      },
+      "stimulus": "Stimulus sets only"
     },
     "noMatch": "No questions match",
     "noMatchHint": "Try other keywords or remove some filters.",
@@ -317,7 +318,8 @@
         "generic": "The version was not restored. Try again."
       }
     },
-    "historyLink": "Version history"
+    "historyLink": "Version history",
+    "set": "Stimulus set"
   },
   "trash": {
     "title": "Trash",
@@ -1364,7 +1366,8 @@
       "next": "Next",
       "pending": "New version waiting for its check",
       "refusedNotBanked": "Question {n} is no longer in the question bank, so nothing was added.",
-      "refusedPending": "The new version of question {n} is still waiting for its check, so nothing was added."
+      "refusedPending": "The new version of question {n} is still waiting for its check, so nothing was added.",
+      "set": "stimulus set, added together"
     },
     "create": {
       "link": "Create new questions",

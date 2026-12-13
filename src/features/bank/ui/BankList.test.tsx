@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { renderWithIntl } from "@/test/intl";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -169,5 +169,25 @@ describe("BankList", () => {
     expect(
       screen.getByRole("button", { name: "Pindahkan ke Sampah: Bilangan Bulat" }),
     ).toBeTruthy();
+  });
+});
+
+describe("BankList with a stimulus set", () => {
+  it("shows the questions of a set as one group under its stimulus", () => {
+    const stimulus = { id: "s", excerptMd: "Tarif parkir di pasar." };
+    renderWithIntl(
+      <BankList
+        items={[
+          item({ stimulus }),
+          item({ questionId: "22222222-2222-4222-8222-222222222222" }),
+          item({ questionId: "33333333-3333-4333-8333-333333333333", stimulus }),
+        ]}
+        bankTotal={3}
+      />,
+    );
+    const set = screen.getByRole("group", { name: "Soal berstimulus" });
+    expect(set.textContent).toContain("Tarif parkir di pasar.");
+    expect(within(set).getAllByRole("link")).toHaveLength(2);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
   });
 });
