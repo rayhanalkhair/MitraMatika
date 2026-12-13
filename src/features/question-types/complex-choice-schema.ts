@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { figureField } from "./figure-field";
+import { sceneField } from "./scene-field";
 import { STATEMENT_RELATIONS } from "@/features/verification";
 import { COMPLEX_VARIANTS } from "@/lib/question-types";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
@@ -50,6 +51,7 @@ export const complexChoiceQuestionSchema = z.object({
   metadata: metadataSchema,
   citations: citationsSchema,
   figure: figureField,
+  scene_words: sceneField,
 });
 
 export const complexChoiceBatchSchema = z.object({

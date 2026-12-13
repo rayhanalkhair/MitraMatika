@@ -165,6 +165,7 @@ export async function restoreVersion(
             parts: source.parts,
             figure: source.figure,
             illustration: source.illustration,
+            sceneWords: source.sceneWords,
             stimulusId,
             answerRules: moved ? null : source.answerRules,
             verificationClaims: moved ? [] : source.verificationClaims,

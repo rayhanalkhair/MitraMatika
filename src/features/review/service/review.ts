@@ -25,12 +25,12 @@ import {
   stimuli,
 } from "@/lib/db/schema";
 import {
-  illustrationScene,
   questionsAwaitingPicture,
   questionsFromCurriculum,
   type AnyDb,
 } from "@/features/generation";
 import { picturesAvailable } from "@/lib/ai/illustration";
+import { sceneWordsFor } from "@/lib/scene-words";
 import { readPicture } from "@/lib/illustration";
 import { generationParamsSchema } from "@/features/generation";
 import { getRequestTraces, type QuestionTrace } from "@/features/generation";
@@ -229,6 +229,7 @@ export async function loadVersionContent(
       steps: questionVersions.steps,
       parts: questionVersions.parts,
       figure: questionVersions.figure,
+      sceneWords: questionVersions.sceneWords,
       illustration: questionVersions.illustration,
       stimulusId: stimuli.id,
       stimulusBodyMd: stimuli.bodyMd,
@@ -500,10 +501,12 @@ export async function getRequestReview(
       reviewQuestions.map((question) => question.questionId),
     );
     for (const question of reviewQuestions) {
+      const row = content.find((candidate) => candidate.id === question.versionId);
       question.pictureOptions = {
         canDraw:
           fromCurriculum.has(question.questionId) &&
-          illustrationScene(question.stemMd) !== null,
+          row !== undefined &&
+          sceneWordsFor(row).length > 0,
         pendingJobId: drawing.get(question.questionId) ?? null,
       };
     }

@@ -122,6 +122,8 @@ export const questionVersions = pgTable.withRLS(
     stimulusId: uuid("stimulus_id"),
     // A decorative picture in object storage (D-053): see lib/illustration.ts.
     illustration: jsonb("illustration"),
+    // The words of the fixed scene list the model chose for it (lib/scene-words.ts).
+    sceneWords: jsonb("scene_words"),
     answerRules: jsonb("answer_rules"),
     verificationClaims: jsonb("verification_claims").notNull(),
     verificationStatus: text("verification_status").notNull(),

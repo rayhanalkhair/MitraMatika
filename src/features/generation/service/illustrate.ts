@@ -23,11 +23,12 @@ import { PermanentJobError } from "@/lib/jobs/handler";
 import { createJobQueue } from "@/lib/jobs/queue";
 import { logger } from "@/lib/logger";
 import { err, ok, type Result } from "@/lib/result";
+import { sceneWordsFor } from "@/lib/scene-words";
 import { assertAppStorageRoom, assertOwnerStorageRoom } from "@/lib/storage/app-total";
 import type { ObjectStore } from "@/lib/storage/types";
 import { ILLUSTRATE_JOB_TYPE, illustratePayloadSchema } from "../schema/illustrate-input";
 import { REGENERATE_JOB_TYPE } from "../schema/regenerate-input";
-import { illustrationPrompt, illustrationScene } from "./illustration-prompt";
+import { illustrationPrompt } from "./illustration-prompt";
 import { picturesLeftToday, reservePicture } from "./illustration-quota";
 import type { AnyDb } from "./persist";
 
@@ -210,7 +211,7 @@ export async function requestPicture(
       if (own) return ok({ jobId: own.id });
       if (await beingWritten(tx, ownerId, question)) return err("notReady");
       if (!(await mayDraw(tx, ownerId, questionId))) return err("material");
-      if (illustrationScene(version.stemMd) === null) return err("noScene");
+      if (sceneWordsFor(version).length === 0) return err("noScene");
       const left = await picturesLeftToday(tx, { ownerId, now });
       if (left - pending.length <= 0) return err("limit");
       const job = await createJobQueue(tx, () => now).enqueue({
@@ -243,6 +244,7 @@ export async function enqueueRequestPictures(
         questionId: questions.id,
         versionId: questionVersions.id,
         stemMd: questionVersions.stemMd,
+        sceneWords: questionVersions.sceneWords,
       })
       .from(questions)
       .innerJoin(
@@ -281,7 +283,7 @@ export async function enqueueRequestPictures(
     for (const draft of drafts) {
       if (left <= 0) break;
       if (pending.some((job) => job.questionId === draft.questionId)) continue;
-      if (illustrationScene(draft.stemMd) === null) continue;
+      if (sceneWordsFor(draft).length === 0) continue;
       if (!allowed.has(draft.questionId)) continue;
       await createJobQueue(tx, () => now).enqueue({
         ownerId,
@@ -461,8 +463,10 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
     const target = await stillWanted(db, false);
     if (!target) return finished("skipped");
     if (!(deps.available ?? picturesAvailable)()) return finished("unavailable");
-    const scene = illustrationScene(target.version.stemMd);
-    if (scene === null) return finished("skipped");
+    // Listed words only: nothing the question says reaches the provider.
+    const words = sceneWordsFor(target.version);
+    const prompt = illustrationPrompt(words);
+    if (prompt === null) return finished("skipped");
 
     const store = deps.getStore();
     // Room for the largest picture, checked before anything is spent.
@@ -481,7 +485,6 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
     });
     if (!reserved.ok) return finished("limit");
 
-    const prompt = illustrationPrompt(scene);
     const drawn = await draw(prompt);
     if (!drawn.ok) {
       return finished(drawn.error === "unavailable" ? "unavailable" : "failed");
@@ -506,7 +509,7 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
             width,
             height,
             bytes: bytes.byteLength,
-            alt: scene,
+            alt: `Gambar ilustrasi: ${words.join(", ")}`,
             promptHash: createHash("sha256").update(prompt).digest("hex").slice(0, 16),
           },
           clock(),

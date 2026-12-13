@@ -29,6 +29,7 @@ import {
   withStimulusSetRules,
 } from "./prompts/blocks/stimulus-set";
 import { FIGURE_RULES_VERSION } from "./prompts/figure-rules.id";
+import { SCENE_WORDS_VERSION } from "./prompts/scene-words.id";
 import {
   buildGenerateEssayPrompt,
   buildRegenerateEssayPrompt,
@@ -317,7 +318,8 @@ export function generationPromptVersion(
     matching: () => matchingPromptVersion(params),
     two_tier: () => twoTierPromptVersion(params),
   });
-  const withFigures = withFigureRules(version, params.figures);
+  const scene = params.pictures ? `+${SCENE_WORDS_VERSION}` : "";
+  const withFigures = `${withFigureRules(version, params.figures)}${scene}`;
   return params.stimulusSet
     ? `${withFigures}+${STIMULUS_SET_PROMPT_VERSION}`
     : withFigures;

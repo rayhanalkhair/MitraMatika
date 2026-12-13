@@ -653,6 +653,8 @@ export async function editQuestion(
           // The stimulus is not part of this form: it stays with the question.
           figure: figureChanged ? figure : current.figure,
           illustration: storyChanged ? null : current.illustration,
+          // The scene words described the old story too.
+          sceneWords: storyChanged ? null : current.sceneWords,
           stimulusId: current.stimulusId,
           // Rules describe the old answer: they follow only an unchanged one.
           answerRules: mathChanged ? null : current.answerRules,

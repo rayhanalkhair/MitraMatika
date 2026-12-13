@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { keepSceneWords, SCENE_WORDS, sceneWordsFor } from "./scene-words";
+
+describe("SCENE_WORDS", () => {
+  it("is a short list of plain, distinct, lower-case words with no digits", () => {
+    expect(SCENE_WORDS.length).toBeGreaterThanOrEqual(30);
+    expect(SCENE_WORDS.length).toBeLessThanOrEqual(50);
+    expect(new Set(SCENE_WORDS).size).toBe(SCENE_WORDS.length);
+    for (const word of SCENE_WORDS) expect(word).toMatch(/^[a-z]+$/);
+    for (const word of ["pasar", "kebun", "buah", "kelas", "toko", "lapangan"]) {
+      expect(SCENE_WORDS).toContain(word);
+    }
+    for (const word of ["sawah", "dapur", "sekolah", "taman"]) {
+      expect(SCENE_WORDS).toContain(word);
+    }
+  });
+});
+
+describe("keepSceneWords", () => {
+  it("drops every word that is not on the list", () => {
+    expect(
+      keepSceneWords([" Pasar ", "Budi", "125", "kebun Melati", "buah", "pasar"]),
+    ).toEqual(["pasar", "buah"]);
+  });
+
+  it("keeps at most three", () => {
+    expect(keepSceneWords(["pasar", "buah", "toko", "taman"])).toHaveLength(3);
+  });
+
+  it.each([null, undefined, "pasar", 4, {}, [1, null, {}], []])(
+    "is empty for %j",
+    (value) => {
+      expect(keepSceneWords(value)).toEqual([]);
+    },
+  );
+});
+
+describe("sceneWordsFor", () => {
+  it("takes the words the model chose", () => {
+    expect(
+      sceneWordsFor({ sceneWords: ["kebun"], stemMd: "Di pasar ada toko." }),
+    ).toEqual(["kebun"]);
+  });
+
+  it("else finds whole list words in the story, and nothing else from it", () => {
+    expect(
+      sceneWordsFor({
+        sceneWords: null,
+        stemMd: "Pak Budi berjalan 125 m ke Pasar, membeli buah di toko buahnya.",
+      }),
+    ).toEqual(["pasar", "buah", "toko"]);
+    expect(sceneWordsFor({ sceneWords: ["zzz"], stemMd: "Hitung $1+1$." })).toEqual([]);
+  });
+});

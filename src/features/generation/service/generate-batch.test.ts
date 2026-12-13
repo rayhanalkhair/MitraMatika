@@ -206,6 +206,8 @@ describe("generate_batch handler", () => {
       const story = (n: number) => ({
         ...questionJson(n),
         stem_md: `Sebuah kebun bunga ada di belakang rumah. Hitung $${String(n)} + ${String(n)}$`,
+        // The second word is not on the list and is dropped.
+        scene_words: ["taman", "Pak Budi"],
       });
       const provider = createFakeProvider("groq", [batchOf([story(1), story(2)])]);
       const handler = createGenerateBatchHandler({
@@ -225,6 +227,20 @@ describe("generate_batch handler", () => {
         .from(jobs)
         .where(eq(jobs.type, "illustrate_question"));
       expect(queued).toHaveLength(expected);
+      // The words are asked for only with pictures; only listed ones are stored.
+      expect(provider.calls[0].prompt.includes('"scene_words"')).toBe(pictures);
+      const [version] = await database.db
+        .select({ sceneWords: questionVersions.sceneWords })
+        .from(questionVersions)
+        .innerJoin(questions, eq(questions.currentVersionId, questionVersions.id))
+        .where(eq(questions.generationRequestId, requestId))
+        .limit(1);
+      expect(version.sceneWords).toEqual(["taman"]);
+      const [call] = await database.db
+        .select()
+        .from(aiCalls)
+        .where(eq(aiCalls.jobId, jobId));
+      expect(call.promptVersion.includes("scene-words.id@1")).toBe(pictures);
     },
   );
 

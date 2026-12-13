@@ -17,6 +17,7 @@ import {
   USER_B,
   type TestDatabase,
 } from "@/lib/db/test-harness";
+import { drawIllustration } from "@/lib/ai/illustration";
 import { pngFixture } from "@/lib/ai/picture-fixtures";
 import { readPicture } from "@/lib/illustration";
 import type { JobContext } from "@/lib/jobs/handler";
@@ -279,7 +280,9 @@ describe("the illustrate job", () => {
       expect(await run(jobId)).toBe("saved");
 
       expect(draw).toHaveBeenCalledOnce();
-      expect(draw.mock.calls[0]).toEqual([expect.stringContaining("kebun bunga")]);
+      expect(draw.mock.calls[0]).toEqual([
+        expect.stringContaining(": kebun, bunga, rumah."),
+      ]);
       const [, second] = await versionsOf(id);
       expect(second).toMatchObject({
         versionNo: 2,
@@ -297,7 +300,7 @@ describe("the illustrate job", () => {
         height: 24,
         bytes: picture.bytes.byteLength,
       });
-      expect(stored?.alt).toContain("kebun bunga");
+      expect(stored?.alt).toBe("Gambar ilustrasi: kebun, bunga, rumah");
       expect(store.keys()).toEqual([stored?.key]);
       const after = await questionOf(id);
       expect(after).toMatchObject({
@@ -533,5 +536,48 @@ describe("enqueueRequestPictures", () => {
     const { draw, run } = setup();
     expect(await run(jobId)).toBe("skipped");
     expect(draw).not.toHaveBeenCalled();
+  });
+});
+
+describe("what leaves for the picture service", () => {
+  const STEM =
+    "Pak Budi Santoso dari SMP Melati menanam 125 bunga di kebun miliknya, 3,5 m dari rumah Siti. Berapakah sisanya?";
+
+  it.each([
+    ["the model's words", ["kebun", "Budi", "125 bunga", "Melati"], "kebun"],
+    ["no words from the model", null, "bunga, kebun, rumah"],
+  ])("is the template and listed words only, with %s", async (_name, chosen, words) => {
+    const [id] = (await seed([STEM])).ids;
+    const [current] = await versionsOf(id);
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({ ...current, id: undefined, versionNo: 2, sceneWords: chosen })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: next.id })
+      .where(eq(questions.id, id));
+
+    const fetchImpl = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response("{}", { status: 500 })),
+    );
+    const { run } = setup(((prompt: string) =>
+      drawIllustration(prompt, {
+        accountId: "0123456789abcdef0123456789abcdef",
+        token: "t",
+        fetch: fetchImpl,
+      })) as never);
+    expect(await run(await jobFor(id))).toBe("failed");
+
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(JSON.parse(init?.body as string)).toEqual({
+      prompt: `Simple flat illustration for a school worksheet, soft colours, plain background. Show these things, named in Indonesian: ${words}. Absolutely no text, no letters, no numbers, no labels, no diagrams.`,
+      steps: 4,
+    });
+    const sent = JSON.stringify([url, init?.headers, init?.body]);
+    for (const part of ["Budi", "Santoso", "Melati", "Siti", "125", "3,5", "Berapakah"]) {
+      expect(sent).not.toContain(part);
+    }
   });
 });

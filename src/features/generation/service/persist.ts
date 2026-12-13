@@ -300,6 +300,7 @@ export async function persistDrafts(
         changeKind: "generated",
         difficulty: input.difficulty,
         ...content,
+        sceneWords: draft.scene_words ?? null,
         stimulusId,
         answerRules: null,
         verificationStatus: "belum_dapat_diverifikasi",

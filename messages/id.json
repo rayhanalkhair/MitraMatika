@@ -100,7 +100,7 @@
       "off": "Tidak",
       "on": "Ya"
     },
-    "picturesHint": "Ya: soal cerita diberi gambar hiasan tanpa angka atau tulisan, paling banyak 10 gambar per hari. Gambar digambar setelah soal selesai; soal yang sudah Anda setujui lebih dulu tidak diberi gambar.",
+    "picturesHint": "Ya: soal cerita yang menyebut tempat atau benda sehari-hari diberi gambar hiasan tanpa angka atau tulisan, paling banyak 10 gambar per hari. Gambar digambar setelah soal selesai; soal yang sudah Anda setujui lebih dulu tidak diberi gambar.",
     "picturesMaterialHint": "Gambar ilustrasi tidak dipakai bila soal dibuat dari materi.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
@@ -1234,7 +1234,7 @@
     "aiGroq": "Groq membuat dan memeriksa soal. Groq menerima data kurikulum (kelas, topik, tujuan pembelajaran, tingkat kesulitan) dan isi soal yang sedang dibuat. Nama, email, dan nama sekolah Anda tidak pernah dikirim.",
     "aiGroqMaterials": "Materi pembelajaran: saat Anda memakai materi untuk membuat soal, menyusun struktur, atau membaca halaman dengan AI, teks dan gambar halaman dari materi itu dikirim ke Groq. Ini kelas data C2 (bahan milik guru): hanya Groq yang boleh menerimanya dan tidak ada penyedia lain sebagai cadangan. Kami meminta Groq untuk tidak menyimpan data ini (zero data retention).",
     "aiSolver": "Selesaikan soal: teks soal dan foto soal yang Anda kirim dikirim ke Groq, juga sebagai kelas data C2, untuk dibaca, diselesaikan, dan diperiksa silang.",
-    "aiPictures": "Gambar ilustrasi (hanya bila Anda memintanya): satu kalimat cerita dari soal, tanpa angka, nama, atau rumus, dikirim ke Cloudflare Workers AI untuk digambar, paling banyak 10 gambar per hari. Nama yang berada di awal kalimat mungkin masih ikut terkirim. Teks dari materi Anda tidak dikirim. Gambarnya disimpan di Cloudflare R2 dan dihapus bila soalnya dihapus untuk selamanya atau akun Anda dihapus.",
+    "aiPictures": "Gambar ilustrasi (hanya bila Anda memintanya): yang dikirim ke Cloudflare Workers AI hanya satu sampai tiga kata dari daftar tetap di aplikasi (misalnya pasar atau kebun) yang cocok dengan cerita soal, beserta perintah gambar yang sama untuk semua soal. Teks soal, angka, dan nama tidak dikirim. Paling banyak 10 gambar per hari. Gambarnya disimpan di Cloudflare R2 dan dihapus bila soalnya dihapus untuk selamanya atau akun Anda dihapus.",
     "aiLimits": "Batas harian per akun, dihitung menurut hari di Jakarta: 30 soal dibuat, 30 soal diselesaikan, 20 halaman materi dibaca dengan AI, dan 10 usulan struktur materi. Batas ini menghitung permintaan, bukan ukuran data.",
     "aiGemini": "Gemini dari Google saat ini tidak dipakai. Jika kelak ditambahkan sebagai cadangan, Gemini hanya akan menerima data kurikulum yang memang publik.",
     "emailService": "Resend mengirim email konfirmasi dan email untuk membuat kata sandi baru, jadi Resend menerima alamat email Anda. Resend juga mengirim email kepada pemilik MitraMatika setiap kali ada akun baru yang emailnya sudah terverifikasi dan menunggu persetujuan; email itu memuat nama Anda, alamat email Anda, dan nama sekolah Anda jika Anda mengisinya.",

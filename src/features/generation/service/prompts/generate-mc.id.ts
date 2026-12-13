@@ -8,6 +8,7 @@ import {
   PROMPT_RESERVE_TOKENS,
 } from "../quota";
 import { FIGURE_RULES } from "./figure-rules.id";
+import { SCENE_WORDS_RULE } from "./scene-words.id";
 
 export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@4";
 // The material variant (plan decision 8): passages of the teacher's material as untrusted data,
@@ -57,6 +58,8 @@ export interface GenerateMcParams {
   style?: GenerationStyle;
   // The model may add a figure to a question that is clearer with one.
   figures?: boolean;
+  // The request wants decorative pictures: each question names its scene from the fixed list.
+  pictures?: boolean;
   // The target thinking level of question 1, 2, ...; none asked for when empty.
   levels?: CognitiveLevel[];
   dataClass: "C0" | "C1" | "C2" | "C3";
@@ -212,6 +215,7 @@ export function promptBlocks(params: GenerateMcParams) {
     styleRule: [
       STYLE_RULES[params.style ?? "kontekstual"],
       ...(params.figures ? [FIGURE_RULES] : []),
+      ...(params.pictures ? [SCENE_WORDS_RULE] : []),
     ].join("\n"),
   };
 }

@@ -157,7 +157,7 @@ export async function editStimulus(
             changeKind: "edited",
             stimulusId: next,
             // A new shared text is a new story: a picture drawn for the old one goes.
-            ...(bodyMd === stored.bodyMd ? {} : { illustration: null }),
+            ...(bodyMd === stored.bodyMd ? {} : { illustration: null, sceneWords: null }),
             verificationClaims: [],
             answerRules: null,
             verificationStatus: toDbStatus(open.status),

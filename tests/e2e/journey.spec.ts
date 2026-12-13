@@ -53,7 +53,7 @@ test.describe("happy path", () => {
 
     // The pictures are drawn after the questions, and the list keeps reading until they are.
     const first = page.getByRole("article", { name: "Soal 1", exact: true });
-    const picture = first.getByRole("img", { name: /kebun bunga/ });
+    const picture = first.getByRole("img", { name: "Gambar ilustrasi: kebun, bunga" });
     const drawn = async () => {
       await expect(picture).toBeVisible({ timeout: GENERATION_WAIT });
       await picture.scrollIntoViewIfNeeded();

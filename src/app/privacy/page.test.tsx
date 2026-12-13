@@ -145,8 +145,13 @@ describe("privacy page", () => {
   });
 
   it.each([
-    ["id", "Gambar ilustrasi", "tanpa angka, nama, atau rumus", "tidak dikirim"],
-    ["en", "Illustrations", "without numbers, names or formulas", "is not sent"],
+    [
+      "id",
+      "Gambar ilustrasi",
+      "daftar tetap",
+      "Teks soal, angka, dan nama tidak dikirim",
+    ],
+    ["en", "Illustrations", "fixed list", "text, numbers and names are not sent"],
   ] as const)("says what a picture sends to Cloudflare (%s)", async (lang, ...parts) => {
     locale.current = lang;
     renderWithIntl(await PrivacyPage(), { locale: lang });
