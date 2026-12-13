@@ -76,6 +76,7 @@ beforeEach(async () => {
   const d = database.db;
   await d.delete(verificationRuns);
   await d.delete(questions);
+  await d.delete(stimuli);
   await d.delete(generationRuns);
   await d.delete(aiCalls);
   await d.delete(usageEvents);
