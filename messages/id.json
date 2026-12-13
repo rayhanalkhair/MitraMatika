@@ -297,7 +297,8 @@
         "generated": "Dibuat",
         "regenerated": "Dibuat ulang",
         "edited": "Diedit",
-        "restored": "Dipulihkan"
+        "restored": "Dipulihkan",
+        "illustrated": "Gambar diubah"
       },
       "openHint": "Pilih versi untuk melihat isinya.",
       "viewCurrent": "Lihat versi saat ini",
@@ -838,6 +839,28 @@
       "label": "Sumber: {title}, hal. {page}",
       "deleted": "Materi sumber telah dihapus",
       "unknownPage": "Sumber: {title}"
+    },
+    "picture": {
+      "menu": {
+        "add": "Tambah gambar",
+        "replace": "Ganti gambar",
+        "remove": "Hapus gambar"
+      },
+      "drawing": "Sedang menggambar. Anda boleh meninjau soal lain.",
+      "added": "Gambar ditambahkan.",
+      "removed": "Gambar dihapus.",
+      "errors": {
+        "unavailable": "Gambar ilustrasi sedang tidak tersedia.",
+        "limit": "Batas gambar hari ini sudah tercapai. Coba lagi besok.",
+        "storage": "Penyimpanan penuh, jadi gambar tidak disimpan.",
+        "failed": "Gambar belum bisa dibuat. Coba lagi lewat menu soal.",
+        "skipped": "Soal berubah, jadi gambar tidak ditambahkan.",
+        "notReady": "Soal ini masih diproses. Tunggu sebentar, lalu coba lagi.",
+        "noScene": "Soal ini tidak punya cerita yang bisa digambar.",
+        "stale": "Soal sudah berubah di tempat lain. Muat ulang halaman, lalu coba lagi.",
+        "signedOut": "Sesi Anda sudah berakhir. Silakan masuk lagi.",
+        "generic": "Gambar belum bisa diubah. Coba lagi."
+      }
     },
     "keyFold": "Kunci dan pembahasan",
     "stepsHeading": "Langkah penyelesaian",

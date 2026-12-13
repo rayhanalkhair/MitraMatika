@@ -4,19 +4,28 @@
 // the card keeps one row of decisions (design 2.2).
 import { Menu } from "@base-ui/react/menu";
 import Link from "next/link";
-import { Ellipsis, ListChecks, Pencil } from "lucide-react";
+import { Ellipsis, Image as ImageIcon, ImageOff, ListChecks, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Ref } from "react";
 
 const itemClass =
   "flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium text-foreground select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-highlighted:bg-secondary";
 
+/** A picture action of the card, offered only when it can be done. */
+export interface PictureAction {
+  id: "add" | "replace" | "remove";
+  label: string;
+  onSelect: () => void;
+}
+
 export function CardMenu({
   questionNumber,
   editHref,
   onShowDetails,
   triggerRef,
+  pictureActions = [],
 }: {
+  pictureActions?: PictureAction[];
   questionNumber: number;
   // No "Ubah soal" item without it.
   editHref?: string | undefined;
@@ -52,6 +61,19 @@ export function CardMenu({
               <ListChecks aria-hidden="true" className="size-4 shrink-0" />
               {t("menuDetails")}
             </Menu.Item>
+            {pictureActions.map((action) => {
+              const Icon = action.id === "remove" ? ImageOff : ImageIcon;
+              return (
+                <Menu.Item
+                  key={action.id}
+                  onClick={action.onSelect}
+                  className={itemClass}
+                >
+                  <Icon aria-hidden="true" className="size-4 shrink-0" />
+                  {action.label}
+                </Menu.Item>
+              );
+            })}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

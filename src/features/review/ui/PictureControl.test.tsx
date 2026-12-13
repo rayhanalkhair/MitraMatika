@@ -1,0 +1,208 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithIntl } from "@/test/intl";
+
+const mocks = vi.hoisted(() => ({
+  addPictureAction: vi.fn(),
+  removePictureAction: vi.fn(),
+  job: vi.fn(),
+}));
+vi.mock("../actions/picture", () => ({
+  addPictureAction: mocks.addPictureAction,
+  removePictureAction: mocks.removePictureAction,
+}));
+vi.mock("@/lib/jobs/client/use-job-status", () => ({
+  useJobStatus: (id: string | null) =>
+    id === null ? { data: undefined } : (mocks.job(id) as unknown),
+}));
+
+import type { ReviewMcQuestion } from "../service/review";
+import { usePictureControl } from "./PictureControl";
+import { QuestionCard } from "./QuestionCard";
+
+const question = (over: Partial<ReviewMcQuestion> = {}): ReviewMcQuestion => ({
+  type: "multiple_choice",
+  questionId: "q1",
+  versionId: "v1",
+  versionNo: 1,
+  rowVersion: 4,
+  decision: "draft",
+  override: false,
+  banked: false,
+  difficulty: "sedang",
+  stemMd: "Sebuah kebun ada di belakang rumah.",
+  options: [{ label: "A", textMd: "1" }],
+  correctLabel: "A",
+  answerDisplayMd: "1",
+  explanationMd: "ok",
+  steps: [],
+  sources: [],
+  pictureOptions: { canDraw: true, pendingJobId: null },
+  verification: {
+    status: "terverifikasi",
+    checked: true,
+    checks: [],
+    crossCheck: "agree",
+    regenerated: false,
+    regenerationFailed: false,
+  },
+  ...over,
+});
+
+const PICTURE = { src: "/api/illustrations/v1", alt: "Kebun", width: 480, height: 320 };
+
+const job = (status: string, step?: string) => ({
+  data: {
+    kind: "ok",
+    job: {
+      id: "j1",
+      type: "illustrate_question",
+      status,
+      progress: step ? { step } : null,
+      error: null,
+      runAfter: new Date().toISOString(),
+      createdAt: "x",
+      updatedAt: "x",
+    },
+  },
+});
+
+const settled = vi.fn();
+
+function Card({ value, enabled = true }: { value: ReviewMcQuestion; enabled?: boolean }) {
+  const picture = usePictureControl({ question: value, enabled, onSettled: settled });
+  return (
+    <QuestionCard
+      number={1}
+      question={value}
+      jobState="finished"
+      onDecide={vi.fn()}
+      pictureActions={picture.actions}
+      footer={picture.status}
+    />
+  );
+}
+
+afterEach(cleanup);
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.job.mockReturnValue(job("running"));
+  mocks.addPictureAction.mockResolvedValue({ ok: true, jobId: "j1" });
+  mocks.removePictureAction.mockResolvedValue({ ok: true });
+});
+
+const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole("button", { name: /lainnya untuk soal 1/i }));
+  await screen.findAllByRole("menuitem");
+};
+const items = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+describe("usePictureControl", () => {
+  it("offers to add a picture, then says it is being drawn", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<Card value={question()} />);
+    expect(screen.queryByRole("img")).toBeNull();
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan", "Tambah gambar"]);
+    await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
+    expect(mocks.addPictureAction).toHaveBeenCalledWith({ questionId: "q1" });
+    expect(await screen.findByText(/sedang menggambar/i)).toBeDefined();
+    // Nothing more to ask for while one is being drawn.
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan"]);
+  });
+
+  it("shows the picture with its words, and offers to replace or remove it", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<Card value={question({ illustration: PICTURE })} />);
+    const image = screen.getByRole("img", { name: "Kebun" });
+    expect(image.getAttribute("src")).toBe("/api/illustrations/v1");
+    expect(image.getAttribute("width")).toBe("480");
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan", "Ganti gambar", "Hapus gambar"]);
+    await user.click(screen.getByRole("menuitem", { name: "Hapus gambar" }));
+    await waitFor(() => {
+      expect(mocks.removePictureAction).toHaveBeenCalledWith({
+        questionId: "q1",
+        expectedRowVersion: 4,
+      });
+    });
+    await waitFor(() => {
+      expect(settled).toHaveBeenCalled();
+    });
+    expect(screen.getByText("Gambar dihapus.")).toBeDefined();
+  });
+
+  it("still offers to remove a picture when drawing is off", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(
+      <Card value={question({ illustration: PICTURE, pictureOptions: undefined })} />,
+    );
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan", "Hapus gambar"]);
+  });
+
+  it("offers nothing before the request has finished, or without a story", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<Card value={question()} enabled={false} />);
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan"]);
+    cleanup();
+    renderWithIntl(
+      <Card
+        value={question({ pictureOptions: { canDraw: false, pendingJobId: null } })}
+      />,
+    );
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan"]);
+  });
+
+  it.each([
+    ["unavailable", /sedang tidak tersedia/i],
+    ["limit", /batas gambar hari ini/i],
+    ["storage", /penyimpanan penuh/i],
+    ["failed", /belum bisa dibuat/i],
+    ["skipped", /soal berubah/i],
+    ["saved", /gambar ditambahkan/i],
+  ])(
+    "says how its own job ended (%s) and reads the question again",
+    async (step, text) => {
+      mocks.job.mockReturnValue(job("succeeded", step));
+      const user = userEvent.setup();
+      renderWithIntl(<Card value={question()} />);
+      await openMenu(user);
+      await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
+      expect(await screen.findByText(text)).toBeDefined();
+      expect(settled).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("stays quiet about a job asked for with the request", async () => {
+    mocks.job.mockReturnValue(job("succeeded", "unavailable"));
+    renderWithIntl(
+      <Card
+        value={question({ pictureOptions: { canDraw: true, pendingJobId: "j1" } })}
+      />,
+    );
+    await waitFor(() => {
+      expect(settled).toHaveBeenCalledOnce();
+    });
+    expect(screen.queryByText(/tidak tersedia/i)).toBeNull();
+  });
+
+  it.each([
+    ["limit", /batas gambar hari ini/i],
+    ["unavailable", /sedang tidak tersedia/i],
+    ["generic", /coba lagi/i],
+    ["signed_out", /masuk lagi/i],
+  ])("explains a refusal (%s)", async (reason, text) => {
+    mocks.addPictureAction.mockResolvedValue({ ok: false, reason });
+    const user = userEvent.setup();
+    renderWithIntl(<Card value={question()} />);
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
+    expect(await screen.findByText(text)).toBeDefined();
+  });
+});

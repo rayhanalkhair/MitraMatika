@@ -297,7 +297,8 @@
         "generated": "Created",
         "regenerated": "Regenerated",
         "edited": "Edited",
-        "restored": "Restored"
+        "restored": "Restored",
+        "illustrated": "Picture changed"
       },
       "openHint": "Choose a version to read it.",
       "viewCurrent": "View the current version",
@@ -838,6 +839,28 @@
       "label": "Source: {title}, p. {page}",
       "deleted": "The source material has been deleted",
       "unknownPage": "Source: {title}"
+    },
+    "picture": {
+      "menu": {
+        "add": "Add picture",
+        "replace": "Replace picture",
+        "remove": "Remove picture"
+      },
+      "drawing": "Drawing the picture. You can review other questions meanwhile.",
+      "added": "Picture added.",
+      "removed": "Picture removed.",
+      "errors": {
+        "unavailable": "Pictures are not available right now.",
+        "limit": "Today's picture limit is reached. Try again tomorrow.",
+        "storage": "Storage is full, so the picture was not saved.",
+        "failed": "The picture could not be drawn. Try again from the question's menu.",
+        "skipped": "The question changed, so no picture was added.",
+        "notReady": "This question is still being processed. Wait a moment, then try again.",
+        "noScene": "This question has no story to draw.",
+        "stale": "The question changed somewhere else. Reload the page, then try again.",
+        "signedOut": "Your session has ended. Sign in again.",
+        "generic": "The picture could not be changed. Try again."
+      }
     },
     "keyFold": "Key and explanation",
     "stepsHeading": "Solution steps",

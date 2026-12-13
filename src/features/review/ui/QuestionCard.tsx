@@ -16,7 +16,7 @@ import { MatchingColumns } from "./bodies/matching";
 import { McMistakes, McOptions } from "./bodies/mc";
 import { ShortAnswerAccepted, ShortAnswerBlank } from "./bodies/short-answer";
 import { TwoTierMistakes, TwoTierOptions } from "./bodies/two-tier";
-import { CardMenu } from "./CardMenu";
+import { CardMenu, type PictureAction } from "./CardMenu";
 import { DecisionBar } from "./DecisionBar";
 import { MaterialSource } from "./MaterialSource";
 import { displayStatus, type JobState } from "./status-meta";
@@ -42,7 +42,10 @@ export function QuestionCard({
   regenerate,
   footer,
   inSet = false,
+  pictureActions,
 }: {
+  // Add, replace or remove the decorative picture, in the "..." menu.
+  pictureActions?: PictureAction[];
   number: number;
   question: ReviewQuestion;
   jobState: JobState;
@@ -99,6 +102,7 @@ export function QuestionCard({
         setDetailsOpen(true);
       }}
       triggerRef={menuTriggerRef}
+      pictureActions={pictureActions}
     />
   );
 
@@ -159,6 +163,18 @@ export function QuestionCard({
             text={question.stemMd}
             className="block min-w-0 overflow-x-auto break-words"
           />
+          {question.illustration && (
+            // The app's own owner-checked route: the image optimiser cannot sign in to it.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={question.illustration.src}
+              alt={question.illustration.alt}
+              width={question.illustration.width}
+              height={question.illustration.height}
+              loading="lazy"
+              className="h-auto w-full max-w-60 rounded-lg border"
+            />
+          )}
           {question.figure && <FigureView figure={question.figure} />}
           <MaterialSource sources={question.sources} />
 

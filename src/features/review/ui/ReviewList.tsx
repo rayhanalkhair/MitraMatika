@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useJobStatus } from "@/lib/jobs/client/use-job-status";
 import { CurriculumPanel } from "./CurriculumPanel";
 import { QuestionCard } from "./QuestionCard";
+import { usePictureControl } from "./PictureControl";
 import type { ReviewQuestion } from "../service/review";
 import { useRegenerateControl } from "./RegenerateControl";
 import {
@@ -76,6 +77,7 @@ const ReviewItem = memo(function ReviewItem({
 }) {
   const regenerate = useRegenerateControl({ question, onSettled });
   const finished = jobState === "finished";
+  const picture = usePictureControl({ question, enabled: finished, onSettled });
   return (
     <QuestionCard
       number={number}
@@ -90,7 +92,13 @@ const ReviewItem = memo(function ReviewItem({
           : undefined
       }
       regenerate={finished ? regenerate.toggle : undefined}
-      footer={finished ? regenerate.panel : undefined}
+      pictureActions={picture.actions}
+      footer={
+        <>
+          {finished ? regenerate.panel : undefined}
+          {picture.status}
+        </>
+      }
       inSet={inSet}
     />
   );
