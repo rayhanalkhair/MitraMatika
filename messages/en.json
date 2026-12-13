@@ -95,6 +95,13 @@
     },
     "figuresHint": "Allow figures: a question that suits one gets a shape, graph, table or chart drawn from its numbers.",
     "figuresMaterialHint": "Figures are not used when questions are made from a material.",
+    "picturesLegend": "Illustration",
+    "pictureModes": {
+      "off": "No",
+      "on": "Yes"
+    },
+    "picturesHint": "Yes: story questions get a decorative picture with no numbers or text, at most 10 pictures a day. They are drawn after the questions are ready.",
+    "picturesMaterialHint": "Illustrations are not used when questions come from your material.",
     "quantityLegend": "Number of questions",
     "difficultyLegend": "Difficulty level",
     "difficulties": {

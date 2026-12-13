@@ -33,6 +33,19 @@ const form = (fields: Record<string, string>) => {
 const QUALITY = { level: "mix", style: "kontekstual" };
 
 describe("parseGenerationInput", () => {
+  it("asks for decorative pictures only when the teacher turns them on", () => {
+    const parse = (extra: Record<string, string>) => {
+      const parsed = parseGenerationInput(
+        form({ grade: "8", topic: "spldv", ...QUALITY, ...extra }),
+      );
+      return parsed.ok ? parsed.value : null;
+    };
+    expect(parse({ pictures: "on" })).toMatchObject({ pictures: true });
+    for (const extra of [{}, { pictures: "off" }, { pictures: "yes" }]) {
+      expect(parse(extra as Record<string, string>)).not.toHaveProperty("pictures");
+    }
+  });
+
   it("asks for figures unless the teacher turns them off", () => {
     const parse = (figures: string) =>
       parseGenerationInput(form({ grade: "8", topic: "spldv", ...QUALITY, figures }));
@@ -245,6 +258,7 @@ describe("generationFormSchema: client and server agree", () => {
       level: "mix",
       style: "kontekstual",
       figures: "auto",
+      pictures: "off",
       source: "topic",
       materialId: "",
       materialScope: "all",

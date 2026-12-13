@@ -95,6 +95,13 @@
     },
     "figuresHint": "Boleh bergambar: soal yang cocok diberi bangun, grafik, tabel, atau diagram dari angka soal.",
     "figuresMaterialHint": "Gambar tidak dipakai bila soal dibuat dari materi.",
+    "picturesLegend": "Gambar ilustrasi",
+    "pictureModes": {
+      "off": "Tidak",
+      "on": "Ya"
+    },
+    "picturesHint": "Ya: soal cerita diberi gambar hiasan tanpa angka atau tulisan, paling banyak 10 gambar per hari. Gambar digambar setelah soal selesai.",
+    "picturesMaterialHint": "Gambar ilustrasi tidak dipakai bila soal dibuat dari materi.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
     "difficulties": {

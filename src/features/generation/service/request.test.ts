@@ -457,6 +457,20 @@ describe("per-user daily question limit", () => {
     ).rejects.toThrow(RangeError);
   });
 
+  it.each([
+    [true, { pictures: true }],
+    [false, {}],
+  ])("stores the wish for pictures only when asked (%s)", async (pictures, stored) => {
+    const result = await createGenerationRequest(database.db, input({ pictures }));
+    if (!result.ok) throw new Error(result.error.reason);
+    const [row] = await database.db
+      .select({ params: generationRequests.params })
+      .from(generationRequests)
+      .where(eq(generationRequests.id, result.data.requestId));
+    expect(row.params).toMatchObject(stored);
+    expect(Object.hasOwn(row.params as object, "pictures")).toBe(pictures);
+  });
+
   it("counts no figure for a set too large to draw one", async () => {
     // Room for three uraian and their stimulus, not for figures as well.
     await database.db.insert(aiCalls).values({

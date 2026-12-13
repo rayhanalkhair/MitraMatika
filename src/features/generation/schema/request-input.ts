@@ -48,6 +48,8 @@ export interface GenerationInput {
   style: GenerationStyle;
   // Only when figures were asked for.
   figures?: FigureMode;
+  // Only when a decorative picture per question was asked for (D-053).
+  pictures?: true;
   // Present only when the teacher chose "Dari materi".
   material?: MaterialSelection;
 }
@@ -194,6 +196,11 @@ export const generationFormSchema = z
       .string()
       .default("auto")
       .transform((v) => FIGURE_MODES.find((m) => m === v) ?? "auto"),
+    // Off unless turned on.
+    pictures: z
+      .string()
+      .default("off")
+      .transform((v) => v === "on"),
     source: z.enum(GENERATION_SOURCES),
     materialId: z.string(),
     materialScope: z.enum(MATERIAL_SCOPES),
@@ -233,7 +240,7 @@ export const generationFormSchema = z
     },
   )
   .transform((values, ctx): GenerationInput => {
-    const { topic, count, difficulty, level, style, figures } = values;
+    const { topic, count, difficulty, level, style, figures, pictures } = values;
     const composition = compositionOf(count, values);
     const input = {
       topic,
@@ -242,6 +249,7 @@ export const generationFormSchema = z
       level,
       style,
       ...(figures === "auto" ? { figures } : {}),
+      ...(pictures ? { pictures: true as const } : {}),
       ...(composition ? { composition } : {}),
     };
     if (values.source !== "material") return input;
@@ -291,6 +299,7 @@ export function generationFormDefaults(
     level: "mix",
     style: "kontekstual",
     figures: "auto",
+    pictures: "off",
     source: "topic",
     materialId: "",
     materialScope: "all",
@@ -322,6 +331,7 @@ export function generationFormValues(data: FormData): GenerationFormValues {
     level: stringOr(data.get("level"), "mix"),
     style: stringOr(data.get("style"), "kontekstual"),
     figures: stringOr(data.get("figures"), "auto"),
+    pictures: stringOr(data.get("pictures"), "off"),
     source: text(data, "source") === "material" ? "material" : "topic",
     materialId: text(data, "materialId"),
     materialScope: scope === "sections" || scope === "pages" ? scope : "all",
