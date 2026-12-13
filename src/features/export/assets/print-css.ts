@@ -57,6 +57,9 @@ body {
   }
   .math-block { overflow-x: auto; }
 }
+@media screen and (max-width: 480px) {
+  .sheet { padding: 18mm 5mm; }
+}
 .math-block.fit-90 { font-size: 90%; }
 .math-block.fit-80 { font-size: 80%; }
 .math-block.fit-70 { font-size: 70%; }
@@ -103,6 +106,10 @@ h2 { font-size: 12pt; margin: 14pt 0 3pt; break-after: avoid; }
 .opt { display: flex; gap: 5pt; }
 .opt .lbl { flex: none; }
 .opt .txt { min-width: 0; }
+.options.cols-2 .txt, .options.cols-4 .txt { overflow-wrap: normal; }
+@media screen and (max-width: 640px) {
+  .options.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 table.key { border-collapse: collapse; margin: 10pt auto; min-width: 60%; }
 table.key th, table.key td { border: 1px solid #000; padding: 3pt 10pt; text-align: center; }
 table.key tr { break-inside: avoid; }
