@@ -11,6 +11,7 @@ import {
   questions,
   questionSources,
   questionVersions,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -269,6 +270,59 @@ describe("persistDrafts", () => {
     expect(stored.map((row) => row.figure)).toEqual(
       expect.arrayContaining([figure, null]),
     );
+  });
+
+  it("saves a stimulus set: one stimulus, linked versions, positions in order", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 3,
+      ...c,
+    });
+    const saved = await persistDrafts(db(), {
+      ownerId: USER_A,
+      requestId,
+      topicId: c.topicId,
+      sourceRef: c.sourceRef,
+      grade: 8,
+      difficulty: "sedang",
+      run: {
+        provider: "groq",
+        model: "m",
+        promptVersion: "p",
+        curriculumVersionId: c.versionId,
+        usage: { inputTokens: 1, outputTokens: 1 },
+        latencyMs: 1,
+      },
+      questions: [1, 2, 3].map((n) =>
+        multipleChoiceQuestionSchema.parse(questionJson(n)),
+      ),
+      stimulus: {
+        bodyMd: "Tarif parkir.",
+        figure: { kind: "table", headers: ["Jam"], rows: [["1"]] },
+      },
+      now: NOW,
+    });
+
+    const [stimulus, ...others] = await database.db.select().from(stimuli);
+    expect(others).toEqual([]);
+    expect(stimulus).toMatchObject({
+      ownerId: USER_A,
+      kind: "table",
+      bodyMd: "Tarif parkir.",
+    });
+    const rows = await database.db
+      .select({
+        id: questions.id,
+        position: questions.setPosition,
+        stimulusId: questionVersions.stimulusId,
+      })
+      .from(questions)
+      .innerJoin(questionVersions, eq(questionVersions.id, questions.currentVersionId));
+    expect(rows.every((row) => row.stimulusId === stimulus.id)).toBe(true);
+    expect(
+      saved.questionIds.map((id) => rows.find((row) => row.id === id)?.position),
+    ).toEqual([1, 2, 3]);
   });
 
   it("writes the run, the questions, versions and sources, linked and owned", async () => {

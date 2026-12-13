@@ -20,6 +20,9 @@ import {
 } from "@/lib/db/test-harness";
 import { seedMaterial, seedPages } from "@/features/materials/fixtures/library";
 import { createGenerationRequest, type CreateRequestInput } from "./request";
+import { planBatches } from "./plan-batches";
+import { materialContextBudget } from "./prompts/generate-mc.id";
+import { generationParamsSchema } from "./request-params";
 import { seedCurriculum } from "./test-support";
 import { estimateBatchTokens, GENERATE_QUOTA } from "./quota";
 
@@ -97,6 +100,27 @@ describe("createGenerationRequest from a material", () => {
       input({ ownerId: USER_B, topic, curriculumVersionId: curriculum.versionId }),
     );
     expect(fromTopic.ok && fromTopic.data.deferredUntil).toBeNull();
+  });
+
+  it("turns figures off for a material request, leaving the full material budget", async () => {
+    const materialId = await seedMaterial(database, { ownerId: USER_A, pageCount: 1 });
+    await seedPages(database, { ownerId: USER_A, materialId, texts: ["SPLDV."] });
+    const result = await createGenerationRequest(
+      database.db,
+      input({ quantity: 5, figures: "auto", material: { materialId, scope: "all" } }),
+    );
+    if (!result.ok) throw new Error("refused");
+    const [row] = await database.db
+      .select()
+      .from(generationRequests)
+      .where(eq(generationRequests.id, result.data.requestId));
+    const params = generationParamsSchema.parse(row.params);
+    expect(params.figures).toBe("off");
+    const [batch, ...rest] = planBatches(params);
+    expect(rest).toEqual([]);
+    expect(
+      materialContextBudget(batch.count, batch.type, params.figures === "auto"),
+    ).toBe(2_300);
   });
 
   it("refuses a material whose chosen pages do not match the topic", async () => {

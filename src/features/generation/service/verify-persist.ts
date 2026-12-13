@@ -9,6 +9,7 @@ import {
   questions,
   questionSources,
   questionVersions,
+  stimuli,
   verificationRuns,
 } from "@/lib/db/schema";
 import type { QuestionStatus } from "@/features/verification";
@@ -18,6 +19,7 @@ import {
   typeDef,
   type BuiltQuestionType,
   type GeneratedQuestion,
+  type StimulusContent,
 } from "@/features/question-types";
 import type { CognitiveLevel } from "@/lib/question-types";
 import { PIPELINE_TYPES } from "./pipeline-type";
@@ -48,6 +50,8 @@ export interface CurrentVersion {
   stemMd: string;
   // Its figure, or null: the second solve reads it as words, a regeneration may draw a new one.
   figure: FigureSpec | null;
+  // The stimulus of the set it belongs to, or null: the solver and a regeneration read it.
+  stimulus: StimulusContent | null;
   options: { label: string; text_md: string }[];
   // `correctLabel` only on a type with options.
   answer: { display_md: string; machine: string; correctLabel?: string };
@@ -115,6 +119,9 @@ async function currentVersionsWhere(
       versionNo: questionVersions.versionNo,
       stemMd: questionVersions.stemMd,
       figure: questionVersions.figure,
+      stimulusId: stimuli.id,
+      stimulusBodyMd: stimuli.bodyMd,
+      stimulusFigure: stimuli.figure,
       options: questionVersions.options,
       answer: questionVersions.answer,
       claims: questionVersions.verificationClaims,
@@ -126,6 +133,13 @@ async function currentVersionsWhere(
       and(
         eq(questionVersions.id, questions.currentVersionId),
         eq(questionVersions.ownerId, questions.ownerId),
+      ),
+    )
+    .leftJoin(
+      stimuli,
+      and(
+        eq(stimuli.id, questionVersions.stimulusId),
+        eq(stimuli.ownerId, questions.ownerId),
       ),
     )
     .where(
@@ -203,6 +217,13 @@ async function currentVersionsWhere(
       cognitiveLevel: row.cognitiveLevel as CognitiveLevel | null,
       stemMd: row.stemMd,
       figure: readFigure(row.figure),
+      stimulus:
+        row.stimulusId === null
+          ? null
+          : {
+              bodyMd: row.stimulusBodyMd ?? "",
+              figure: readFigure(row.stimulusFigure),
+            },
       options: row.options as CurrentVersion["options"],
       answer: row.answer as CurrentVersion["answer"],
       claims: row.claims,

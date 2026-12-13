@@ -84,6 +84,24 @@ describe("generationParamsSchema", () => {
     expect(accepts({ ...v2, ...patch })).toBe(false);
   });
 
+  const set = (type: string, count: number) => ({
+    quantity: count,
+    composition: [{ type, count, stimulusSet: true }],
+  });
+
+  it("accepts a stimulus set of 3 up to its type's size", () => {
+    expect(accepts({ ...v2, ...set("multiple_choice", 5) })).toBe(true);
+    expect(accepts({ ...v2, ...set("essay", 3) })).toBe(true);
+  });
+
+  it.each([
+    ["two questions", set("multiple_choice", 2)],
+    ["more questions than one call writes", set("essay", 4)],
+    ["six questions", set("multiple_choice", 6)],
+  ])("rejects a stimulus set of %s", (_name, patch) => {
+    expect(accepts({ ...v2, ...patch })).toBe(false);
+  });
+
   it("rejects another question type in a v1 row", () => {
     expect(accepts({ ...v1, type: "poll" })).toBe(false);
   });

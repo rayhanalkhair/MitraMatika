@@ -14,6 +14,7 @@ import {
   type KeyRow,
   type ExportDocument,
   type ExportItem,
+  type ExportFigure,
 } from "./document-model";
 import {
   CHOOSE_ALL,
@@ -197,9 +198,8 @@ function essayKeyBlock(doc: ExportDocument, ctx: RichContext): string {
   return `<section><h2>${ESSAY_KEY_HEADING}</h2>${items}</section>`;
 }
 
-/** The item's figure under its stem: an inline drawing, or a table. */
-function figureBlock(item: ExportItem, font: TemplateFont): string {
-  const figure = item.figure;
+/** A figure: an inline drawing, or a table. */
+function figureBlock(figure: ExportFigure | undefined, font: TemplateFont): string {
   if (!figure) return "";
   if (figure.type === "scene") {
     const svg = sceneSvg(figure.scene, {
@@ -215,6 +215,14 @@ function figureBlock(item: ExportItem, font: TemplateFont): string {
   return `<table class="figure-table" aria-label="${esc(figure.alt)}"><thead>${row(headers, "th")}</thead><tbody>${rows.map((cells) => row(cells, "td")).join("")}</tbody></table>`;
 }
 
+/** What a set shares, above its first question. */
+function stimulusBlock(item: ExportItem, ctx: RichContext, font: TemplateFont): string {
+  const stimulus = item.stimulus;
+  if (!stimulus) return "";
+  ctx.where = { part: "stem", number: item.number };
+  return `<div class="stimulus"><p class="stimulus-heading">${esc(stimulus.heading)}</p>${renderRich(stimulus.bodyMd, ctx)}${figureBlock(stimulus.figure, font)}</div>`;
+}
+
 function paperItem(item: ExportItem, ctx: RichContext, font: TemplateFont): string {
   ctx.where = { part: "stem", number: item.number };
   const stem = renderRich(item.stemMd, ctx);
@@ -226,7 +234,7 @@ function paperItem(item: ExportItem, ctx: RichContext, font: TemplateFont): stri
     matching: (matching) => matchingBody(matching, ctx),
     two_tier: (tiers) => twoTierBody(tiers, ctx),
   });
-  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${figureBlock(item, font)}${body}</div></div>`;
+  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${figureBlock(item.figure, font)}${body}</div></div>`;
 }
 
 function solutionItem(item: ExportItem, ctx: RichContext, font: TemplateFont): string {
@@ -249,7 +257,7 @@ function solutionItem(item: ExportItem, ctx: RichContext, font: TemplateFont): s
       return `<li>${renderRich(step, ctx, true)}</li>`;
     })
     .join("");
-  return `<div class="item" id="q-${n}"><div class="num">${n}.</div><div class="body"><div class="stem">${stem}</div>${figureBlock(item, font)}<p class="answer">${answer}</p>${extras}${
+  return `<div class="item" id="q-${n}"><div class="num">${n}.</div><div class="body"><div class="stem">${stem}</div>${figureBlock(item.figure, font)}<p class="answer">${answer}</p>${extras}${
     steps ? `<ol class="steps">${steps}</ol>` : ""
   }</div></div>`;
 }
@@ -303,9 +311,10 @@ function body(
       );
     }
     parts.push(
-      ...section.items.map((item) =>
+      ...section.items.flatMap((item) => [
+        stimulusBlock(item, ctx, font),
         kind === "paper" ? paperItem(item, ctx, font) : solutionItem(item, ctx, font),
-      ),
+      ]),
       "</section>",
     );
   }

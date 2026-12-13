@@ -94,6 +94,7 @@
       "auto": "Allow figures"
     },
     "figuresHint": "Allow figures: a question that suits one gets a shape, graph, table or chart drawn from its numbers.",
+    "figuresMaterialHint": "Figures are not used when questions are made from a material.",
     "quantityLegend": "Number of questions",
     "difficultyLegend": "Difficulty level",
     "difficulties": {
@@ -204,6 +205,13 @@
       "none": "No material is ready to use yet.",
       "noneLink": "Open materials",
       "truncated": "Only the newest 100 materials are listed."
+    },
+    "sets": {
+      "add": "Add a stimulus set",
+      "name": "Stimulus set {number}",
+      "kind": "Question type of stimulus set {number}",
+      "remove": "Remove stimulus set {number}",
+      "hint": "One text, table or figure for 3 or more questions."
     }
   },
   "bank": {
@@ -268,7 +276,8 @@
         "from": "From {date}",
         "to": "To {date}",
         "type": "Multiple choice"
-      }
+      },
+      "stimulus": "Stimulus sets only"
     },
     "noMatch": "No questions match",
     "noMatchHint": "Try other keywords or remove some filters.",
@@ -309,7 +318,8 @@
         "generic": "The version was not restored. Try again."
       }
     },
-    "historyLink": "Version history"
+    "historyLink": "Version history",
+    "set": "Stimulus set"
   },
   "trash": {
     "title": "Trash",
@@ -901,6 +911,26 @@
         "true_false": "True/False",
         "agree": "Agrees/Does not agree"
       }
+    },
+    "stimulus": {
+      "heading": "Stimulus (questions {from}–{to})",
+      "headingOne": "Stimulus (question {number})",
+      "label": "Stimulus",
+      "edit": "Edit stimulus",
+      "editHint": "The change applies to every question of this set and resets their automatic checks. Approved questions not yet saved go back to review.",
+      "textLabel": "Stimulus text",
+      "save": "Save stimulus",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "errors": {
+        "stale": "A question of this set has changed. Reload the page and try again.",
+        "not_ready": "The questions are still being worked on. Try again once they are done.",
+        "regenerating": "One of the questions is being regenerated. Try again once it is done.",
+        "invalid": "The text or figure cannot be used. Check the formulas and the figure values.",
+        "signed_out": "You are signed out. Sign in again and retry.",
+        "generic": "The stimulus could not be saved. Try again."
+      },
+      "kept": "The stimulus stays as it is now. Restoring this version sends the question back to review."
     }
   },
   "approval": {
@@ -1317,7 +1347,8 @@
       "removedNote": "Question removed from the assessment.",
       "updatedNote": "The question now uses its latest version.",
       "alreadyLatest": "The question already uses its latest version.",
-      "pending": "Its new version is waiting for its check. The question keeps the version it is pinned to."
+      "pending": "Its new version is waiting for its check. The question keeps the version it is pinned to.",
+      "setMoved": "Stimulus set moved."
     },
     "picker": {
       "heading": "Add questions to {section}",
@@ -1336,7 +1367,8 @@
       "next": "Next",
       "pending": "New version waiting for its check",
       "refusedNotBanked": "Question {n} is no longer in the question bank, so nothing was added.",
-      "refusedPending": "The new version of question {n} is still waiting for its check, so nothing was added."
+      "refusedPending": "The new version of question {n} is still waiting for its check, so nothing was added.",
+      "set": "stimulus set, added together"
     },
     "create": {
       "link": "Create new questions",

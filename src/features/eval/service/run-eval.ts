@@ -14,6 +14,7 @@ import {
   claimSchema,
   compareValues,
   responseLabel,
+  stimulusText,
   typeDef,
   type BuiltQuestionType,
   type GeneratedQuestion,
@@ -177,6 +178,7 @@ export async function scoreGenerationSpec(
 
   const before = callLog.length;
   let question: GeneratedQuestion;
+  let stimulus = "";
   try {
     const generated = await generateBatchOf(type, gateway, {
       ...(spec.variant ? { variant: spec.variant } : {}),
@@ -187,9 +189,12 @@ export async function scoreGenerationSpec(
       count: spec.count,
       style: "kontekstual",
       levels: Array.from({ length: spec.count }, () => "mots" as const),
+      ...(spec.stimulusSet ? { stimulusSet: true } : {}),
       dataClass: "C0",
     });
     question = generated.value.questions[0];
+    const shared = generated.value.stimulus;
+    if (shared) stimulus = stimulusText({ bodyMd: shared.body_md });
   } catch (error) {
     const totals = sumCallWindow(callLog, before);
     return {
@@ -238,7 +243,13 @@ export async function scoreGenerationSpec(
   let crossCheckAgreed: boolean | undefined;
   let crossCheckError: string | undefined;
   try {
-    crossCheckAgreed = await solverAgrees(gateway, question);
+    // A question of a set cannot be solved without its stimulus.
+    crossCheckAgreed = await solverAgrees(
+      gateway,
+      stimulus
+        ? { ...question, stem_md: `${stimulus}\n\n${question.stem_md}` }
+        : question,
+    );
   } catch (error) {
     crossCheckError = error instanceof Error ? error.message : String(error);
   }

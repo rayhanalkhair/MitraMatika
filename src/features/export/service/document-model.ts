@@ -11,6 +11,8 @@ import {
   type ApprovalSnapshot,
 } from "@/features/assessments";
 import { figureAlt } from "@/features/figures/alt";
+import { stimulusKind } from "@/features/question-types/stimulus";
+import { stimulusHeading, type ExportStimulus } from "./layouts/stimulus";
 import { layoutFigure, type FigureLayout } from "@/features/figures/layout";
 import type { FigureSpec } from "@/features/figures/spec";
 import {
@@ -78,7 +80,14 @@ export type ExportVersion = (
   | EssayExportVersion
   | MatchingExportVersion
   | TwoTierExportVersion
-) & { figure?: FigureSpec };
+) & { figure?: FigureSpec; stimulus?: VersionStimulus };
+
+/** The stimulus of the pinned version of a question of a set. */
+export interface VersionStimulus {
+  id: string;
+  bodyMd: string;
+  figure?: FigureSpec | null;
+}
 
 /** A figure ready to print: a drawing or a table, and the words that stand for it. */
 export type ExportFigure = FigureLayout & { alt: string };
@@ -107,6 +116,8 @@ export type ExportItem = ExportLayout & {
   steps: string[];
   /** Printed under the stem on the paper and the solutions. */
   figure?: ExportFigure;
+  /** On the first question of a set: what the set shares, printed above it. */
+  stimulus?: ExportStimulus;
 };
 
 const exportFigure = (spec: FigureSpec): ExportFigure => ({
@@ -292,26 +303,57 @@ export function buildDocumentModel(
   const points = snapshotPoints(snapshot);
   const numbered = new Map(snapshotOrder(snapshot).map((s) => [s.sectionId, s.items]));
 
+  const stimulusOf = (itemId: string) => {
+    const item = items.get(itemId);
+    return item ? snapshot.versions.get(item.versionId)?.stimulus : undefined;
+  };
+  // What the set starting at `index` shares; nothing when the item before already printed it.
+  const setStimulus = (
+    order: readonly { itemId: string; number: number }[],
+    index: number,
+  ): ExportStimulus | undefined => {
+    const stimulus = stimulusOf(order[index].itemId);
+    const sameAt = (at: number) =>
+      at >= 0 && at < order.length && stimulusOf(order[at].itemId)?.id === stimulus?.id;
+    if (!stimulus || sameAt(index - 1)) return undefined;
+    let last = index;
+    while (sameAt(last + 1)) last += 1;
+    const { figure } = stimulus;
+    return {
+      heading: stimulusHeading(
+        stimulusKind(figure),
+        order[index].number,
+        order[last].number,
+      ),
+      bodyMd: stimulus.bodyMd,
+      ...(figure ? { figure: exportFigure(figure) } : {}),
+    };
+  };
+
   const sections = snapshot.sections.map((section) => ({
     title: section.title,
     instructionsMd: section.instructionsMd,
-    items: (numbered.get(section.id) ?? []).map(({ itemId, number }): ExportItem => {
-      const item = items.get(itemId);
-      const content = item ? snapshot.versions.get(item.versionId) : undefined;
-      if (!item || !content) {
-        throw new Error("export: the content of a pinned question version is missing");
-      }
-      return {
-        ...toLayout(content, template?.answerLines ?? DEFAULT_ANSWER_LINES),
-        itemId,
-        number,
-        stemMd: content.stemMd,
-        // Not computable (normalised with no points): the stored points stand in.
-        points: points?.get(itemId) ?? item.storedPoints,
-        steps: content.steps,
-        ...(content.figure ? { figure: exportFigure(content.figure) } : {}),
-      };
-    }),
+    items: (numbered.get(section.id) ?? []).map(
+      ({ itemId, number }, index, order): ExportItem => {
+        const item = items.get(itemId);
+        const content = item ? snapshot.versions.get(item.versionId) : undefined;
+        if (!item || !content) {
+          throw new Error("export: the content of a pinned question version is missing");
+        }
+        const stimulus = setStimulus(order, index);
+        return {
+          ...toLayout(content, template?.answerLines ?? DEFAULT_ANSWER_LINES),
+          itemId,
+          number,
+          stemMd: content.stemMd,
+          // Not computable (normalised with no points): the stored points stand in.
+          points: points?.get(itemId) ?? item.storedPoints,
+          steps: content.steps,
+          ...(content.figure ? { figure: exportFigure(content.figure) } : {}),
+          ...(stimulus ? { stimulus } : {}),
+        };
+      },
+    ),
   }));
 
   return {

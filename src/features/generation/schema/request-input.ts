@@ -3,6 +3,8 @@ import { text, texts } from "@/lib/forms/form-data";
 import type { AnswerRows } from "@/lib/navigation/generate-href";
 import {
   ANSWER_ROWS,
+  compositionKindOf,
+  isCompositionRowSize,
   type AnswerRowKey,
   type EnabledQuestionType,
 } from "@/lib/question-types";
@@ -33,6 +35,7 @@ export interface CompositionInput {
   type: EnabledQuestionType;
   variant?: string;
   count: number;
+  stimulusSet?: boolean;
 }
 
 export interface GenerationInput {
@@ -110,21 +113,33 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const stringOr = (value: unknown, fallback: string): string =>
   typeof value === "string" ? value : fallback;
 
-// The rows in the order they are written: multiple choice first, then the others as listed.
+// A posted stimulus set, "<kind>:<count>"; null when it is not one a request may hold.
+function setOf(posted: string): CompositionInput | null {
+  const match = /^([a-z_]+):(\d)$/.exec(posted);
+  const row = match && compositionKindOf(match[1]);
+  if (!row) return null;
+  const set = { ...row, count: Number(match[2]), stimulusSet: true };
+  return isCompositionRowSize(set) ? set : null;
+}
+
+// The rows in the order they are written: multiple choice first, then the others as listed, then
+// one row per stimulus set.
 function compositionOf(
   count: number,
-  values: Record<AnswerRowKey, string>,
+  values: Record<AnswerRowKey, string> & { sets: string[] },
 ): CompositionInput[] | undefined {
   const others = ANSWER_ROWS.map((row): CompositionInput => ({
     type: row.type,
     ...("variant" in row ? { variant: row.variant } : {}),
     count: Number(values[row.key]),
   }));
-  const taken = others.reduce((sum, row) => sum + row.count, 0);
+  const sets = values.sets.flatMap((posted) => setOf(posted) ?? []);
+  const taken = [...others, ...sets].reduce((sum, row) => sum + row.count, 0);
   if (taken === 0) return undefined;
   const rows: CompositionInput[] = [
     { type: "multiple_choice", count: count - taken },
     ...others,
+    ...sets,
   ];
   return rows.filter((row) => row.count > 0);
 }
@@ -167,6 +182,8 @@ export const generationFormSchema = z
     essay: z.string().default("0"),
     matching: z.string().default("0"),
     twoTier: z.string().default("0"),
+    // The stimulus sets, each "<kind>:<count>"; their questions are part of `count`.
+    sets: z.array(z.string()).default([]),
     // Radios with a default and no error of their own: an unknown value is the default.
     level: z.string().transform((v) => LEVEL_PRESETS.find((p) => p === v) ?? "mix"),
     style: z
@@ -185,8 +202,14 @@ export const generationFormSchema = z
   })
   .superRefine((values, ctx) => {
     const rows = ANSWER_ROWS.map((row) => values[row.key]);
-    const sum = rows.reduce((total, value) => total + Number(value), 0);
-    const valid = rows.every((value) => /^\d{1,2}$/.test(value)) && !(sum > values.count);
+    const sets = values.sets.map(setOf);
+    const sum =
+      rows.reduce((total, value) => total + Number(value), 0) +
+      sets.reduce((total, set) => total + (set?.count ?? 0), 0);
+    const valid =
+      rows.every((value) => /^\d{1,2}$/.test(value)) &&
+      sets.every((set) => set !== null) &&
+      !(sum > values.count);
     if (!valid) ctx.addIssue({ code: "custom", path: ["count"], message: "jumlah" });
   })
   .superRefine(
@@ -263,6 +286,7 @@ export function generationFormDefaults(
     essay: String(rows.essay ?? 0),
     matching: String(rows.matching ?? 0),
     twoTier: String(rows.twoTier ?? 0),
+    sets: [],
     difficulty: "sedang",
     level: "mix",
     style: "kontekstual",
@@ -293,6 +317,7 @@ export function generationFormValues(data: FormData): GenerationFormValues {
     essay: stringOr(data.get("essay"), "0"),
     matching: stringOr(data.get("matching"), "0"),
     twoTier: stringOr(data.get("twoTier"), "0"),
+    sets: texts(data, "sets"),
     difficulty: stringOr(data.get("difficulty"), "sedang"),
     level: stringOr(data.get("level"), "mix"),
     style: stringOr(data.get("style"), "kontekstual"),

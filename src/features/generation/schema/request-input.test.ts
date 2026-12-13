@@ -240,6 +240,7 @@ describe("generationFormSchema: client and server agree", () => {
       essay: "0",
       matching: "0",
       twoTier: "0",
+      sets: [],
       difficulty: "sedang",
       level: "mix",
       style: "kontekstual",
@@ -305,6 +306,68 @@ describe("composition", () => {
       ok: false,
       errors: { count: "jumlah" },
     });
+  });
+});
+
+describe("stimulus sets of a request", () => {
+  const post = (count: string, extra: [string, string][]) => {
+    const data = new FormData();
+    for (const [key, value] of [
+      ["grade", "8"],
+      ["topic", "spldv"],
+      ["count", count],
+      ...extra,
+    ] as const) {
+      data.append(key, value);
+    }
+    return parseGenerationInput(data);
+  };
+
+  it("writes each set as a row of its own, after the questions of their own", () => {
+    expect(
+      post("12", [
+        ["essay", "2"],
+        ["sets", "multiple_choice:4"],
+        ["sets", "true_false:3"],
+      ]),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        count: 12,
+        composition: [
+          { type: "multiple_choice", count: 3 },
+          { type: "essay", count: 2 },
+          { type: "multiple_choice", count: 4, stimulusSet: true },
+          {
+            type: "complex_choice",
+            variant: "true_false",
+            count: 3,
+            stimulusSet: true,
+          },
+        ],
+      },
+    });
+  });
+
+  it("may be the whole request", () => {
+    expect(post("3", [["sets", "essay:3"]])).toMatchObject({
+      value: { composition: [{ type: "essay", count: 3, stimulusSet: true }] },
+    });
+  });
+
+  it.each([
+    ["more than the count", "3", ["multiple_choice:4"]],
+    ["too small", "5", ["multiple_choice:2"]],
+    ["too large for its type", "5", ["essay:4"]],
+    ["of an unknown kind", "5", ["poll:3"]],
+    ["that is not readable", "5", ["essay"]],
+  ])("refuses a set %s", (_name, count, sets) => {
+    expect(
+      post(
+        count,
+        sets.map((set): [string, string] => ["sets", set]),
+      ),
+    ).toEqual({ ok: false, errors: { count: "jumlah" } });
   });
 });
 

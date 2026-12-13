@@ -12,6 +12,7 @@ import {
   learningObjectives,
   questions,
   questionVersions,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -128,6 +129,34 @@ async function seed(ownerId: string, count: number) {
   return saved.questionIds;
 }
 
+// A set of `count` questions sharing one stimulus, in one saved batch.
+async function seedSet(ownerId: string, count: number) {
+  curriculum ??= await seedCurriculum(database.db);
+  const c = curriculum;
+  const { requestId } = await seedGenerationRequest(database.db, {
+    ownerId,
+    quantity: count,
+    ...c,
+  });
+  const saved = await database.db.transaction(async (tx) =>
+    persistDrafts(tx as unknown as AnyDb, {
+      ownerId,
+      requestId,
+      topicId: c.topicId,
+      sourceRef: c.sourceRef,
+      grade: 8,
+      difficulty: "sedang",
+      run: { ...RUN, curriculumVersionId: c.versionId },
+      questions: Array.from({ length: count }, (_, i) =>
+        multipleChoiceQuestionSchema.parse(questionJson(i + 1)),
+      ),
+      stimulus: { bodyMd: "Tarif parkir." },
+      now: NOW,
+    }),
+  );
+  return saved.questionIds;
+}
+
 // Makes the deletion_log insert of one question fail (a check even the superuser cannot bypass).
 const blockLogOf = (questionId: string) =>
   database.db.execute(
@@ -148,6 +177,31 @@ const versionCount = async (questionId: string) =>
       .from(questionVersions)
       .where(eq(questionVersions.questionId, questionId))
   ).length;
+
+describe("purging a question of a stimulus set", () => {
+  const stimulusCount = async () => (await database.db.select().from(stimuli)).length;
+
+  it(
+    "keeps the stimulus while another question uses it and takes it with the last one",
+    async () => {
+      const [first, second] = await seedSet(USER_A, 2);
+      const [other] = await seedSet(USER_B, 1);
+      await trashAt(USER_A, first, NOW);
+      await trashAt(USER_A, second, NOW);
+      expect(await stimulusCount()).toBe(2);
+
+      await purgeQuestion(db(), { questionId: first, now: NOW });
+      expect(await stimulusCount()).toBe(2);
+
+      await purgeQuestion(db(), { questionId: second, now: NOW });
+      expect((await database.db.select().from(stimuli)).map((s) => s.ownerId)).toEqual([
+        USER_B,
+      ]);
+      expect(await exists(other)).toBe(true);
+    },
+    DB_TEST_TIMEOUT,
+  );
+});
 
 describe("purgeExpired", () => {
   it(

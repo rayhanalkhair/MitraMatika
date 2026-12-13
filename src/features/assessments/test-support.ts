@@ -18,6 +18,7 @@ import {
   learningObjectives,
   questions,
   schoolTemplates,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -40,6 +41,8 @@ export async function seedBankedQuestions(
     curriculum: Curriculum;
     bankedAt?: Date;
     figure?: (index: number) => unknown;
+    // The questions are one stimulus set.
+    stimulus?: { bodyMd: string };
   },
 ): Promise<string[]> {
   const { db } = database;
@@ -70,6 +73,7 @@ export async function seedBankedQuestions(
           figure: input.figure?.(i),
         }),
       ),
+      ...(input.stimulus ? { stimulus: input.stimulus } : {}),
       now: NOW,
     }),
   );
@@ -96,6 +100,7 @@ export async function clearAll(database: TestDatabase): Promise<void> {
   await d.delete(schoolTemplates);
   await d.delete(verificationRuns);
   await d.delete(questions);
+  await d.delete(stimuli);
   await d.delete(generationRuns);
   await d.delete(aiCalls);
   await d.delete(generationRequests);

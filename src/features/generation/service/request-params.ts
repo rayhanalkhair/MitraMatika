@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ENABLED_QUESTION_TYPES } from "@/lib/question-types";
+import { ENABLED_QUESTION_TYPES, isCompositionRowSize } from "@/lib/question-types";
 import { DEFAULT_LEVEL_MIX, GENERATION_STYLES, levelMixSchema } from "../schema/quality";
 
 // The shape createGenerationRequest writes into generation_requests.params. The handler re-validates
@@ -14,12 +14,14 @@ const shared = {
   difficulty: z.enum(["mudah", "sedang", "sulit"]),
 };
 
-const compositionRow = z.object({
-  type: z.enum(ENABLED_QUESTION_TYPES),
-  variant: z.string().min(1).optional(),
-  count: z.number().int().min(1),
-  stimulusSet: z.boolean().optional(),
-});
+const compositionRow = z
+  .object({
+    type: z.enum(ENABLED_QUESTION_TYPES),
+    variant: z.string().min(1).optional(),
+    count: z.number().int().min(1),
+    stimulusSet: z.boolean().optional(),
+  })
+  .refine((row) => isCompositionRowSize(row));
 
 const paramsV2 = z
   .object({

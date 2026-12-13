@@ -94,6 +94,7 @@
       "auto": "Boleh bergambar"
     },
     "figuresHint": "Boleh bergambar: soal yang cocok diberi bangun, grafik, tabel, atau diagram dari angka soal.",
+    "figuresMaterialHint": "Gambar tidak dipakai bila soal dibuat dari materi.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
     "difficulties": {
@@ -204,6 +205,13 @@
       "none": "Belum ada materi yang siap dipakai.",
       "noneLink": "Buka Materi",
       "truncated": "Hanya 100 materi terbaru yang ditampilkan."
+    },
+    "sets": {
+      "add": "Tambah soal berstimulus",
+      "name": "Soal berstimulus {number}",
+      "kind": "Jenis soal berstimulus {number}",
+      "remove": "Hapus Soal berstimulus {number}",
+      "hint": "Satu bacaan, tabel, atau gambar untuk 3 soal atau lebih."
     }
   },
   "bank": {
@@ -268,7 +276,8 @@
         "from": "Dari {date}",
         "to": "Sampai {date}",
         "type": "Pilihan ganda"
-      }
+      },
+      "stimulus": "Berstimulus saja"
     },
     "noMatch": "Tidak ada soal yang cocok",
     "noMatchHint": "Coba ubah kata kunci atau kurangi filter.",
@@ -309,7 +318,8 @@
         "generic": "Versi belum dipulihkan. Coba lagi."
       }
     },
-    "historyLink": "Riwayat versi"
+    "historyLink": "Riwayat versi",
+    "set": "Soal berstimulus"
   },
   "trash": {
     "title": "Sampah",
@@ -901,6 +911,26 @@
         "true_false": "Benar/Salah",
         "agree": "Sesuai/Tidak sesuai"
       }
+    },
+    "stimulus": {
+      "heading": "Stimulus (soal {from}–{to})",
+      "headingOne": "Stimulus (soal {number})",
+      "label": "Stimulus",
+      "edit": "Ubah stimulus",
+      "editHint": "Perubahan dipakai semua soal dalam kelompok ini dan pemeriksaan otomatisnya dimulai lagi dari awal. Soal yang disetujui tetapi belum disimpan kembali perlu ditinjau.",
+      "textLabel": "Teks stimulus",
+      "save": "Simpan stimulus",
+      "saving": "Menyimpan…",
+      "cancel": "Batal",
+      "errors": {
+        "stale": "Soal dalam kelompok ini sudah berubah. Muat ulang halaman, lalu coba lagi.",
+        "not_ready": "Soal masih dikerjakan. Coba lagi setelah selesai.",
+        "regenerating": "Salah satu soal sedang dibuat ulang. Coba lagi setelah selesai.",
+        "invalid": "Teks atau gambar tidak dapat dipakai. Periksa rumus dan isian gambar.",
+        "signed_out": "Anda sudah keluar. Masuk lagi, lalu coba lagi.",
+        "generic": "Stimulus tidak dapat disimpan. Coba lagi."
+      },
+      "kept": "Stimulus tetap yang sekarang. Memulihkan versi ini mengembalikan soal ke tinjauan."
     }
   },
   "approval": {
@@ -1317,7 +1347,8 @@
       "removedNote": "Soal dikeluarkan dari asesmen.",
       "updatedNote": "Soal memakai versi terbaru.",
       "alreadyLatest": "Soal sudah memakai versi terbaru.",
-      "pending": "Versi barunya sedang menunggu pemeriksaan. Soal tetap memakai versi yang disematkan."
+      "pending": "Versi barunya sedang menunggu pemeriksaan. Soal tetap memakai versi yang disematkan.",
+      "setMoved": "Soal berstimulus dipindahkan."
     },
     "picker": {
       "heading": "Tambah soal ke {section}",
@@ -1336,7 +1367,8 @@
       "next": "Berikutnya",
       "pending": "Versi baru menunggu pemeriksaan",
       "refusedNotBanked": "Soal {n} tidak lagi ada di Bank Soal, jadi tidak ada yang ditambahkan.",
-      "refusedPending": "Versi baru soal {n} masih menunggu pemeriksaan, jadi tidak ada yang ditambahkan."
+      "refusedPending": "Versi baru soal {n} masih menunggu pemeriksaan, jadi tidak ada yang ditambahkan.",
+      "set": "berstimulus, ditambahkan sekelompok"
     },
     "create": {
       "link": "Buat soal baru",

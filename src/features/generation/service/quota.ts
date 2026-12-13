@@ -46,6 +46,9 @@ export const MATERIAL_FLOOR_TOKENS = 800;
 export const FIGURE_OUTPUT_TOKENS = 150;
 export const FIGURE_PROMPT_TOKENS = 700;
 
+// The shared text and figure of a stimulus set, in one call's answer (not measured).
+export const STIMULUS_OUTPUT_TOKENS = 450;
+
 /** The output reserved for a call writing `count` questions of one type. */
 export function outputReservation(
   type: BuiltQuestionType,
@@ -55,6 +58,19 @@ export function outputReservation(
   const perQuestion =
     questionTypes[type].outputTokensPerQuestion + (figures ? FIGURE_OUTPUT_TOKENS : 0);
   return count * perQuestion;
+}
+
+/**
+ * The output reserved for a generation call: its questions, or a whole stimulus set (whose
+ * questions draw no figure; the stimulus may).
+ */
+export function batchReservation(
+  batch: { type: BuiltQuestionType; count: number; stimulusSet?: boolean },
+  figures = false,
+): number {
+  return batch.stimulusSet
+    ? outputReservation(batch.type, batch.count) + STIMULUS_OUTPUT_TOKENS
+    : outputReservation(batch.type, batch.count, figures);
 }
 
 /** What figures add to the estimate of one call: nothing when they are off. */

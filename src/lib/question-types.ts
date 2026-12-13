@@ -22,6 +22,31 @@ export const ENABLED_QUESTION_TYPES = [
 ] as const;
 export type EnabledQuestionType = (typeof ENABLED_QUESTION_TYPES)[number];
 
+/**
+ * A stimulus set holds 3 questions of one type, up to as many as the per-minute model budget can
+ * write in one call (plan-batches.ts `setCapacity`).
+ */
+export const MIN_SET_SIZE = 3;
+export const MAX_SET_SIZE: Record<EnabledQuestionType, number> = {
+  multiple_choice: 5,
+  short_answer: 5,
+  complex_choice: 4,
+  essay: 3,
+  matching: 3,
+  two_tier: 3,
+};
+
+/** Whether a composition row holds a number of questions it may. */
+export function isCompositionRowSize(row: {
+  type: EnabledQuestionType;
+  count: number;
+  stimulusSet?: boolean;
+}): boolean {
+  if (!Number.isInteger(row.count) || row.count < 1) return false;
+  if (row.stimulusSet !== true) return true;
+  return row.count >= MIN_SET_SIZE && row.count <= MAX_SET_SIZE[row.type];
+}
+
 /** The option letters of a multiple-choice question. */
 export const OPTION_LABELS = ["A", "B", "C", "D"] as const;
 export type OptionLabel = (typeof OPTION_LABELS)[number];
@@ -154,4 +179,22 @@ export function answerRowOf(type: unknown, variant: unknown): AnswerRowKey | nul
   if (type === "short_answer") return "shortAnswer";
   if (type === "complex_choice") return "trueFalse";
   return rows.at(0)?.key ?? null;
+}
+
+/** What a row of the composition counts: multiple choice, or one of the other rows. */
+export type CompositionKind = "multiple_choice" | AnswerRowKind;
+
+export const COMPOSITION_KINDS: readonly CompositionKind[] = [
+  "multiple_choice",
+  ...ANSWER_ROWS.map((row) => row.kind),
+];
+
+/** The type and variant a kind stands for; null for anything else. */
+export function compositionKindOf(
+  kind: string,
+): { type: EnabledQuestionType; variant?: string } | null {
+  if (kind === "multiple_choice") return { type: kind };
+  const row = ANSWER_ROWS.find((candidate) => candidate.kind === kind);
+  if (!row) return null;
+  return { type: row.type, ...("variant" in row ? { variant: row.variant } : {}) };
 }

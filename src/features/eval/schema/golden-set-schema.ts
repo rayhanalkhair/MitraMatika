@@ -25,6 +25,8 @@ export const goldenGenerationSpecSchema = z.object({
     .default("multiple_choice"),
   // The composition row's variant, e.g. "hitungan" or "agree".
   variant: z.string().min(1).optional(),
+  // The questions share one stimulus (D-051).
+  stimulusSet: z.boolean().optional(),
   sourceRef: z.string().min(1),
 });
 

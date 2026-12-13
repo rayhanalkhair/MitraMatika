@@ -15,7 +15,13 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import { cpElements, questions, questionVersions, topics } from "@/lib/db/schema";
+import {
+  cpElements,
+  questions,
+  questionVersions,
+  stimuli,
+  topics,
+} from "@/lib/db/schema";
 import { normaliseSearch } from "@/lib/search/search-text";
 import { BANK_PAGE_SIZE, type BankQuery } from "../schema/bank-query";
 import type { AnyDb } from "@/features/generation";
@@ -71,6 +77,8 @@ export interface BankListItem {
   stemExcerptMd: string;
   versionNo: number;
   bankedAt: string;
+  // The stimulus of its set, so the list can show a set as one group.
+  stimulus?: { id: string; excerptMd: string };
 }
 
 export interface BankList {
@@ -199,6 +207,7 @@ function bankFilters(query: BankQuery, search: string): SQL[] {
   if (query.type) filters.push(eq(questions.type, query.type));
   if (query.level) filters.push(eq(questions.cognitiveLevel, query.level));
   if (query.origin) filters.push(eq(questions.origin, query.origin));
+  if (query.stimulus) filters.push(isNotNull(questionVersions.stimulusId));
   if (query.status) filters.push(sql`${effectiveStatus} = ${toDbStatus(query.status)}`);
   const from = query.from ? jakartaDay(query.from) : null;
   if (from) filters.push(gte(questions.bankedAt, from));
@@ -224,6 +233,8 @@ function bankOrder(query: BankQuery, search: string): SQL[] {
   if (search !== "" && isFuzzy(search)) {
     order.push(sql`word_similarity(${search}, ${questions.searchText}) desc`);
   }
+  // Ties (a set banked at once) keep a set together and in its own order.
+  order.push(asc(questionVersions.stimulusId), asc(questions.setPosition));
   order.push(asc(questions.id));
   return order;
 }
@@ -267,6 +278,8 @@ export async function getBankList(
       type: questions.type,
       stemMd: questionVersions.stemMd,
       bankedAt: questions.bankedAt,
+      stimulusId: stimuli.id,
+      stimulusBodyMd: stimuli.bodyMd,
     })
     .from(questions)
     .innerJoin(
@@ -277,6 +290,13 @@ export async function getBankList(
       ),
     )
     .innerJoin(topics, eq(topics.id, questions.topicId))
+    .leftJoin(
+      stimuli,
+      and(
+        eq(stimuli.id, questionVersions.stimulusId),
+        eq(stimuli.ownerId, questions.ownerId),
+      ),
+    )
     .where(where)
     .orderBy(...bankOrder(query, search))
     .limit(BANK_PAGE_SIZE)
@@ -328,6 +348,14 @@ export async function getBankList(
       stemExcerptMd: stemExcerpt(row.stemMd, EXCERPT_MAX),
       versionNo: row.versionNo,
       bankedAt: row.bankedAt.toISOString(),
+      ...(row.stimulusId === null
+        ? {}
+        : {
+            stimulus: {
+              id: row.stimulusId,
+              excerptMd: stemExcerpt(row.stimulusBodyMd ?? "", EXCERPT_MAX),
+            },
+          }),
     });
   }
   return {

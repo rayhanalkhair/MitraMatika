@@ -1,0 +1,119 @@
+// A stimulus set on paper: the stimulus once, above the questions that share it.
+import JSZip from "jszip";
+import { isValidElement, type ReactElement } from "react";
+import { describe, expect, it } from "vitest";
+import { parseFigure, type FigureSpec } from "@/features/figures/spec";
+import { snapshot, template, version } from "../test-support";
+import { buildDocumentModel, type ExportDocument } from "./document-model";
+import { ExportPdfDocument } from "./pdf/document";
+import { loadPdfFonts } from "./pdf/fonts";
+import { newContext, readPages, renderForTest } from "./pdf/test-pdf";
+import { renderDocxDocument } from "./render-docx";
+import { renderHtml } from "./render-html";
+import { documentSize } from "./render-pdf";
+
+const table: FigureSpec = (() => {
+  const parsed = parseFigure({
+    kind: "table",
+    headers: ["Jam", "Tarif"],
+    rows: [["1", "Rp2.000"]],
+  });
+  if (!parsed.ok) throw new Error(parsed.error);
+  return parsed.spec;
+})();
+
+/** The standard five items, the second to the fourth sharing one stimulus across one section. */
+const withSet = (figure: FigureSpec | null = null): ExportDocument => {
+  const base = snapshot();
+  const stimulus = { id: "s", bodyMd: "Tarif parkir di pasar.", figure };
+  const versions = new Map(base.versions);
+  for (const n of [2, 3]) {
+    versions.set(`v-i${String(n)}`, version(`Soal i${String(n)}`, "B", { stimulus }));
+  }
+  return buildDocumentModel(snapshot({ versions }), template);
+};
+
+const HEADING = "Bacalah teks berikut untuk menjawab soal nomor 2–3.";
+const count = (text: string, part: string) => text.split(part).length - 1;
+
+describe("a stimulus set in the document model", () => {
+  it("hangs the stimulus on the first question, naming the numbers of the set", () => {
+    const items = withSet().sections.flatMap((section) => section.items);
+    expect(items.map((item) => item.stimulus?.heading)).toEqual([
+      undefined,
+      HEADING,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(items[1].stimulus?.bodyMd).toBe("Tarif parkir di pasar.");
+  });
+
+  it("names a table as one, and counts its text into the size caps", () => {
+    const doc = withSet(table);
+    expect(doc.sections[0].items[1].stimulus?.heading).toContain(
+      "Perhatikan tabel berikut",
+    );
+    const plain = buildDocumentModel(snapshot(), template);
+    expect(documentSize(withSet(), "paper").chars).toBeGreaterThan(
+      documentSize(plain, "paper").chars,
+    );
+  });
+});
+
+// The React-PDF elements under `node`, depth first.
+function* elements(node: unknown): Generator<ReactElement<Record<string, unknown>>> {
+  if (Array.isArray(node)) {
+    for (const child of node) yield* elements(child);
+    return;
+  }
+  if (!isValidElement<Record<string, unknown>>(node)) return;
+  yield node;
+  yield* elements(node.props.children);
+}
+
+describe("a stimulus set on a PDF page", () => {
+  it("is one unbreakable block with its first question", async () => {
+    await loadPdfFonts();
+    const tree = ExportPdfDocument({ doc: withSet(), kind: "paper", ctx: newContext() });
+    const together = [...elements(tree)].some((element) => {
+      if (element.props.wrap !== false) return false;
+      const inside = [...elements(element.props.children)];
+      return (
+        inside.some((child) => String(child.key).includes("stimulus-i2")) &&
+        inside.some((child) => child.props.id === "q-2")
+      );
+    });
+    expect(together).toBe(true);
+  });
+});
+
+describe("a stimulus set in the three renderers", () => {
+  it.each(["paper", "solutions"] as const)(
+    "prints it once in the %s, before its first question, with its table",
+    async (kind) => {
+      const doc = withSet(table);
+      const html = renderHtml(doc, kind, { paper: "A4", font: "times" });
+      const pdf = (await readPages((await renderForTest(doc, kind)).bytes))
+        .map((page) => page.text)
+        .join(" ");
+      const zip = await JSZip.loadAsync(
+        (await renderDocxDocument(doc, kind, { paper: "A4", font: "times" })).bytes,
+      );
+      const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
+      for (const text of [html.slice(html.indexOf("<body")), pdf, xml]) {
+        expect(count(text, "Tarif parkir di pasar.")).toBe(1);
+        // The table's description repeats its cells in the preview, so only presence is checked.
+        expect(text).toContain("Rp2.000");
+        expect(text.indexOf("Tarif parkir")).toBeLessThan(text.indexOf("Soal i2"));
+        expect(text.indexOf("Soal i1")).toBeLessThan(text.indexOf("Tarif parkir"));
+      }
+    },
+    60_000,
+  );
+
+  it("leaves the key without the stimulus", () => {
+    const html = renderHtml(withSet(), "key", { paper: "A4", font: "times" });
+    expect(html).not.toContain("Tarif parkir");
+  });
+});

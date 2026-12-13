@@ -37,6 +37,8 @@ export const bankQuerySchema = z.object({
   level: param(z.enum(COGNITIVE_LEVELS)),
   status: param(z.enum(BANK_STATUSES)),
   origin: param(z.enum(["generated", "manual", "imported"])),
+  // "1": only questions of a stimulus set.
+  stimulus: param(z.literal("1")),
   from: param(day),
   to: param(day),
   // Longer than 100 characters is cut, not dropped.

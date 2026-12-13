@@ -27,6 +27,7 @@ import { generateBatchOf, generationPromptVersion, variantOf } from "./generate-
 import { countProviderDeferrals, insertAiCall, type AnyDb } from "./persist";
 import { clampCorrectionNote, type GenerateMcParams } from "./prompts/generate-mc.id";
 import { validateCitations } from "./citations";
+import { packForReplacement } from "./context-pack";
 import { estimateTokens } from "./material-context";
 import {
   CITATION_FAILURE_CHECK,
@@ -515,7 +516,12 @@ async function regenerateQuestion(
   const note = correctionNoteFrom(run);
   // The replacement is the same type and variant as the question it replaces.
   const variant = variantOf(version.type, version.parts);
-  const pack = context && { ...context.pack, ...(variant ? { variant } : {}) };
+  const pack =
+    context &&
+    packForReplacement(
+      { ...context.pack, ...(variant ? { variant } : {}) },
+      version.stimulus,
+    );
   const promptVersion = pack ? generationPromptVersion(version.type, pack) : "";
   const waitMs = lockWaitMs(input.deadline, now().getTime());
 
@@ -560,7 +566,8 @@ async function regenerateQuestion(
         // A material replacement also carries its passages.
         estimate:
           estimateBatchTokens(1, version.type) +
-          figureTokens(1, context.pack.figures === true) +
+          figureTokens(1, pack.figures === true) +
+          (pack.stimulus ? estimateTokens(pack.stimulus) : 0) +
           (context.material
             ? context.material.passages.reduce(
                 (sum, passage) => sum + estimateTokens(passage.text),

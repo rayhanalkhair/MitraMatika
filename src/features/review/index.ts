@@ -33,9 +33,12 @@ export type {
   ReviewMcQuestion,
   ReviewQuestion,
   ReviewShortAnswerQuestion,
+  ReviewStimulus,
 } from "./service/review";
 export { handleReviewRequest } from "./service/review-route";
 export { parseEditInput } from "./schema/edit-input";
 export type { EditInput, OptionLabel } from "./schema/edit-input";
 export { editQuestion, getEditableQuestion } from "./service/edit-question";
 export type { EditableQuestion, EditFailure, EditSuccess } from "./service/edit-question";
+export { editStimulus } from "./service/edit-stimulus";
+export type { StimulusEditFailure } from "./service/edit-stimulus";

@@ -147,6 +147,8 @@ export function documentSize(doc: ExportDocument, kind: DocumentKind): DocumentS
         }
         continue;
       }
+      markdown(item.stimulus?.heading);
+      markdown(item.stimulus?.bodyMd);
       markdown(item.stemMd);
       if (kind === "paper") {
         for (const text of bodyMarkdown(item)) markdown(text);

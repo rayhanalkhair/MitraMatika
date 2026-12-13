@@ -44,16 +44,36 @@ function textsIn(value: unknown): string[] {
   return Object.values(value).flatMap(textsIn);
 }
 
-export function figureFindings(question: { figure?: AiFigure }): StructuralFinding[] {
-  const { figure } = question;
+const sourceTexts = (question: object): string[] => {
+  const fields = question as unknown as Record<string, unknown>;
+  return SOURCES.flatMap((key) => textsIn(fields[key]));
+};
+
+function findingsOf(
+  figure: AiFigure | undefined,
+  source: () => string[],
+): StructuralFinding[] {
   if (!figure) return [];
   if ("error" in figure) {
     return [{ code: "figure_invalid", message: "Data gambar tidak dapat dipakai." }];
   }
-  const fields = question as unknown as Record<string, unknown>;
-  const source = SOURCES.flatMap((key) => textsIn(fields[key]));
-  const problems = checkFigure(figure.spec, source);
+  const problems = checkFigure(figure.spec, source());
   return problems.length === 0
     ? []
     : [{ code: "figure_inconsistent", message: problems.join(" ") }];
+}
+
+export function figureFindings(question: { figure?: AiFigure }): StructuralFinding[] {
+  return findingsOf(question.figure, () => sourceTexts(question));
+}
+
+/** A stimulus's figure may take its numbers from the stimulus or from any question of the set. */
+export function stimulusFindings(
+  stimulus: { body_md: string; figure?: AiFigure },
+  questions: readonly object[],
+): StructuralFinding[] {
+  return findingsOf(stimulus.figure, () => [
+    stimulus.body_md,
+    ...questions.flatMap(sourceTexts),
+  ]);
 }

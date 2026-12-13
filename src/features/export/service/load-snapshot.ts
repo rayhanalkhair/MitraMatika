@@ -9,13 +9,13 @@ import {
   type ApprovalSnapshot,
   type AssessmentDb,
 } from "@/features/assessments";
-import { figureProp } from "@/features/figures/spec";
+import { figureProp, readFigure } from "@/features/figures/spec";
 import {
   isReviewableMatchingBody,
   readStoredBody,
   type QuestionBody,
 } from "@/features/question-types";
-import { questions, questionVersions } from "@/lib/db/schema";
+import { questions, questionVersions, stimuli } from "@/lib/db/schema";
 import { matchType } from "@/lib/match-type";
 import type { ExportSnapshot, ExportVersion } from "./document-model";
 
@@ -136,6 +136,9 @@ export async function loadVersions(
             explanationMd: questionVersions.explanationMd,
             parts: questionVersions.parts,
             figure: questionVersions.figure,
+            stimulusId: stimuli.id,
+            stimulusBodyMd: stimuli.bodyMd,
+            stimulusFigure: stimuli.figure,
           })
           .from(questionVersions)
           .innerJoin(
@@ -143,6 +146,13 @@ export async function loadVersions(
             and(
               eq(questions.id, questionVersions.questionId),
               eq(questions.ownerId, questionVersions.ownerId),
+            ),
+          )
+          .leftJoin(
+            stimuli,
+            and(
+              eq(stimuli.id, questionVersions.stimulusId),
+              eq(stimuli.ownerId, questionVersions.ownerId),
             ),
           )
           .where(
@@ -157,7 +167,20 @@ export async function loadVersions(
     const body = readStoredBody(row.type, row);
     const version = body ? toExportVersion(body) : null;
     // A figure that can no longer be read prints as none, as the screens show it.
-    if (version) versions.set(row.id, { ...version, ...figureProp(row.figure) });
+    if (!version) continue;
+    const stimulus =
+      row.stimulusId === null
+        ? undefined
+        : {
+            id: row.stimulusId,
+            bodyMd: row.stimulusBodyMd ?? "",
+            figure: readFigure(row.stimulusFigure),
+          };
+    versions.set(row.id, {
+      ...version,
+      ...figureProp(row.figure),
+      ...(stimulus ? { stimulus } : {}),
+    });
   }
   if (versions.size !== versionIds.length) return err("missingVersion");
   return ok({ ...snapshot, versions });

@@ -36,7 +36,12 @@ export function ItemRow({
   locked,
   busy,
   run,
+  canUp = index > 0,
+  canDown = index < size - 1,
 }: {
+  // Whether there is room to move: a question of a set moves with its set.
+  canUp?: boolean;
+  canDown?: boolean;
   item: EditorItem;
   /** 1-based position in the whole paper. */
   number: number;
@@ -52,6 +57,8 @@ export function ItemRow({
   const tr = useTranslations("review");
   const tTypes = useTranslations("generate.types");
   const off = locked || busy;
+  const moved = (n: number) =>
+    item.stimulus ? t("item.setMoved") : t("item.moved", { n });
   const id = (control: "up" | "down" | "move") => itemControlId(item.itemId, control);
 
   return (
@@ -206,7 +213,7 @@ export function ItemRow({
           type="button"
           id={id("up")}
           aria-label={t("item.moveUp", { n: number })}
-          disabled={off || index === 0}
+          disabled={off || !canUp}
           onClick={() => {
             run(
               () =>
@@ -215,7 +222,7 @@ export function ItemRow({
                   toSectionId: item.sectionId,
                   toIndex: index - 1,
                 }),
-              { done: t("item.moved", { n: number - 1 }), focus: [id("up"), id("down")] },
+              { done: moved(number - 1), focus: [id("up"), id("down")] },
             );
           }}
           className={iconButton}
@@ -226,7 +233,7 @@ export function ItemRow({
           type="button"
           id={id("down")}
           aria-label={t("item.moveDown", { n: number })}
-          disabled={off || index === size - 1}
+          disabled={off || !canDown}
           onClick={() => {
             run(
               () =>
@@ -235,7 +242,7 @@ export function ItemRow({
                   toSectionId: item.sectionId,
                   toIndex: index + 1,
                 }),
-              { done: t("item.moved", { n: number + 1 }), focus: [id("down"), id("up")] },
+              { done: moved(number + 1), focus: [id("down"), id("up")] },
             );
           }}
           className={iconButton}
@@ -260,7 +267,7 @@ export function ItemRow({
                     toIndex: Number.MAX_SAFE_INTEGER,
                   }),
                 {
-                  done: t("item.moved", { n: number }),
+                  done: moved(number),
                   focus: [id("move"), id("up"), id("down")],
                 },
               );

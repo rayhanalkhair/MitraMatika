@@ -126,6 +126,8 @@ table.matching th + th, table.matching td.pick { width: 54pt; text-align: center
 table.matching th + th + th { width: auto; text-align: left; }
 table.matching thead { display: table-header-group; }
 table.matching tr { break-inside: avoid; }
+.stimulus { margin: 8pt 0 6pt; }
+.stimulus-heading { font-weight: bold; margin: 0 0 4pt; break-after: avoid; }
 .figure { margin: 4pt 0; break-inside: avoid; }
 .figure svg { display: block; width: 240pt; max-width: 100%; height: auto; }
 table.figure-table { border-collapse: collapse; width: 100%; margin: 4pt 0; break-inside: avoid; }

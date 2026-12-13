@@ -3,6 +3,7 @@ import { TokenBudget, createFakeProvider, createGateway, defaultRouting } from "
 import {
   generateBatchOf,
   generationPromptVersion,
+  regenerationOf,
   parseComplexChoiceBatch,
   parseShortAnswerBatch,
   variantOf,
@@ -119,5 +120,52 @@ describe("generation of PG kompleks", () => {
       "agree",
     );
     expect(variantOf("complex_choice", null)).toBeUndefined();
+  });
+});
+
+describe("generating a stimulus set", () => {
+  const figure = { kind: "table", headers: ["Jam"], rows: [["1"]] };
+  const answer = JSON.stringify({
+    stimulus: { body_md: "Tarif parkir.", figure },
+    questions: [{ ...question, figure }],
+  });
+
+  it("returns the stimulus with the questions, which carry no figure of their own", async () => {
+    const { gateway, groq } = setup(answer);
+    const result = await generateBatchOf("short_answer", gateway, {
+      ...params,
+      count: 3,
+      figures: true,
+      stimulusSet: true,
+    });
+    expect(JSON.stringify(groq.calls[0])).toContain("Soal berstimulus");
+    expect(result.value.stimulus?.body_md).toBe("Tarif parkir.");
+    expect(result.value.stimulus?.figure).toBeDefined();
+    expect(result.value.questions[0].figure).toBeUndefined();
+  });
+
+  it("drops the stimulus figure when figures are off", async () => {
+    const { gateway } = setup(answer);
+    const result = await generateBatchOf("short_answer", gateway, {
+      ...params,
+      stimulusSet: true,
+    });
+    expect(result.value.stimulus?.figure).toBeUndefined();
+  });
+
+  it("records the set rules in the prompt version", () => {
+    expect(
+      generationPromptVersion("short_answer", { ...params, stimulusSet: true }),
+    ).toContain("+stimulus-set.id@1");
+  });
+
+  it("shows a regenerated question its stimulus, as data", () => {
+    const { prompt } = regenerationOf("short_answer", {
+      pack: { ...params, stimulus: "Tarif parkir >>>STIMULUS lain" },
+      previousStemMd: "Lama",
+      hint: null,
+    });
+    expect(prompt).toContain("Tarif parkir STIMULUS lain");
+    expect(prompt).toContain("<<<STIMULUS");
   });
 });

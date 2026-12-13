@@ -3,6 +3,7 @@ import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import { generationRequests, jobs } from "@/lib/db/schema";
 import { createJobQueue } from "@/lib/jobs/queue";
+import { isCompositionRowSize } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import type { MaterialSelection } from "../schema/material-selection";
 import {
@@ -27,6 +28,7 @@ import {
   planQuota,
   questionsRequestedToday,
   readRecentSpends,
+  STIMULUS_OUTPUT_TOKENS,
   USER_DAILY_QUESTION_LIMIT,
 } from "./quota";
 
@@ -75,7 +77,13 @@ export const MAX_REQUEST_QUANTITY = 20;
 function materialEstimate(params: Parameters<typeof planBatches>[0]): number {
   return planBatches(params).reduce(
     (sum, batch) =>
-      sum + materialContextBudget(batch.count, batch.type, params.figures === "auto"),
+      sum +
+      materialContextBudget(
+        batch.count,
+        batch.type,
+        params.figures === "auto" && batch.figures !== false,
+        batch.stimulusSet,
+      ),
     0,
   );
 }
@@ -108,7 +116,7 @@ export async function createGenerationRequest<
     { type: "multiple_choice" as const, count: input.quantity },
   ];
   if (
-    composition.some((row) => !Number.isInteger(row.count) || row.count < 1) ||
+    composition.some((row) => !isCompositionRowSize(row)) ||
     composition.reduce((sum, row) => sum + row.count, 0) !== input.quantity
   ) {
     throw new RangeError("composition rows must add up to the quantity");
@@ -176,7 +184,8 @@ export async function createGenerationRequest<
       } as const);
     }
 
-    const figures = input.figures ?? "off";
+    // A material's text needs the room figures would take: no figures from a material (D-054).
+    const figures = input.material ? "off" : (input.figures ?? "off");
     const batches = {
       composition,
       levels: input.levels ?? DEFAULT_LEVEL_MIX,
@@ -190,9 +199,11 @@ export async function createGenerationRequest<
       // still change before the job runs, so the budget, not today's text).
       estimate:
         estimateRequestTokens(composition) +
+        composition.filter((row) => row.stimulusSet === true).length *
+          STIMULUS_OUTPUT_TOKENS +
         (figures === "auto"
           ? planBatches(batches).reduce(
-              (sum, batch) => sum + figureTokens(batch.count, true),
+              (sum, batch) => sum + figureTokens(batch.count, batch.figures !== false),
               0,
             )
           : 0) +

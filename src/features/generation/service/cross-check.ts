@@ -6,6 +6,7 @@ import {
   OPTION_LABELS,
   readStoredBody,
   statementWord,
+  stimulusText,
   type BuiltQuestionType,
 } from "@/features/question-types";
 import {
@@ -103,7 +104,12 @@ export async function crossCheckVersion(
   options: SolveIndependentOptions & { dataClass: DataClass },
 ): Promise<CrossCheckResult> {
   const { dataClass, ...call } = options;
-  const version = { ...stored, stemMd: stemWithFigure(stored) };
+  // A question of a set cannot be solved without its stimulus.
+  const stem = stemWithFigure(stored);
+  const version = {
+    ...stored,
+    stemMd: stored.stimulus ? `${stimulusText(stored.stimulus)}\n\n${stem}` : stem,
+  };
   return matchType<TypeTag, Promise<CrossCheckResult>>(
     { type: version.type },
     {

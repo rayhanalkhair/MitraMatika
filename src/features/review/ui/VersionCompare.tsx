@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Undo2 } from "lucide-react";
 import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
+import { StimulusBox } from "@/components/stimulus/StimulusBox";
 import { matchType } from "@/lib/match-type";
 import type { ReviewQuestion } from "../service/review";
 import { ComplexStatements } from "./bodies/complex-choice";
@@ -38,6 +39,16 @@ export function VersionColumn({
       <p id={labelId} className="text-sm font-semibold text-muted-foreground">
         {label}
       </p>
+      {version.stimulus && (
+        <StimulusBox
+          label={t("stimulus.label")}
+          bodyMd={version.stimulus.bodyMd}
+          figure={version.stimulus.figure}
+        />
+      )}
+      {version.stimulusReplaced && (
+        <p className="text-sm font-medium">{t("stimulus.kept")}</p>
+      )}
       <MathText text={version.stemMd} className="block min-w-0 break-words" />
       {version.figure && <FigureView figure={version.figure} />}
       {matchType(version, {

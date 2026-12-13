@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, History } from "lucide-react";
 import { PageContainer } from "@/components/shell/PageContainer";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { StimulusBox } from "@/components/stimulus/StimulusBox";
 import { QuestionEditor } from "@/features/review/ui/QuestionEditor";
 import { getEditableQuestion } from "@/features/review";
 import { safeReturnTo } from "@/lib/navigation/return-to";
@@ -38,6 +39,7 @@ export default async function EditQuestionPage({
 
   const t = await getTranslations("review.edit");
   const bankT = await getTranslations("bank");
+  const stimulusT = await getTranslations("review.stimulus");
   const returnTo = safeReturnTo(
     next,
     editable.banked ? `/question-bank/${id}` : "/generate",
@@ -61,6 +63,15 @@ export default async function EditQuestionPage({
           {bankT("historyLink")}
         </Link>
       </div>
+      {editable.stimulus && (
+        <div className="mb-4">
+          <StimulusBox
+            label={stimulusT("label")}
+            bodyMd={editable.stimulus.bodyMd}
+            figure={editable.stimulus.figure}
+          />
+        </div>
+      )}
       <QuestionEditor
         // A new row version (after a reload) remounts the editor on the new server content.
         key={editable.rowVersion}

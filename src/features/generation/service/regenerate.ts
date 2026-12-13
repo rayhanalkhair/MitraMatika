@@ -40,7 +40,7 @@ import {
   type RegenerateHint,
 } from "../schema/regenerate-input";
 import { AUDIT_QUESTION_REGENERATED } from "./audit";
-import { buildContextPack } from "./context-pack";
+import { buildContextPack, packForReplacement } from "./context-pack";
 import {
   countProviderDeferrals,
   countRepairDeferrals,
@@ -82,7 +82,7 @@ import {
   type MaterialSelection,
 } from "../schema/material-selection";
 import { validateCitations } from "./citations";
-import { buildMaterialContext } from "./material-context";
+import { buildMaterialContext, estimateTokens } from "./material-context";
 import { resolveMaterialSelection } from "./material-selection";
 import {
   citationSources,
@@ -761,7 +761,7 @@ async function generateVersion(
       materialId: selection.materialId,
       selection,
       topicId: topic.id,
-      maxTokens: materialContextBudget(1, previous.type, previous.figure !== null),
+      maxTokens: materialContextBudget(1, previous.type),
     });
     if (context.unrelated) {
       throw new PermanentJobError(
@@ -783,13 +783,14 @@ async function generateVersion(
     ownerId,
     requestId: target.generationRequestId,
   });
-  const pack = {
+  const written = {
     ...buildContextPack(topic, {
       difficulty: target.difficulty,
       quantity: 1,
       style: quality.style,
-      // A question that has a figure may get a new one even if its request has since gone.
-      figures: previous.figure ? "auto" : quality.figures,
+      // A question that has a figure may get a new one even if its request has since gone; a
+      // material question gets none (D-054).
+      figures: selection ? "off" : previous.figure ? "auto" : quality.figures,
     }),
     levels: previous.cognitiveLevel ? [previous.cognitiveLevel] : [],
     dataClass: selection ? ("C2" as const) : ("C1" as const),
@@ -802,6 +803,7 @@ async function generateVersion(
         }
       : {}),
   };
+  const pack = packForReplacement(written, previous.stimulus);
   const variant = variantOf(previous.type, previous.parts);
   const { system, prompt, promptVersion, parse } = regenerationOf(previous.type, {
     pack: { ...pack, ...(variant ? { variant } : {}) },
@@ -830,7 +832,9 @@ async function generateVersion(
       const plan = planQuota({
         spends,
         estimate:
-          estimateBatchTokens(1, previous.type) + figureTokens(1, pack.figures === true),
+          estimateBatchTokens(1, previous.type) +
+          figureTokens(1, pack.figures === true) +
+          (pack.stimulus ? estimateTokens(pack.stimulus) : 0),
         perDay: GENERATE_QUOTA.perDay,
         now: now(),
       });

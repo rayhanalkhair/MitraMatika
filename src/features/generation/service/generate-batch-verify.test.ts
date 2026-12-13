@@ -18,6 +18,7 @@ import {
   learningObjectives,
   questions,
   questionVersions,
+  stimuli,
   topics,
   usageEvents,
   verificationRuns,
@@ -56,6 +57,7 @@ beforeEach(async () => {
   const d = database.db;
   await d.delete(verificationRuns);
   await d.delete(questions);
+  await d.delete(stimuli);
   await d.delete(generationRuns);
   await d.delete(aiCalls);
   await d.delete(usageEvents);
@@ -703,4 +705,55 @@ describe("generate_batch verification in batches", () => {
     // One generation call, five cross-checks, and at most the regeneration with its repair.
     expect(provider.calls.length).toBeLessThanOrEqual(8);
   });
+});
+
+describe("verifying a stimulus set", () => {
+  it(
+    "shows the solver the stimulus and keeps it for the replacement of a wrong question",
+    async () => {
+      const c = await seedCurriculum(database.db);
+      const { jobId } = await seedGenerationRequest(database.db, {
+        ownerId: USER_A,
+        ...c,
+        params: {
+          grade: 8,
+          topicId: c.topicId,
+          topicStableKey: "spldv",
+          topicTitle: "SPLDV",
+          curriculumVersionId: c.versionId,
+          quantity: 3,
+          difficulty: "sedang",
+          version: 2,
+          style: "kontekstual",
+          figures: "off",
+          levels: { lots: 20, mots: 40, hots: 40 },
+          composition: [{ type: "multiple_choice", count: 3, stimulusSet: true }],
+        },
+      });
+      const set = JSON.stringify({
+        stimulus: { body_md: "Tarif parkir Rp2.000." },
+        questions: [questionJson(1), failingClaim(2), questionJson(3)],
+      });
+      const { handler, provider } = setup([
+        set,
+        solver("B", "2"),
+        solver("B", "4"),
+        solver("B", "6"),
+        batchOf([questionJson(9)]),
+        solver("B", "18"),
+      ]);
+
+      await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+      const [, firstSolve, , , replacement] = provider.calls;
+      expect(firstSolve.prompt).toContain("Tarif parkir Rp2.000.");
+      expect(replacement.prompt).toContain("Tarif parkir Rp2.000.");
+      expect(replacement.prompt).not.toContain("Soal berstimulus:");
+      const versions = await database.db.select().from(questionVersions);
+      expect(versions).toHaveLength(4);
+      expect(new Set(versions.map((v) => v.stimulusId)).size).toBe(1);
+      expect(versions[0].stimulusId).not.toBeNull();
+    },
+    DB_TEST_TIMEOUT,
+  );
 });

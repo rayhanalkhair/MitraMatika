@@ -1,19 +1,28 @@
 // The PDF document (plan 2026-11-22-react-pdf, decisions 1 to 3 and 11): paper, key or solutions
 // from the same ExportDocument the HTML preview and the Word file read.
-import { Document, Page, Text, type DocumentProps } from "@react-pdf/renderer";
+import { Document, Page, Text, View, type DocumentProps } from "@react-pdf/renderer";
 import "server-only";
 import type { ReactElement } from "react";
 import type { ExportDocument } from "../document-model";
 import { DOCUMENT_TITLES, type DocumentKind } from "../render-html";
 import { xmlSafe } from "../xml";
-import { layoutFor, MARGIN_PT, PAGE_PT, type PdfContext } from "./context";
+import {
+  layoutFor,
+  MARGIN_PT,
+  PAGE_PT,
+  type PdfContext,
+  type PdfLayout,
+} from "./context";
 import { ensurePdfFonts, pdfFontFamily } from "./fonts";
 import { essayKeyBlocks, keyTable } from "./key";
 import { letterhead } from "./letterhead";
 import {
   instructionsBox,
+  keepsWhole,
   paperItem,
+  type PlacedItem,
   sectionHeading,
+  stimulusBlock,
   studentBlock,
   titleBlock,
 } from "./paper";
@@ -49,6 +58,24 @@ function footer(doc: ExportDocument): ReactElement {
 const present = (nodes: (ReactElement | null)[]): ReactElement[] =>
   nodes.filter((node): node is ReactElement => node !== null);
 
+/** A set's stimulus and its first question: one unbreakable block when a page holds both. */
+function withStimulus(
+  shared: PlacedItem | null,
+  first: PlacedItem,
+  lay: PdfLayout,
+): ReactElement[] {
+  if (!shared) return [first.node];
+  if (!keepsWhole(shared.heightPt + first.heightPt, lay)) {
+    return [shared.node, first.node];
+  }
+  return [
+    <View key={`set-${String(first.node.key)}`} wrap={false}>
+      {shared.node}
+      {first.node}
+    </View>,
+  ];
+}
+
 /** The content of the document as groups of nodes; each group becomes one flow (one Page element). */
 function body(
   doc: ExportDocument,
@@ -82,18 +109,17 @@ function body(
     let pending = heading.nodes;
     let pendingPt = heading.heightPt;
     for (const item of section.items) {
+      const shared = stimulusBlock(item, ctx, lay);
       const placed =
         kind === "paper" ? paperItem(item, ctx, lay) : solutionItem(item, ctx, lay);
-      if (
-        flowPt > 0 &&
-        flowPt + pendingPt + placed.heightPt > flowPages * lay.contentHeight
-      ) {
+      const heightPt = placed.heightPt + (shared?.heightPt ?? 0);
+      if (flowPt > 0 && flowPt + pendingPt + heightPt > flowPages * lay.contentHeight) {
         current = [];
         groups.push(current);
         flowPt = 0;
       }
-      current.push(...pending, placed.node);
-      flowPt += pendingPt + placed.heightPt;
+      current.push(...pending, ...withStimulus(shared, placed, lay));
+      flowPt += pendingPt + heightPt;
       pending = [];
       pendingPt = 0;
     }

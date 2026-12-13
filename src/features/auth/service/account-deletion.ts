@@ -13,6 +13,7 @@ import {
   questions,
   questionVersions,
   session,
+  stimuli,
   user,
   verification,
   verificationRuns,
@@ -33,6 +34,7 @@ export interface AccountDeletionCounts {
   accounts: number;
   questions: number;
   questionVersions: number;
+  stimuli: number;
   verificationRuns: number;
   generationRequests: number;
   generationRuns: number;
@@ -96,6 +98,7 @@ export async function deleteAccountData<
         questionVersions,
         eq(questionVersions.ownerId, userId),
       ),
+      stimuli: await countWhere(stimuli, eq(stimuli.ownerId, userId)),
       verificationRuns: await countWhere(
         verificationRuns,
         eq(verificationRuns.ownerId, userId),

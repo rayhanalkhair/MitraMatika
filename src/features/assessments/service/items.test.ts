@@ -7,6 +7,7 @@ import {
   assessmentSections,
   questions,
   questionVersions,
+  stimuli,
 } from "@/lib/db/schema";
 import {
   createTestDatabase,
@@ -16,7 +17,7 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { seedCurriculum } from "@/features/generation";
-import { editQuestion } from "@/features/review";
+import { editQuestion, editStimulus } from "@/features/review";
 import { ASSESSMENT_INPUT, clearAll, seedBankedQuestions } from "../test-support";
 import { createAssessment, getAssessmentEditor, type AssessmentDb } from "./assessments";
 import {
@@ -625,5 +626,148 @@ describe("updateItemToLatest and the editor read model", () => {
     await lock(s);
     expect(await update(USER_A, target.id)).toEqual(fail("approved"));
     expect((await itemOf(s, 0)).questionVersionId).toBe(target.questionVersionId);
+  });
+});
+
+describe("a stimulus set", () => {
+  // s.a holds four questions of their own; `set` is one stimulus with three questions.
+  async function seedSet() {
+    const s = await seed();
+    const set = await seedBankedQuestions(database, {
+      ownerId: USER_A,
+      count: 3,
+      curriculum: s.curriculum,
+      stimulus: { bodyMd: "Tarif parkir." },
+    });
+    const ids = [...s.a, ...set];
+    const put = (sectionId: string, indexes: number[]) =>
+      add({ ...s, a: ids }, sectionId, indexes);
+    const order = () => layout({ ...s, a: ids });
+    const at = (index: number) => itemOf({ ...s, a: ids }, index);
+    const move = async (index: number, toIndex: number, toSectionId = s.first) => {
+      const item = await at(index);
+      const result = await asUser(USER_A, (tx) =>
+        moveItem(tx, { ownerId: USER_A, itemId: item.id, toSectionId, toIndex }),
+      );
+      expect(result.ok).toBe(true);
+    };
+    return { s, ids, put, order, at, move };
+  }
+
+  it("is added whole, in its own order, from any of its questions", async () => {
+    const { s, put, order } = await seedSet();
+    expect(await put(s.first, [0, 5, 1])).toEqual({ added: 5, skipped: 0 });
+    expect((await order()).first).toEqual([0, 4, 5, 6, 1]);
+    expect(await put(s.second, [4, 6])).toEqual({ added: 0, skipped: 2 });
+  });
+
+  it("brings a question banked later to the rest of its set", async () => {
+    const { s, ids, put, order } = await seedSet();
+    await database.db
+      .update(questions)
+      .set({ bankedAt: null })
+      .where(eq(questions.id, ids[6]));
+    await put(s.first, [4]);
+    await put(s.first, [0]);
+    await database.db
+      .update(questions)
+      .set({ bankedAt: NOW })
+      .where(eq(questions.id, ids[6]));
+    await put(s.second, [6]);
+    expect(await order()).toEqual({ first: [4, 5, 6, 0], second: [] });
+  });
+
+  it("moves as one block, past single questions and into a section", async () => {
+    const { s, put, order, move } = await seedSet();
+    await put(s.first, [0, 4, 1]);
+    // Down by one from the middle of the block: the whole block passes question 1.
+    await move(5, 3);
+    expect((await order()).first).toEqual([0, 1, 4, 5, 6]);
+    await move(5, 2);
+    expect((await order()).first).toEqual([0, 4, 5, 6, 1]);
+    // A single question moved down passes the whole block.
+    await move(0, 1);
+    expect((await order()).first).toEqual([4, 5, 6, 0, 1]);
+    await move(6, Number.MAX_SAFE_INTEGER, s.second);
+    expect(await order()).toEqual({ first: [0, 1], second: [4, 5, 6] });
+  });
+
+  it("stores the order it prints in, when a set question was left on an old stimulus", async () => {
+    const { s, ids, put, order, at } = await seedSet();
+    await database.db
+      .update(questions)
+      .set({ bankedAt: null })
+      .where(eq(questions.id, ids[6]));
+    await put(s.first, [4]);
+    const [stimulus] = await database.db.select().from(stimuli);
+    const members = await database.db
+      .select()
+      .from(questions)
+      .where(inArray(questions.id, ids.slice(4)));
+    await editStimulus(db(), {
+      ownerId: USER_A,
+      stimulusId: stimulus.id,
+      members: members.map((q) => ({ questionId: q.id, rowVersion: q.rowVersion })),
+      bodyMd: "Tarif baru.",
+      now: NOW,
+    });
+    // The edit sent the unbanked one back to review: approve and bank it again.
+    const [third] = await database.db
+      .select()
+      .from(questions)
+      .where(eq(questions.id, ids[6]));
+    await database.db
+      .update(questions)
+      .set({
+        status: "approved",
+        approvedVersionId: third.currentVersionId,
+        approvedAt: NOW,
+        bankedAt: NOW,
+      })
+      .where(eq(questions.id, ids[6]));
+    // An unrelated question, then the third of the set on the new stimulus.
+    await put(s.first, [0]);
+    await put(s.first, [6]);
+
+    const item = await at(4);
+    await asUser(USER_A, (tx) =>
+      updateItemToLatest(tx, { ownerId: USER_A, itemId: item.id }),
+    );
+
+    expect((await order()).first).toEqual([4, 5, 6, 0]);
+  });
+
+  it("takes every question of the set to the stimulus of the one updated", async () => {
+    const { s, ids, put, at } = await seedSet();
+    await put(s.first, [4]);
+    const [stimulus] = await database.db.select().from(stimuli);
+    const members = await database.db
+      .select()
+      .from(questions)
+      .where(inArray(questions.id, ids.slice(4)));
+    const edited = await editStimulus(db(), {
+      ownerId: USER_A,
+      stimulusId: stimulus.id,
+      members: members.map((q) => ({ questionId: q.id, rowVersion: q.rowVersion })),
+      bodyMd: "Tarif baru.",
+      now: NOW,
+    });
+    expect(edited.ok).toBe(true);
+
+    const item = await at(5);
+    const updated = await asUser(USER_A, (tx) =>
+      updateItemToLatest(tx, { ownerId: USER_A, itemId: item.id }),
+    );
+
+    expect(updated).toEqual({ ok: true, data: { changed: true } });
+    const pinned = await database.db
+      .select({ stimulusId: questionVersions.stimulusId })
+      .from(assessmentItems)
+      .innerJoin(
+        questionVersions,
+        eq(questionVersions.id, assessmentItems.questionVersionId),
+      );
+    expect(new Set(pinned.map((row) => row.stimulusId)).size).toBe(1);
+    expect(pinned[0].stimulusId).not.toBe(stimulus.id);
   });
 });

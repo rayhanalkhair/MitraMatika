@@ -396,3 +396,36 @@ describe("scoreGenerationSpec, isian singkat", () => {
     });
   });
 });
+
+describe("scoring a stimulus set", () => {
+  const spec = {
+    id: "set-1",
+    grade: 8 as const,
+    topicStableKey: "t",
+    topicTitle: "T",
+    difficulty: "sedang" as const,
+    count: 3,
+    type: "multiple_choice" as const,
+    stimulusSet: true,
+    sourceRef: "r",
+  };
+
+  it("asks for a set and gives the solver the stimulus", async () => {
+    const set = JSON.stringify({
+      stimulus: { body_md: "Tarif parkir Rp2.000." },
+      ...(JSON.parse(validBatchJson()) as object),
+    });
+    const fake = createFakeProvider("groq", [set, agreeingSolveJson()]);
+    const gateway = createGateway({
+      routing: defaultRouting,
+      providers: { groq: fake },
+      budget: new TokenBudget({ perMinute: 100000, perDay: 1000000 }),
+    });
+
+    const result = await scoreGenerationSpec(gateway, spec, new Map([["t", "S"]]), []);
+
+    expect(result.schemaValid).toBe(true);
+    expect(fake.calls[0].prompt).toContain("Soal berstimulus");
+    expect(fake.calls[1].prompt).toContain("Tarif parkir Rp2.000.");
+  });
+});

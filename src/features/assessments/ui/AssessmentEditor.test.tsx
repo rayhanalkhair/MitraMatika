@@ -601,3 +601,43 @@ describe("AssessmentEditor keeps what was typed when an add is refused", () => {
     ).toBe(false);
   });
 });
+
+describe("AssessmentEditor with a stimulus set", () => {
+  const stimulus = { id: "s1", bodyMd: "Tarif parkir Rp2.000.", figure: null };
+  const withSet = (): AssessmentEditorView => ({
+    ...view(),
+    sections: [
+      {
+        id: S1,
+        title: "A. Pilihan ganda",
+        items: [item(1, S1, { stimulus }), item(2, S1, { stimulus }), item(3, S1)],
+      },
+    ],
+  });
+  const button = (name: string) =>
+    screen.getByRole<HTMLButtonElement>("button", { name });
+
+  it("shows the stimulus once, above the questions of the set", () => {
+    renderEditor({ view: withSet() });
+    const set = screen.getByRole("group", { name: "Stimulus" });
+    expect(screen.getAllByText("Tarif parkir Rp2.000.")).toHaveLength(1);
+    expect(set.parentElement?.textContent).toContain("Soal nomor 2");
+    expect(set.parentElement?.textContent).not.toContain("Soal nomor 3");
+  });
+
+  it("moves the set as one block", async () => {
+    renderEditor({ view: withSet() });
+    // The set is first: nothing of it goes up, and both its questions go down with it.
+    expect(button("Naikkan soal 1").disabled).toBe(true);
+    expect(button("Naikkan soal 2").disabled).toBe(true);
+    expect(button("Turunkan soal 2").disabled).toBe(false);
+    await userEvent.click(button("Turunkan soal 2"));
+    await waitFor(() => {
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((el) => el.textContent === "Soal berstimulus dipindahkan."),
+      ).toBe(true);
+    });
+  });
+});

@@ -20,6 +20,7 @@ import {
 } from "@/lib/jobs/handler";
 import type { Progress } from "@/lib/jobs/types";
 import { createCurriculumRepository } from "@/features/curriculum";
+import { MIN_SET_SIZE } from "@/lib/question-types";
 import { AUDIT_DRAFTS_GENERATED } from "./audit";
 import { buildContextPack } from "./context-pack";
 import { generateBatchOf, generationPromptVersion } from "./generate-by-type";
@@ -45,10 +46,11 @@ import { citationSources, type MaterialPack } from "./material-sources";
 import type { TopicDetail } from "@/features/curriculum";
 import {
   createGenerationBudget,
+  batchReservation,
   estimateBatchTokens,
   figureTokens,
   GENERATE_QUOTA,
-  outputReservation,
+  STIMULUS_OUTPUT_TOKENS,
   planQuota,
   readRecentSpends,
 } from "./quota";
@@ -64,7 +66,12 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { typeDef, type StructuralFinding } from "@/features/question-types";
+import {
+  figureOf,
+  stimulusFindings,
+  typeDef,
+  type StructuralFinding,
+} from "@/features/question-types";
 import { planBatches, type BatchPlan } from "./plan-batches";
 import { requestStatusCounts, verifyRequest, type StatusCounts } from "./verify-batch";
 import { logger } from "@/lib/logger";
@@ -238,6 +245,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       topicId: string,
       count: number,
       type: BatchPlan["type"],
+      set?: BatchPlan,
     ): Promise<{ pack: MaterialPack | null; unrelated: boolean; tokens: number }> => {
       if (!selection) return { pack: null, unrelated: false, tokens: 0 };
       const context = await buildMaterialContext(deps.db, {
@@ -245,7 +253,12 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         materialId: selection.materialId,
         selection,
         topicId,
-        maxTokens: materialContextBudget(count, type, params.figures === "auto"),
+        maxTokens: materialContextBudget(
+          count,
+          type,
+          params.figures === "auto" && set?.figures !== false,
+          set?.stimulusSet === true,
+        ),
       });
       return {
         pack:
@@ -477,7 +490,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         "Topik untuk permintaan ini tidak ditemukan.",
       );
     }
-    const loaded = await loadMaterial(topic.id, batch.count, batch.type);
+    const loaded = await loadMaterial(topic.id, batch.count, batch.type, batch);
     const material = loaded.pack;
     if (selection && !material) {
       throw loaded.unrelated
@@ -494,11 +507,13 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
     const promptVersion = generationPromptVersion(batch.type, pack);
     // What the batch may cost: its questions, its material, and (when it is verified) the one
     // regeneration it is allowed.
+    const figures = pack.figures === true;
     const batchEstimate =
       estimateBatchTokens(batch.count, batch.type) +
       (verifyEnabled ? estimateBatchTokens(1, batch.type) : 0) +
-      figureTokens(batch.count, params.figures === "auto") +
-      (verifyEnabled ? figureTokens(1, params.figures === "auto") : 0) +
+      (batch.stimulusSet ? STIMULUS_OUTPUT_TOKENS : 0) +
+      figureTokens(batch.count, figures) +
+      (verifyEnabled ? figureTokens(1, figures) : 0) +
       loaded.tokens;
 
     const waitMs = lockWaitMs(ctx.deadline, now().getTime());
@@ -553,7 +568,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             deps.createGateway(createGenerationBudget(spends, () => now().getTime())),
             pack,
             {
-              maxOutputTokens: outputReservation(batch.type, batch.count, pack.figures),
+              maxOutputTokens: batchReservation(batch, pack.figures),
               onUsage: (usage) => {
                 spent.inputTokens += usage.inputTokens;
                 spent.outputTokens += usage.outputTokens;
@@ -640,10 +655,15 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         const latencyMs = now().getTime() - startedAt;
         // Every returned question is checked; the first `count` of the batch that pass are kept, so a
         // valid surplus question can fill the place of a rejected one. Rejected questions are not saved.
+        const { stimulus } = result.value;
+        // A set's questions depend on its figure: a wrong one refuses the whole set.
+        const setFindings = stimulus
+          ? stimulusFindings(stimulus, result.value.questions)
+          : [];
         const checked = result.value.questions.map((question, slot) => ({
           question,
           target: pack.levels?.[slot],
-          findings: typeDef(batch.type).structuralChecks(question),
+          findings: [...typeDef(batch.type).structuralChecks(question), ...setFindings],
         }));
         const rejectedChecks = checked.filter((item) => item.findings.length > 0);
         const findingCounts = countFindings(
@@ -668,7 +688,9 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
               hashSeed(`${requestId}:${String(batch.start + index)}`),
             );
           });
-        if (drafts.length === 0) {
+        // A set is three questions or more: with fewer left, the whole call is tried again.
+        const least = batch.stimulusSet ? Math.min(MIN_SET_SIZE, batch.count) : 1;
+        if (drafts.length < least) {
           // The call succeeded and cost tokens, but nothing is usable: record the spend as an error
           // row (no drafts, no generation run) and let the runner retry.
           await insertAiCall(tx, {
@@ -720,6 +742,14 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
               },
               type: batch.type,
               questions: drafts,
+              ...(stimulus
+                ? {
+                    stimulus: {
+                      bodyMd: stimulus.body_md,
+                      figure: figureOf(stimulus),
+                    },
+                  }
+                : {}),
               batchNo: batch.index + 1,
               ...(materialSources ? { materialSources } : {}),
               now: now(),

@@ -1,4 +1,4 @@
-import { figureProp, type FigureSpec } from "@/features/figures/spec";
+import { figureProp, readFigure, type FigureSpec } from "@/features/figures/spec";
 import { and, eq, inArray } from "drizzle-orm";
 import { teacherSourceAnchor } from "@/features/curriculum";
 import {
@@ -18,7 +18,12 @@ import {
 } from "@/features/question-types";
 import { matchType } from "@/lib/match-type";
 import { COGNITIVE_LEVELS, type CognitiveLevel } from "@/lib/question-types";
-import { generationRequests, questions, questionVersions } from "@/lib/db/schema";
+import {
+  generationRequests,
+  questions,
+  questionVersions,
+  stimuli,
+} from "@/lib/db/schema";
 import type { AnyDb } from "@/features/generation";
 import { generationParamsSchema } from "@/features/generation";
 import { getRequestTraces, type QuestionTrace } from "@/features/generation";
@@ -63,6 +68,12 @@ export type ReviewTypeContent =
       reason: { options: McOption[]; correctLabel: OptionLabel };
     };
 
+export interface ReviewStimulus {
+  id: string;
+  bodyMd: string;
+  figure: FigureSpec | null;
+}
+
 export type ReviewQuestion = ReviewCommon & ReviewTypeContent;
 export type ReviewMcQuestion = Extract<ReviewQuestion, { type: "multiple_choice" }>;
 export type ReviewShortAnswerQuestion = Extract<ReviewQuestion, { type: "short_answer" }>;
@@ -93,6 +104,10 @@ interface ReviewCommon {
   stemMd: string;
   // Drawn by code from this spec; absent on a question without one.
   figure?: FigureSpec | null;
+  // The shared stimulus of its set; absent on a question of its own.
+  stimulus?: ReviewStimulus;
+  // A version of the history written under an earlier stimulus: `stimulus` is the current one.
+  stimulusReplaced?: boolean;
   answerDisplayMd: string;
   explanationMd: string;
   steps: string[];
@@ -201,6 +216,9 @@ export async function loadVersionContent(
       steps: questionVersions.steps,
       parts: questionVersions.parts,
       figure: questionVersions.figure,
+      stimulusId: stimuli.id,
+      stimulusBodyMd: stimuli.bodyMd,
+      stimulusFigure: stimuli.figure,
       difficulty: questions.difficulty,
       cognitiveLevel: questions.cognitiveLevel,
       status: questions.status,
@@ -216,6 +234,13 @@ export async function loadVersionContent(
       and(
         eq(questions.id, questionVersions.questionId),
         eq(questions.ownerId, questionVersions.ownerId),
+      ),
+    )
+    .leftJoin(
+      stimuli,
+      and(
+        eq(stimuli.id, questionVersions.stimulusId),
+        eq(stimuli.ownerId, questionVersions.ownerId),
       ),
     )
     .where(
@@ -368,6 +393,15 @@ export function projectReviewQuestion(
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
     stemMd: row.stemMd,
     ...figureProp(row.figure),
+    ...(row.stimulusId === null
+      ? {}
+      : {
+          stimulus: {
+            id: row.stimulusId,
+            bodyMd: row.stimulusBodyMd ?? "",
+            figure: readFigure(row.stimulusFigure),
+          },
+        }),
     ...content,
     sources: projectSources(trace),
     verification: {

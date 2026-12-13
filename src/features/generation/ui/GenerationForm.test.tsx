@@ -553,6 +553,27 @@ describe("GenerationForm with the real topic picker", () => {
     );
   };
 
+  it("shows figures as off and locked while the source is a material", async () => {
+    renderWithIntl(<Page materials={MATERIALS} />);
+    await userEvent.click(screen.getByText("Opsi lain"));
+    const radio = (name: string) =>
+      within(screen.getByRole("group", { name: "Gambar" })).getByRole<HTMLInputElement>(
+        "radio",
+        { name },
+      );
+    await pickMaterial();
+    expect(radio("Tanpa gambar").checked).toBe(true);
+    expect(radio("Tanpa gambar").disabled).toBe(true);
+    expect(radio("Boleh bergambar").disabled).toBe(true);
+    expect(
+      screen.getByText("Gambar tidak dipakai bila soal dibuat dari materi."),
+    ).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
+    expect(radio("Boleh bergambar").checked).toBe(true);
+    expect(radio("Boleh bergambar").disabled).toBe(false);
+  });
+
   it("still posts returnTo after choosing a topic rewrote the URL", async () => {
     renderWithIntl(<Page />);
     await chooseTopic();

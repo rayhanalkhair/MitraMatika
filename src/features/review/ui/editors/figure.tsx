@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { UseFormRegister } from "react-hook-form";
+import type { UseFormRegisterReturn } from "react-hook-form";
 import { FigureView } from "@/components/figure/FigureView";
 import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
@@ -15,6 +15,11 @@ import { parseFigure, type FigureSpec } from "@/features/figures/spec";
 import type { EditFormValues } from "../../schema/edit-input";
 
 export type FigureForm = NonNullable<EditFormValues["figure"]>;
+
+/** `register` of any form that holds a figure under `figure`. */
+type RegisterFigure = (
+  name: "figure.removed" | `figure.values.${number}`,
+) => UseFormRegisterReturn;
 
 /** The form's starting values for a figure. */
 export function figureForm(figure: FigureSpec): FigureForm {
@@ -76,7 +81,7 @@ export function FigureFields({
 }: {
   saved: FigureSpec;
   value: FigureForm;
-  register: UseFormRegister<EditFormValues>;
+  register: RegisterFigure;
   /** A save was refused because of these values. */
   refused: boolean;
   idPrefix: string;

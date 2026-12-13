@@ -219,6 +219,7 @@ describe("account deletion (PGlite, real migrations)", () => {
           accounts: 1,
           questions: 1,
           questionVersions: 1,
+          stimuli: 1,
           verificationRuns: 1,
           generationRequests: 1,
           generationRuns: 1,

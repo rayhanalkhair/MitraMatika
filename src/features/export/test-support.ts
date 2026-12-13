@@ -1,5 +1,4 @@
 // Test fixtures for the export tests: an approval snapshot with its version content, and a template.
-import type { FigureSpec } from "@/features/figures/spec";
 import type { TemplateView } from "@/features/templates";
 import type { ExportSnapshot, ExportVersion } from "./service/document-model";
 import type { EssayExportVersion } from "./service/layouts/essay";
@@ -11,11 +10,13 @@ import type { ShortAnswerExportVersion } from "./service/layouts/short-answer";
 
 type Label = "A" | "B" | "C" | "D";
 
+type Extras = Pick<ExportVersion, "figure" | "stimulus">;
+
 export function version(
   stemMd: string,
   correct: Label = "B",
-  overrides: Partial<McExportVersion> & { figure?: FigureSpec } = {},
-): McExportVersion & { figure?: FigureSpec } {
+  overrides: Partial<McExportVersion> & Extras = {},
+): McExportVersion & Extras {
   return {
     type: "multiple_choice",
     stemMd,

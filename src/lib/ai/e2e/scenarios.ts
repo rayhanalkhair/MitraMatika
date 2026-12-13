@@ -35,6 +35,8 @@ export type E2eTask = "generate" | "regenerate" | "solver" | E2eMaterialTask;
 // options are shuffled, so it is not always B).
 export interface AnswerContext {
   count?: number;
+  // The generate prompt asked for one stimulus with its questions.
+  set?: boolean;
   // The generate prompt asked for isian singkat (or hitungan), not multiple choice.
   shortAnswer?: boolean;
   // The generate prompt asked for PG kompleks, uraian, menjodohkan or pilihan ganda beralasan.
@@ -137,6 +139,15 @@ function figureBatch(count: number): string {
   });
 }
 
+/** The stimulus of every scripted set. */
+export const E2E_STIMULUS = "Tarif parkir di pasar adalah Rp2.000 per jam.";
+
+const withStimulus = (batch: string) =>
+  JSON.stringify({
+    stimulus: { body_md: E2E_STIMULUS },
+    ...(JSON.parse(batch) as object),
+  });
+
 function noAnswer(scenario: Scenario, task: E2eTask, callIndex: number): Error {
   return new Error(
     `e2e scripted AI: scenario=${scenario} task=${task} call=${String(callIndex)} has no scripted answer`,
@@ -180,7 +191,11 @@ export function answerFor(
     context.passageIds && context.passageIds.length > 0
       ? withCitations(batch, context.passageIds, scenario === "invented_citation")
       : batch;
-  const answer = topicAnswer(scenario, task, callIndex, context, missing);
+  const written = topicAnswer(scenario, task, callIndex, context, missing);
+  const answer =
+    context.set && typeof written === "string" && written.startsWith("{")
+      ? withStimulus(written)
+      : written;
   return task !== "solver" && typeof answer === "string" && answer.startsWith("{")
     ? cite(answer)
     : answer;
