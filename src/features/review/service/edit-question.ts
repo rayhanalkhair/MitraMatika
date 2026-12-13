@@ -49,7 +49,7 @@ import {
   type CrossCheckVerdict,
   type QuestionStatus,
 } from "@/features/verification";
-import { questions, questionVersions, verificationRuns } from "@/lib/db/schema";
+import { questions, questionVersions, stimuli, verificationRuns } from "@/lib/db/schema";
 import {
   approvalAfterEdit,
   copyVersionSources,
@@ -731,6 +731,8 @@ export interface EditableQuestion {
   approved: boolean;
   banked: boolean;
   content: EditInput;
+  // The stimulus of its set, shown beside the editor (edited on the review page).
+  stimulus?: { bodyMd: string; figure: FigureSpec | null };
 }
 
 /** The current version of an owned, non-trashed question in the shape the editor works on. */
@@ -747,6 +749,8 @@ export async function getEditableQuestion(
         status: questions.status,
         bankedAt: questions.bankedAt,
         cognitiveLevel: questions.cognitiveLevel,
+        stimulusBodyMd: stimuli.bodyMd,
+        stimulusFigure: stimuli.figure,
       })
       .from(questions)
       .innerJoin(
@@ -754,6 +758,13 @@ export async function getEditableQuestion(
         and(
           eq(questionVersions.id, questions.currentVersionId),
           eq(questionVersions.ownerId, questions.ownerId),
+        ),
+      )
+      .leftJoin(
+        stimuli,
+        and(
+          eq(stimuli.id, questionVersions.stimulusId),
+          eq(stimuli.ownerId, questions.ownerId),
         ),
       )
       .where(
@@ -776,6 +787,14 @@ export async function getEditableQuestion(
     approved: row.status === "approved",
     banked: row.status === "approved" && row.bankedAt !== null,
     ...figureProp(row.version.figure),
+    ...(row.stimulusBodyMd === null
+      ? {}
+      : {
+          stimulus: {
+            bodyMd: row.stimulusBodyMd,
+            figure: readFigure(row.stimulusFigure),
+          },
+        }),
     content,
   };
 }

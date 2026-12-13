@@ -438,6 +438,9 @@ describe("editQuestion", () => {
       figure: { kind: "gambar" },
       stimulusId: stimulus.id,
     });
+    expect(
+      await getEditableQuestion(db(), { ownerId: USER_A, questionId }),
+    ).toMatchObject({ stimulus: { bodyMd: "Bacaan", figure: null } });
   });
 
   it("returns notFound for another teacher's question and for an unknown id", async () => {
