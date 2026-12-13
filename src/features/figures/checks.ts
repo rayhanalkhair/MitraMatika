@@ -124,6 +124,10 @@ function sizesOf(measures: readonly (Measure | undefined)[]) {
   return measures.map((m) => (units.size > 1 ? m?.length : lengthOf(m)));
 }
 
+// An angle's size: as drawn, else a label in degrees. A bare "1" may only number the angle.
+const angleOf = (mark: { degrees?: number; label?: string } | undefined) =>
+  mark?.degrees ?? (mark?.label?.includes("°") ? degreesOf(mark) : undefined);
+
 const lengthsOf = (measures: Measure[] | undefined, count: number) =>
   sizesOf(Array.from({ length: count }, (_, i) => measures?.[i]));
 
@@ -141,7 +145,7 @@ function unequal(
 function triangle(figure: FigureOf<"triangle">): string[] {
   const findings: string[] = [];
   const sides = lengthsOf(figure.sides, 3);
-  const angles = [0, 1, 2].map((i) => degreesOf(figure.angles?.[i]));
+  const angles = [0, 1, 2].map((i) => angleOf(figure.angles?.[i]));
   const right = figure.rightAngleAt ? figure.points.indexOf(figure.rightAngleAt) : -1;
 
   if (figure.rightAngleAt && right < 0) {

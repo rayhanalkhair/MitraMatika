@@ -229,6 +229,19 @@ describe("checkFigure reads a size from a bare label", () => {
     ).toContain("Diameter harus dua kali jari-jari.");
   });
 
+  it("does not read angles that are only numbered as degrees", () => {
+    expect(
+      check(
+        {
+          kind: "triangle",
+          points: ["A", "B", "C"],
+          angles: [{ label: "1" }, { label: "2" }, { label: "3" }],
+        },
+        ["Perhatikan sudut 1, 2, dan 3."],
+      ),
+    ).toEqual([]);
+  });
+
   it("does not compare sizes written in different units", () => {
     expect(
       check(
