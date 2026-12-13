@@ -57,6 +57,18 @@ describe("BankList", () => {
     expect(tags).toEqual(["Bilangan Bulat", "TP-7.1", "Pilihan ganda", "MOTS", "Sedang"]);
   });
 
+  it("keeps a blank line in the stem from using up the two lines", () => {
+    renderWithIntl(
+      <BankList
+        items={[item({ stemExcerptMd: "Perhatikan data.\n\nBerapa mediannya?" })]}
+        bankTotal={1}
+      />,
+    );
+    expect(screen.getByRole("link").firstElementChild!.textContent).toBe(
+      "Perhatikan data. Berapa mediannya?",
+    );
+  });
+
   it("shows no level tag on a question without a level", () => {
     renderWithIntl(<BankList items={[item()]} bankTotal={1} />);
     expect(screen.queryByText(/^(LOTS|MOTS|HOTS)$/)).toBeNull();

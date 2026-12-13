@@ -67,7 +67,8 @@ export function BankList({
         className="flex h-full min-h-11 min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 pr-14 shadow-card transition-colors duration-150 hover:border-primary/40 hover:bg-accent/30"
       >
         <MathText
-          text={item.stemExcerptMd}
+          // A blank line would use up the two lines before the question shows.
+          text={item.stemExcerptMd.replace(/\s+/g, " ")}
           className="line-clamp-2 min-w-0 font-semibold break-words"
         />
         <ul className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
