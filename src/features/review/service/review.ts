@@ -113,6 +113,8 @@ interface ReviewCommon {
   figure?: FigureSpec | null;
   // A decorative picture (D-053), read through the app's own route.
   illustration?: { src: string; alt: string; width: number; height: number };
+  // An edit of the story left the picture behind: the card says so.
+  pictureRemoved?: true;
   // Only where the teacher may ask for one: whether it can be drawn, and the job still drawing it.
   pictureOptions?: { canDraw: boolean; pendingJobId: string | null };
   // The shared stimulus of its set; absent on a question of its own.
@@ -415,6 +417,7 @@ export function projectReviewQuestion(
     stemMd: row.stemMd,
     ...figureProp(row.figure),
     ...pictureProp(row.id, row.illustration),
+    ...(trace.pictureRemoved ? { pictureRemoved: true as const } : {}),
     ...(row.stimulusId === null
       ? {}
       : {

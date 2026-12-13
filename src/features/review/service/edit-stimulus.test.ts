@@ -226,3 +226,26 @@ describe("editStimulus", () => {
     expect(await edit(set)).toEqual({ ok: false, error: { code: "notReady" } });
   });
 });
+
+describe("pictures of a set", () => {
+  it("are dropped when the shared text changes", async () => {
+    const set = await seed();
+    const [first] = await versionsOf(set.ids[0]);
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...first,
+        id: undefined,
+        versionNo: 2,
+        illustration: { key: "illustrations/a/q/one.png" },
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: next.id })
+      .where(eq(questions.id, set.ids[0]));
+
+    expect(await edit(set)).toMatchObject({ ok: true });
+    expect((await versionsOf(set.ids[0])).at(-1)?.illustration).toBeNull();
+  });
+});

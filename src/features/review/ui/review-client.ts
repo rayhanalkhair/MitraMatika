@@ -31,6 +31,7 @@ const commonQuestion = z.object({
   illustration: z
     .object({ src: z.string(), alt: z.string(), width: z.number(), height: z.number() })
     .optional(),
+  pictureRemoved: z.literal(true).optional(),
   pictureOptions: z
     .object({ canDraw: z.boolean(), pendingJobId: z.string().nullable() })
     .optional(),

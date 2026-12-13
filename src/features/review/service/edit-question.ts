@@ -480,6 +480,9 @@ function draftEdit(
     : null;
 }
 
+/** The text with its spacing evened out: a new line break is not a new story. */
+const words = (text: string) => text.replace(/\s+/g, " ").trim();
+
 /**
  * Saves `content` as the next version of the question and re-checks it: the stored claims are kept
  * only while the question's math (stem, key option, final answer) is unchanged, since they describe
@@ -635,6 +638,8 @@ export async function editQuestion(
       const status: QuestionStatus = open.status;
 
       const columns = type.toVersion(edit.question);
+      // A picture belongs to the story it was drawn for: it goes with a changed text.
+      const storyChanged = words(columns.stemMd) !== words(current.stemMd);
       const [version] = await tx
         .insert(questionVersions)
         .values({
@@ -647,8 +652,7 @@ export async function editQuestion(
           ...columns,
           // The stimulus is not part of this form: it stays with the question.
           figure: figureChanged ? figure : current.figure,
-          // The decorative picture is not part of this form either.
-          illustration: current.illustration,
+          illustration: storyChanged ? null : current.illustration,
           stimulusId: current.stimulusId,
           // Rules describe the old answer: they follow only an unchanged one.
           answerRules: mathChanged ? null : current.answerRules,

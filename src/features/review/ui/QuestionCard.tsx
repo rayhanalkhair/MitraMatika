@@ -175,6 +175,9 @@ export function QuestionCard({
               className="h-auto w-full max-w-60 rounded-lg border"
             />
           )}
+          {question.pictureRemoved && (
+            <p className="text-sm text-muted-foreground">{t("picture.storyChanged")}</p>
+          )}
           {question.figure && <FigureView figure={question.figure} />}
           <MaterialSource sources={question.sources} />
 

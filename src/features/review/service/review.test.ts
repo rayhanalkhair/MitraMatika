@@ -464,6 +464,44 @@ describe("pictures in a review", () => {
     expect(JSON.stringify(question)).not.toContain("illustrations/1");
   });
 
+  it("says a picture went with a changed story, until the next version", async () => {
+    const { requestId, questionIds } = await seed(1);
+    await withPicture(questionIds[0]);
+    const read = async () =>
+      (await getRequestReview(db(), { ownerId: USER_A, requestId }))!.questions[0];
+    expect((await read()).pictureRemoved).toBeUndefined();
+
+    const addVersion = async (versionNo: number, changeKind: string) => {
+      const [q] = await database.db
+        .select()
+        .from(questions)
+        .where(eq(questions.id, questionIds[0]));
+      const [current] = await database.db
+        .select()
+        .from(questionVersions)
+        .where(eq(questionVersions.id, q.currentVersionId!));
+      const [next] = await database.db
+        .insert(questionVersions)
+        .values({
+          ...current,
+          id: undefined,
+          versionNo,
+          changeKind,
+          illustration: null,
+        })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: next.id })
+        .where(eq(questions.id, questionIds[0]));
+    };
+    await addVersion(3, "edited");
+    expect((await read()).pictureRemoved).toBe(true);
+    // Removed on purpose: nothing to explain.
+    await addVersion(4, "illustrated");
+    expect((await read()).pictureRemoved).toBeUndefined();
+  });
+
   it("offers no picture for a question of a material request", async () => {
     const { requestId, questionIds } = await seed(1);
     await withPicture(questionIds[0]);

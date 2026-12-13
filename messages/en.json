@@ -857,6 +857,7 @@
       "added": "Picture added.",
       "addedReapprove": "Picture added. Approve the question again.",
       "removed": "Picture removed.",
+      "storyChanged": "The picture was removed because the story changed. Add a new one if you need it.",
       "errors": {
         "unavailable": "Pictures are not available right now.",
         "limit": "Today's picture limit is reached. Try again tomorrow.",

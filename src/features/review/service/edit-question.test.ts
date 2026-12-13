@@ -1131,3 +1131,45 @@ describe("editQuestion, menjodohkan", () => {
     });
   });
 });
+
+describe("an edit of a pictured question", () => {
+  async function pictured() {
+    const { questionId } = await seed(USER_A);
+    const [first] = await versionsOf(questionId);
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...first,
+        id: undefined,
+        versionNo: 2,
+        illustration: { key: "illustrations/a/q/one.png" },
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: next.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  it("drops the picture in the same new version when the story changes", async () => {
+    const questionId = await pictured();
+    expect((await edit(questionId, { stemMd: "Sebuah toko. Hitung $1 + 1$." })).ok).toBe(
+      true,
+    );
+    const versions = await versionsOf(questionId);
+    expect(versions).toHaveLength(3);
+    expect(versions.at(-1)?.illustration).toBeNull();
+    // The version that had it still does.
+    expect(versions[1].illustration).not.toBeNull();
+  });
+
+  it("keeps the picture when only something else changes", async () => {
+    const questionId = await pictured();
+    await edit(questionId, {
+      stemMd: "Hitung  $1 + 1$.\n",
+      explanationMd: "Jumlahkan saja.",
+    });
+    expect((await versionsOf(questionId)).at(-1)?.illustration).not.toBeNull();
+  });
+});
