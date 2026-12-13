@@ -70,7 +70,7 @@ import {
   type ShortAnswerItem,
 } from "./layouts/short-answer";
 import { figurePng } from "./figure-png";
-import { imageSize } from "./image-size";
+import { imageSize } from "@/lib/image-size";
 import { latexToOmml, LatexToOmmlError } from "./latex-to-omml";
 import { formatPoints, type DocumentKind, type RenderOptions } from "./render-html";
 import { cutText, xmlSafe } from "./xml";
