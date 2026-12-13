@@ -1,4 +1,5 @@
 import type { TopicDetail } from "@/features/curriculum";
+import { stimulusText, type StimulusContent } from "@/features/question-types";
 import type { CognitiveLevel } from "@/lib/question-types";
 import { levelSlots } from "./level-slots";
 import type { GenerateMcParams } from "./prompts/generate-mc.id";
@@ -44,4 +45,18 @@ export function buildContextPack(
     count,
     dataClass: "C0",
   };
+}
+
+/**
+ * The prompt input of a call that writes ONE question again. A question of a set keeps its
+ * stimulus: the model reads it, writes no new one and draws no figure of its own.
+ */
+export function packForReplacement(
+  pack: GenerateMcParams,
+  stimulus: StimulusContent | null,
+): GenerateMcParams {
+  const single = { ...pack, stimulusSet: false };
+  return stimulus
+    ? { ...single, figures: false, stimulus: stimulusText(stimulus) }
+    : single;
 }

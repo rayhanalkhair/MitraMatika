@@ -85,7 +85,7 @@ beforeEach(async () => {
 });
 
 // One verified question (v1: "Hitung $1 + 1$.") whose generation job has finished.
-async function seed(ownerId = USER_A) {
+async function seed(ownerId = USER_A, stimulus?: { bodyMd: string }) {
   const c = await seedCurriculum(database.db);
   const { requestId, jobId } = await seedGenerationRequest(database.db, {
     ownerId,
@@ -115,6 +115,7 @@ async function seed(ownerId = USER_A) {
         latencyMs: 5,
       },
       questions: [multipleChoiceQuestionSchema.parse(questionJson(1))],
+      ...(stimulus ? { stimulus } : {}),
       now: NOW,
     }),
   );
@@ -212,6 +213,29 @@ async function exhaustQuota() {
 }
 
 describe("regenerate one question", () => {
+  it(
+    "keeps a set question's stimulus and gives it to the generator and the solver",
+    async () => {
+      const { questionId } = await seed(USER_A, { bodyMd: "Tarif parkir Rp2.000." });
+      const queued = await request(questionId);
+      if (!queued.ok) throw new Error("regeneration refused");
+
+      const { provider } = await runJob(queued.data.jobId, [
+        replacement(7),
+        solverPicking("B", "14"),
+      ]);
+
+      const [generation, solve] = provider.calls;
+      expect(generation.prompt).toContain("Tarif parkir Rp2.000.");
+      expect(generation.prompt).not.toContain("Soal berstimulus:");
+      expect(solve.prompt).toContain("Tarif parkir Rp2.000.");
+      const [first, second] = await versionsOf(questionId);
+      expect(second.stimulusId).toBe(first.stimulusId);
+      expect(second.stimulusId).not.toBeNull();
+    },
+    DB_TEST_TIMEOUT,
+  );
+
   it(
     "regenerate creates version n+1 and keeps n",
     async () => {

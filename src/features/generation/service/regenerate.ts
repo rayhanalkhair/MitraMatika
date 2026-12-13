@@ -40,7 +40,7 @@ import {
   type RegenerateHint,
 } from "../schema/regenerate-input";
 import { AUDIT_QUESTION_REGENERATED } from "./audit";
-import { buildContextPack } from "./context-pack";
+import { buildContextPack, packForReplacement } from "./context-pack";
 import {
   countProviderDeferrals,
   countRepairDeferrals,
@@ -82,7 +82,7 @@ import {
   type MaterialSelection,
 } from "../schema/material-selection";
 import { validateCitations } from "./citations";
-import { buildMaterialContext } from "./material-context";
+import { buildMaterialContext, estimateTokens } from "./material-context";
 import { resolveMaterialSelection } from "./material-selection";
 import {
   citationSources,
@@ -783,7 +783,7 @@ async function generateVersion(
     ownerId,
     requestId: target.generationRequestId,
   });
-  const pack = {
+  const written = {
     ...buildContextPack(topic, {
       difficulty: target.difficulty,
       quantity: 1,
@@ -802,6 +802,7 @@ async function generateVersion(
         }
       : {}),
   };
+  const pack = packForReplacement(written, previous.stimulus);
   const variant = variantOf(previous.type, previous.parts);
   const { system, prompt, promptVersion, parse } = regenerationOf(previous.type, {
     pack: { ...pack, ...(variant ? { variant } : {}) },
@@ -830,7 +831,9 @@ async function generateVersion(
       const plan = planQuota({
         spends,
         estimate:
-          estimateBatchTokens(1, previous.type) + figureTokens(1, pack.figures === true),
+          estimateBatchTokens(1, previous.type) +
+          figureTokens(1, pack.figures === true) +
+          (pack.stimulus ? estimateTokens(pack.stimulus) : 0),
         perDay: GENERATE_QUOTA.perDay,
         now: now(),
       });
