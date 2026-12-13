@@ -120,6 +120,8 @@ export const questionVersions = pgTable.withRLS(
     parts: jsonb("parts"),
     figure: jsonb("figure"),
     stimulusId: uuid("stimulus_id"),
+    // A decorative picture in object storage (D-053): see lib/illustration.ts.
+    illustration: jsonb("illustration"),
     answerRules: jsonb("answer_rules"),
     verificationClaims: jsonb("verification_claims").notNull(),
     verificationStatus: text("verification_status").notNull(),

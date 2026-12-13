@@ -603,4 +603,46 @@ describe("migrations on a bare database", () => {
     },
     DB_TEST_TIMEOUT,
   );
+
+  it(
+    "add the picture column to versions without touching rows written before",
+    async () => {
+      // Every migration before the one that adds question_versions.illustration.
+      const before = mkdtempSync(join(tmpdir(), "migrations-"));
+      for (const entry of readdirSync(MIGRATIONS_FOLDER)) {
+        if (!entry.endsWith("_version_illustration")) {
+          cpSync(join(MIGRATIONS_FOLDER, entry), join(before, entry), {
+            recursive: true,
+          });
+        }
+      }
+      const client = new PGlite({ extensions: { pg_trgm } });
+      try {
+        const db = drizzle({ client, relations });
+        await migrate(db, { migrationsFolder: before });
+        await client.exec(`
+          insert into "user" (id, name, email) values
+            ('${USER_A}', 'A', 'a@example.test'), ('${USER_B}', 'B', 'b@example.test');
+          insert into profiles (id) values ('${USER_A}'), ('${USER_B}');
+        `);
+        await seedFixtures(db);
+        const content = `select id, stem_md, options, answer, figure, stimulus_id
+          from question_versions order by id`;
+        const old = (await client.query(content)).rows;
+        expect(old.length).toBeGreaterThan(0);
+
+        await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+        expect((await client.query(content)).rows).toEqual(old);
+        const added = await client.query<{ n: number }>(
+          "select count(*)::int as n from question_versions where illustration is not null",
+        );
+        expect(added.rows).toEqual([{ n: 0 }]);
+      } finally {
+        await client.close();
+        rmSync(before, { recursive: true, force: true });
+      }
+    },
+    DB_TEST_TIMEOUT,
+  );
 });
