@@ -137,6 +137,8 @@ table.matching tr { break-inside: avoid; }
 .stimulus-heading { font-weight: bold; margin: 0 0 4pt; break-after: avoid; }
 .figure { margin: 4pt 0; break-inside: avoid; }
 .figure svg { display: block; width: 240pt; max-width: 100%; height: auto; }
+.picture { margin: 4pt 0; break-inside: avoid; }
+.picture img { display: block; width: 150pt; max-width: 100%; height: auto; }
 table.figure-table { border-collapse: collapse; width: 100%; margin: 4pt 0; break-inside: avoid; }
 table.figure-table th, table.figure-table td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
 ol.steps { margin: 2pt 0 0; padding-left: 18pt; }

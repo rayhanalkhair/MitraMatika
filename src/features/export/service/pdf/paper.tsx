@@ -24,7 +24,7 @@ import {
   type ShortAnswerItem,
 } from "../layouts/short-answer";
 import { DOCUMENT_TITLES, type DocumentKind } from "../render-html";
-import { figureBlock, stemWithFigure } from "./figure";
+import { figureBlock, stemWithFigure, withPicture } from "./figure";
 import { pdfFontFamily } from "./fonts";
 import type { PdfContext, PdfLayout } from "./context";
 import { plainText, richText } from "./rich";
@@ -612,7 +612,11 @@ export function stimulusBlock(
 export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): PlacedItem {
   ctx.where = { part: "stem", number: item.number };
   const stem = richText(item.stemMd, ctx, { font: lay.font, widthPt: bodyWidth(lay) });
-  const figure = item.figure && figureBlock(item.figure, lay, bodyWidth(lay));
+  const figure = withPicture(
+    item.picture,
+    item.figure && figureBlock(item.figure, lay, bodyWidth(lay)),
+    bodyWidth(lay),
+  );
   const head = stemWithFigure(stem, figure, lay);
   const body: ReactElement[] = [head.node];
   let heightPt = head.heightPt;
