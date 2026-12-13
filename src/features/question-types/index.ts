@@ -74,6 +74,6 @@ export {
 export type { BuiltQuestionType, GeneratedQuestion, QuestionBody } from "./registry";
 export type { KeyPart, QuestionTypeDef, StoredVersion, VersionColumns } from "./types";
 export { figureFindings, figureOf } from "./figure-field";
-export { stimulusKind, stimulusText } from "./stimulus";
+export { STIMULUS_BODY_MAX, stimulusKind, stimulusText } from "./stimulus";
 export type { StimulusContent, StimulusKind } from "./stimulus";
 export { stimulusFindings } from "./figure-field";

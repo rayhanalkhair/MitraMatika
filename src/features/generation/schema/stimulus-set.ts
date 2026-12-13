@@ -2,10 +2,11 @@
 // stored with it is worked out from the figure, so whatever the model says about it is ignored.
 import { z } from "zod";
 import { figureField } from "@/features/question-types/figure-field";
+import { STIMULUS_BODY_MAX } from "@/features/question-types/stimulus";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
 import { findInvalidMathSpans } from "../service/katex-check";
 
-export const STIMULUS_BODY_MAX = 1_500;
+export { STIMULUS_BODY_MAX };
 
 export const generatedStimulusSchema = z.object({
   body_md: z.string().trim().min(1).max(STIMULUS_BODY_MAX).transform(normalizeAiText),

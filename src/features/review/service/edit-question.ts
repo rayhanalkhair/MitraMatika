@@ -49,14 +49,12 @@ import {
   type CrossCheckVerdict,
   type QuestionStatus,
 } from "@/features/verification";
+import { questions, questionVersions, verificationRuns } from "@/lib/db/schema";
 import {
-  generationRequests,
-  jobs,
-  questions,
-  questionSources,
-  questionVersions,
-  verificationRuns,
-} from "@/lib/db/schema";
+  approvalAfterEdit,
+  copyVersionSources,
+  requestStillRunning,
+} from "./version-support";
 import { COGNITIVE_LEVELS } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
@@ -81,9 +79,6 @@ export interface EditSuccess {
 
 // Rolls the transaction back when the guarded UPDATE finds the question already changed.
 class StaleEdit extends Error {}
-
-// Same terminal set as src/lib/jobs/client/status.ts (isTerminal).
-const TERMINAL_JOB_STATUSES = ["succeeded", "failed", "cancelled"];
 
 // Every field that holds math, in the order the form lists them, as the path the form uses.
 function mathFields(content: EditInput): [string, string][] {
@@ -531,26 +526,13 @@ export async function editQuestion(
       if (!question?.currentVersionId) return err<EditFailure>({ code: "notFound" });
       if (question.deletedAt !== null) return err<EditFailure>({ code: "trashed" });
       // The pipeline may still verify or regenerate this question: wait for the job to finish.
-      if (question.generationRequestId) {
-        const job = (
-          await tx
-            .select({ status: jobs.status })
-            .from(generationRequests)
-            .innerJoin(
-              jobs,
-              and(eq(jobs.id, generationRequests.jobId), eq(jobs.ownerId, ownerId)),
-            )
-            .where(
-              and(
-                eq(generationRequests.id, question.generationRequestId),
-                eq(generationRequests.ownerId, ownerId),
-              ),
-            )
-            .limit(1)
-        ).at(0);
-        if (job && !TERMINAL_JOB_STATUSES.includes(job.status)) {
-          return err<EditFailure>({ code: "notReady" });
-        }
+      if (
+        await requestStillRunning(tx, {
+          ownerId,
+          requestId: question.generationRequestId,
+        })
+      ) {
+        return err<EditFailure>({ code: "notReady" });
       }
       // A regeneration of this question would put its new version on top of the edit.
       if (await findPendingRegeneration(tx, { ownerId, questionId })) {
@@ -674,32 +656,12 @@ export async function editQuestion(
         })
         .returning({ id: questionVersions.id });
 
-      // The curriculum anchor belongs to each version (the trace reads it from the version).
-      const sources = await tx
-        .select()
-        .from(questionSources)
-        .where(
-          and(
-            eq(questionSources.questionVersionId, current.id),
-            eq(questionSources.ownerId, ownerId),
-          ),
-        );
-      if (sources.length > 0) {
-        await tx.insert(questionSources).values(
-          sources.map((source) => ({
-            ownerId,
-            questionVersionId: version.id,
-            kind: source.kind,
-            topicId: source.topicId,
-            materialId: source.materialId,
-            materialPageId: source.materialPageId,
-            sectionId: source.sectionId,
-            anchorLabel: source.anchorLabel,
-            excerpt: source.excerpt,
-            createdAt: now,
-          })),
-        );
-      }
+      await copyVersionSources(tx, {
+        ownerId,
+        fromVersionId: current.id,
+        toVersionId: version.id,
+        now,
+      });
 
       await insertVerificationRun(tx, {
         ownerId,
@@ -723,19 +685,7 @@ export async function editQuestion(
         now,
       });
 
-      let approval: Partial<typeof questions.$inferInsert> = {};
-      if (question.status === "approved") {
-        approval =
-          question.bankedAt !== null && status !== "ketidaksesuaian"
-            ? { approvedVersionId: version.id, approvedAt: now, approvalOverride: null }
-            : {
-                status: "draft",
-                approvedVersionId: null,
-                approvedAt: null,
-                approvalOverride: null,
-                bankedAt: null,
-              };
-      }
+      const approval = approvalAfterEdit(question, { id: version.id, status }, now);
 
       const updated = await tx
         .update(questions)

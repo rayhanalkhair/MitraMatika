@@ -2,6 +2,9 @@
 import { figureAlt } from "@/features/figures/alt";
 import type { FigureSpec } from "@/features/figures/spec";
 
+/** The longest stimulus text, written by the model or by the teacher. */
+export const STIMULUS_BODY_MAX = 1_500;
+
 export type StimulusKind = "text" | "table" | "figure";
 
 export interface StimulusContent {
