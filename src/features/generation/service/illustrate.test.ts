@@ -280,9 +280,7 @@ describe("the illustrate job", () => {
       expect(await run(jobId)).toBe("saved");
 
       expect(draw).toHaveBeenCalledOnce();
-      expect(draw.mock.calls[0]).toEqual([
-        expect.stringContaining(": kebun, bunga, rumah."),
-      ]);
+      expect(draw.mock.calls[0]).toEqual([expect.stringContaining(": kebun, rumah.")]);
       const [, second] = await versionsOf(id);
       expect(second).toMatchObject({
         versionNo: 2,
@@ -300,7 +298,7 @@ describe("the illustrate job", () => {
         height: 24,
         bytes: picture.bytes.byteLength,
       });
-      expect(stored?.alt).toBe("Gambar ilustrasi: kebun, bunga, rumah");
+      expect(stored?.alt).toBe("Gambar ilustrasi: kebun, rumah");
       expect(store.keys()).toEqual([stored?.key]);
       const after = await questionOf(id);
       expect(after).toMatchObject({
@@ -545,7 +543,7 @@ describe("what leaves for the picture service", () => {
 
   it.each([
     ["the model's words", ["kebun", "Budi", "125 bunga", "Melati"], "kebun"],
-    ["no words from the model", null, "bunga, kebun, rumah"],
+    ["no words from the model", null, "kebun, rumah"],
   ])("is the template and listed words only, with %s", async (_name, chosen, words) => {
     const [id] = (await seed([STEM])).ids;
     const [current] = await versionsOf(id);

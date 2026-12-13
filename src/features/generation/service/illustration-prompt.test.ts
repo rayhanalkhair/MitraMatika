@@ -3,8 +3,8 @@ import { illustrationPrompt } from "./illustration-prompt";
 
 describe("illustrationPrompt", () => {
   it("is the fixed template around the listed words", () => {
-    expect(illustrationPrompt(["kebun", "bunga"])).toBe(
-      "Simple flat illustration for a school worksheet, soft colours, plain background. Show these things, named in Indonesian: kebun, bunga. Absolutely no text, no letters, no numbers, no labels, no diagrams.",
+    expect(illustrationPrompt(["kebun", "pohon"])).toBe(
+      "Simple flat illustration for a school worksheet, soft colours, plain background. Show these things, named in Indonesian: kebun, pohon. Absolutely no text, no letters, no numbers, no labels, no diagrams.",
     );
   });
 

@@ -16,6 +16,16 @@ describe("SCENE_WORDS", () => {
   });
 });
 
+describe("SCENE_WORDS and names", () => {
+  // A story that begins with a name must not send it, so no list word may be a usual given name.
+  it.each(["bunga", "mawar", "melati", "intan", "sari", "putri", "bintang", "budi"])(
+    "does not list %s",
+    (name) => {
+      expect(SCENE_WORDS).not.toContain(name);
+    },
+  );
+});
+
 describe("keepSceneWords", () => {
   it("drops every word that is not on the list", () => {
     expect(

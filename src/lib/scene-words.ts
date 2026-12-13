@@ -40,7 +40,6 @@ export const SCENE_WORDS = [
   "ikan",
   "ayam",
   "sapi",
-  "bunga",
   "pohon",
   "buku",
   "tas",

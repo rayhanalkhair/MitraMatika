@@ -146,7 +146,7 @@ function storyBatch(count: number): string {
       return {
         ...question,
         stem_md: `Sebuah kebun bunga ada di belakang rumah. ${question.stem_md}`,
-        scene_words: ["kebun", "bunga"],
+        scene_words: ["kebun", "pohon"],
       };
     }),
   });
