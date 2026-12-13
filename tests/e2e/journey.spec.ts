@@ -16,11 +16,15 @@ import {
 } from "./helpers";
 
 // Saved questions are shared across runs of this file (both device projects use one database),
-// so the bank assertions are relative to what was there before.
-async function bankRowCount(page: Page): Promise<number> {
+// so the bank assertions are relative to what was there before. The total, not the rows: a page
+// holds 20.
+const bankTotal = (page: Page) =>
+  page.getByRole("group", { name: "Ringkasan Bank Soal" }).locator("p").last();
+
+async function bankCount(page: Page): Promise<number> {
   await page.goto("/question-bank");
   await expect(page.getByRole("heading", { level: 1, name: "Bank Soal" })).toBeVisible();
-  return page.locator('a[href^="/question-bank/"]').count();
+  return Number(await bankTotal(page).innerText());
 }
 
 test.describe("happy path", () => {
@@ -29,7 +33,7 @@ test.describe("happy path", () => {
   test("generate, review, save to the bank, find it again", async ({ page, request }) => {
     await resetScenario(request);
     await setScenario(request, "valid");
-    const banked = await bankRowCount(page);
+    const banked = await bankCount(page);
 
     const requestId = await createRequest(page);
     await expect(
@@ -73,9 +77,8 @@ test.describe("happy path", () => {
     // The bank has one more row, newest first; its detail has no decision controls.
     await page.getByRole("link", { name: "Buka Bank Soal", exact: true }).click();
     await expect(page).toHaveURL(/\/question-bank$/, { timeout: NAVIGATION_TIMEOUT });
-    const rows = page.locator('a[href^="/question-bank/"]');
-    await expect(rows).toHaveCount(banked + 1);
-    await rows.first().click();
+    await expect(bankTotal(page)).toHaveText(String(banked + 1));
+    await page.locator('a[href^="/question-bank/"]').first().click();
     await expect(page).toHaveURL(/\/question-bank\/[0-9a-f-]{36}$/, {
       timeout: NAVIGATION_TIMEOUT,
     });
