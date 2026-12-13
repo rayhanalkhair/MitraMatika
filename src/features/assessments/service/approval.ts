@@ -43,6 +43,8 @@ export interface SnapshotItem {
   questionId: string;
   /** The pinned question version. */
   versionId: string;
+  /** The stimulus of the pinned version: the set the item is printed with. */
+  stimulusId?: string;
   /** The teacher's own points as stored (manual and normalised modes use them). */
   storedPoints: number;
   /** The question is approved and in the bank. */
@@ -166,6 +168,11 @@ export const snapshotOrder = (snapshot: ApprovalSnapshot) =>
     snapshot.sections.map((section) => ({
       id: section.id,
       itemIds: section.items.map((item) => item.itemId),
+      sets: new Map(
+        section.items.flatMap((item) =>
+          item.stimulusId ? [[item.itemId, item.stimulusId] as const] : [],
+        ),
+      ),
     })),
     snapshot.shuffleSeed,
   );
@@ -334,6 +341,7 @@ export async function loadSnapshot(
       versionId: assessmentItems.questionVersionId,
       points: assessmentItems.points,
       versionStatus: questionVersions.verificationStatus,
+      stimulusId: questionVersions.stimulusId,
       status: questions.status,
       bankedAt: questions.bankedAt,
       deletedAt: questions.deletedAt,
@@ -391,6 +399,8 @@ export async function loadSnapshot(
     itemId: item.itemId,
     questionId: item.questionId,
     versionId: item.versionId,
+    // Not hashed: stimuli are immutable and the pinned version, which is hashed, names its own.
+    ...(item.stimulusId === null ? {} : { stimulusId: item.stimulusId }),
     storedPoints: Number(item.points),
     questionApproved: item.status === "approved" && item.bankedAt !== null,
     pinnedIsApproved: item.approvedVersionId === item.versionId,

@@ -3,9 +3,14 @@
 // and is refused while it is approved (lock.ts). The caller applies `runAsUser`; each statement also
 // names owner_id.
 import "server-only";
-import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { inBank } from "@/features/bank";
-import { assessmentItems, assessmentSections, questions } from "@/lib/db/schema";
+import {
+  assessmentItems,
+  assessmentSections,
+  questions,
+  questionVersions,
+} from "@/lib/db/schema";
 import { err, ok, type Result } from "@/lib/result";
 import { isUuid, lockAssessment, touchAssessment, type AssessmentDb } from "./lock";
 
@@ -47,14 +52,25 @@ async function sectionBelongs(
   return rows.length > 0;
 }
 
-/** The item ids of a section in order. */
-async function sectionItemIds(
+/** The items of a section in order, each with the stimulus of its pinned version. */
+async function sectionEntries(
   tx: AssessmentDb,
   input: { ownerId: string; sectionId: string },
-): Promise<string[]> {
-  const rows = await tx
-    .select({ id: assessmentItems.id })
+): Promise<{ id: string; questionId: string; stimulusId: string | null }[]> {
+  return tx
+    .select({
+      id: assessmentItems.id,
+      questionId: assessmentItems.questionId,
+      stimulusId: questionVersions.stimulusId,
+    })
     .from(assessmentItems)
+    .innerJoin(
+      questionVersions,
+      and(
+        eq(questionVersions.id, assessmentItems.questionVersionId),
+        eq(questionVersions.ownerId, assessmentItems.ownerId),
+      ),
+    )
     .where(
       and(
         eq(assessmentItems.sectionId, input.sectionId),
@@ -62,7 +78,59 @@ async function sectionItemIds(
       ),
     )
     .orderBy(asc(assessmentItems.sortOrder), asc(assessmentItems.id));
-  return rows.map((row) => row.id);
+}
+
+/** The item ids of a section in order. */
+const sectionItemIds = async (
+  tx: AssessmentDb,
+  input: { ownerId: string; sectionId: string },
+): Promise<string[]> => (await sectionEntries(tx, input)).map((entry) => entry.id);
+
+/** The banked questions of these stimulus sets, in their order inside the set. */
+async function bankedSetMembers(
+  tx: AssessmentDb,
+  input: { ownerId: string; stimulusIds: string[] },
+): Promise<{ id: string; stimulusId: string | null }[]> {
+  if (input.stimulusIds.length === 0) return [];
+  return tx
+    .select({ id: questions.id, stimulusId: questionVersions.stimulusId })
+    .from(questions)
+    .innerJoin(
+      questionVersions,
+      and(
+        eq(questionVersions.id, questions.currentVersionId),
+        eq(questionVersions.ownerId, questions.ownerId),
+      ),
+    )
+    .where(
+      and(inBank(input.ownerId), inArray(questionVersions.stimulusId, input.stimulusIds)),
+    )
+    .orderBy(asc(questions.setPosition), asc(questions.id));
+}
+
+/** The stimulus of each of these questions' current versions. */
+async function stimulusOfQuestions(
+  tx: AssessmentDb,
+  input: { ownerId: string; questionIds: string[] },
+): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ id: questions.id, stimulusId: questionVersions.stimulusId })
+    .from(questions)
+    .innerJoin(
+      questionVersions,
+      and(
+        eq(questionVersions.id, questions.currentVersionId),
+        eq(questionVersions.ownerId, questions.ownerId),
+      ),
+    )
+    .where(
+      and(eq(questions.ownerId, input.ownerId), inArray(questions.id, input.questionIds)),
+    );
+  return new Map(
+    rows.flatMap((row) =>
+      row.stimulusId === null ? [] : [[row.id, row.stimulusId] as const],
+    ),
+  );
 }
 
 /**
@@ -88,9 +156,11 @@ export async function writeSectionOrder(
 
 /**
  * Adds the questions at the end of the section, in the given order, each pinned to its current
- * version. A question already in the assessment (in any section) is skipped, as is a repeated id.
- * One question that is not in the bank (unbanked, trashed, a draft, foreign, unknown, or waiting for
- * a new check) refuses the whole call: nothing is added.
+ * version. A question of a stimulus set brings the rest of its banked set, in the set's order; one
+ * whose set is already in the assessment joins it there. A question already in the assessment (in
+ * any section) is skipped, as is a repeated id. One question that is not in the bank (unbanked,
+ * trashed, a draft, foreign, unknown, or waiting for a new check) refuses the whole call: nothing
+ * is added.
  */
 export async function addItems(
   tx: AssessmentDb,
@@ -112,79 +182,114 @@ export async function addItems(
   if (wanted.some((id) => !isUuid(id))) return err("notBanked");
   if (wanted.length === 0) return ok({ added: 0, skipped: input.questionIds.length });
 
-  const present = new Set(
-    (
-      await tx
-        .select({ questionId: assessmentItems.questionId })
-        .from(assessmentItems)
-        .where(
-          and(
-            eq(assessmentItems.assessmentId, assessmentId),
-            eq(assessmentItems.ownerId, ownerId),
-            inArray(assessmentItems.questionId, wanted),
-          ),
-        )
-    ).map((row) => row.questionId),
-  );
-  const toAdd = wanted.filter((id) => !present.has(id));
-  if (toAdd.length > 0) {
-    // In the bank (what the picker lists), with the version to pin and the approved one.
-    const inBankRows = await tx
-      .select({
-        id: questions.id,
-        versionId: questions.currentVersionId,
-        approvedVersionId: questions.approvedVersionId,
-      })
-      .from(questions)
-      .where(and(inBank(ownerId), inArray(questions.id, toAdd)));
-    const known = new Map(inBankRows.map((row) => [row.id, row]));
-    for (const questionId of toAdd) {
-      const row = known.get(questionId);
-      if (!row) return err({ code: "notBanked", questionId });
-      if (row.versionId === null || row.versionId !== row.approvedVersionId) {
-        return err({ code: "pendingCheck", questionId });
-      }
+  const setOf = await stimulusOfQuestions(tx, { ownerId, questionIds: wanted });
+  const members = await bankedSetMembers(tx, {
+    ownerId,
+    stimulusIds: [...new Set(setOf.values())],
+  });
+  // Each wanted question, a set's in place of the first of its questions asked for.
+  const candidates = [
+    ...new Set(
+      wanted.flatMap((id) => {
+        const set = setOf.get(id);
+        if (set === undefined) return [id];
+        const ids = members.filter((m) => m.stimulusId === set).map((m) => m.id);
+        return ids.includes(id) ? ids : [id];
+      }),
+    ),
+  ];
+  for (const member of members) {
+    if (member.stimulusId !== null) setOf.set(member.id, member.stimulusId);
+  }
+
+  const present = await tx
+    .select({
+      questionId: assessmentItems.questionId,
+      sectionId: assessmentItems.sectionId,
+      sortOrder: assessmentItems.sortOrder,
+      stimulusId: questionVersions.stimulusId,
+    })
+    .from(assessmentItems)
+    .innerJoin(
+      questionVersions,
+      and(
+        eq(questionVersions.id, assessmentItems.questionVersionId),
+        eq(questionVersions.ownerId, assessmentItems.ownerId),
+      ),
+    )
+    .where(
+      and(
+        eq(assessmentItems.assessmentId, assessmentId),
+        eq(assessmentItems.ownerId, ownerId),
+      ),
+    )
+    .orderBy(asc(assessmentItems.sortOrder), asc(assessmentItems.id));
+  const held = new Set(present.map((row) => row.questionId));
+  const toAdd = candidates.filter((id) => !held.has(id));
+  const skipped =
+    input.questionIds.length - toAdd.filter((id) => wanted.includes(id)).length;
+  if (toAdd.length === 0) return ok({ added: 0, skipped });
+
+  // In the bank (what the picker lists), with the version to pin and the approved one.
+  const inBankRows = await tx
+    .select({
+      id: questions.id,
+      versionId: questions.currentVersionId,
+      approvedVersionId: questions.approvedVersionId,
+    })
+    .from(questions)
+    .where(and(inBank(ownerId), inArray(questions.id, toAdd)));
+  const known = new Map(inBankRows.map((row) => [row.id, row]));
+  for (const questionId of toAdd) {
+    const row = known.get(questionId);
+    if (!row) return err({ code: "notBanked", questionId });
+    if (row.versionId === null || row.versionId !== row.approvedVersionId) {
+      return err({ code: "pendingCheck", questionId });
     }
-    const versionOf = new Map(inBankRows.map((row) => [row.id, row.versionId]));
+  }
+  if (present.length + toAdd.length > MAX_ITEMS) return err("tooManyItems");
 
-    const held = (
-      await tx
-        .select({ n: count() })
-        .from(assessmentItems)
-        .where(
-          and(
-            eq(assessmentItems.assessmentId, assessmentId),
-            eq(assessmentItems.ownerId, ownerId),
-          ),
-        )
-    ).at(0)?.n;
-    if ((held ?? 0) + toAdd.length > MAX_ITEMS) return err("tooManyItems");
-
-    const last = (
-      await tx
-        .select({ n: sql<number | null>`max(${assessmentItems.sortOrder})` })
-        .from(assessmentItems)
-        .where(
-          and(
-            eq(assessmentItems.sectionId, sectionId),
-            eq(assessmentItems.ownerId, ownerId),
-          ),
-        )
-    ).at(0)?.n;
-    const start = last === null || last === undefined ? 0 : last + 1;
-    await tx.insert(assessmentItems).values(
+  // A set already in the assessment takes its new questions into its own section.
+  const home = new Map(
+    present.flatMap((row) =>
+      row.stimulusId === null ? [] : [[row.stimulusId, row.sectionId] as const],
+    ),
+  );
+  const last = present
+    .filter((row) => row.sectionId === sectionId)
+    .reduce((max, row) => Math.max(max, row.sortOrder), -1);
+  const inserted = await tx
+    .insert(assessmentItems)
+    .values(
       toAdd.map((questionId, index) => ({
         ownerId,
         assessmentId,
         sectionId,
         questionId,
-        questionVersionId: versionOf.get(questionId) ?? "",
-        sortOrder: start + index,
+        questionVersionId: known.get(questionId)?.versionId ?? "",
+        sortOrder: last + 1 + index,
       })),
+    )
+    .returning({ id: assessmentItems.id, questionId: assessmentItems.questionId });
+  for (const [stimulusId, homeSection] of home) {
+    const joining = toAdd.filter((id) => setOf.get(id) === stimulusId);
+    if (joining.length === 0) continue;
+    const ids = joining.flatMap(
+      (questionId) => inserted.find((row) => row.questionId === questionId)?.id ?? [],
     );
-    await touchAssessment(tx, { ownerId, assessmentId });
+    const entries = await sectionEntries(tx, { ownerId, sectionId: homeSection });
+    const rest = entries.filter((entry) => !ids.includes(entry.id));
+    const after = rest.findLastIndex((entry) => entry.stimulusId === stimulusId);
+    const order = rest.map((entry) => entry.id);
+    order.splice(after + 1, 0, ...ids);
+    await writeSectionOrder(tx, { ownerId, sectionId: homeSection, itemIds: order });
+    if (homeSection !== sectionId) {
+      const source = await sectionItemIds(tx, { ownerId, sectionId });
+      await writeSectionOrder(tx, { ownerId, sectionId, itemIds: source });
+    }
   }
-  return ok({ added: toAdd.length, skipped: input.questionIds.length - toAdd.length });
+  await touchAssessment(tx, { ownerId, assessmentId });
+  return ok({ added: toAdd.length, skipped });
 }
 
 interface ItemRef {
@@ -258,7 +363,9 @@ export async function removeItem(
 
 /**
  * Moves the item to a place in a section of the same assessment (the index counts from 0 and is
- * clamped to the section's ends) and renumbers the sections it touches densely.
+ * clamped to the section's ends) and renumbers the sections it touches densely. An item of a
+ * stimulus set takes its whole set with it, and nothing lands inside a set: a step down passes the
+ * whole of the next set, a step up the whole of the one before.
  */
 export async function moveItem(
   tx: AssessmentDb,
@@ -277,18 +384,114 @@ export async function moveItem(
   ) {
     return err("sectionNotFound");
   }
-  const target = (
-    await sectionItemIds(tx, { ownerId, sectionId: input.toSectionId })
-  ).filter((id) => id !== item.id);
-  const index = Math.min(Math.max(Math.trunc(input.toIndex) || 0, 0), target.length);
-  target.splice(index, 0, item.id);
+  const source = await sectionEntries(tx, { ownerId, sectionId: item.sectionId });
+  const setId = source.find((entry) => entry.id === item.id)?.stimulusId ?? null;
+  const inBlock = (entry: { id: string; stimulusId: string | null }) =>
+    entry.id === item.id || (setId !== null && entry.stimulusId === setId);
+  const block = source.filter(inBlock).map((entry) => entry.id);
+  const same = item.sectionId === input.toSectionId;
+  const rest = (
+    same ? source : await sectionEntries(tx, { ownerId, sectionId: input.toSectionId })
+  ).filter((entry) => !block.includes(entry.id));
+
+  // The step the teacher asked for, taken by the block as a whole.
+  const from = source.findIndex((entry) => entry.id === item.id);
+  const blockStart = source.findIndex(inBlock);
+  const asked = Math.trunc(input.toIndex) || 0;
+  let index = same ? blockStart + (asked - from) : asked;
+  index = Math.min(Math.max(index, 0), rest.length);
+  const splits = (at: number) =>
+    at > 0 &&
+    at < rest.length &&
+    rest[at].stimulusId !== null &&
+    rest[at - 1].stimulusId === rest[at].stimulusId;
+  const down = same && asked > from;
+  while (splits(index)) index += down ? 1 : -1;
+
+  const target = rest.map((entry) => entry.id);
+  target.splice(index, 0, ...block);
   await writeSectionOrder(tx, { ownerId, sectionId: input.toSectionId, itemIds: target });
-  if (item.sectionId !== input.toSectionId) {
-    const source = await sectionItemIds(tx, { ownerId, sectionId: item.sectionId });
-    await writeSectionOrder(tx, { ownerId, sectionId: item.sectionId, itemIds: source });
+  if (!same) {
+    const left = await sectionItemIds(tx, { ownerId, sectionId: item.sectionId });
+    await writeSectionOrder(tx, { ownerId, sectionId: item.sectionId, itemIds: left });
   }
   await touchAssessment(tx, { ownerId, assessmentId: item.assessmentId });
   return ok();
+}
+
+/**
+ * When the stimulus changed between the two versions of one item, the other items of that set
+ * move to it too (those whose question is in the bank), so the set is still printed under one
+ * stimulus.
+ */
+async function setPinsToUpdate(
+  tx: AssessmentDb,
+  input: {
+    ownerId: string;
+    assessmentId: string;
+    itemId: string;
+    fromVersionId: string;
+    toVersionId: string;
+  },
+): Promise<{ id: string; versionId: string }[]> {
+  const { ownerId } = input;
+  const versions = await tx
+    .select({ id: questionVersions.id, stimulusId: questionVersions.stimulusId })
+    .from(questionVersions)
+    .where(
+      and(
+        eq(questionVersions.ownerId, ownerId),
+        inArray(questionVersions.id, [input.fromVersionId, input.toVersionId]),
+      ),
+    );
+  const stimulusOf = (versionId: string) =>
+    versions.find((version) => version.id === versionId)?.stimulusId ?? null;
+  const from = stimulusOf(input.fromVersionId);
+  const to = stimulusOf(input.toVersionId);
+  if (from === null || to === null || from === to) return [];
+  const rows = await tx
+    .select({
+      id: assessmentItems.id,
+      questionId: assessmentItems.questionId,
+    })
+    .from(assessmentItems)
+    .innerJoin(
+      questionVersions,
+      and(
+        eq(questionVersions.id, assessmentItems.questionVersionId),
+        eq(questionVersions.ownerId, assessmentItems.ownerId),
+      ),
+    )
+    .where(
+      and(
+        eq(assessmentItems.assessmentId, input.assessmentId),
+        eq(assessmentItems.ownerId, ownerId),
+        eq(questionVersions.stimulusId, from),
+      ),
+    );
+  const siblings = rows.filter((row) => row.id !== input.itemId);
+  if (siblings.length === 0) return [];
+  const current = await tx
+    .select({ id: questions.id, versionId: questionVersions.id })
+    .from(questions)
+    .innerJoin(
+      questionVersions,
+      and(
+        eq(questionVersions.id, questions.currentVersionId),
+        eq(questionVersions.ownerId, questions.ownerId),
+      ),
+    )
+    .where(
+      and(
+        inBank(ownerId),
+        eq(questions.approvedVersionId, questions.currentVersionId),
+        eq(questionVersions.stimulusId, to),
+      ),
+    );
+  return siblings.flatMap((row) => {
+    const next = current.find((candidate) => candidate.id === row.questionId);
+    return next ? [{ id: row.id, versionId: next.versionId }] : [];
+  });
 }
 
 /**
@@ -319,10 +522,22 @@ export async function updateItemToLatest(
     return err("pendingCheck");
   }
   if (question.currentVersionId === item.questionVersionId) return ok({ changed: false });
-  await tx
-    .update(assessmentItems)
-    .set({ questionVersionId: question.currentVersionId, updatedAt: sql`now()` })
-    .where(and(eq(assessmentItems.id, item.id), eq(assessmentItems.ownerId, ownerId)));
+  const pins = [
+    { id: item.id, versionId: question.currentVersionId },
+    ...(await setPinsToUpdate(tx, {
+      ownerId,
+      assessmentId: item.assessmentId,
+      itemId: item.id,
+      fromVersionId: item.questionVersionId,
+      toVersionId: question.currentVersionId,
+    })),
+  ];
+  for (const pin of pins) {
+    await tx
+      .update(assessmentItems)
+      .set({ questionVersionId: pin.versionId, updatedAt: sql`now()` })
+      .where(and(eq(assessmentItems.id, pin.id), eq(assessmentItems.ownerId, ownerId)));
+  }
   await touchAssessment(tx, { ownerId, assessmentId: item.assessmentId });
   return ok({ changed: true });
 }
