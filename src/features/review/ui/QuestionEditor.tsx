@@ -316,6 +316,7 @@ export function QuestionEditor({
   const [serverRefusals, setServerRefusals] = useState(0);
   useFocusFirstInvalid(formRef, submitCount + serverRefusals);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [figureRefused, setFigureRefused] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   // The unsaved draft of an earlier visit is read once, on the browser after hydration (the
@@ -331,9 +332,17 @@ export function QuestionEditor({
   if (hydrated && draftNotice === undefined) {
     const parsedDraft = parseDraft(readRawDraft(questionId));
     // A draft without a level (stored before the field existed) keeps the saved one.
+    // The figure's values go by position, so only a draft of this very version may carry them.
+    const figureFits =
+      parsedDraft?.base === rowVersion &&
+      parsedDraft.form.figure?.values.length === saved.figure?.values.length;
     const draft = parsedDraft && {
       ...parsedDraft,
-      form: { ...parsedDraft.form, level: parsedDraft.form.level ?? saved.level },
+      form: {
+        ...parsedDraft.form,
+        level: parsedDraft.form.level ?? saved.level,
+        figure: figureFits ? parsedDraft.form.figure : saved.figure,
+      },
     };
     setDraftNotice(
       !draft ||
@@ -342,7 +351,6 @@ export function QuestionEditor({
         draft.form.statements?.length !== saved.statements?.length ||
         draft.form.premises?.length !== saved.premises?.length ||
         draft.form.responses?.length !== saved.responses?.length ||
-        draft.form.figure?.values.length !== saved.figure?.values.length ||
         sameForm(draft.form, saved)
         ? null
         : // A draft started on another version is never applied silently, only offered.
@@ -368,6 +376,7 @@ export function QuestionEditor({
 
   const clearNotices = () => {
     setFailure(null);
+    setFigureRefused(false);
     setDraftNotice(null);
   };
 
@@ -383,7 +392,6 @@ export function QuestionEditor({
     setDraftNotice(null);
   };
 
-  const [figureRefused, setFigureRefused] = useState(false);
   const onValid = async () => {
     setFailure(null);
     setFigureRefused(false);
@@ -391,6 +399,7 @@ export function QuestionEditor({
     const change = figure && current ? figureChange(figure, current) : undefined;
     if (change && "invalid" in change) {
       setFigureRefused(true);
+      setServerRefusals((count) => count + 1);
       setFailure("invalid");
       return;
     }

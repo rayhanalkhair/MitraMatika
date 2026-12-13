@@ -190,3 +190,26 @@ describe("figures in the HTML preview", () => {
     expect(page).not.toContain("<b>x</b>");
   });
 });
+
+describe("tables in Word", () => {
+  // Word merges tables that touch: a figure table must not run into the options or ticks.
+  it("keeps a figure table apart from the table after it", async () => {
+    const base = snapshot();
+    const versions = new Map(base.versions);
+    versions.set(
+      "v-i1",
+      version("Perhatikan tabel.", "A", {
+        figure: figureOf(FIGURE_SAMPLES.table),
+        options: (["A", "B", "C", "D"] as const).map((label, i) => ({
+          label,
+          textMd: String(i),
+        })),
+      }),
+    );
+    const { xml } = await word(
+      buildDocumentModel(snapshot({ versions }), template),
+      "paper",
+    );
+    expect(xml).not.toContain("</w:tbl><w:tbl>");
+  });
+});

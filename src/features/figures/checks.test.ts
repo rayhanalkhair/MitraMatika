@@ -192,3 +192,49 @@ describe("checkFigure", () => {
     expect(check(spec, STEM).length).toBeGreaterThan(0);
   });
 });
+
+// A figure the teacher relabelled keeps no drawn size: the label is the size.
+describe("checkFigure reads a size from a bare label", () => {
+  const source = ["3 6 8 10 20 50 60 80 100 120 1 m"];
+  it("refuses an impossible right triangle and an angle sum over 180", () => {
+    expect(
+      check(
+        {
+          kind: "triangle",
+          points: ["A", "B", "C"],
+          rightAngleAt: "B",
+          sides: [{ label: "6 cm" }, { label: "8 cm" }, { label: "20 cm" }],
+        },
+        source,
+      ),
+    ).not.toEqual([]);
+    expect(
+      check(
+        {
+          kind: "triangle",
+          points: ["A", "B", "C"],
+          angles: [{ label: "60°" }, { label: "60°" }, { label: "120°" }],
+        },
+        source,
+      ),
+    ).toContain("Jumlah sudut segitiga harus 180°.");
+  });
+
+  it("refuses a diameter that is not twice the radius", () => {
+    expect(
+      check(
+        { kind: "circle", radius: { label: "10 cm" }, diameter: { label: "50 cm" } },
+        source,
+      ),
+    ).toContain("Diameter harus dua kali jari-jari.");
+  });
+
+  it("does not compare sizes written in different units", () => {
+    expect(
+      check(
+        { kind: "circle", radius: { label: "50 cm" }, diameter: { label: "1 m" } },
+        source,
+      ),
+    ).toEqual([]);
+  });
+});

@@ -90,3 +90,26 @@ describe("figureFields", () => {
     expect(next.rows[0][1]).toBe("");
   });
 });
+
+describe("a number typed the Indonesian way", () => {
+  it.each([
+    ["1.200", 1200],
+    ["1.000", 1000],
+    ["234.567,5", 234567.5],
+    ["2,5", 2.5],
+    ["2.5", 2.5],
+    ["0.125", 0.125],
+  ])("reads %s as %d", (typed, value) => {
+    const next = ok(edited(FIGURE_SAMPLES.bar_chart, "series.0.values.0", typed));
+    if (next.kind !== "bar_chart") throw new Error();
+    expect(next.series[0].values[0]).toBe(value);
+  });
+});
+
+describe("a segment", () => {
+  it("has a field for its label", () => {
+    const next = ok(edited(FIGURE_SAMPLES.coordinate, "segments.0.label", "p"));
+    if (next.kind !== "coordinate") throw new Error();
+    expect(next.segments?.[0].label).toBe("p");
+  });
+});

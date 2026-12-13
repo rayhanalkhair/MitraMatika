@@ -999,6 +999,8 @@ function figureBlocks(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
         margins: { left: 100, right: 100, top: 40, bottom: 40 },
         rows: [row(headers, true), ...rows.map((cells) => row(cells, false))],
       }),
+      // Word merges tables that touch, and the options or ticks may be the next one.
+      new Paragraph({ keepNext: true, spacing: TIGHT }),
     ];
   }
   const picture = ctx.pictures.get(item.itemId);

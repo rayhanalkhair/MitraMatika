@@ -640,6 +640,7 @@
         "heading": "Gambar",
         "hint": "Ubah tulisan dan data pada gambar. Simpan akan memeriksa gambar terhadap soal lagi.",
         "remove": "Hapus gambar dari soal ini",
+        "fieldInvalid": "Isian ini tidak dapat dipakai pada gambar.",
         "removed": "Gambar akan dihapus saat disimpan.",
         "invalid": "Isian gambar belum dapat dipakai. Periksa angka yang kosong atau tidak wajar.",
         "fields": {
@@ -690,6 +691,7 @@
           "value": "Data {series}, {name}",
           "xLabel": "Judul sumbu mendatar",
           "yLabel": "Judul sumbu tegak",
+          "segmentLabel": "Ruas {n}: tulisan",
           "sliceLabel": "Bagian {n}: nama",
           "sliceValue": "Bagian {n}: nilai",
           "unit": "Satuan",

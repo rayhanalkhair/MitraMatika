@@ -687,3 +687,47 @@ describe("QuestionEditor with a figure", () => {
     });
   });
 });
+
+describe("QuestionEditor, a figure and drafts", () => {
+  const circle = { kind: "circle", radius: { label: "7 cm" } } as const;
+  const radius = () => screen.getByLabelText<HTMLInputElement>("Label jari-jari");
+
+  it("never puts an older draft's figure over a newer one", async () => {
+    const user = userEvent.setup();
+    const first = renderEditor({ figure: circle, rowVersion: 2 });
+    await user.clear(radius());
+    await user.type(radius(), "9 cm");
+    await user.type(screen.getByLabelText("Pembahasan"), "x");
+    first.unmount();
+    renderEditor({ figure: { kind: "circle", radius: { label: "11 cm" } } });
+    await user.click(await screen.findByRole("button", { name: "Pakai draf" }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Pembahasan").value).toBe(
+      "Jumlahkan.x",
+    );
+    expect(radius().value).toBe("11 cm");
+  });
+
+  it("marks and focuses the value that makes no figure, until it is changed", async () => {
+    const user = userEvent.setup();
+    renderEditor({
+      figure: { kind: "bar_chart", categories: ["A"], series: [{ values: [3] }] },
+    });
+    const field = screen.getByLabelText<HTMLInputElement>("Data 1, A");
+    await user.clear(field);
+    await user.type(field, "banyak");
+    await user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field);
+    });
+    await user.clear(field);
+    await user.type(field, "4");
+    expect(field.getAttribute("aria-invalid")).not.toBe("true");
+    expect(screen.queryByText(/belum dapat dipakai/)).toBeNull();
+  });
+
+  it("limits a label to what a figure can hold", () => {
+    renderEditor({ figure: circle });
+    expect(radius().maxLength).toBe(24);
+  });
+});

@@ -1,6 +1,12 @@
 // What a figure must agree with: the question it belongs to, and itself. A figure that fails is
 // never saved: its question counts as failing the structural checks.
-import { degreesOf, type FigureOf, type FigureSpec, type Measure } from "./spec";
+import {
+  degreesOf,
+  lengthOf,
+  type FigureOf,
+  type FigureSpec,
+  type Measure,
+} from "./spec";
 
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 
@@ -109,8 +115,17 @@ function labelsAgree(figure: FigureSpec): string[] {
   });
 }
 
+const UNIT = /^\d+(?:[.,]\d+)*\s*(mm|cm|dm|m|km)$/;
+
+// The sizes to compare: as drawn, else as the label says (the same reading the drawing uses).
+// Labels in different units cannot be compared by their numbers.
+function sizesOf(measures: readonly (Measure | undefined)[]) {
+  const units = new Set(measures.flatMap((m) => UNIT.exec(m?.label ?? "")?.[1] ?? []));
+  return measures.map((m) => (units.size > 1 ? m?.length : lengthOf(m)));
+}
+
 const lengthsOf = (measures: Measure[] | undefined, count: number) =>
-  Array.from({ length: count }, (_, i) => measures?.[i]?.length);
+  sizesOf(Array.from({ length: count }, (_, i) => measures?.[i]));
 
 // Sides that must be equal, when both lengths are given.
 function unequal(
@@ -126,7 +141,7 @@ function unequal(
 function triangle(figure: FigureOf<"triangle">): string[] {
   const findings: string[] = [];
   const sides = lengthsOf(figure.sides, 3);
-  const angles = [0, 1, 2].map((i) => figure.angles?.[i]?.degrees);
+  const angles = [0, 1, 2].map((i) => degreesOf(figure.angles?.[i]));
   const right = figure.rightAngleAt ? figure.points.indexOf(figure.rightAngleAt) : -1;
 
   if (figure.rightAngleAt && right < 0) {
@@ -218,13 +233,10 @@ function quadrilateral(figure: FigureOf<"quadrilateral">): string[] {
     ? ["Panjang sisi tidak sesuai dengan jenis bangun."]
     : [];
   // A height cannot be longer than the slanted side it stands beside.
-  const height = figure.height?.length;
-  const slant =
-    figure.shape === "parallelogram"
-      ? (sides[1] ?? sides[3])
-      : figure.shape === "rhombus"
-        ? sides[0]
-        : undefined;
+  const at =
+    figure.shape === "parallelogram" ? [1, 3] : figure.shape === "rhombus" ? [0] : [];
+  const slanted = at.map((i) => figure.sides?.[i]).find((side) => lengthOf(side));
+  const [height, slant] = sizesOf([figure.height, slanted]);
   if (height !== undefined && slant !== undefined && height > slant * 1.001) {
     findings.push("Tinggi lebih panjang daripada sisi miringnya.");
   }
@@ -232,8 +244,7 @@ function quadrilateral(figure: FigureOf<"quadrilateral">): string[] {
 }
 
 function circle(figure: FigureOf<"circle">): string[] {
-  const radius = figure.radius?.length;
-  const diameter = figure.diameter?.length;
+  const [radius, diameter] = sizesOf([figure.radius, figure.diameter]);
   return radius !== undefined && diameter !== undefined && !about(2 * radius, diameter)
     ? ["Diameter harus dua kali jari-jari."]
     : [];

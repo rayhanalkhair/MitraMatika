@@ -33,6 +33,7 @@ export type FieldLabel =
   | "xLabel"
   | "yLabel"
   | "sliceLabel"
+  | "segmentLabel"
   | "sliceValue"
   | "unit"
   | "total";
@@ -127,6 +128,7 @@ export function figureFields(figure: FigureSpec): FigureField[] {
         ...(figure.segments ?? []).flatMap((_, i) => [
           ...pointFields(["segments", i, "from"], "from", i + 1),
           ...pointFields(["segments", i, "to"], "to", i + 1),
+          text(["segments", i, "label"], "segmentLabel", { n: i + 1 }),
         ]),
         ...(figure.functions ?? []).flatMap((fn, i) => [
           ...(fn.type === "linear" ? ["m", "c"] : ["a", "b", "c"]).map((name) =>
@@ -237,6 +239,15 @@ function reach(root: Node, path: Path): Node {
   return node;
 }
 
+// As typed in Indonesian, "1.200" is twelve hundred and "1,5" one and a half; "2.5" is still read
+// as a decimal, since it cannot be a thousands group.
+const GROUPED = /^-?[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/;
+
+function typedNumber(raw: string): number {
+  const plain = GROUPED.test(raw) ? raw.replace(/\./g, "") : raw;
+  return Number(plain.replace(",", "."));
+}
+
 /**
  * The figure with the form's values written into it, unparsed. A value left as it was changes
  * nothing; an emptied one is removed (a number the figure needs then fails to parse, and so does
@@ -261,7 +272,7 @@ export function applyFigureValues(
     } else if (f.kind === "check") {
       holder[key] = true;
     } else if (f.kind === "number") {
-      const value = Number(raw.replace(",", "."));
+      const value = typedNumber(raw);
       holder[key] = Number.isFinite(value) ? value : raw;
     } else {
       holder[key] = raw;

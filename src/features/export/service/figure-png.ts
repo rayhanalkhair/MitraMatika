@@ -32,6 +32,7 @@ async function writeFonts(): Promise<string[]> {
       serif: LIBERATION.serif.regular,
       sans: LIBERATION.sans.regular,
       main: KATEX_FALLBACK.main,
+      ams: KATEX_FALLBACK.ams,
     }).map(async ([name, base64]) => {
       const file = join(folder, `${name}.ttf`);
       await writeFile(file, Buffer.from(base64, "base64"));

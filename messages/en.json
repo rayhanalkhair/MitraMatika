@@ -640,6 +640,7 @@
         "heading": "Figure",
         "hint": "Change the labels and data of the figure. Saving checks the figure against the question again.",
         "remove": "Remove the figure from this question",
+        "fieldInvalid": "This value cannot be used in the figure.",
         "removed": "The figure is removed when you save.",
         "invalid": "These values do not make a figure. Check for an empty or unlikely number.",
         "fields": {
@@ -690,6 +691,7 @@
           "value": "Series {series}, {name}",
           "xLabel": "Horizontal axis title",
           "yLabel": "Vertical axis title",
+          "segmentLabel": "Segment {n}: caption",
           "sliceLabel": "Slice {n}: name",
           "sliceValue": "Slice {n}: value",
           "unit": "Unit",
