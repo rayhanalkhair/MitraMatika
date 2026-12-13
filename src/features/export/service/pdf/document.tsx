@@ -14,6 +14,7 @@ import {
   instructionsBox,
   paperItem,
   sectionHeading,
+  stimulusBlock,
   studentBlock,
   titleBlock,
 } from "./paper";
@@ -82,18 +83,17 @@ function body(
     let pending = heading.nodes;
     let pendingPt = heading.heightPt;
     for (const item of section.items) {
+      const shared = stimulusBlock(item, ctx, lay);
       const placed =
         kind === "paper" ? paperItem(item, ctx, lay) : solutionItem(item, ctx, lay);
-      if (
-        flowPt > 0 &&
-        flowPt + pendingPt + placed.heightPt > flowPages * lay.contentHeight
-      ) {
+      const heightPt = placed.heightPt + (shared?.heightPt ?? 0);
+      if (flowPt > 0 && flowPt + pendingPt + heightPt > flowPages * lay.contentHeight) {
         current = [];
         groups.push(current);
         flowPt = 0;
       }
-      current.push(...pending, placed.node);
-      flowPt += pendingPt + placed.heightPt;
+      current.push(...pending, ...(shared ? [shared.node] : []), placed.node);
+      flowPt += pendingPt + heightPt;
       pending = [];
       pendingPt = 0;
     }

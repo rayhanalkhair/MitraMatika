@@ -47,6 +47,7 @@ import {
   keyRows,
   type KeyRow,
   type ExportDocument,
+  type ExportFigure,
   type ExportItem,
 } from "./document-model";
 import {
@@ -956,9 +957,16 @@ function essayKeyBlock(ctx: Ctx, doc: ExportDocument): Paragraph[] {
 const FIGURE_PX = 320;
 const FIGURE_UNAVAILABLE = "Gambar tersedia di PDF.";
 
-/** The item's figure under its stem: a table, or its picture, or where to find it. */
-function figureBlocks(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
-  const figure = item.figure;
+/** The key of a set's picture beside its first question's own. */
+const stimulusPicture = (itemId: string) => `stimulus:${itemId}`;
+
+/** A figure: a table, or its picture, or where to find it. */
+function figureBlocks(
+  ctx: Ctx,
+  figure: ExportFigure | undefined,
+  key: string,
+  name: string,
+): (Paragraph | Table)[] {
   if (!figure) return [];
   const paragraph = (child: ParagraphChild) =>
     new Paragraph({
@@ -1003,7 +1011,7 @@ function figureBlocks(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
       new Paragraph({ keepNext: true, spacing: TIGHT }),
     ];
   }
-  const picture = ctx.pictures.get(item.itemId);
+  const picture = ctx.pictures.get(key);
   if (!picture) {
     return [paragraph(run(ctx, FIGURE_UNAVAILABLE, { italics: true }))];
   }
@@ -1018,7 +1026,7 @@ function figureBlocks(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
           height: Math.round((width * figure.scene.height) / figure.scene.width),
         },
         altText: {
-          name: `Gambar soal ${String(item.number)}`,
+          name,
           title: "Gambar",
           description: xmlSafe(figure.alt),
         },
@@ -1039,10 +1047,20 @@ async function drawFigures(
 ): Promise<Map<string, Uint8Array>> {
   const pictures = new Map<string, Uint8Array>();
   if (kind === "key") return pictures;
-  for (const item of doc.sections.flatMap((section) => section.items)) {
-    if (item.figure?.type !== "scene") continue;
+  const figures = doc.sections
+    .flatMap((section) => section.items)
+    .flatMap((item) => [
+      { key: item.itemId, figure: item.figure, number: item.number },
+      {
+        key: stimulusPicture(item.itemId),
+        figure: item.stimulus?.figure,
+        number: item.number,
+      },
+    ]);
+  for (const { key, figure, number } of figures) {
+    if (figure?.type !== "scene") continue;
     try {
-      pictures.set(item.itemId, await figurePng(item.figure.scene, font));
+      pictures.set(key, await figurePng(figure.scene, font));
     } catch (error) {
       logger.error(
         { module: "export", err: safeErrorSummary(error) },
@@ -1050,11 +1068,35 @@ async function drawFigures(
       );
       warnings.push({
         code: "figureOmitted",
-        where: { part: "stem", number: item.number },
+        where: { part: "stem", number },
       });
     }
   }
   return pictures;
+}
+
+/** What a set shares, above its first question and kept with it. */
+function stimulusBlocks(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
+  const stimulus = item.stimulus;
+  if (!stimulus) return [];
+  ctx.where = { part: "stem", number: item.number };
+  return [
+    new Paragraph({
+      ...KEEP,
+      spacing: { before: 60, after: 60 },
+      children: [run(ctx, stimulus.heading, { bold: true })],
+    }),
+    ...richParagraphs(ctx, stimulus.bodyMd, () => ({
+      ...KEEP,
+      spacing: { before: 0, after: 60 },
+    })),
+    ...figureBlocks(
+      ctx,
+      stimulus.figure,
+      stimulusPicture(item.itemId),
+      `Gambar stimulus soal ${String(item.number)}`,
+    ),
+  ];
 }
 
 /**
@@ -1068,7 +1110,11 @@ function itemBlocks(
   item: ExportItem,
   kind: DocumentKind,
 ): (Paragraph | Table)[] {
-  const stem = [...stemParagraphs(ctx, item), ...figureBlocks(ctx, item)];
+  const stem = [
+    ...stimulusBlocks(ctx, item),
+    ...stemParagraphs(ctx, item),
+    ...figureBlocks(ctx, item.figure, item.itemId, `Gambar soal ${String(item.number)}`),
+  ];
   const blocks =
     kind === "paper"
       ? [

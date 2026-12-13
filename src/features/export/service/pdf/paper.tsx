@@ -562,6 +562,52 @@ function essayBody(item: EssayItem): { node: ReactElement; heightPt: number } {
   };
 }
 
+/** What a set shares, above its first question; a page break never separates it from that. */
+export function stimulusBlock(
+  item: ExportItem,
+  ctx: PdfContext,
+  lay: PdfLayout,
+): PlacedItem | null {
+  const stimulus = item.stimulus;
+  if (!stimulus) return null;
+  ctx.where = { part: "stem", number: item.number };
+  const heading = richText(stimulus.heading, ctx, {
+    font: lay.font,
+    widthPt: lay.contentWidth,
+    bold: true,
+  });
+  const body = richText(stimulus.bodyMd, ctx, {
+    font: lay.font,
+    widthPt: lay.contentWidth,
+  });
+  const figure = stimulus.figure && figureBlock(stimulus.figure, lay, lay.contentWidth);
+  const heightPt =
+    heading.heightPt +
+    body.heightPt +
+    (figure ? figure.heightPt + PARAGRAPH_GAP : 0) +
+    ITEM_GAP;
+  const whole = keepsWhole(heightPt, lay);
+  return {
+    node: (
+      <View
+        key={`stimulus-${item.itemId}`}
+        {...(whole ? { wrap: false } : {})}
+        minPresenceAhead={HEADING_MIN_PRESENCE}
+        style={{ marginBottom: ITEM_GAP }}
+      >
+        {heading.nodes}
+        {body.nodes}
+        {figure && (
+          <View wrap={false} style={{ marginTop: PARAGRAPH_GAP }}>
+            {figure.node}
+          </View>
+        )}
+      </View>
+    ),
+    heightPt,
+  };
+}
+
 /** One numbered question: stem, then its type's body. */
 export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): PlacedItem {
   ctx.where = { part: "stem", number: item.number };
