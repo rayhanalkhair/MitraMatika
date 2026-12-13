@@ -71,7 +71,13 @@ const job = (status: string, step?: string) => ({
 
 const settled = vi.fn();
 
-function Card({ value, enabled = true }: { value: ReviewMcQuestion; enabled?: boolean }) {
+function Harness({
+  value,
+  enabled = true,
+}: {
+  value: ReviewMcQuestion;
+  enabled?: boolean;
+}) {
   const picture = usePictureControl({ question: value, enabled, onSettled: settled });
   return (
     <QuestionCard
@@ -102,7 +108,7 @@ const items = () => screen.getAllByRole("menuitem").map((item) => item.textConte
 describe("usePictureControl", () => {
   it("offers to add a picture, then says it is being drawn", async () => {
     const user = userEvent.setup();
-    renderWithIntl(<Card value={question()} />);
+    renderWithIntl(<Harness value={question()} />);
     expect(screen.queryByRole("img")).toBeNull();
     await openMenu(user);
     expect(items()).toEqual(["Detail pemeriksaan", "Tambah gambar"]);
@@ -116,7 +122,7 @@ describe("usePictureControl", () => {
 
   it("shows the picture with its words, and offers to replace or remove it", async () => {
     const user = userEvent.setup();
-    renderWithIntl(<Card value={question({ illustration: PICTURE })} />);
+    renderWithIntl(<Harness value={question({ illustration: PICTURE })} />);
     const image = screen.getByRole("img", { name: "Kebun" });
     expect(image.getAttribute("src")).toBe("/api/illustrations/v1");
     expect(image.getAttribute("width")).toBe("480");
@@ -143,7 +149,7 @@ describe("usePictureControl", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithIntl(<Card value={question({ illustration: PICTURE })} />);
+    renderWithIntl(<Harness value={question({ illustration: PICTURE })} />);
     await openMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Hapus gambar" }));
     expect(screen.queryByText(/sedang menggambar/i)).toBeNull();
@@ -155,20 +161,20 @@ describe("usePictureControl", () => {
 
   it("says to approve again when the picture lands on a question approved meanwhile", async () => {
     const user = userEvent.setup();
-    const { rerender } = renderWithIntl(<Card value={question()} />);
+    const { rerender } = renderWithIntl(<Harness value={question()} />);
     await openMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
     await screen.findByText(/sedang menggambar/i);
-    rerender(<Card value={question({ decision: "approved" })} />);
+    rerender(<Harness value={question({ decision: "approved" })} />);
     mocks.job.mockReturnValue(job("succeeded", "saved"));
-    rerender(<Card value={question({ illustration: PICTURE })} />);
+    rerender(<Harness value={question({ illustration: PICTURE })} />);
     expect(await screen.findByText(/setujui lagi/i)).toBeDefined();
   });
 
   it("still offers to remove a picture when drawing is off", async () => {
     const user = userEvent.setup();
     renderWithIntl(
-      <Card value={question({ illustration: PICTURE, pictureOptions: undefined })} />,
+      <Harness value={question({ illustration: PICTURE, pictureOptions: undefined })} />,
     );
     await openMenu(user);
     expect(items()).toEqual(["Detail pemeriksaan", "Hapus gambar"]);
@@ -176,12 +182,12 @@ describe("usePictureControl", () => {
 
   it("offers nothing before the request has finished, or without a story", async () => {
     const user = userEvent.setup();
-    renderWithIntl(<Card value={question()} enabled={false} />);
+    renderWithIntl(<Harness value={question()} enabled={false} />);
     await openMenu(user);
     expect(items()).toEqual(["Detail pemeriksaan"]);
     cleanup();
     renderWithIntl(
-      <Card
+      <Harness
         value={question({ pictureOptions: { canDraw: false, pendingJobId: null } })}
       />,
     );
@@ -201,7 +207,7 @@ describe("usePictureControl", () => {
     async (step, text) => {
       mocks.job.mockReturnValue(job("succeeded", step));
       const user = userEvent.setup();
-      renderWithIntl(<Card value={question()} />);
+      renderWithIntl(<Harness value={question()} />);
       await openMenu(user);
       await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
       expect(await screen.findByText(text)).toBeDefined();
@@ -212,7 +218,7 @@ describe("usePictureControl", () => {
   it("stays quiet about a job asked for with the request", async () => {
     mocks.job.mockReturnValue(job("succeeded", "unavailable"));
     renderWithIntl(
-      <Card
+      <Harness
         value={question({ pictureOptions: { canDraw: true, pendingJobId: "j1" } })}
       />,
     );
@@ -230,7 +236,7 @@ describe("usePictureControl", () => {
   ])("explains a refusal (%s)", async (reason, text) => {
     mocks.addPictureAction.mockResolvedValue({ ok: false, reason });
     const user = userEvent.setup();
-    renderWithIntl(<Card value={question()} />);
+    renderWithIntl(<Harness value={question()} />);
     await openMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
     expect(await screen.findByText(text)).toBeDefined();
