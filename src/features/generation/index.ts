@@ -141,3 +141,11 @@ export {
   QUOTA_RETRY_MS,
 } from "./service/step-support";
 export type { Gateway } from "./service/step-support";
+export {
+  findPendingPicture,
+  questionsAwaitingPicture,
+  removePicture,
+  requestPicture,
+} from "./service/illustrate";
+export type { PictureRefusal } from "./service/illustrate";
+export { illustrationScene } from "./service/illustration-prompt";

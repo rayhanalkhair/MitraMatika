@@ -1,0 +1,467 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { asc, eq } from "drizzle-orm";
+import {
+  generationRequests,
+  generationRuns,
+  jobs,
+  questions,
+  questionSources,
+  questionVersions,
+  usageEvents,
+  verificationRuns,
+} from "@/lib/db/schema";
+import {
+  createTestDatabase,
+  DB_TEST_TIMEOUT,
+  USER_A,
+  USER_B,
+  type TestDatabase,
+} from "@/lib/db/test-harness";
+import { pngFixture } from "@/lib/ai/picture-fixtures";
+import { readPicture } from "@/lib/illustration";
+import type { JobContext } from "@/lib/jobs/handler";
+import { listingStore } from "@/features/trash/db-test-support";
+import { multipleChoiceQuestionSchema } from "@/features/question-types";
+import {
+  createIllustrateHandler,
+  enqueueRequestPictures,
+  findPendingPicture,
+  removePicture,
+  requestPicture,
+} from "./illustrate";
+import { TEACHER_DAILY_PICTURES } from "./illustration-quota";
+import { persistDrafts, type AnyDb } from "./persist";
+import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
+import { insertVerificationRun } from "./verify-persist";
+
+const NOW = new Date("2026-12-13T10:00:00Z");
+const STORY = "Sebuah kebun bunga berada di belakang rumah. Berapakah $2 + 2$?";
+
+let database: TestDatabase;
+let curriculum: Awaited<ReturnType<typeof seedCurriculum>>;
+const db = () => database.db as unknown as AnyDb;
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+  curriculum = await seedCurriculum(database.db);
+}, DB_TEST_TIMEOUT);
+afterAll(async () => {
+  await database.client.close();
+});
+beforeEach(async () => {
+  await database.db.delete(questions);
+  await database.db.delete(generationRuns);
+  await database.db.delete(generationRequests);
+  await database.db.delete(jobs);
+  await database.db.delete(usageEvents);
+});
+
+const picture = {
+  bytes: pngFixture(32, 24),
+  contentType: "image/png" as const,
+  width: 32,
+  height: 24,
+};
+
+async function seed(stems: string[] = [STORY], ownerId = USER_A) {
+  const { requestId } = await seedGenerationRequest(database.db, {
+    ownerId,
+    quantity: stems.length,
+    ...curriculum,
+  });
+  const saved = await database.db.transaction(async (tx) =>
+    persistDrafts(tx as unknown as AnyDb, {
+      ownerId,
+      requestId,
+      topicId: curriculum.topicId,
+      sourceRef: curriculum.sourceRef,
+      grade: 8,
+      difficulty: "sedang",
+      run: {
+        provider: "groq",
+        model: "m",
+        promptVersion: "p@1",
+        curriculumVersionId: curriculum.versionId,
+        usage: { inputTokens: 1, outputTokens: 1 },
+        latencyMs: 1,
+      },
+      questions: stems.map((stem_md, i) =>
+        multipleChoiceQuestionSchema.parse({ ...questionJson(i + 1), stem_md }),
+      ),
+      now: NOW,
+    }),
+  );
+  // The request's own job is over, as when the teacher reviews.
+  await database.db.update(jobs).set({ status: "succeeded" });
+  return { requestId, ids: saved.questionIds };
+}
+
+const questionOf = async (id: string) =>
+  (await database.db.select().from(questions).where(eq(questions.id, id)))[0];
+const versionsOf = (id: string) =>
+  database.db
+    .select()
+    .from(questionVersions)
+    .where(eq(questionVersions.questionId, id))
+    .orderBy(asc(questionVersions.versionNo));
+const pictureJobs = () =>
+  database.db.select().from(jobs).where(eq(jobs.type, "illustrate_question"));
+
+function setup(
+  draw = vi.fn(() => Promise.resolve({ ok: true as const, data: picture })),
+) {
+  const store = listingStore();
+  const handler = createIllustrateHandler({
+    db: db(),
+    getStore: () => store,
+    draw,
+    available: () => true,
+    now: () => NOW,
+  });
+  const run = async (jobId: string) => {
+    const [job] = await database.db.select().from(jobs).where(eq(jobs.id, jobId));
+    const result = await handler({
+      job: { ...job, lockToken: "t" },
+      ownerId: job.ownerId,
+      progress: null,
+      correlationId: job.correlationId,
+      deadline: Date.now() + 60_000,
+    } satisfies JobContext);
+    await database.db.update(jobs).set({ status: "succeeded" }).where(eq(jobs.id, jobId));
+    return result.kind === "done" ? result.progress?.step : result.kind;
+  };
+  return { store, draw, run };
+}
+
+const ask = async (questionId: string, ownerId = USER_A) =>
+  requestPicture(db(), { ownerId, questionId, now: NOW, available: () => true });
+
+async function jobFor(questionId: string): Promise<string> {
+  const asked = await ask(questionId);
+  if (!asked.ok) throw new Error(asked.error);
+  return asked.data.jobId;
+}
+
+describe("requestPicture", () => {
+  it("queues one job per question, and hands back the pending one", async () => {
+    const [id] = (await seed()).ids;
+    const first = await jobFor(id);
+    expect(await jobFor(id)).toBe(first);
+    expect(await pictureJobs()).toHaveLength(1);
+    expect((await pictureJobs())[0]).toMatchObject({
+      payload: { questionId: id, origin: "teacher" },
+      status: "queued",
+      maxAttempts: 2,
+    });
+    expect(await findPendingPicture(db(), { ownerId: USER_A, questionId: id })).toBe(
+      first,
+    );
+  });
+
+  it("refuses when off, foreign, trashed, running, storyless or from a material", async () => {
+    const [id, plain] = (await seed([STORY, "Hitunglah $1 + 1$."])).ids;
+    expect(
+      await requestPicture(db(), {
+        ownerId: USER_A,
+        questionId: id,
+        now: NOW,
+        available: () => false,
+      }),
+    ).toEqual({ ok: false, error: "unavailable" });
+    expect(await ask(id, USER_B)).toEqual({ ok: false, error: "notFound" });
+    expect(await ask(plain)).toEqual({ ok: false, error: "noScene" });
+
+    await database.db.update(jobs).set({ status: "running" });
+    expect(await ask(id)).toEqual({ ok: false, error: "notReady" });
+    await database.db.update(jobs).set({ status: "succeeded" });
+
+    const [current] = await versionsOf(id);
+    await database.db.insert(questionSources).values({
+      ownerId: USER_A,
+      questionVersionId: current.id,
+      kind: "material",
+      anchorLabel: "hal. 2",
+    });
+    expect(await ask(id)).toEqual({ ok: false, error: "material" });
+
+    await database.db
+      .update(questions)
+      .set({ deletedAt: NOW, purgeAfter: NOW })
+      .where(eq(questions.id, id));
+    expect(await ask(id)).toEqual({ ok: false, error: "trashed" });
+    expect(await pictureJobs()).toEqual([]);
+  });
+
+  it("counts pictures already queued against the daily cap", async () => {
+    const [id] = (await seed()).ids;
+    await database.db.insert(usageEvents).values(
+      Array.from({ length: TEACHER_DAILY_PICTURES }, () => ({
+        ownerId: USER_A,
+        event: "illustration_reserved",
+        createdAt: NOW,
+      })),
+    );
+    expect(await ask(id)).toEqual({ ok: false, error: "limit" });
+  });
+});
+
+describe("the illustrate job", () => {
+  it(
+    "stores the picture and writes it on a new version with the same checks and sources",
+    async () => {
+      const [id] = (await seed()).ids;
+      const [first] = await versionsOf(id);
+      await insertVerificationRun(db(), {
+        ownerId: USER_A,
+        versionId: first.id,
+        verifierVersion: "v1",
+        status: "terverifikasi",
+        checks: [],
+        crossCheck: { verdict: "agree" },
+        now: NOW,
+      });
+      const before = await questionOf(id);
+      const { store, draw, run } = setup();
+      const jobId = await jobFor(id);
+      expect(await run(jobId)).toBe("saved");
+
+      expect(draw).toHaveBeenCalledOnce();
+      expect(draw.mock.calls[0]).toEqual([expect.stringContaining("kebun bunga")]);
+      const [, second] = await versionsOf(id);
+      expect(second).toMatchObject({
+        versionNo: 2,
+        author: "teacher",
+        changeKind: "illustrated",
+        stemMd: first.stemMd,
+        options: first.options,
+        verificationStatus: first.verificationStatus,
+      });
+      const stored = readPicture(second.illustration);
+      expect(stored).toMatchObject({
+        key: `illustrations/${USER_A}/${id}/${jobId}.png`,
+        contentType: "image/png",
+        width: 32,
+        height: 24,
+        bytes: picture.bytes.byteLength,
+      });
+      expect(stored?.alt).toContain("kebun bunga");
+      expect(store.keys()).toEqual([stored?.key]);
+      const after = await questionOf(id);
+      expect(after).toMatchObject({
+        currentVersionId: second.id,
+        rowVersion: before.rowVersion + 1,
+        searchText: before.searchText,
+      });
+      const runs = await database.db
+        .select()
+        .from(verificationRuns)
+        .where(eq(verificationRuns.questionVersionId, second.id));
+      expect(runs).toHaveLength(1);
+      expect(runs[0].status).toBe("terverifikasi");
+      const sources = await database.db
+        .select()
+        .from(questionSources)
+        .where(eq(questionSources.questionVersionId, second.id));
+      expect(sources).toHaveLength(1);
+      expect(await database.db.select().from(usageEvents)).toHaveLength(1);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it.each([
+    ["unavailable", "unavailable"],
+    ["failed", "failed"],
+    ["invalid", "failed"],
+  ] as const)(
+    "ends quietly on %s, keeping the question as it was",
+    async (error, step) => {
+      const [id] = (await seed()).ids;
+      const { store, run } = setup(
+        vi.fn(() => Promise.resolve({ ok: false as const, error })) as never,
+      );
+      expect(await run(await jobFor(id))).toBe(step);
+      expect(store.keys()).toEqual([]);
+      expect(await versionsOf(id)).toHaveLength(1);
+    },
+  );
+
+  it("does not call the provider past the daily cap", async () => {
+    const [id] = (await seed()).ids;
+    const jobId = await jobFor(id);
+    await database.db.insert(usageEvents).values(
+      Array.from({ length: TEACHER_DAILY_PICTURES }, () => ({
+        ownerId: USER_A,
+        event: "illustration_reserved",
+        createdAt: NOW,
+      })),
+    );
+    const { draw, run } = setup();
+    expect(await run(jobId)).toBe("limit");
+    expect(draw).not.toHaveBeenCalled();
+  });
+
+  it("does not call the provider when the storage cap is full", async () => {
+    const [id] = (await seed()).ids;
+    const jobId = await jobFor(id);
+    const [current] = await versionsOf(id);
+    await database.db.insert(questionVersions).values({
+      ...current,
+      id: undefined,
+      versionNo: 0,
+      illustration: { key: "k", bytes: 300 * 1024 * 1024 },
+    });
+    const { draw, run } = setup();
+    expect(await run(jobId)).toBe("storage");
+    expect(draw).not.toHaveBeenCalled();
+  });
+
+  it("skips a question that was edited while it waited", async () => {
+    const [id] = (await seed()).ids;
+    const jobId = await jobFor(id);
+    const [current] = await versionsOf(id);
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({ ...current, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: next.id })
+      .where(eq(questions.id, id));
+    const { draw, run } = setup();
+    expect(await run(jobId)).toBe("skipped");
+    expect(draw).not.toHaveBeenCalled();
+  });
+
+  it("removes the stored object when the question changed during the call", async () => {
+    const [id] = (await seed()).ids;
+    const jobId = await jobFor(id);
+    const { store, run } = setup(
+      vi.fn(async () => {
+        await database.db
+          .update(questions)
+          .set({ deletedAt: NOW, purgeAfter: NOW })
+          .where(eq(questions.id, id));
+        return { ok: true as const, data: picture };
+      }),
+    );
+    expect(await run(jobId)).toBe("skipped");
+    expect(store.keys()).toEqual([]);
+    expect(await versionsOf(id)).toHaveLength(1);
+  });
+
+  it("returns an approved question to review, and keeps a banked one in the bank", async () => {
+    const [draft, banked] = (await seed([STORY, STORY])).ids;
+    for (const id of [draft, banked]) {
+      const [current] = await versionsOf(id);
+      await database.db
+        .update(questions)
+        .set({
+          status: "approved",
+          approvedVersionId: current.id,
+          approvedAt: NOW,
+          bankedAt: id === banked ? NOW : null,
+        })
+        .where(eq(questions.id, id));
+    }
+    const { run } = setup();
+    await run(await jobFor(draft));
+    await run(await jobFor(banked));
+    expect(await questionOf(draft)).toMatchObject({
+      status: "draft",
+      approvedVersionId: null,
+    });
+    const after = await questionOf(banked);
+    expect(after.status).toBe("approved");
+    expect(after.approvedVersionId).toBe(after.currentVersionId);
+    expect(after.bankedAt).not.toBeNull();
+  });
+});
+
+describe("removePicture", () => {
+  it("writes a version without the picture and keeps the object for the history", async () => {
+    const [id] = (await seed()).ids;
+    const { store, run } = setup();
+    await run(await jobFor(id));
+    const before = await questionOf(id);
+    const remove = (expectedRowVersion: number) =>
+      removePicture(db(), {
+        ownerId: USER_A,
+        questionId: id,
+        expectedRowVersion,
+        now: NOW,
+      });
+    expect(await remove(before.rowVersion - 1)).toEqual({ ok: false, error: "stale" });
+    expect((await remove(before.rowVersion)).ok).toBe(true);
+    const versions = await versionsOf(id);
+    expect(versions.map((v) => v.illustration !== null)).toEqual([false, true, false]);
+    expect(store.keys()).toHaveLength(1);
+    expect(await remove(before.rowVersion + 1)).toEqual({
+      ok: false,
+      error: "noPicture",
+    });
+  });
+});
+
+describe("enqueueRequestPictures", () => {
+  it("queues the drafts with a story, within what is left today", async () => {
+    const { requestId, ids } = await seed([STORY, "Hitunglah $1 + 1$.", STORY, STORY]);
+    await database.db.insert(usageEvents).values(
+      Array.from({ length: TEACHER_DAILY_PICTURES - 2 }, () => ({
+        ownerId: USER_A,
+        event: "illustration_reserved",
+        createdAt: NOW,
+      })),
+    );
+    const enqueue = () =>
+      enqueueRequestPictures(db(), {
+        ownerId: USER_A,
+        requestId,
+        now: NOW,
+        available: () => true,
+      });
+    expect(await enqueue()).toBe(2);
+    const queued = await pictureJobs();
+    expect(queued.map((job) => job.priority)).toEqual([-1, -1]);
+    for (const job of queued) {
+      const payload = job.payload as { questionId: string; origin: string };
+      expect(payload.origin).toBe("request");
+      expect(payload.questionId).not.toBe(ids[1]);
+      expect(ids).toContain(payload.questionId);
+    }
+    // A second run of the same step queues nothing more.
+    expect(await enqueue()).toBe(0);
+  });
+
+  it("queues nothing when the feature is off", async () => {
+    const { requestId } = await seed();
+    expect(
+      await enqueueRequestPictures(db(), {
+        ownerId: USER_A,
+        requestId,
+        now: NOW,
+        available: () => false,
+      }),
+    ).toBe(0);
+  });
+
+  it("leaves an approved question of the request alone", async () => {
+    const { requestId, ids } = await seed();
+    const jobId = await (async () => {
+      await enqueueRequestPictures(db(), {
+        ownerId: USER_A,
+        requestId,
+        now: NOW,
+        available: () => true,
+      });
+      return (await pictureJobs())[0].id;
+    })();
+    const [current] = await versionsOf(ids[0]);
+    await database.db
+      .update(questions)
+      .set({ status: "approved", approvedVersionId: current.id, approvedAt: NOW })
+      .where(eq(questions.id, ids[0]));
+    const { draw, run } = setup();
+    expect(await run(jobId)).toBe("skipped");
+    expect(draw).not.toHaveBeenCalled();
+  });
+});

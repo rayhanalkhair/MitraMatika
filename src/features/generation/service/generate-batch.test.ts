@@ -177,6 +177,57 @@ describe("generate_batch handler", () => {
     });
   }
 
+  it.each([
+    [true, 2],
+    [false, 0],
+  ])(
+    "queues pictures for a finished request only when it asked for them (%s)",
+    async (pictures, expected) => {
+      const c = await seedCurriculum(database.db);
+      const { requestId, jobId } = await seedGenerationRequest(database.db, {
+        ownerId: USER_A,
+        ...c,
+        params: {
+          grade: 8,
+          topicId: c.topicId,
+          topicStableKey: "spldv",
+          topicTitle: "SPLDV",
+          curriculumVersionId: c.versionId,
+          quantity: 2,
+          difficulty: "sedang",
+          version: 2,
+          style: "kontekstual",
+          figures: "off",
+          levels: { lots: 20, mots: 40, hots: 40 },
+          composition: [{ type: "multiple_choice", count: 2 }],
+          ...(pictures ? { pictures: true } : {}),
+        },
+      });
+      const story = (n: number) => ({
+        ...questionJson(n),
+        stem_md: `Sebuah kebun bunga ada di belakang rumah. Hitung $${String(n)} + ${String(n)}$`,
+      });
+      const provider = createFakeProvider("groq", [batchOf([story(1), story(2)])]);
+      const handler = createGenerateBatchHandler({
+        db: database.db,
+        createGateway: (budget) =>
+          createGateway({ routing: primaryOnly, providers: { groq: provider }, budget }),
+        now: () => NOW,
+        verify: false,
+        picturesAvailable: () => true,
+      });
+
+      await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+      expect(await requestStatus(requestId)).toBe("succeeded");
+      const queued = await database.db
+        .select()
+        .from(jobs)
+        .where(eq(jobs.type, "illustrate_question"));
+      expect(queued).toHaveLength(expected);
+    },
+  );
+
   it("writes a stimulus set from one call", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedSet(c);

@@ -1,0 +1,513 @@
+// Decorative pictures (D-053): asking for one, the `illustrate_question` job, and removing one.
+//
+// Versions are immutable and assessments pin them, so a picture change is a new version that keeps
+// the content, the sources and the checks of the one before. A picture is never drawn for a
+// question written from uploaded material: material text is class C2 and only Groq may receive it.
+//
+// Every statement runs on the service connection and names the owner.
+import "server-only";
+import { createHash } from "node:crypto";
+import { and, asc, eq, inArray, isNull, max, sql } from "drizzle-orm";
+import {
+  generationRequests,
+  jobs,
+  questions,
+  questionSources,
+  questionVersions,
+  verificationRuns,
+} from "@/lib/db/schema";
+import { drawPicture, MAX_PICTURE_BYTES, picturesAvailable } from "@/lib/ai/illustration";
+import { pictureKey, readPicture, type StoredPicture } from "@/lib/illustration";
+import type { JobHandler, HandlerResult } from "@/lib/jobs/handler";
+import { PermanentJobError } from "@/lib/jobs/handler";
+import { createJobQueue } from "@/lib/jobs/queue";
+import { logger } from "@/lib/logger";
+import { err, ok, type Result } from "@/lib/result";
+import { assertAppStorageRoom, assertOwnerStorageRoom } from "@/lib/storage/app-total";
+import type { ObjectStore } from "@/lib/storage/types";
+import { ILLUSTRATE_JOB_TYPE, illustratePayloadSchema } from "../schema/illustrate-input";
+import { REGENERATE_JOB_TYPE } from "../schema/regenerate-input";
+import { illustrationPrompt, illustrationScene } from "./illustration-prompt";
+import { picturesLeftToday, reservePicture } from "./illustration-quota";
+import type { AnyDb } from "./persist";
+
+const ACTIVE = ["queued", "running", "deferred"];
+/** Below a generation, so pictures never hold up anyone's questions. */
+const PRIORITY = -1;
+const MAX_ATTEMPTS = 2;
+
+export type PictureRefusal =
+  "unavailable" | "notFound" | "trashed" | "notReady" | "material" | "noScene" | "limit";
+
+interface Availability {
+  /** Whether pictures are offered; the configured feature by default. */
+  available?: () => boolean;
+}
+
+/** The unfinished picture jobs of this owner. */
+async function pendingJobs(db: AnyDb, ownerId: string) {
+  return db
+    .select({ id: jobs.id, questionId: sql<string>`${jobs.payload}->>'questionId'` })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.ownerId, ownerId),
+        eq(jobs.type, ILLUSTRATE_JOB_TYPE),
+        inArray(jobs.status, ACTIVE),
+      ),
+    );
+}
+
+export async function findPendingPicture(
+  db: AnyDb,
+  input: { ownerId: string; questionId: string },
+): Promise<string | null> {
+  const pending = await pendingJobs(db, input.ownerId);
+  return pending.find((job) => job.questionId === input.questionId)?.id ?? null;
+}
+
+/** The questions of this owner whose picture is still being drawn. */
+export async function questionsAwaitingPicture(
+  db: AnyDb,
+  ownerId: string,
+): Promise<Set<string>> {
+  return new Set((await pendingJobs(db, ownerId)).map((job) => job.questionId));
+}
+
+/** The question and its current version, the row locked when `lock` is set. */
+async function loadTarget(
+  db: AnyDb,
+  input: { ownerId: string; questionId: string; lock?: boolean },
+) {
+  const { ownerId, questionId } = input;
+  const query = db
+    .select()
+    .from(questions)
+    .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)))
+    .limit(1);
+  const question = (await (input.lock ? query.for("update") : query)).at(0);
+  if (!question?.currentVersionId) return null;
+  const version = (
+    await db
+      .select()
+      .from(questionVersions)
+      .where(
+        and(
+          eq(questionVersions.id, question.currentVersionId),
+          eq(questionVersions.ownerId, ownerId),
+        ),
+      )
+      .limit(1)
+  ).at(0);
+  return version ? { question, version } : null;
+}
+
+type Target = NonNullable<Awaited<ReturnType<typeof loadTarget>>>;
+
+async function fromMaterial(db: AnyDb, ownerId: string, versionId: string) {
+  const rows = await db
+    .select({ id: questionSources.id })
+    .from(questionSources)
+    .where(
+      and(
+        eq(questionSources.ownerId, ownerId),
+        eq(questionSources.questionVersionId, versionId),
+        eq(questionSources.kind, "material"),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** The pipeline or a regeneration may still replace the current version. */
+async function beingWritten(db: AnyDb, ownerId: string, question: Target["question"]) {
+  if (question.generationRequestId) {
+    const job = (
+      await db
+        .select({ status: jobs.status })
+        .from(generationRequests)
+        .innerJoin(
+          jobs,
+          and(eq(jobs.id, generationRequests.jobId), eq(jobs.ownerId, ownerId)),
+        )
+        .where(
+          and(
+            eq(generationRequests.id, question.generationRequestId),
+            eq(generationRequests.ownerId, ownerId),
+          ),
+        )
+        .limit(1)
+    ).at(0);
+    if (job && ACTIVE.includes(job.status)) return true;
+  }
+  const regeneration = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.ownerId, ownerId),
+        eq(jobs.type, REGENERATE_JOB_TYPE),
+        inArray(jobs.status, ACTIVE),
+        sql`${jobs.payload}->>'questionId' = ${question.id}`,
+      ),
+    )
+    .limit(1);
+  return regeneration.length > 0;
+}
+
+const lockOwner = (tx: AnyDb, ownerId: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`generation_request:${ownerId}`}, 0))`,
+  );
+
+/** Queues a picture for one of the teacher's questions; a pending one is handed back. */
+export async function requestPicture(
+  db: AnyDb,
+  input: { ownerId: string; questionId: string; now: Date } & Availability,
+): Promise<Result<{ jobId: string }, PictureRefusal>> {
+  const { ownerId, questionId, now } = input;
+  if (!(input.available ?? picturesAvailable)()) return err("unavailable");
+  return db.transaction(
+    async (rawTx): Promise<Result<{ jobId: string }, PictureRefusal>> => {
+      const tx = rawTx as unknown as AnyDb;
+      // Relies on READ COMMITTED, as a regeneration request does.
+      await lockOwner(tx, ownerId);
+      const target = await loadTarget(tx, { ownerId, questionId });
+      if (!target) return err("notFound");
+      const { question, version } = target;
+      if (question.deletedAt !== null) return err("trashed");
+      const pending = await pendingJobs(tx, ownerId);
+      const own = pending.find((job) => job.questionId === questionId);
+      if (own) return ok({ jobId: own.id });
+      if (await beingWritten(tx, ownerId, question)) return err("notReady");
+      if (await fromMaterial(tx, ownerId, version.id)) return err("material");
+      if (illustrationScene(version.stemMd) === null) return err("noScene");
+      const left = await picturesLeftToday(tx, { ownerId, now });
+      if (left - pending.length <= 0) return err("limit");
+      const job = await createJobQueue(tx, () => now).enqueue({
+        ownerId,
+        type: ILLUSTRATE_JOB_TYPE,
+        payload: { questionId, versionId: version.id, origin: "teacher" },
+        priority: PRIORITY,
+        maxAttempts: MAX_ATTEMPTS,
+      });
+      return ok({ jobId: job.id });
+    },
+  );
+}
+
+/**
+ * Queues pictures for the drafts of a finished request that has a story and no figure of its own,
+ * as far as today's cap goes. Running it again queues nothing for a question already queued.
+ */
+export async function enqueueRequestPictures(
+  db: AnyDb,
+  input: { ownerId: string; requestId: string; now: Date } & Availability,
+): Promise<number> {
+  const { ownerId, requestId, now } = input;
+  if (!(input.available ?? picturesAvailable)()) return 0;
+  return db.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as AnyDb;
+    await lockOwner(tx, ownerId);
+    const drafts = await tx
+      .select({
+        questionId: questions.id,
+        versionId: questionVersions.id,
+        stemMd: questionVersions.stemMd,
+      })
+      .from(questions)
+      .innerJoin(
+        questionVersions,
+        and(
+          eq(questionVersions.id, questions.currentVersionId),
+          eq(questionVersions.ownerId, questions.ownerId),
+        ),
+      )
+      .where(
+        and(
+          eq(questions.ownerId, ownerId),
+          eq(questions.generationRequestId, requestId),
+          eq(questions.status, "draft"),
+          isNull(questions.deletedAt),
+          // A question with a drawn figure, or in a set, has its picture already.
+          isNull(questionVersions.figure),
+          isNull(questionVersions.stimulusId),
+          isNull(questionVersions.illustration),
+        ),
+      )
+      .orderBy(
+        asc(questions.createdAt),
+        asc(questions.batchNo),
+        asc(questions.setPosition),
+        asc(questions.id),
+      );
+    const pending = await pendingJobs(tx, ownerId);
+    let left = (await picturesLeftToday(tx, { ownerId, now })) - pending.length;
+    let queued = 0;
+    for (const draft of drafts) {
+      if (left <= 0) break;
+      if (pending.some((job) => job.questionId === draft.questionId)) continue;
+      if (illustrationScene(draft.stemMd) === null) continue;
+      if (await fromMaterial(tx, ownerId, draft.versionId)) continue;
+      await createJobQueue(tx, () => now).enqueue({
+        ownerId,
+        type: ILLUSTRATE_JOB_TYPE,
+        payload: {
+          questionId: draft.questionId,
+          versionId: draft.versionId,
+          origin: "request",
+        },
+        priority: PRIORITY,
+        maxAttempts: MAX_ATTEMPTS,
+      });
+      left -= 1;
+      queued += 1;
+    }
+    return queued;
+  });
+}
+
+/**
+ * Inside a transaction that holds the question's row lock: the next version, equal to the current
+ * one but for its picture, made current. An approval never carries to changed content unless the
+ * question is in the bank (the rule an edit follows).
+ */
+async function writePictureVersion(
+  tx: AnyDb,
+  target: Target,
+  picture: StoredPicture | null,
+  now: Date,
+): Promise<string> {
+  const { question, version } = target;
+  const ownerId = question.ownerId;
+  const [latest] = await tx
+    .select({ no: max(questionVersions.versionNo) })
+    .from(questionVersions)
+    .where(
+      and(
+        eq(questionVersions.questionId, question.id),
+        eq(questionVersions.ownerId, ownerId),
+      ),
+    );
+  const [next] = await tx
+    .insert(questionVersions)
+    .values({
+      ...version,
+      id: undefined,
+      versionNo: (latest.no ?? version.versionNo) + 1,
+      author: "teacher",
+      changeKind: "illustrated",
+      illustration: picture,
+      createdAt: now,
+    })
+    .returning({ id: questionVersions.id });
+
+  const sources = await tx
+    .select()
+    .from(questionSources)
+    .where(
+      and(
+        eq(questionSources.questionVersionId, version.id),
+        eq(questionSources.ownerId, ownerId),
+      ),
+    );
+  if (sources.length > 0) {
+    await tx
+      .insert(questionSources)
+      .values(
+        sources.map((row) => ({ ...row, id: undefined, questionVersionId: next.id })),
+      );
+  }
+  // The content is the same, so its checks come along, in their own order.
+  const runs = await tx
+    .select()
+    .from(verificationRuns)
+    .where(
+      and(
+        eq(verificationRuns.questionVersionId, version.id),
+        eq(verificationRuns.ownerId, ownerId),
+      ),
+    )
+    .orderBy(asc(verificationRuns.createdAt), asc(verificationRuns.id));
+  if (runs.length > 0) {
+    await tx
+      .insert(verificationRuns)
+      .values(runs.map((row) => ({ ...row, id: undefined, questionVersionId: next.id })));
+  }
+
+  const approved =
+    question.status === "approved" && question.approvedVersionId === version.id;
+  const approval = !approved
+    ? {}
+    : question.bankedAt !== null
+      ? { approvedVersionId: next.id }
+      : {
+          status: "draft",
+          approvedVersionId: null,
+          approvedAt: null,
+          approvalOverride: null,
+        };
+  await tx
+    .update(questions)
+    .set({
+      ...approval,
+      currentVersionId: next.id,
+      rowVersion: sql`${questions.rowVersion} + 1`,
+      updatedAt: now,
+    })
+    .where(and(eq(questions.id, question.id), eq(questions.ownerId, ownerId)));
+  return next.id;
+}
+
+export async function removePicture(
+  db: AnyDb,
+  input: { ownerId: string; questionId: string; expectedRowVersion: number; now: Date },
+): Promise<
+  Result<
+    { versionId: string },
+    "notFound" | "trashed" | "notReady" | "stale" | "noPicture"
+  >
+> {
+  const { ownerId, questionId, now } = input;
+  return db.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as AnyDb;
+    const target = await loadTarget(tx, { ownerId, questionId, lock: true });
+    if (!target) return err("notFound" as const);
+    if (target.question.deletedAt !== null) return err("trashed" as const);
+    if (await beingWritten(tx, ownerId, target.question)) {
+      return err("notReady" as const);
+    }
+    if (target.question.rowVersion !== input.expectedRowVersion) {
+      return err("stale" as const);
+    }
+    if (!readPicture(target.version.illustration)) return err("noPicture" as const);
+    return ok({ versionId: await writePictureVersion(tx, target, null, now) });
+  });
+}
+
+export interface IllustrateDeps extends Availability {
+  db: AnyDb;
+  getStore: () => ObjectStore;
+  draw?: typeof drawPicture;
+  now?: () => Date;
+}
+
+const finished = (step: string): HandlerResult => ({
+  kind: "done",
+  progress: { step, done: step === "saved" ? 1 : 0, total: 1 },
+});
+
+/**
+ * Job handler for `illustrate_question`. Every expected refusal (off, over a cap, the provider
+ * saying no) ends the job as done, naming why in its step: a missing picture is not a failure.
+ */
+export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
+  const draw = deps.draw ?? drawPicture;
+  const clock = deps.now ?? (() => new Date());
+  return async (ctx) => {
+    const payload = illustratePayloadSchema.safeParse(ctx.job.payload);
+    if (!payload.success) {
+      throw new PermanentJobError("illustrate_invalid", "Permintaan gambar tidak valid.");
+    }
+    const { questionId, versionId, origin } = payload.data;
+    const { db } = deps;
+    const ownerId = ctx.ownerId;
+
+    // Whether this question may still take the picture asked for.
+    const stillWanted = async (tx: AnyDb, lock: boolean) => {
+      const target = await loadTarget(tx, { ownerId, questionId, lock });
+      if (target?.question.deletedAt !== null) return null;
+      if (target.version.id !== versionId) return null;
+      // Asked for with the request: never changes what the teacher already decided on.
+      if (origin === "request" && target.question.status !== "draft") return null;
+      if (await fromMaterial(tx, ownerId, versionId)) return null;
+      return target;
+    };
+
+    const target = await stillWanted(db, false);
+    if (!target) return finished("skipped");
+    if (!(deps.available ?? picturesAvailable)()) return finished("unavailable");
+    const scene = illustrationScene(target.version.stemMd);
+    if (scene === null) return finished("skipped");
+
+    const store = deps.getStore();
+    // Room for the largest picture, checked before anything is spent.
+    const own = await assertOwnerStorageRoom(db, {
+      ownerId,
+      extraBytes: MAX_PICTURE_BYTES,
+      now: clock(),
+    });
+    if (!own.ok) return finished("storage");
+    const room = await assertAppStorageRoom(db, MAX_PICTURE_BYTES, "illustration");
+    if (!room.ok) return finished("storage");
+    const reserved = await reservePicture(db, {
+      ownerId,
+      jobId: ctx.job.id,
+      now: clock(),
+    });
+    if (!reserved.ok) return finished("limit");
+
+    const prompt = illustrationPrompt(scene);
+    const drawn = await draw(prompt);
+    if (!drawn.ok) {
+      return finished(drawn.error === "unavailable" ? "unavailable" : "failed");
+    }
+
+    const { bytes, contentType, width, height } = drawn.data;
+    const key = pictureKey(ownerId, questionId, ctx.job.id, contentType);
+    await store.put(key, bytes, contentType);
+    const saved = await db.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as AnyDb;
+      const current = await stillWanted(tx, true);
+      if (!current) return false;
+      await writePictureVersion(
+        tx,
+        current,
+        {
+          key,
+          contentType,
+          width,
+          height,
+          bytes: bytes.byteLength,
+          alt: scene,
+          promptHash: createHash("sha256").update(prompt).digest("hex").slice(0, 16),
+        },
+        clock(),
+      );
+      return true;
+    });
+    if (saved) return finished("saved");
+    await discard(db, store, { ownerId, questionId, key });
+    return finished("skipped");
+  };
+}
+
+/** Removes an object that no version names (a run that overlapped this one may have kept it). */
+async function discard(
+  db: AnyDb,
+  store: ObjectStore,
+  input: { ownerId: string; questionId: string; key: string },
+): Promise<void> {
+  try {
+    const named = await db
+      .select({ id: questionVersions.id })
+      .from(questionVersions)
+      .where(
+        and(
+          eq(questionVersions.ownerId, input.ownerId),
+          sql`${questionVersions.illustration}->>'key' = ${input.key}`,
+        ),
+      )
+      .limit(1);
+    if (named.length === 0) await store.delete(input.key);
+  } catch (error) {
+    logger.error(
+      {
+        module: "illustration",
+        questionId: input.questionId,
+        errorName: error instanceof Error ? error.name : "unknown",
+      },
+      "illustration: could not remove an unused picture",
+    );
+  }
+}
