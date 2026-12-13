@@ -16,8 +16,10 @@ import {
   typeDef,
   type BuiltQuestionType,
   type GeneratedQuestion,
+  type StimulusContent,
 } from "@/features/question-types";
 import { insertMaterialSources, type MaterialSourceRow } from "./material-sources";
+import { insertStimulus } from "./stimuli";
 
 export type AnyDb = PgAsyncDatabase<PgQueryResultHKT, AnyRelations>;
 
@@ -218,6 +220,8 @@ export interface PersistDraftsInput {
   // The type of every question in `questions`; multiple choice when not given.
   type?: BuiltQuestionType;
   questions: GeneratedQuestion[];
+  // The questions are one stimulus set, in this order.
+  stimulus?: StimulusContent;
   // The batch these drafts belong to, from 1 (questions.batch_no).
   batchNo?: number;
   // Material mode: per question (same index), its material citations, or null when its citations
@@ -257,6 +261,13 @@ export async function persistDrafts(
 
   const objectiveCodes = await loadObjectiveCodes(db, input.topicId);
   const type = typeDef(input.type ?? "multiple_choice");
+  const stimulusId = input.stimulus
+    ? await insertStimulus(db, {
+        ...input.stimulus,
+        ownerId: input.ownerId,
+        now: input.now,
+      })
+    : null;
   const questionIds: string[] = [];
   for (const [index, draft] of input.questions.entries()) {
     const [question] = await db
@@ -272,6 +283,7 @@ export async function persistDrafts(
         topicId: input.topicId,
         generationRequestId: input.requestId,
         ...(input.batchNo === undefined ? {} : { batchNo: input.batchNo }),
+        ...(stimulusId === null ? {} : { setPosition: index + 1 }),
         createdAt: input.now,
         updatedAt: input.now,
       })
@@ -288,6 +300,7 @@ export async function persistDrafts(
         changeKind: "generated",
         difficulty: input.difficulty,
         ...content,
+        stimulusId,
         answerRules: null,
         verificationStatus: "belum_dapat_diverifikasi",
         generationRunId: run.id,

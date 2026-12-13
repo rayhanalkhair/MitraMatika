@@ -77,7 +77,13 @@ export const MAX_REQUEST_QUANTITY = 20;
 function materialEstimate(params: Parameters<typeof planBatches>[0]): number {
   return planBatches(params).reduce(
     (sum, batch) =>
-      sum + materialContextBudget(batch.count, batch.type, params.figures === "auto"),
+      sum +
+      materialContextBudget(
+        batch.count,
+        batch.type,
+        params.figures === "auto" && batch.figures !== false,
+        batch.stimulusSet,
+      ),
     0,
   );
 }

@@ -18,6 +18,7 @@ import {
   questions,
   questionSources,
   questionVersions,
+  stimuli,
   topics,
   usageEvents,
   verificationRuns,
@@ -147,7 +148,68 @@ const wrongKey = (n: number) => ({ ...questionJson(n), correctLabel: "A" });
 
 const batchOf = (items: unknown[]) => JSON.stringify({ questions: items });
 
+const setOf = (count: number, stimulus: unknown) =>
+  JSON.stringify({
+    stimulus,
+    questions: (JSON.parse(batchJson(count)) as { questions: unknown[] }).questions,
+  });
+
 describe("generate_batch handler", () => {
+  async function seedSet(c: Awaited<ReturnType<typeof seedCurriculum>>) {
+    return seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      ...c,
+      params: {
+        grade: 8,
+        topicId: c.topicId,
+        topicStableKey: "spldv",
+        topicTitle: "SPLDV",
+        curriculumVersionId: c.versionId,
+        quantity: 3,
+        difficulty: "sedang",
+        version: 2,
+        style: "kontekstual",
+        figures: "off",
+        levels: { lots: 20, mots: 40, hots: 40 },
+        composition: [{ type: "multiple_choice", count: 3, stimulusSet: true }],
+      },
+    });
+  }
+
+  it("writes a stimulus set from one call", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedSet(c);
+    const { handler, provider } = setup([setOf(3, { body_md: "Tarif parkir." })]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    expect(provider.calls).toHaveLength(1);
+    expect(provider.calls[0].prompt).toContain("Soal berstimulus");
+    const rows = await database.db.select().from(stimuli);
+    expect(rows.map((row) => [row.kind, row.bodyMd])).toEqual([
+      ["text", "Tarif parkir."],
+    ]);
+    const versions = await database.db.select().from(questionVersions);
+    expect(versions.map((v) => v.stimulusId)).toEqual(Array(3).fill(rows[0].id));
+    const [call] = await database.db.select().from(aiCalls);
+    expect(call.promptVersion).toBe("generate-mc.id@4+stimulus-set.id@1");
+    expect(await requestStatus(requestId)).toBe("succeeded");
+  });
+
+  it("refuses a set whose answer has no stimulus, saving nothing", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedSet(c);
+    const { handler } = setup([batchJson(3), batchJson(3)]);
+
+    // The answer is refused; its repair does not fit this minute, so the job waits.
+    const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    expect(result.kind).toBe("defer");
+    const [call] = await database.db.select().from(aiCalls);
+    expect(call).toMatchObject({ outcome: "error", errorCode: "repair_deferred" });
+    expect(await database.db.select().from(stimuli)).toEqual([]);
+    expect(await database.db.select().from(questions)).toEqual([]);
+  });
+
   it("saves the drafts, records the call and marks the request succeeded", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedGenerationRequest(database.db, {

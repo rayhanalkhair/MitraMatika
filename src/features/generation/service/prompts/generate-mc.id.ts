@@ -4,7 +4,7 @@ import type { BuiltQuestionType } from "@/features/question-types";
 import {
   FIGURE_PROMPT_TOKENS,
   GENERATE_QUOTA,
-  outputReservation,
+  batchReservation,
   PROMPT_RESERVE_TOKENS,
 } from "../quota";
 import { FIGURE_RULES } from "./figure-rules.id";
@@ -23,11 +23,12 @@ export function materialContextBudget(
   count: number,
   type: BuiltQuestionType,
   figures = false,
+  stimulusSet = false,
 ): number {
   return Math.min(
     3_500,
     GENERATE_QUOTA.perMinute -
-      outputReservation(type, count, figures) -
+      batchReservation({ type, count, stimulusSet }, figures) -
       PROMPT_RESERVE_TOKENS -
       (figures ? FIGURE_PROMPT_TOKENS : 0),
   );

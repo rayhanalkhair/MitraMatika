@@ -61,6 +61,11 @@ export {
   solveTwoTier,
 } from "./service/solve-independent";
 export { loadObjectiveCodes, persistDrafts } from "./service/persist";
+export {
+  deleteUnreferencedStimuli,
+  insertStimulus,
+  lockStimuli,
+} from "./service/stimuli";
 export { decidingClaims } from "./service/cross-check";
 export type { AnyDb } from "./service/persist";
 export { registerGenerationHandlers } from "./service/register";

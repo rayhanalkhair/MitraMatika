@@ -60,6 +60,19 @@ export function outputReservation(
   return count * perQuestion;
 }
 
+/**
+ * The output reserved for a generation call: its questions, or a whole stimulus set (whose
+ * questions draw no figure; the stimulus may).
+ */
+export function batchReservation(
+  batch: { type: BuiltQuestionType; count: number; stimulusSet?: boolean },
+  figures = false,
+): number {
+  return batch.stimulusSet
+    ? outputReservation(batch.type, batch.count) + STIMULUS_OUTPUT_TOKENS
+    : outputReservation(batch.type, batch.count, figures);
+}
+
 /** What figures add to the estimate of one call: nothing when they are off. */
 export function figureTokens(count: number, figures: boolean): number {
   return figures ? FIGURE_PROMPT_TOKENS + count * FIGURE_OUTPUT_TOKENS : 0;

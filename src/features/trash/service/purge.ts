@@ -36,7 +36,9 @@ import {
   verificationRuns,
 } from "@/lib/db/schema";
 import {
+  deleteUnreferencedStimuli,
   findPendingRegeneration,
+  lockStimuli,
   REGENERATE_JOB_TYPE,
   settleRegenerationApproval,
   type AnyDb,
@@ -206,17 +208,18 @@ export async function purgeQuestion(
     const pinnedBy = await assessmentsPinning(tx, ownerId, questionId);
     if (pinnedBy.length > 0) return { code: "inUse", assessments: pinnedBy } as const;
 
-    const versionIds = (
-      await tx
-        .select({ id: questionVersions.id })
-        .from(questionVersions)
-        .where(
-          and(
-            eq(questionVersions.questionId, questionId),
-            eq(questionVersions.ownerId, ownerId),
-          ),
-        )
-    ).map((row) => row.id);
+    const versions = await tx
+      .select({ id: questionVersions.id, stimulusId: questionVersions.stimulusId })
+      .from(questionVersions)
+      .where(
+        and(
+          eq(questionVersions.questionId, questionId),
+          eq(questionVersions.ownerId, ownerId),
+        ),
+      );
+    const versionIds = versions.map((row) => row.id);
+    const stimulusIds = [...new Set(versions.flatMap((row) => row.stimulusId ?? []))];
+    await lockStimuli(tx, { ownerId, ids: stimulusIds });
     const countOf = async (
       table: typeof verificationRuns | typeof questionSources,
     ): Promise<number> => {
@@ -243,6 +246,8 @@ export async function purgeQuestion(
     await tx
       .delete(questions)
       .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)));
+    // A stimulus shared with other questions stays for them.
+    await deleteUnreferencedStimuli(tx, { ownerId, ids: stimulusIds });
     await tx.insert(deletionLog).values({
       ownerId,
       entity: DELETION_ENTITY_QUESTION,

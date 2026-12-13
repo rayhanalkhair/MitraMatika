@@ -13,12 +13,20 @@ export function buildContextPack(
   topic: TopicDetail,
   params: Pick<GenerationParams, "difficulty" | "quantity"> &
     Partial<Pick<GenerationParams, "style" | "levels" | "figures">>,
-  batch?: { count: number; levels: CognitiveLevel[]; variant?: string },
+  batch?: {
+    count: number;
+    levels: CognitiveLevel[];
+    variant?: string;
+    stimulusSet?: boolean;
+    // False: this batch draws no figure.
+    figures?: boolean;
+  },
 ): GenerateMcParams {
   const count = batch?.count ?? params.quantity;
   return {
     ...(params.style ? { style: params.style } : {}),
-    ...(params.figures === "auto" ? { figures: true } : {}),
+    ...(params.figures === "auto" && batch?.figures !== false ? { figures: true } : {}),
+    ...(batch?.stimulusSet ? { stimulusSet: true } : {}),
     ...(batch
       ? { levels: batch.levels }
       : params.levels
