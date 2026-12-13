@@ -1344,7 +1344,8 @@
       "removedNote": "Question removed from the assessment.",
       "updatedNote": "The question now uses its latest version.",
       "alreadyLatest": "The question already uses its latest version.",
-      "pending": "Its new version is waiting for its check. The question keeps the version it is pinned to."
+      "pending": "Its new version is waiting for its check. The question keeps the version it is pinned to.",
+      "setMoved": "Stimulus set moved."
     },
     "picker": {
       "heading": "Add questions to {section}",

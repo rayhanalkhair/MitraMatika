@@ -1344,7 +1344,8 @@
       "removedNote": "Soal dikeluarkan dari asesmen.",
       "updatedNote": "Soal memakai versi terbaru.",
       "alreadyLatest": "Soal sudah memakai versi terbaru.",
-      "pending": "Versi barunya sedang menunggu pemeriksaan. Soal tetap memakai versi yang disematkan."
+      "pending": "Versi barunya sedang menunggu pemeriksaan. Soal tetap memakai versi yang disematkan.",
+      "setMoved": "Soal berstimulus dipindahkan."
     },
     "picker": {
       "heading": "Tambah soal ke {section}",

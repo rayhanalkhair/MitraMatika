@@ -1,6 +1,6 @@
 // The items of an assessment resolved to what the editor shows: the PINNED version's content plus
 // the state of the question now. Nothing here reads the machine answer or the verification detail.
-import { figureProp, type FigureSpec } from "@/features/figures/spec";
+import { figureProp, readFigure, type FigureSpec } from "@/features/figures/spec";
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import {
@@ -11,7 +11,7 @@ import {
   type QuestionBody,
 } from "@/features/question-types";
 import { matchType } from "@/lib/match-type";
-import { assessmentItems, questions, questionVersions } from "@/lib/db/schema";
+import { assessmentItems, questions, questionVersions, stimuli } from "@/lib/db/schema";
 import type { AssessmentDb } from "./lock";
 
 export type ItemState = "ok" | "trashed" | "unbanked" | "pending";
@@ -26,6 +26,8 @@ export interface EditorItem {
   difficulty: "mudah" | "sedang" | "sulit";
   stemMd: string;
   figure?: FigureSpec;
+  // The stimulus of the pinned version: its set is shown, moved and printed as one block.
+  stimulus?: { id: string; bodyMd: string; figure: FigureSpec | null };
   options: { label: OptionLabel; textMd: string }[];
   correctLabel: OptionLabel | null;
   // An isian singkat has no options: its answer, else null.
@@ -155,6 +157,9 @@ export async function loadItems(
       answer: questionVersions.answer,
       parts: questionVersions.parts,
       figure: questionVersions.figure,
+      stimulusId: stimuli.id,
+      stimulusBodyMd: stimuli.bodyMd,
+      stimulusFigure: stimuli.figure,
       difficulty: questionVersions.difficulty,
       status: questions.status,
       bankedAt: questions.bankedAt,
@@ -175,6 +180,13 @@ export async function loadItems(
       and(
         eq(questions.id, assessmentItems.questionId),
         eq(questions.ownerId, assessmentItems.ownerId),
+      ),
+    )
+    .leftJoin(
+      stimuli,
+      and(
+        eq(stimuli.id, questionVersions.stimulusId),
+        eq(stimuli.ownerId, questionVersions.ownerId),
       ),
     )
     .where(
@@ -209,6 +221,15 @@ export async function loadItems(
       difficulty: DIFFICULTIES.find((value) => value === row.difficulty) ?? "sedang",
       stemMd: row.stemMd,
       ...figureProp(row.figure),
+      ...(row.stimulusId === null
+        ? {}
+        : {
+            stimulus: {
+              id: row.stimulusId,
+              bodyMd: row.stimulusBodyMd ?? "",
+              figure: readFigure(row.stimulusFigure),
+            },
+          }),
       ...keyedOptions(readStoredBody(row.type, row)),
       state,
       newerVersionAvailable: newer,
