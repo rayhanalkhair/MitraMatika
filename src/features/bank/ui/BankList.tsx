@@ -1,11 +1,10 @@
 import { useLocale, useTimeZone, useTranslations } from "next-intl";
 import Link from "next/link";
-import { Archive, CalendarDays, ChevronRight, Plus, SearchX } from "lucide-react";
+import { Archive, ChevronRight, Plus, SearchX } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
 import { CurriculumChip } from "@/components/curriculum/CurriculumChip";
 import { VerificationBadge } from "@/features/review/ui/VerificationBadge";
 import { formatBankDate } from "@/lib/format-date";
-import { matchType } from "@/lib/match-type";
 import { DEFAULT_TIMEZONE } from "@/lib/timezone-shared";
 import type { BankListItem } from "@/features/bank/service/bank";
 import { TrashQuestionButton } from "@/features/trash/ui/TrashQuestionButton";
@@ -25,16 +24,19 @@ function setGroups(items: BankListItem[]): BankListItem[][] {
 const LINK_CLASS =
   "inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary-hover";
 
-// `bankTotal` is the real size of the whole bank (not the page or the filtered count). The verified
-// tile is shown only when the list holds every banked question, so it never reports a number taken
-// from one page or one filter. No items with a non-empty bank means the filters match nothing.
+const TAG_CLASS = "max-w-full rounded-md border bg-muted px-2 py-0.5 break-words";
+
+// `bankTotal` is the real size of the whole bank; `matching` is how many the filters keep, given only
+// while a filter is on. No items with a non-empty bank means the filters match nothing.
 export function BankList({
   items,
   bankTotal,
+  matching,
   resetHref,
 }: {
   items: BankListItem[];
   bankTotal: number;
+  matching?: number;
   resetHref?: string;
 }) {
   const t = useTranslations();
@@ -64,35 +66,27 @@ export function BankList({
         href={`/question-bank/${item.questionId}`}
         className="flex h-full min-h-11 min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 pr-14 shadow-card transition-colors duration-150 hover:border-primary/40 hover:bg-accent/30"
       >
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="min-w-0 font-heading font-semibold break-words">
-            {item.topicTitle}
-          </span>
-          {item.objectiveCode && <CurriculumChip code={item.objectiveCode} />}
-        </span>
         <MathText
-          text={item.stemExcerptMd}
-          className="block min-w-0 overflow-x-auto text-sm break-words"
+          // A blank line would use up the two lines before the question shows.
+          text={item.stemExcerptMd.replace(/\s+/g, " ")}
+          className="line-clamp-2 min-w-0 font-semibold break-words"
         />
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span>{t(`review.difficulty.${item.difficulty}`)}</span>
-          <span>
-            {matchType(item, {
-              multiple_choice: () => t("bank.type"),
-              short_answer: () => tTypes("short_answer"),
-              complex_choice: () => tTypes("complex_choice"),
-              essay: () => tTypes("essay"),
-              matching: () => tTypes("matching"),
-              two_tier: () => tTypes("two_tier"),
-            })}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <CalendarDays aria-hidden="true" className="size-4" />
+        <ul className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+          <li className={TAG_CLASS}>{item.topicTitle}</li>
+          {item.objectiveCode && (
+            <li className="max-w-full">
+              <CurriculumChip code={item.objectiveCode} />
+            </li>
+          )}
+          <li className={TAG_CLASS}>{tTypes(item.type)}</li>
+          {item.level && <li className={TAG_CLASS}>{item.level.toUpperCase()}</li>}
+          <li className={TAG_CLASS}>{t(`review.difficulty.${item.difficulty}`)}</li>
+        </ul>
+        <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
+          <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <VerificationBadge status={item.status} variant="card" />
             {t("bank.savedOn", { date: formatBankDate(item.bankedAt, view) })}
           </span>
-        </span>
-        <span className="mt-auto flex items-center justify-between gap-2">
-          <VerificationBadge status={item.status} />
           <ChevronRight
             aria-hidden="true"
             className="size-5 shrink-0 text-muted-foreground"
@@ -109,34 +103,13 @@ export function BankList({
       </span>
     </li>
   );
-  const verified =
-    items.length === bankTotal
-      ? items.filter((item) => item.status === "terverifikasi").length
-      : null;
-  const tiles = [
-    { key: "total" as const, value: bankTotal },
-    ...(verified === null ? [] : [{ key: "verified" as const, value: verified }]),
-  ];
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <div
-        role="group"
-        aria-label={t("bank.summaryLabel")}
-        className="grid grid-cols-2 gap-3 sm:max-w-md"
-      >
-        {tiles.map((tile) => (
-          <div
-            key={tile.key}
-            className="rounded-lg border bg-card p-4 shadow-card"
-            data-tile={tile.key}
-          >
-            <p className="text-sm text-muted-foreground">
-              {tile.key === "total" ? t("bank.total") : t("bank.verified")}
-            </p>
-            <p className="font-heading text-2xl font-bold">{tile.value}</p>
-          </div>
-        ))}
-      </div>
+    <div className="flex min-w-0 flex-col gap-3">
+      <p data-testid="bank-count" className="text-sm text-muted-foreground">
+        {matching === undefined
+          ? t("bank.count", { count: bankTotal })
+          : t("bank.countFiltered", { matching, total: bankTotal })}
+      </p>
       {items.length === 0 ? (
         <div className="flex min-w-0 flex-col items-center gap-3 rounded-lg border bg-card px-6 py-12 text-center shadow-card">
           <span

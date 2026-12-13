@@ -220,13 +220,11 @@
     "empty": "There are no questions in the question bank yet",
     "emptyHint": "Approve questions on the review page, then choose Save to question bank.",
     "savedOn": "Saved {date}",
-    "type": "Multiple choice",
     "detailHeading": "Question details",
     "questionHeading": "Saved question",
     "back": "Back to question bank",
-    "summaryLabel": "Question bank summary",
-    "total": "Total questions",
-    "verified": "Verified",
+    "count": "{count, plural, one {# saved question} other {# saved questions}}",
+    "countFiltered": "{matching, number, ::group-off} of {total, number, ::group-off} questions",
     "subtitle": "Questions you approved and saved.",
     "create": "Create questions",
     "emptyAction": "Create questions",
@@ -253,6 +251,8 @@
       "gradeOption": "Grade {grade, number, ::group-off}",
       "element": "Element",
       "topic": "Topic",
+      "type": "Question type",
+      "level": "Thinking level",
       "difficulty": "Difficulty",
       "status": "Verification status",
       "from": "From date",
@@ -274,8 +274,7 @@
       "pill": {
         "q": "Search: {q}",
         "from": "From {date}",
-        "to": "To {date}",
-        "type": "Multiple choice"
+        "to": "To {date}"
       },
       "stimulus": "Stimulus sets only"
     },

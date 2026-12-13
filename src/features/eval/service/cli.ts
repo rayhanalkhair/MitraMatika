@@ -9,6 +9,7 @@ import type { RoutingConfig } from "@/lib/ai/types";
 import { requireGroqApiKey } from "@/lib/env";
 import { loadGrade8SeedV1 } from "@/features/curriculum";
 import {
+  GENERATION_SPEC_FILES,
   validateGoldenGenerationSet,
   validateGoldenSolverSet,
   type GoldenGenerationSpec,
@@ -219,15 +220,8 @@ async function main() {
   const useReal = process.argv.includes("--real");
 
   const specs: GoldenGenerationSpec[] = [];
-  // One file per question type family; the multiple-choice set keeps its P0-16 size.
-  for (const file of [
-    "generation-specs.v1.json",
-    "short-answer-specs.v1.json",
-    "complex-choice-specs.v1.json",
-    "essay-specs.v1.json",
-    "two-tier-specs.v1.json",
-    "stimulus-set-specs.v1.json",
-  ]) {
+  // The multiple-choice set keeps its P0-16 size.
+  for (const file of GENERATION_SPEC_FILES) {
     const result = validateGoldenGenerationSet(
       await loadJson(join(process.cwd(), "data/golden-set", file)),
     );

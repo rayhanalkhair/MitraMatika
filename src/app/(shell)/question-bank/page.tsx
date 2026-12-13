@@ -69,7 +69,12 @@ export default async function BankSoalPage({
             <ActiveFilters query={query} facets={list.facets} />
           </div>
         )}
-        <BankList items={list.items} bankTotal={bankTotal} resetHref={BANK_PATH} />
+        <BankList
+          items={list.items}
+          bankTotal={bankTotal}
+          matching={filtered ? list.total : undefined}
+          resetHref={BANK_PATH}
+        />
         <Pagination
           query={query}
           page={list.page}

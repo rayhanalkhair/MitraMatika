@@ -1,8 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { seedSchema } from "@/features/curriculum";
 import {
+  GENERATION_SPEC_FILES,
   validateGoldenGenerationSet,
   validateGoldenOcrManifest,
   validateGoldenSolverSet,
@@ -19,6 +20,15 @@ async function knownTopicKeys(): Promise<Set<string>> {
   const seed = seedSchema.parse(await readJson(curriculumDir, "grade-8-v1.json"));
   return new Set(seed.topics.map((t) => t.stableKey));
 }
+
+describe("GENERATION_SPEC_FILES", () => {
+  it("lists every generation spec file of the golden set, so the eval runs them all", async () => {
+    const onDisk = (await readdir(goldenSetDir)).filter((name) =>
+      name.endsWith("-specs.v1.json"),
+    );
+    expect([...GENERATION_SPEC_FILES].sort()).toEqual(onDisk.sort());
+  });
+});
 
 describe("generation-specs.v1.json", () => {
   it("is well-formed with unique ids", async () => {

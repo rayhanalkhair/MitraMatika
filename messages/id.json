@@ -220,13 +220,11 @@
     "empty": "Belum ada soal di Bank Soal",
     "emptyHint": "Setujui soal di halaman tinjau lalu pilih Simpan ke Bank Soal.",
     "savedOn": "Disimpan {date}",
-    "type": "Pilihan ganda",
     "detailHeading": "Detail soal",
     "questionHeading": "Soal tersimpan",
     "back": "Kembali ke Bank Soal",
-    "summaryLabel": "Ringkasan Bank Soal",
-    "total": "Total soal",
-    "verified": "Terverifikasi",
+    "count": "{count, number, ::group-off} soal tersimpan",
+    "countFiltered": "{matching, number, ::group-off} dari {total, number, ::group-off} soal",
     "subtitle": "Soal yang sudah Anda setujui dan simpan.",
     "create": "Buat soal",
     "emptyAction": "Buat soal",
@@ -253,6 +251,8 @@
       "gradeOption": "Kelas {grade, number, ::group-off}",
       "element": "Elemen",
       "topic": "Topik",
+      "type": "Jenis soal",
+      "level": "Tingkat berpikir",
       "difficulty": "Tingkat kesulitan",
       "status": "Status verifikasi",
       "from": "Dari tanggal",
@@ -274,8 +274,7 @@
       "pill": {
         "q": "Pencarian: {q}",
         "from": "Dari {date}",
-        "to": "Sampai {date}",
-        "type": "Pilihan ganda"
+        "to": "Sampai {date}"
       },
       "stimulus": "Berstimulus saja"
     },

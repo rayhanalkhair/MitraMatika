@@ -33,7 +33,6 @@ export const bankQuerySchema = z.object({
   elementId: param(z.uuid()),
   difficulty: param(z.enum(["mudah", "sedang", "sulit"])),
   type: param(z.enum(ENABLED_QUESTION_TYPES)),
-  // No control for it yet: the level arrives with the questions that carry one.
   level: param(z.enum(COGNITIVE_LEVELS)),
   status: param(z.enum(BANK_STATUSES)),
   origin: param(z.enum(["generated", "manual", "imported"])),

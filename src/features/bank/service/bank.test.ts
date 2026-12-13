@@ -335,6 +335,11 @@ describe("getBankList", () => {
       .where(eq(questions.id, s.older));
     expect(await listIds(USER_A, { level: "hots" })).toEqual([s.older]);
     expect(await listIds(USER_A, { level: "lots" })).toEqual([]);
+    const { items } = await getBankList(database.db, {
+      ownerId: USER_A,
+      query: parse({}),
+    });
+    expect(items.map((item) => item.level)).toEqual([undefined, "hots"]);
     expect(await listIds(USER_A)).toHaveLength(2);
   });
 

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { ListFilter, X } from "lucide-react";
 import { formatBankDate } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
-import type { BuiltQuestionType } from "@/features/question-types";
+import { COGNITIVE_LEVELS, ENABLED_QUESTION_TYPES } from "@/lib/question-types";
 import { BANK_SORTS, BANK_STATUSES, type BankQuery } from "../schema/bank-query";
 import {
   BANK_PATH,
@@ -51,6 +51,7 @@ function Field({
 export function BankFilters({ query, facets }: { query: BankQuery; facets: BankFacets }) {
   const t = useTranslations("bank.filters");
   const tr = useTranslations("review");
+  const tTypes = useTranslations("generate.types");
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -60,6 +61,8 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
       "grade",
       "elementId",
       "topicId",
+      "type",
+      "level",
       "difficulty",
       "status",
       "stimulus",
@@ -168,6 +171,8 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
           "grade",
           "elementId",
           "topicId",
+          "type",
+          "level",
           "difficulty",
           "status",
           "stimulus",
@@ -219,6 +224,36 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
             {facets.topics.map((topic) => (
               <option key={topic.id} value={topic.id}>
                 {topic.title}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("type")} htmlFor="bank-type">
+          <select
+            id="bank-type"
+            name="type"
+            defaultValue={query.type ?? ""}
+            className={CONTROL}
+          >
+            <option value="">{t("all")}</option>
+            {ENABLED_QUESTION_TYPES.map((value) => (
+              <option key={value} value={value}>
+                {tTypes(value)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("level")} htmlFor="bank-level">
+          <select
+            id="bank-level"
+            name="level"
+            defaultValue={query.level ?? ""}
+            className={CONTROL}
+          >
+            <option value="">{t("all")}</option>
+            {COGNITIVE_LEVELS.map((value) => (
+              <option key={value} value={value}>
+                {value.toUpperCase()}
               </option>
             ))}
           </select>
@@ -359,18 +394,8 @@ export function ActiveFilters({
   if (query.from !== undefined) add("from", t("pill.from", { date: day(query.from) }));
   if (query.to !== undefined) add("to", t("pill.to", { date: day(query.to) }));
   if (query.origin !== undefined) add("origin", t(`origins.${query.origin}`));
-  if (query.type !== undefined) {
-    // One label per built type: a new one fails the type check here.
-    const labels = {
-      multiple_choice: () => t("pill.type"),
-      short_answer: () => tTypes("short_answer"),
-      complex_choice: () => tTypes("complex_choice"),
-      essay: () => tTypes("essay"),
-      matching: () => tTypes("matching"),
-      two_tier: () => tTypes("two_tier"),
-    } satisfies Record<BuiltQuestionType, () => string>;
-    add("type", labels[query.type]());
-  }
+  if (query.type !== undefined) add("type", tTypes(query.type));
+  if (query.level !== undefined) add("level", query.level.toUpperCase());
   if (pills.length === 0) return null;
   return (
     <div
