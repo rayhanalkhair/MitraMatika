@@ -37,7 +37,6 @@ import { illustrationPrompt } from "./illustration-prompt";
 import {
   APP_DAILY_PICTURES,
   pictureAllowance,
-  picturesLeftToday,
   reservePicture,
   TEACHER_DAILY_PICTURES,
 } from "./illustration-quota";
@@ -49,7 +48,14 @@ const PRIORITY = -1;
 const MAX_ATTEMPTS = 2;
 
 export type PictureRefusal =
-  "unavailable" | "notFound" | "trashed" | "notReady" | "material" | "noScene" | "limit";
+  | "unavailable"
+  | "notFound"
+  | "trashed"
+  | "notReady"
+  | "material"
+  | "noScene"
+  // The daily cap that is used up.
+  | { limit: number };
 
 interface Availability {
   /** Whether pictures are offered; the configured feature by default. */
@@ -240,8 +246,8 @@ export async function requestPicture(
       if (await beingWritten(tx, ownerId, question)) return err("notReady");
       if (!(await mayDraw(tx, ownerId, questionId))) return err("material");
       if (sceneWordsFor(version).length === 0) return err("noScene");
-      const left = await picturesLeftToday(tx, { ownerId, now });
-      if (left - pending.length <= 0) return err("limit");
+      const allowance = await pictureAllowance(tx, { ownerId, now });
+      if (allowance.left - pending.length <= 0) return err({ limit: allowance.limit });
       const job = await createJobQueue(tx, () => now).enqueue({
         ownerId,
         type: ILLUSTRATE_JOB_TYPE,
@@ -465,9 +471,9 @@ export interface IllustrateDeps extends Availability {
   now?: () => Date;
 }
 
-const finished = (step: string): HandlerResult => ({
+const finished = (step: string, extra: { limit?: number } = {}): HandlerResult => ({
   kind: "done",
-  progress: { step, done: step === "saved" ? 1 : 0, total: 1 },
+  progress: { step, done: step === "saved" ? 1 : 0, total: 1, ...extra },
 });
 
 /**
@@ -530,10 +536,10 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
       now: clock(),
     });
     if (!reserved.ok) {
-      await skip({
-        limit: reserved.error === "app" ? APP_DAILY_PICTURES : TEACHER_DAILY_PICTURES,
-      });
-      return finished("limit");
+      const limit =
+        reserved.error === "app" ? APP_DAILY_PICTURES : TEACHER_DAILY_PICTURES;
+      await skip({ limit });
+      return finished("limit", { limit });
     }
 
     const drawn = await draw(prompt);

@@ -19,7 +19,6 @@ export function BankCard({
   const onSettled = useCallback(() => {
     router.refresh();
   }, [router]);
-  // The bank offers no drawing (no pictureOptions), only removing the picture there is.
   const picture = usePictureControl({ question, enabled: true, onSettled });
   return (
     <QuestionCard
@@ -30,12 +29,8 @@ export function BankCard({
       readOnly
       editHref={`/question-bank/${question.questionId}/edit`}
       pictureActions={picture.actions}
-      footer={
-        <>
-          <BankRegenerate question={question} />
-          {picture.status}
-        </>
-      }
+      footer={<BankRegenerate question={question} />}
+      pictureStatus={picture.status}
     />
   );
 }

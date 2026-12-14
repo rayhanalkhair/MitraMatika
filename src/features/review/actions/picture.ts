@@ -16,7 +16,11 @@ import { logger } from "@/lib/logger";
 
 export type AddPictureResult =
   | { ok: true; jobId: string }
-  | { ok: false; reason: PictureRefusal | "signed_out" | "generic" };
+  | { ok: false; reason: "limit"; limit: number }
+  | {
+      ok: false;
+      reason: Exclude<PictureRefusal, object> | "signed_out" | "generic";
+    };
 
 export type RemovePictureResult =
   | { ok: true }
@@ -60,7 +64,11 @@ export async function addPictureAction(raw: unknown): Promise<AddPictureResult> 
       questionId,
       now: new Date(),
     });
-    if (!result.ok) return { ok: false, reason: result.error };
+    if (!result.ok) {
+      return typeof result.error === "string"
+        ? { ok: false, reason: result.error }
+        : { ok: false, reason: "limit", limit: result.error.limit };
+    }
     await audit({
       ownerId,
       action: AUDIT_PICTURE_REQUESTED,

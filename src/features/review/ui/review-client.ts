@@ -33,7 +33,11 @@ const commonQuestion = z.object({
     .optional(),
   pictureRemoved: z.literal(true).optional(),
   pictureOptions: z
-    .object({ canDraw: z.boolean(), pendingJobId: z.string().nullable() })
+    .object({
+      canDraw: z.boolean(),
+      pendingJobId: z.string().nullable(),
+      atLimit: z.literal(true).optional(),
+    })
     .optional(),
   answerDisplayMd: z.string(),
   explanationMd: z.string(),

@@ -53,10 +53,11 @@ describe("addPictureAction", () => {
   });
 
   it("passes a refusal on without starting anything", async () => {
-    mocks.requestPicture.mockResolvedValue({ ok: false, error: "limit" });
+    mocks.requestPicture.mockResolvedValue({ ok: false, error: { limit: 100 } });
     expect(await addPictureAction({ questionId: QUESTION_ID })).toEqual({
       ok: false,
       reason: "limit",
+      limit: 100,
     });
     expect(mocks.scheduleRun).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();

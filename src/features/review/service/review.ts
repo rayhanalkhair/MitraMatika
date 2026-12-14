@@ -115,8 +115,9 @@ interface ReviewCommon {
   illustration?: { src: string; alt: string; width: number; height: number };
   // An edit of the story left the picture behind: the card says so.
   pictureRemoved?: true;
-  // Only where the teacher may ask for one: whether it can be drawn, and the job still drawing it.
-  pictureOptions?: { canDraw: boolean; pendingJobId: string | null };
+  // Only where the teacher may ask for one: whether it can be drawn, the job still drawing it,
+  // and whether today's cap is used up.
+  pictureOptions?: { canDraw: boolean; pendingJobId: string | null; atLimit?: true };
   // The shared stimulus of its set; absent on a question of its own.
   stimulus?: ReviewStimulus;
   // A version of the history written under an earlier stimulus: `stimulus` is the current one.
@@ -453,6 +454,44 @@ export function projectReviewQuestion(
 }
 
 /**
+ * Says, on each question, what the teacher may do about its picture. Nothing when pictures are
+ * off. Under RLS or on the service connection: every read names the owner.
+ */
+export async function addPictureOptions(
+  db: AnyDb,
+  input: {
+    ownerId: string;
+    questions: ReviewQuestion[];
+    content: VersionContent[];
+    pictures?: () => boolean;
+    picturesLeft?: number;
+  },
+): Promise<void> {
+  if (!(input.pictures ?? picturesAvailable)()) return;
+  const { ownerId, questions: list } = input;
+  const drawing = await questionsAwaitingPicture(db, ownerId);
+  const fromCurriculum = await questionsFromCurriculum(
+    db,
+    ownerId,
+    list.map((question) => question.questionId),
+  );
+  // Pictures still being drawn are already spoken for.
+  const atLimit =
+    input.picturesLeft !== undefined && input.picturesLeft - drawing.size <= 0;
+  for (const question of list) {
+    const row = input.content.find((candidate) => candidate.id === question.versionId);
+    question.pictureOptions = {
+      canDraw:
+        fromCurriculum.has(question.questionId) &&
+        row !== undefined &&
+        sceneWordsFor(row).length > 0,
+      pendingJobId: drawing.get(question.questionId) ?? null,
+      ...(atLimit ? { atLimit: true as const } : {}),
+    };
+  }
+}
+
+/**
  * What the review page may show: the current version's content plus a whitelisted slice of its
  * trace. Nothing about models, providers, tokens, prompts or the machine answer leaves this function.
  */
@@ -463,6 +502,8 @@ export async function getRequestReview(
     requestId: string;
     /** Whether pictures are offered; the configured feature by default. */
     pictures?: () => boolean;
+    /** How many the teacher may still ask for today (read on the service connection). */
+    picturesLeft?: number;
   },
 ): Promise<RequestReview | null> {
   const request = (
@@ -495,24 +536,13 @@ export async function getRequestReview(
     if (projected) reviewQuestions.push(projected);
   }
 
-  if ((input.pictures ?? picturesAvailable)()) {
-    const drawing = await questionsAwaitingPicture(db, input.ownerId);
-    const fromCurriculum = await questionsFromCurriculum(
-      db,
-      input.ownerId,
-      reviewQuestions.map((question) => question.questionId),
-    );
-    for (const question of reviewQuestions) {
-      const row = content.find((candidate) => candidate.id === question.versionId);
-      question.pictureOptions = {
-        canDraw:
-          fromCurriculum.has(question.questionId) &&
-          row !== undefined &&
-          sceneWordsFor(row).length > 0,
-        pendingJobId: drawing.get(question.questionId) ?? null,
-      };
-    }
-  }
+  await addPictureOptions(db, {
+    ownerId: input.ownerId,
+    questions: reviewQuestions,
+    content,
+    pictures: input.pictures,
+    picturesLeft: input.picturesLeft,
+  });
 
   // Read after the pending jobs: a job notes its skip before it finishes.
   const [noted] = await db

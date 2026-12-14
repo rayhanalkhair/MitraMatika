@@ -150,3 +150,4 @@ export {
   requestPicture,
 } from "./service/illustrate";
 export type { PictureRefusal } from "./service/illustrate";
+export { picturesLeftToday } from "./service/illustration-quota";

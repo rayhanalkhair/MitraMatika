@@ -53,14 +53,14 @@ const question = (over: Partial<ReviewMcQuestion> = {}): ReviewMcQuestion => ({
 
 const PICTURE = { src: "/api/illustrations/v1", alt: "Kebun", width: 480, height: 320 };
 
-const job = (status: string, step?: string) => ({
+const job = (status: string, step?: string, limit = 10) => ({
   data: {
     kind: "ok",
     job: {
       id: "j1",
       type: "illustrate_question",
       status,
-      progress: step ? { step } : null,
+      progress: step ? { step, limit } : null,
       error: null,
       runAfter: new Date().toISOString(),
       createdAt: "x",
@@ -86,7 +86,7 @@ function Harness({
       jobState="finished"
       onDecide={vi.fn()}
       pictureActions={picture.actions}
-      footer={picture.status}
+      pictureStatus={picture.status}
     />
   );
 }
@@ -196,8 +196,8 @@ describe("usePictureControl", () => {
   });
 
   it.each([
-    ["unavailable", /sedang tidak tersedia/i],
-    ["limit", /batas gambar hari ini/i],
+    ["unavailable", "Gambar tidak tersedia saat ini."],
+    ["limit", /batas harian \(10\) sudah tercapai/],
     ["storage", /penyimpanan penuh/i],
     ["failed", /belum bisa dibuat/i],
     ["skipped", /soal berubah/i],
@@ -229,16 +229,50 @@ describe("usePictureControl", () => {
   });
 
   it.each([
-    ["limit", /batas gambar hari ini/i],
-    ["unavailable", /sedang tidak tersedia/i],
+    ["limit", /batas harian \(10\) sudah tercapai/],
+    ["unavailable", "Gambar tidak tersedia saat ini."],
     ["generic", /coba lagi/i],
     ["signed_out", /Silakan masuk lagi/],
   ])("explains a refusal (%s)", async (reason, text) => {
-    mocks.addPictureAction.mockResolvedValue({ ok: false, reason });
+    mocks.addPictureAction.mockResolvedValue({ ok: false, reason, limit: 10 });
     const user = userEvent.setup();
     renderWithIntl(<Harness value={question()} />);
     await openMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
     expect(await screen.findByText(text)).toBeDefined();
+  });
+});
+
+describe("usePictureControl on a question saved to the bank", () => {
+  const banked = (over: Partial<ReviewMcQuestion> = {}) =>
+    question({ banked: true, decision: "approved", ...over });
+
+  it("offers to add a picture from the collapsed card, and says how it went", async () => {
+    mocks.job.mockReturnValue(job("succeeded", "saved"));
+    const user = userEvent.setup();
+    renderWithIntl(<Harness value={banked()} />);
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan", "Tambah gambar"]);
+    await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
+    expect(mocks.addPictureAction).toHaveBeenCalledWith({ questionId: "q1" });
+    expect(await screen.findByText("Gambar ditambahkan.")).toBeDefined();
+  });
+
+  it("offers only removal once there is a picture, never a replacement", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<Harness value={banked({ illustration: PICTURE })} />);
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan", "Hapus gambar"]);
+  });
+
+  it.each([
+    ["the daily limit is used up", { canDraw: true, pendingJobId: null, atLimit: true }],
+    ["nothing can be drawn", { canDraw: false, pendingJobId: null }],
+    ["pictures are off", undefined],
+  ] as const)("offers no picture when %s", async (_name, pictureOptions) => {
+    const user = userEvent.setup();
+    renderWithIntl(<Harness value={banked({ pictureOptions })} />);
+    await openMenu(user);
+    expect(items()).toEqual(["Detail pemeriksaan"]);
   });
 });

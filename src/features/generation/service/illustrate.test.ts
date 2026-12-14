@@ -119,6 +119,7 @@ function setup(
     available: () => true,
     now: () => NOW,
   });
+  const progress: unknown[] = [];
   const run = async (jobId: string) => {
     const [job] = await database.db.select().from(jobs).where(eq(jobs.id, jobId));
     const result = await handler({
@@ -129,9 +130,10 @@ function setup(
       deadline: Date.now() + 60_000,
     } satisfies JobContext);
     await database.db.update(jobs).set({ status: "succeeded" }).where(eq(jobs.id, jobId));
+    if (result.kind === "done") progress.push(result.progress);
     return result.kind === "done" ? result.progress?.step : result.kind;
   };
-  return { store, draw, run };
+  return { store, draw, run, progress };
 }
 
 const ask = async (questionId: string, ownerId = USER_A) =>
@@ -139,7 +141,7 @@ const ask = async (questionId: string, ownerId = USER_A) =>
 
 async function jobFor(questionId: string): Promise<string> {
   const asked = await ask(questionId);
-  if (!asked.ok) throw new Error(asked.error);
+  if (!asked.ok) throw new Error(JSON.stringify(asked.error));
   return asked.data.jobId;
 }
 
@@ -255,7 +257,10 @@ describe("requestPicture", () => {
         createdAt: NOW,
       })),
     );
-    expect(await ask(id)).toEqual({ ok: false, error: "limit" });
+    expect(await ask(id)).toEqual({
+      ok: false,
+      error: { limit: TEACHER_DAILY_PICTURES },
+    });
   });
 });
 
@@ -366,8 +371,9 @@ describe("the illustrate job", () => {
         createdAt: NOW,
       })),
     );
-    const { draw, run } = setup();
+    const { draw, run, progress } = setup();
     expect(await run(jobId)).toBe("limit");
+    expect(progress.at(-1)).toMatchObject({ limit: TEACHER_DAILY_PICTURES });
     expect(draw).not.toHaveBeenCalled();
   });
 

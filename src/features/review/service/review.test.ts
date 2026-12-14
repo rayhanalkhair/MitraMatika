@@ -502,6 +502,21 @@ describe("pictures in a review", () => {
     expect((await read()).pictureRemoved).toBeUndefined();
   });
 
+  it.each([
+    [undefined, undefined],
+    [3, undefined],
+    [0, true],
+  ])("says when nothing is left of today's pictures (%s left)", async (left, atLimit) => {
+    const { requestId } = await seed(1);
+    const review = await getRequestReview(db(), {
+      ownerId: USER_A,
+      requestId,
+      pictures: () => true,
+      ...(left === undefined ? {} : { picturesLeft: left }),
+    });
+    expect(review!.questions[0].pictureOptions?.atLimit).toBe(atLimit);
+  });
+
   it("carries what was skipped of the pictures asked for", async () => {
     const { requestId } = await seed(1);
     const read = async () =>

@@ -9,9 +9,10 @@ vi.mock("next/navigation", () => ({
 }));
 const picture = vi.hoisted(() => ({
   remove: vi.fn(() => Promise.resolve({ ok: true })),
+  add: vi.fn(() => Promise.resolve({ ok: true, jobId: "j1" })),
 }));
 vi.mock("@/features/review/actions/picture", () => ({
-  addPictureAction: vi.fn(),
+  addPictureAction: picture.add,
   removePictureAction: picture.remove,
 }));
 vi.mock("@/features/trash/actions/trash", () => ({ trashQuestionAction: vi.fn() }));
@@ -95,6 +96,35 @@ describe("BankDetail", () => {
       });
     });
     expect(await screen.findByText("Gambar dihapus.")).toBeDefined();
+  });
+
+  const withOptions = (atLimit?: true) => ({
+    ...bankQuestion,
+    question: {
+      ...bankQuestion.question,
+      pictureOptions: {
+        canDraw: true,
+        pendingJobId: null,
+        ...(atLimit ? { atLimit } : {}),
+      },
+    },
+  });
+
+  it("adds a picture to a saved question that has none", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<BankDetail bankQuestion={withOptions()} />);
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Tambah gambar" }));
+    expect(picture.add).toHaveBeenCalledWith({ questionId: "q1" });
+    expect(await screen.findByText(/Sedang menggambar/)).toBeDefined();
+  });
+
+  it("offers no new picture once the daily limit is used up", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<BankDetail bankQuestion={withOptions(true)} />);
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    await screen.findByRole("menuitem", { name: "Detail pemeriksaan" });
+    expect(screen.queryByRole("menuitem", { name: "Tambah gambar" })).toBeNull();
   });
 
   it("explains a picture that went with a changed story", () => {

@@ -7,8 +7,9 @@ import { addPictureAction, removePictureAction } from "../actions/picture";
 import type { ReviewQuestion } from "../service/review";
 import type { PictureAction } from "./CardMenu";
 
-// How the job ended, from its last step.
-const STEPS = ["unavailable", "limit", "storage", "failed", "skipped"] as const;
+// How the job ended, from its last step (a full daily cap and an unavailable service have the
+// same notes as the pictures skipped on a request).
+const STEPS = ["storage", "failed", "skipped"] as const;
 
 /**
  * A card's decorative picture: the menu actions that can be taken now, and one polite line saying
@@ -26,6 +27,8 @@ export function usePictureControl({
   onSettled: () => void;
 }): { actions: PictureAction[]; status: ReactNode } {
   const t = useTranslations("review.picture");
+  const limitNote = (limit: unknown) =>
+    t("skipped.limit", { limit: typeof limit === "number" ? String(limit) : "" });
   const [started, setStarted] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [sending, startSending] = useTransition();
@@ -56,10 +59,19 @@ export function usePictureControl({
   let ended: string | null = null;
   if (finished && job.id === started) {
     const refused = STEPS.find((value) => value === step);
-    ended =
-      step === "saved"
-        ? t(wasApproved && question.decision === "draft" ? "addedReapprove" : "added")
-        : t(`errors.${job.status === "succeeded" ? (refused ?? "failed") : "failed"}`);
+    if (step === "saved") {
+      ended = t(
+        wasApproved && question.decision === "draft" ? "addedReapprove" : "added",
+      );
+    } else if (job.status === "succeeded" && step === "limit") {
+      ended = limitNote(job.progress?.limit);
+    } else if (job.status === "succeeded" && step === "unavailable") {
+      ended = t("skipped.unavailable");
+    } else {
+      ended = t(
+        `errors.${job.status === "succeeded" ? (refused ?? "failed") : "failed"}`,
+      );
+    }
   }
 
   function add() {
@@ -73,14 +85,15 @@ export function usePictureControl({
       }
       const { reason } = result;
       setMessage(
-        reason === "signed_out"
-          ? t("errors.signedOut")
-          : reason === "unavailable" ||
-              reason === "limit" ||
-              reason === "notReady" ||
-              reason === "noScene"
-            ? t(`errors.${reason}`)
-            : t("errors.generic"),
+        reason === "limit"
+          ? limitNote(result.limit)
+          : reason === "unavailable"
+            ? t("skipped.unavailable")
+            : reason === "signed_out"
+              ? t("errors.signedOut")
+              : reason === "notReady" || reason === "noScene"
+                ? t(`errors.${reason}`)
+                : t("errors.generic"),
       );
     });
   }
@@ -111,7 +124,12 @@ export function usePictureControl({
 
   const actions: PictureAction[] = [];
   if (enabled && !drawing && !removing) {
-    if (question.pictureOptions?.canDraw) {
+    const options = question.pictureOptions;
+    // A question in the bank only gains a picture it lacks, and only while the day's cap allows.
+    const offered = question.banked
+      ? options?.canDraw && !options.atLimit && !question.illustration
+      : options?.canDraw;
+    if (offered) {
       const id = question.illustration ? "replace" : "add";
       actions.push({ id, label: t(`menu.${id}`), onSelect: add });
     }

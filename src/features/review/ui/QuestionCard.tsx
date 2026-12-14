@@ -43,7 +43,10 @@ export function QuestionCard({
   footer,
   inSet = false,
   pictureActions,
+  pictureStatus,
 }: {
+  // What is happening with the picture: shown on an open card and on a saved, collapsed one.
+  pictureStatus?: ReactNode;
   // Add, replace or remove the decorative picture, in the "..." menu.
   pictureActions?: PictureAction[];
   number: number;
@@ -277,6 +280,14 @@ export function QuestionCard({
         />
       )}
       {!collapsed && footer}
+      {collapsed && question.banked && question.pictureRemoved && (
+        <p className="w-full text-sm text-muted-foreground">
+          {t("picture.storyChanged")}
+        </p>
+      )}
+      {(!collapsed || question.banked) && pictureStatus && (
+        <div className={collapsed ? "w-full" : ""}>{pictureStatus}</div>
+      )}
       <VerificationSheet
         questionNumber={number}
         verification={question.verification}

@@ -93,12 +93,8 @@ const ReviewItem = memo(function ReviewItem({
       }
       regenerate={finished ? regenerate.toggle : undefined}
       pictureActions={picture.actions}
-      footer={
-        <>
-          {finished ? regenerate.panel : undefined}
-          {picture.status}
-        </>
-      }
+      footer={finished ? regenerate.panel : undefined}
+      pictureStatus={picture.status}
       inSet={inSet}
     />
   );

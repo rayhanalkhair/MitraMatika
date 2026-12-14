@@ -17,6 +17,7 @@ export type {
   DecisionSuccess,
 } from "./service/decision";
 export {
+  addPictureOptions,
   getRequestReview,
   loadVersionContent,
   projectCurriculum,
