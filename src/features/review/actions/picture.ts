@@ -51,21 +51,27 @@ function safeErrorSummary(error: unknown): { name: string; code: string | null }
   };
 }
 
+// Each action checks the sign-in itself (the route guard test reads them one by one).
 export async function addPictureAction(raw: unknown): Promise<AddPictureResult> {
-  return queuePicture(raw, false);
+  const authorization = await authorizeAction();
+  if (!authorization.ok) return { ok: false, reason: "signed_out" };
+  return queuePicture(authorization.data.userId, raw, false);
 }
 
 /** Draws over the picture a question has; the service refuses one saved to the bank. */
 export async function replacePictureAction(raw: unknown): Promise<AddPictureResult> {
-  return queuePicture(raw, true);
-}
-
-async function queuePicture(raw: unknown, replace: boolean): Promise<AddPictureResult> {
   const authorization = await authorizeAction();
   if (!authorization.ok) return { ok: false, reason: "signed_out" };
+  return queuePicture(authorization.data.userId, raw, true);
+}
+
+async function queuePicture(
+  ownerId: string,
+  raw: unknown,
+  replace: boolean,
+): Promise<AddPictureResult> {
   const request = addSchema.safeParse(raw);
   if (!request.success) return { ok: false, reason: "generic" };
-  const ownerId = authorization.data.userId;
   const { questionId } = request.data;
   try {
     const result = await requestPicture(getDb(), {
