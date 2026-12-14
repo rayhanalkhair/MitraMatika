@@ -53,14 +53,22 @@ describe("addPictureAction", () => {
   });
 
   it("passes a refusal on without starting anything", async () => {
-    mocks.requestPicture.mockResolvedValue({ ok: false, error: { limit: 100 } });
+    mocks.requestPicture.mockResolvedValue({ ok: false, error: { limit: 10 } });
     expect(await addPictureAction({ questionId: QUESTION_ID })).toEqual({
       ok: false,
       reason: "limit",
-      limit: 100,
+      limit: 10,
     });
     expect(mocks.scheduleRun).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it("passes a full app-wide cap on without a number", async () => {
+    mocks.requestPicture.mockResolvedValue({ ok: false, error: "appLimit" });
+    expect(await addPictureAction({ questionId: QUESTION_ID })).toEqual({
+      ok: false,
+      reason: "appLimit",
+    });
   });
 
   it("refuses a signed-out caller and a malformed id before the database", async () => {

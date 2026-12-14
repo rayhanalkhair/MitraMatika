@@ -131,10 +131,11 @@ describe("ReviewList", () => {
       ["Gambar tidak dibuat: batas harian (10) sudah tercapai. Coba lagi besok."],
     ],
     [{ unavailable: true }, ["Gambar tidak tersedia saat ini."]],
+    [{ appFull: true }, ["Gambar tidak tersedia hari ini. Coba lagi besok."]],
     [
-      { limit: 100, unavailable: true },
+      { appFull: true, unavailable: true },
       [
-        "Gambar tidak dibuat: batas harian (100) sudah tercapai. Coba lagi besok.",
+        "Gambar tidak tersedia hari ini. Coba lagi besok.",
         "Gambar tidak tersedia saat ini.",
       ],
     ],

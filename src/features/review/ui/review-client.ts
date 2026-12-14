@@ -136,6 +136,7 @@ const reviewSchema = z.object({
   pictureSkips: z
     .object({
       limit: z.number().optional(),
+      appFull: z.literal(true).optional(),
       unavailable: z.literal(true).optional(),
     })
     .optional(),

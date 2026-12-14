@@ -34,19 +34,22 @@ async function usedToday<Q extends PgQueryResultHKT, R extends AnyRelations>(
   return row.n;
 }
 
-/** What is left for this teacher today, and which daily cap it is counted against. */
+/**
+ * What is left for this teacher today, and which daily cap it is counted against. The app-wide
+ * cap is only ever named, never counted out: its number would tell one teacher what all drew.
+ */
 export async function pictureAllowance<
   Q extends PgQueryResultHKT,
   R extends AnyRelations,
 >(
   db: Db<Q, R>,
   input: { ownerId: string; now: Date },
-): Promise<{ left: number; limit: number }> {
+): Promise<{ left: number; cap: "teacher" | "app" }> {
   const own = TEACHER_DAILY_PICTURES - (await usedToday(db, input.now, input.ownerId));
   const app = APP_DAILY_PICTURES - (await usedToday(db, input.now));
   return app < own
-    ? { left: Math.max(0, app), limit: APP_DAILY_PICTURES }
-    : { left: Math.max(0, own), limit: TEACHER_DAILY_PICTURES };
+    ? { left: Math.max(0, app), cap: "app" }
+    : { left: Math.max(0, own), cap: "teacher" };
 }
 
 /** How many more pictures this teacher may ask for today, the app-wide cap included. */

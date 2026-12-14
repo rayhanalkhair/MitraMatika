@@ -858,6 +858,7 @@
       "addedReapprove": "Gambar ditambahkan. Soal perlu disetujui lagi.",
       "removed": "Gambar dihapus.",
       "skipped": {
+        "appFull": "Gambar tidak tersedia hari ini. Coba lagi besok.",
         "limit": "Gambar tidak dibuat: batas harian ({limit}) sudah tercapai. Coba lagi besok.",
         "unavailable": "Gambar tidak tersedia saat ini."
       },

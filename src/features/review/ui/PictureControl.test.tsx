@@ -222,6 +222,7 @@ describe("usePictureControl", () => {
     ["storage", /penyimpanan penuh/i],
     ["failed", /belum bisa dibuat/i],
     ["skipped", /soal berubah/i],
+    ["appLimit", "Gambar tidak tersedia hari ini. Coba lagi besok."],
     ["saved", /gambar ditambahkan/i],
   ])(
     "says how its own job ended (%s) and reads the question again",
@@ -254,6 +255,7 @@ describe("usePictureControl", () => {
     ["unavailable", "Gambar tidak tersedia saat ini."],
     ["generic", /coba lagi/i],
     ["signed_out", /Silakan masuk lagi/],
+    ["appLimit", "Gambar tidak tersedia hari ini. Coba lagi besok."],
   ])("explains a refusal (%s)", async (reason, text) => {
     mocks.addPictureAction.mockResolvedValue({ ok: false, reason, limit: 10 });
     const user = userEvent.setup();

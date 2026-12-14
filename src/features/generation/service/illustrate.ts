@@ -35,7 +35,6 @@ import { ILLUSTRATE_JOB_TYPE, illustratePayloadSchema } from "../schema/illustra
 import { REGENERATE_JOB_TYPE } from "../schema/regenerate-input";
 import { illustrationPrompt } from "./illustration-prompt";
 import {
-  APP_DAILY_PICTURES,
   pictureAllowance,
   reservePicture,
   TEACHER_DAILY_PICTURES,
@@ -58,7 +57,8 @@ export type PictureRefusal =
   | "hasPicture"
   | "noPicture"
   | "saved"
-  // The daily cap that is used up.
+  // The app-wide daily cap is used up (no number), or the teacher's own.
+  | "appLimit"
   | { limit: number };
 
 interface Availability {
@@ -270,7 +270,11 @@ export async function requestPicture(
       if (!(await mayDraw(tx, ownerId, questionId))) return err("material");
       if (sceneWordsFor(version).length === 0) return err("noScene");
       const allowance = await pictureAllowance(tx, { ownerId, now });
-      if (allowance.left - pending.length <= 0) return err({ limit: allowance.limit });
+      if (allowance.left - pending.length <= 0) {
+        return allowance.cap === "app"
+          ? err("appLimit")
+          : err({ limit: TEACHER_DAILY_PICTURES });
+      }
       const job = await createJobQueue(tx, () => now).enqueue({
         ownerId,
         type: ILLUSTRATE_JOB_TYPE,
@@ -363,7 +367,12 @@ export async function enqueueRequestPictures(
       });
     }
     if (taken.length < wanted.length) {
-      await noteSkip(tx, ownerId, requestId, { limit: allowance.limit });
+      await noteSkip(
+        tx,
+        ownerId,
+        requestId,
+        allowance.cap === "app" ? { appFull: true } : { limit: TEACHER_DAILY_PICTURES },
+      );
     }
     return taken.length;
   });
@@ -559,10 +568,12 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
       now: clock(),
     });
     if (!reserved.ok) {
-      const limit =
-        reserved.error === "app" ? APP_DAILY_PICTURES : TEACHER_DAILY_PICTURES;
-      await skip({ limit });
-      return finished("limit", { limit });
+      if (reserved.error === "app") {
+        await skip({ appFull: true });
+        return finished("appLimit");
+      }
+      await skip({ limit: TEACHER_DAILY_PICTURES });
+      return finished("limit", { limit: TEACHER_DAILY_PICTURES });
     }
 
     const drawn = await draw(prompt);

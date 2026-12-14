@@ -69,6 +69,8 @@ export function usePictureControl({
       );
     } else if (job.status === "succeeded" && step === "limit") {
       ended = limitNote(job.progress?.limit);
+    } else if (job.status === "succeeded" && step === "appLimit") {
+      ended = t("skipped.appFull");
     } else if (job.status === "succeeded" && step === "unavailable") {
       ended = t("skipped.unavailable");
     } else {
@@ -92,15 +94,17 @@ export function usePictureControl({
       setMessage(
         reason === "limit"
           ? limitNote(result.limit)
-          : reason === "unavailable"
-            ? t("skipped.unavailable")
-            : reason === "signed_out"
-              ? t("errors.signedOut")
-              : reason === "notReady" || reason === "noScene" || reason === "hasPicture"
-                ? t(`errors.${reason}`)
-                : reason === "noPicture" || reason === "saved"
-                  ? t("errors.stale")
-                  : t("errors.generic"),
+          : reason === "appLimit"
+            ? t("skipped.appFull")
+            : reason === "unavailable"
+              ? t("skipped.unavailable")
+              : reason === "signed_out"
+                ? t("errors.signedOut")
+                : reason === "notReady" || reason === "noScene" || reason === "hasPicture"
+                  ? t(`errors.${reason}`)
+                  : reason === "noPicture" || reason === "saved"
+                    ? t("errors.stale")
+                    : t("errors.generic"),
       );
     });
   }

@@ -50,8 +50,10 @@ export function isOwnPictureKey(
 }
 
 const skipsSchema = z.object({
-  // The daily cap that was reached.
+  // The teacher's own daily cap, reached.
   limit: z.number().int().positive().optional(),
+  // The app-wide cap, reached: without its number.
+  appFull: z.literal(true).optional(),
   // No token, a refused one, or a provider that failed.
   unavailable: z.literal(true).optional(),
 });

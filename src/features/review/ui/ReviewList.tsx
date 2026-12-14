@@ -265,6 +265,11 @@ export function ReviewList({
               })}
             </p>
           )}
+          {review.pictureSkips?.appFull && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.appFull")}
+            </p>
+          )}
           {review.pictureSkips?.unavailable && (
             <p className="text-sm text-muted-foreground">
               {t("picture.skipped.unavailable")}

@@ -634,7 +634,19 @@ describe("skipped pictures are noted on the request", () => {
     const { requestId } = await seed();
     await spend(USER_B, APP_DAILY_PICTURES);
     expect(await enqueue(requestId)).toBe(0);
-    expect(await skipsOf(requestId)).toEqual({ limit: APP_DAILY_PICTURES });
+    expect(await skipsOf(requestId)).toEqual({ appFull: true });
+  });
+
+  it("says only that the app's cap is full, with no number, to a card or a job", async () => {
+    const { requestId, ids } = await seed();
+    const jobId = await queued(requestId);
+    await spend(USER_B, APP_DAILY_PICTURES);
+    const { progress, run } = setup();
+    expect(await run(jobId)).toBe("appLimit");
+    expect(progress.at(-1)).not.toHaveProperty("limit");
+    expect(await skipsOf(requestId)).toEqual({ appFull: true });
+    await database.db.update(jobs).set({ status: "succeeded" });
+    expect(await ask(ids[0])).toEqual({ ok: false, error: "appLimit" });
   });
 
   it("notes that pictures are unavailable without a token", async () => {

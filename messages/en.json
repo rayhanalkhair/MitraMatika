@@ -858,6 +858,7 @@
       "addedReapprove": "Picture added. Approve the question again.",
       "removed": "Picture removed.",
       "skipped": {
+        "appFull": "Pictures are not available today. Try again tomorrow.",
         "limit": "Pictures not made: the daily limit ({limit}) is reached. Try again tomorrow.",
         "unavailable": "Pictures are not available right now."
       },
