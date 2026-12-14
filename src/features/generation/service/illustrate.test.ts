@@ -726,3 +726,36 @@ describe("skipped pictures are noted on the request", () => {
     expect(await skipsOf(requestId)).toBeNull();
   });
 });
+
+describe("a replacement queued before the question was saved", () => {
+  it("is dropped, uncharged, once the question is in the bank", async () => {
+    const [id] = (await seed()).ids;
+    const first = setup();
+    await first.run(await jobFor(id));
+    const asked = await requestPicture(db(), {
+      ownerId: USER_A,
+      questionId: id,
+      now: NOW,
+      replace: true,
+      available: () => true,
+    });
+    if (!asked.ok) throw new Error(JSON.stringify(asked.error));
+    const { currentVersionId } = await questionOf(id);
+    await database.db
+      .update(questions)
+      .set({
+        status: "approved",
+        approvedVersionId: currentVersionId,
+        approvedAt: NOW,
+        bankedAt: NOW,
+      })
+      .where(eq(questions.id, id));
+    const charged = (await database.db.select().from(usageEvents)).length;
+
+    const { draw, run } = setup();
+    expect(await run(asked.data.jobId)).toBe("skipped");
+    expect(draw).not.toHaveBeenCalled();
+    expect(await database.db.select().from(usageEvents)).toHaveLength(charged);
+    expect((await questionOf(id)).currentVersionId).toBe(currentVersionId);
+  });
+});

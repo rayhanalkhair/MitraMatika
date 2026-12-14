@@ -228,6 +228,12 @@ async function noteSkip(
     );
 }
 
+/** In the bank as it stands: the approval is of this very version. */
+const savedToBank = (question: Target["question"], versionId: string) =>
+  question.bankedAt !== null &&
+  question.status === "approved" &&
+  question.approvedVersionId === versionId;
+
 /**
  * Queues a picture for one of the teacher's questions; a pending one is handed back. A picture is
  * only added where there is none: `replace` is the one way over an existing one, and never for a
@@ -257,11 +263,7 @@ export async function requestPicture(
       if (!input.replace && pictured) return err("hasPicture");
       if (input.replace) {
         if (!pictured) return err("noPicture");
-        const saved =
-          question.bankedAt !== null &&
-          question.status === "approved" &&
-          question.approvedVersionId === version.id;
-        if (saved) return err("saved");
+        if (savedToBank(question, version.id)) return err("saved");
       }
       const pending = await pendingJobs(tx, ownerId);
       const own = pending.find((job) => job.questionId === questionId);
@@ -278,7 +280,12 @@ export async function requestPicture(
       const job = await createJobQueue(tx, () => now).enqueue({
         ownerId,
         type: ILLUSTRATE_JOB_TYPE,
-        payload: { questionId, versionId: version.id, origin: "teacher" },
+        payload: {
+          questionId,
+          versionId: version.id,
+          origin: "teacher",
+          ...(input.replace ? { replace: true } : {}),
+        },
         priority: PRIORITY,
         maxAttempts: MAX_ATTEMPTS,
       });
@@ -520,7 +527,7 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
     if (!payload.success) {
       throw new PermanentJobError("illustrate_invalid", "Permintaan gambar tidak valid.");
     }
-    const { questionId, versionId, origin } = payload.data;
+    const { questionId, versionId, origin, replace } = payload.data;
     const { db } = deps;
     const ownerId = ctx.ownerId;
 
@@ -531,6 +538,8 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
       if (target.version.id !== versionId) return null;
       // Asked for with the request: never changes what the teacher already decided on.
       if (origin === "request" && target.question.status !== "draft") return null;
+      // Saved to the bank since it was asked: a saved question's picture is not replaced.
+      if (replace && savedToBank(target.question, versionId)) return null;
       if (!(await mayDraw(tx, ownerId, questionId))) return null;
       return target;
     };

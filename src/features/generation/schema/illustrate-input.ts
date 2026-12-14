@@ -8,6 +8,8 @@ export const illustratePayloadSchema = z.object({
   versionId: z.uuid(),
   // `request`: asked for with the whole generation request. `teacher`: from the card menu.
   origin: z.enum(["request", "teacher"]),
+  // Draws over the picture the version has.
+  replace: z.boolean().optional(),
 });
 
 export type IllustratePayload = z.infer<typeof illustratePayloadSchema>;
