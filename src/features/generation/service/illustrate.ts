@@ -54,6 +54,10 @@ export type PictureRefusal =
   | "notReady"
   | "material"
   | "noScene"
+  // Adding over a picture, replacing none, or replacing one of a question saved to the bank.
+  | "hasPicture"
+  | "noPicture"
+  | "saved"
   // The daily cap that is used up.
   | { limit: number };
 
@@ -224,10 +228,19 @@ async function noteSkip(
     );
 }
 
-/** Queues a picture for one of the teacher's questions; a pending one is handed back. */
+/**
+ * Queues a picture for one of the teacher's questions; a pending one is handed back. A picture is
+ * only added where there is none: `replace` is the one way over an existing one, and never for a
+ * question saved to the bank. A refusal queues nothing, so nothing is charged.
+ */
 export async function requestPicture(
   db: AnyDb,
-  input: { ownerId: string; questionId: string; now: Date } & Availability,
+  input: {
+    ownerId: string;
+    questionId: string;
+    now: Date;
+    replace?: boolean;
+  } & Availability,
 ): Promise<Result<{ jobId: string }, PictureRefusal>> {
   const { ownerId, questionId, now } = input;
   if (!(input.available ?? picturesAvailable)()) return err("unavailable");
@@ -240,6 +253,16 @@ export async function requestPicture(
       if (!target) return err("notFound");
       const { question, version } = target;
       if (question.deletedAt !== null) return err("trashed");
+      const pictured = version.illustration !== null;
+      if (!input.replace && pictured) return err("hasPicture");
+      if (input.replace) {
+        if (!pictured) return err("noPicture");
+        const saved =
+          question.bankedAt !== null &&
+          question.status === "approved" &&
+          question.approvedVersionId === version.id;
+        if (saved) return err("saved");
+      }
       const pending = await pendingJobs(tx, ownerId);
       const own = pending.find((job) => job.questionId === questionId);
       if (own) return ok({ jobId: own.id });

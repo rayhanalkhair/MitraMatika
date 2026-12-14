@@ -6,11 +6,13 @@ import { renderWithIntl } from "@/test/intl";
 
 const mocks = vi.hoisted(() => ({
   addPictureAction: vi.fn(),
+  replacePictureAction: vi.fn(),
   removePictureAction: vi.fn(),
   job: vi.fn(),
 }));
 vi.mock("../actions/picture", () => ({
   addPictureAction: mocks.addPictureAction,
+  replacePictureAction: mocks.replacePictureAction,
   removePictureAction: mocks.removePictureAction,
 }));
 vi.mock("@/lib/jobs/client/use-job-status", () => ({
@@ -96,6 +98,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.job.mockReturnValue(job("running"));
   mocks.addPictureAction.mockResolvedValue({ ok: true, jobId: "j1" });
+  mocks.replacePictureAction.mockResolvedValue({ ok: true, jobId: "j1" });
   mocks.removePictureAction.mockResolvedValue({ ok: true });
 });
 
@@ -118,6 +121,24 @@ describe("usePictureControl", () => {
     // Nothing more to ask for while one is being drawn.
     await openMenu(user);
     expect(items()).toEqual(["Detail pemeriksaan"]);
+  });
+
+  it("replaces through its own action, never through adding", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<Harness value={question({ illustration: PICTURE })} />);
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Ganti gambar" }));
+    expect(mocks.replacePictureAction).toHaveBeenCalledWith({ questionId: "q1" });
+    expect(mocks.addPictureAction).not.toHaveBeenCalled();
+  });
+
+  it("says when the question already has a picture", async () => {
+    mocks.addPictureAction.mockResolvedValue({ ok: false, reason: "hasPicture" });
+    const user = userEvent.setup();
+    renderWithIntl(<Harness value={question()} />);
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Tambah gambar" }));
+    expect(await screen.findByText(/sudah punya gambar/)).toBeDefined();
   });
 
   it("shows the picture with its words, and offers to replace or remove it", async () => {

@@ -52,6 +52,15 @@ function safeErrorSummary(error: unknown): { name: string; code: string | null }
 }
 
 export async function addPictureAction(raw: unknown): Promise<AddPictureResult> {
+  return queuePicture(raw, false);
+}
+
+/** Draws over the picture a question has; the service refuses one saved to the bank. */
+export async function replacePictureAction(raw: unknown): Promise<AddPictureResult> {
+  return queuePicture(raw, true);
+}
+
+async function queuePicture(raw: unknown, replace: boolean): Promise<AddPictureResult> {
   const authorization = await authorizeAction();
   if (!authorization.ok) return { ok: false, reason: "signed_out" };
   const request = addSchema.safeParse(raw);
@@ -62,6 +71,7 @@ export async function addPictureAction(raw: unknown): Promise<AddPictureResult> 
     const result = await requestPicture(getDb(), {
       ownerId,
       questionId,
+      replace,
       now: new Date(),
     });
     if (!result.ok) {

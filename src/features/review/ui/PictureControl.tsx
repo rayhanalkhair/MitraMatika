@@ -3,7 +3,11 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { useTranslations } from "next-intl";
 import { isTerminal } from "@/lib/jobs/client/status";
 import { useJobStatus } from "@/lib/jobs/client/use-job-status";
-import { addPictureAction, removePictureAction } from "../actions/picture";
+import {
+  addPictureAction,
+  removePictureAction,
+  replacePictureAction,
+} from "../actions/picture";
 import type { ReviewQuestion } from "../service/review";
 import type { PictureAction } from "./CardMenu";
 
@@ -74,11 +78,12 @@ export function usePictureControl({
     }
   }
 
-  function add() {
+  function add(replace: boolean) {
     startSending(async () => {
       setMessage(null);
       setWasApproved(false);
-      const result = await addPictureAction({ questionId: question.questionId });
+      const queue = replace ? replacePictureAction : addPictureAction;
+      const result = await queue({ questionId: question.questionId });
       if (result.ok) {
         setStarted(result.jobId);
         return;
@@ -91,9 +96,11 @@ export function usePictureControl({
             ? t("skipped.unavailable")
             : reason === "signed_out"
               ? t("errors.signedOut")
-              : reason === "notReady" || reason === "noScene"
+              : reason === "notReady" || reason === "noScene" || reason === "hasPicture"
                 ? t(`errors.${reason}`)
-                : t("errors.generic"),
+                : reason === "noPicture" || reason === "saved"
+                  ? t("errors.stale")
+                  : t("errors.generic"),
       );
     });
   }
@@ -131,7 +138,13 @@ export function usePictureControl({
       : options?.canDraw;
     if (offered) {
       const id = question.illustration ? "replace" : "add";
-      actions.push({ id, label: t(`menu.${id}`), onSelect: add });
+      actions.push({
+        id,
+        label: t(`menu.${id}`),
+        onSelect: () => {
+          add(id === "replace");
+        },
+      });
     }
     if (question.illustration) {
       actions.push({ id: "remove", label: t("menu.remove"), onSelect: remove });

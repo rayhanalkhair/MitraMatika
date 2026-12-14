@@ -867,6 +867,7 @@
         "failed": "The picture could not be drawn. Try again from the question's menu.",
         "skipped": "The question changed, so no picture was added.",
         "notReady": "This question is still being processed. Wait a moment, then try again.",
+        "hasPicture": "This question already has a picture. Reload the page.",
         "noScene": "This question has no story to draw.",
         "stale": "The question changed somewhere else. Reload the page, then try again.",
         "signedOut": "Your session has ended. Sign in again.",

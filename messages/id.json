@@ -867,6 +867,7 @@
         "failed": "Gambar belum bisa dibuat. Coba lagi lewat menu soal.",
         "skipped": "Soal berubah, jadi gambar tidak ditambahkan.",
         "notReady": "Soal ini masih diproses. Tunggu sebentar, lalu coba lagi.",
+        "hasPicture": "Soal ini sudah punya gambar. Muat ulang halaman.",
         "noScene": "Soal ini tidak punya cerita yang bisa digambar.",
         "stale": "Soal sudah berubah di tempat lain. Muat ulang halaman, lalu coba lagi.",
         "signedOut": "Sesi Anda sudah berakhir. Silakan masuk lagi.",
