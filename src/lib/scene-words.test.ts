@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keepSceneWords, SCENE_WORDS, sceneWordsFor } from "./scene-words";
+import { keepSceneWords, SCENE_ENGLISH, SCENE_WORDS, sceneWordsFor } from "./scene-words";
 
 describe("SCENE_WORDS", () => {
   it("is a short list of plain, distinct, lower-case words with no digits", () => {
@@ -13,6 +13,21 @@ describe("SCENE_WORDS", () => {
     for (const word of ["sawah", "dapur", "sekolah", "taman"]) {
       expect(SCENE_WORDS).toContain(word);
     }
+  });
+});
+
+describe("SCENE_ENGLISH", () => {
+  it("gives every listed word one fixed English word or short phrase", () => {
+    expect(Object.keys(SCENE_ENGLISH).sort()).toEqual([...SCENE_WORDS].sort());
+    for (const english of Object.values(SCENE_ENGLISH)) {
+      expect(english).toMatch(/^[a-z]+( [a-z]+){0,2}$/);
+    }
+    expect(new Set(Object.values(SCENE_ENGLISH)).size).toBe(SCENE_WORDS.length);
+    expect(SCENE_ENGLISH).toMatchObject({
+      pasar: "traditional market",
+      kebun: "garden",
+      sawah: "rice field",
+    });
   });
 });
 

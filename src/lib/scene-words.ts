@@ -52,11 +52,73 @@ export const SCENE_WORDS = [
   "kapal",
 ] as const;
 
+export type SceneWord = (typeof SCENE_WORDS)[number];
+
+/** What is sent for each word: the image model reads English far better than Indonesian. */
+export const SCENE_ENGLISH: Readonly<Record<SceneWord, string>> = {
+  pasar: "traditional market",
+  toko: "shop",
+  warung: "small food stall",
+  koperasi: "cooperative store",
+  kantin: "school canteen",
+  sekolah: "school",
+  kelas: "classroom",
+  perpustakaan: "library",
+  laboratorium: "laboratory",
+  lapangan: "open field",
+  taman: "park",
+  kebun: "garden",
+  sawah: "rice field",
+  ladang: "farm field",
+  peternakan: "livestock farm",
+  kolam: "pond",
+  sungai: "river",
+  danau: "lake",
+  pantai: "beach",
+  gunung: "mountain",
+  hutan: "forest",
+  jalan: "street",
+  jembatan: "bridge",
+  stasiun: "train station",
+  terminal: "bus terminal",
+  pelabuhan: "harbour",
+  rumah: "house",
+  dapur: "kitchen",
+  bengkel: "repair workshop",
+  pabrik: "factory",
+  buah: "fruit",
+  sayur: "vegetables",
+  kue: "cake",
+  roti: "bread",
+  ikan: "fish",
+  ayam: "chicken",
+  sapi: "cow",
+  pohon: "tree",
+  buku: "book",
+  tas: "bag",
+  bola: "ball",
+  sepeda: "bicycle",
+  motor: "motorcycle",
+  mobil: "car",
+  bus: "bus",
+  kereta: "train",
+  kapal: "ship",
+};
+
 const LISTED = new Set<string>(SCENE_WORDS);
 const MAX_WORDS = 3;
 
 const listedOnce = (words: string[]) =>
   [...new Set(words.filter((word) => LISTED.has(word)))].slice(0, MAX_WORDS);
+
+const isListed = (word: string): word is SceneWord => LISTED.has(word);
+
+/** The English of the listed words among these, for the picture service. */
+export function sceneEnglish(words: unknown): string[] {
+  return keepSceneWords(words)
+    .filter(isListed)
+    .map((word) => SCENE_ENGLISH[word]);
+}
 
 /** The listed words of an untrusted value (the model's answer, or a stored column). */
 export function keepSceneWords(value: unknown): string[] {

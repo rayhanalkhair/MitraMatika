@@ -285,7 +285,9 @@ describe("the illustrate job", () => {
       expect(await run(jobId)).toBe("saved");
 
       expect(draw).toHaveBeenCalledOnce();
-      expect(draw.mock.calls[0]).toEqual([expect.stringContaining(": kebun, rumah.")]);
+      expect(draw.mock.calls[0]).toEqual([
+        expect.stringContaining("Show these things: garden, house."),
+      ]);
       const [, second] = await versionsOf(id);
       expect(second).toMatchObject({
         versionNo: 2,
@@ -548,8 +550,8 @@ describe("what leaves for the picture service", () => {
     "Pak Budi Santoso dari SMP Melati menanam 125 bunga di kebun miliknya, 3,5 m dari rumah Siti. Berapakah sisanya?";
 
   it.each([
-    ["the model's words", ["kebun", "Budi", "125 bunga", "Melati"], "kebun"],
-    ["no words from the model", null, "kebun, rumah"],
+    ["the model's words", ["kebun", "Budi", "125 bunga", "Melati"], "garden"],
+    ["no words from the model", null, "garden, house"],
   ])("is the template and listed words only, with %s", async (_name, chosen, words) => {
     const [id] = (await seed([STEM])).ids;
     const [current] = await versionsOf(id);
@@ -576,11 +578,22 @@ describe("what leaves for the picture service", () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
     const [url, init] = fetchImpl.mock.calls[0];
     expect(JSON.parse(init?.body as string)).toEqual({
-      prompt: `Simple flat illustration for a school worksheet, soft colours, plain background. Show these things, named in Indonesian: ${words}. Absolutely no text, no letters, no numbers, no labels, no diagrams.`,
+      prompt: `Simple flat illustration for a school worksheet, soft colours, plain background. Show these things: ${words}. Absolutely no text, no letters, no numbers, no labels, no diagrams.`,
       steps: 4,
     });
     const sent = JSON.stringify([url, init?.headers, init?.body]);
-    for (const part of ["Budi", "Santoso", "Melati", "Siti", "125", "3,5", "Berapakah"]) {
+    for (const part of [
+      "Budi",
+      "Santoso",
+      "Melati",
+      "Siti",
+      "125",
+      "3,5",
+      "Berapakah",
+      "kebun",
+      "rumah",
+      "bunga",
+    ]) {
       expect(sent).not.toContain(part);
     }
   });
