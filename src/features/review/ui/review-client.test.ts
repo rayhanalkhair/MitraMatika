@@ -32,6 +32,56 @@ describe("fetchRequestReview", () => {
       review,
     });
   });
+  it("keeps a question's picture and what can be done with it", async () => {
+    const question = {
+      type: "multiple_choice",
+      questionId: "q",
+      versionId: "v",
+      versionNo: 2,
+      rowVersion: 2,
+      decision: "draft",
+      override: false,
+      banked: false,
+      difficulty: "sedang",
+      level: null,
+      stemMd: "Soal",
+      options: [{ label: "A", textMd: "1" }],
+      correctLabel: "A",
+      answerDisplayMd: "1",
+      explanationMd: "Jawab",
+      steps: [],
+      sources: [],
+      illustration: { src: "/api/illustrations/v", alt: "Kebun", width: 4, height: 3 },
+      pictureOptions: { canDraw: true, pendingJobId: "j" },
+      verification: {
+        status: "terverifikasi",
+        checked: true,
+        checks: [],
+        crossCheck: null,
+        regenerated: false,
+        regenerationFailed: false,
+      },
+    };
+    const result = await fetchRequestReview(
+      "r",
+      json(200, { requested: 1, curriculum: null, questions: [question] }),
+    );
+    expect(result.kind === "ok" && result.review.questions[0]).toEqual(question);
+  });
+
+  it("keeps what was skipped of the pictures", async () => {
+    const body = {
+      requested: 1,
+      curriculum: null,
+      questions: [],
+      pictureSkips: { limit: 10, unavailable: true },
+    };
+    expect(await fetchRequestReview("r", json(200, body))).toEqual({
+      kind: "ok",
+      review: body,
+    });
+  });
+
   it("keeps a question's level and mistake notes", async () => {
     const question = {
       type: "multiple_choice",
@@ -133,6 +183,21 @@ describe("reviewRefetchInterval", () => {
     expect(reviewRefetchInterval({ status: "success", data: ok }, "unreachable")).toBe(
       15_000,
     );
+  });
+  it("keeps asking while a picture is being drawn, whatever the job does", () => {
+    const drawing = {
+      kind: "ok",
+      review: {
+        requested: 1,
+        curriculum: null,
+        questions: [{ pictureOptions: { canDraw: true, pendingJobId: "j" } }],
+      },
+    } as unknown as ReviewResult;
+    for (const jobStatus of ["succeeded", "stopped", "running"] as const) {
+      expect(reviewRefetchInterval({ status: "success", data: drawing }, jobStatus)).toBe(
+        3000,
+      );
+    }
   });
   it("stops for signed-out and not-found answers and for a stopped job", () => {
     expect(

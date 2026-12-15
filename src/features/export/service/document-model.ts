@@ -22,6 +22,7 @@ import {
   type TemplateFont,
   type TemplateView,
 } from "@/features/templates";
+import type { StoredPicture } from "@/lib/illustration";
 import { matchType } from "@/lib/match-type";
 import type { OptionLabel } from "@/lib/question-types";
 import {
@@ -80,7 +81,7 @@ export type ExportVersion = (
   | EssayExportVersion
   | MatchingExportVersion
   | TwoTierExportVersion
-) & { figure?: FigureSpec; stimulus?: VersionStimulus };
+) & { figure?: FigureSpec; stimulus?: VersionStimulus; picture?: StoredPicture };
 
 /** The stimulus of the pinned version of a question of a set. */
 export interface VersionStimulus {
@@ -91,6 +92,16 @@ export interface VersionStimulus {
 
 /** A figure ready to print: a drawing or a table, and the words that stand for it. */
 export type ExportFigure = FigureLayout & { alt: string };
+
+/** A decorative picture ready to print (D-053). */
+export interface ExportPicture {
+  dataUri: string;
+  bytes: Uint8Array;
+  contentType: StoredPicture["contentType"];
+  width: number;
+  height: number;
+  alt: string;
+}
 
 /** The approval snapshot (structure, order, seed, scoring) plus the content of each pinned version. */
 export interface ExportSnapshot extends ApprovalSnapshot {
@@ -116,6 +127,10 @@ export type ExportItem = ExportLayout & {
   steps: string[];
   /** Printed under the stem on the paper and the solutions. */
   figure?: ExportFigure;
+  /** Decoration only; printed under the stem, at reduced width. */
+  picture?: ExportPicture;
+  /** The question has a picture that could not be read: the documents go without it. */
+  pictureMissing?: true;
   /** On the first question of a set: what the set shares, printed above it. */
   stimulus?: ExportStimulus;
 };
@@ -124,6 +139,19 @@ const exportFigure = (spec: FigureSpec): ExportFigure => ({
   ...layoutFigure(spec),
   alt: figureAlt(spec),
 });
+
+function exportPicture(
+  stored: StoredPicture | undefined,
+  pictures: ReadonlyMap<string, Uint8Array> | undefined,
+  versionId: string,
+): { picture?: ExportPicture; pictureMissing?: true } {
+  if (!stored || !pictures) return {};
+  const bytes = pictures.get(versionId);
+  if (!bytes) return { pictureMissing: true };
+  const { contentType, width, height, alt } = stored;
+  const dataUri = `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`;
+  return { picture: { dataUri, bytes, contentType, width, height, alt } };
+}
 
 function toLayout(version: ExportVersion, answerLines: number): ExportLayout {
   return matchType<ExportVersion, ExportLayout>(version, {
@@ -293,7 +321,11 @@ function logoDataUri(
 export function buildDocumentModel(
   snapshot: ExportSnapshot,
   template: TemplateView | null,
-  options?: { logo?: { bytes: Uint8Array; contentType: string } | null },
+  options?: {
+    logo?: { bytes: Uint8Array; contentType: string } | null;
+    /** By version id (load-pictures.ts). Left out, no picture is printed or marked. */
+    pictures?: ReadonlyMap<string, Uint8Array>;
+  },
 ): ExportDocument {
   const items = new Map(
     snapshot.sections
@@ -342,6 +374,7 @@ export function buildDocumentModel(
         }
         const stimulus = setStimulus(order, index);
         return {
+          ...exportPicture(content.picture, options?.pictures, item.versionId),
           ...toLayout(content, template?.answerLines ?? DEFAULT_ANSWER_LINES),
           itemId,
           number,

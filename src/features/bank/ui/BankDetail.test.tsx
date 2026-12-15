@@ -1,10 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+const picture = vi.hoisted(() => ({
+  remove: vi.fn(() => Promise.resolve({ ok: true })),
+  add: vi.fn(() => Promise.resolve({ ok: true, jobId: "j1" })),
+}));
+vi.mock("@/features/review/actions/picture", () => ({
+  addPictureAction: picture.add,
+  removePictureAction: picture.remove,
 }));
 vi.mock("@/features/trash/actions/trash", () => ({ trashQuestionAction: vi.fn() }));
 vi.mock("@/lib/jobs/client/use-job-status", () => ({
@@ -60,6 +69,80 @@ const bankQuestion: BankQuestion = {
 };
 
 describe("BankDetail", () => {
+  it("removes a saved question's picture from its menu", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(
+      <BankDetail
+        bankQuestion={{
+          ...bankQuestion,
+          question: {
+            ...bankQuestion.question,
+            illustration: {
+              src: "/api/illustrations/v1",
+              alt: "Kebun",
+              width: 4,
+              height: 3,
+            },
+          },
+        }}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Hapus gambar" }));
+    await waitFor(() => {
+      expect(picture.remove).toHaveBeenCalledWith({
+        questionId: "q1",
+        expectedRowVersion: 3,
+      });
+    });
+    expect(await screen.findByText("Gambar dihapus.")).toBeDefined();
+  });
+
+  const withOptions = (atLimit?: true) => ({
+    ...bankQuestion,
+    question: {
+      ...bankQuestion.question,
+      pictureOptions: {
+        canDraw: true,
+        pendingJobId: null,
+        ...(atLimit ? { atLimit } : {}),
+      },
+    },
+  });
+
+  it("adds a picture to a saved question that has none", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<BankDetail bankQuestion={withOptions()} />);
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Tambah gambar" }));
+    expect(picture.add).toHaveBeenCalledWith({ questionId: "q1" });
+    expect(await screen.findByText(/Sedang menggambar/)).toBeDefined();
+  });
+
+  it("offers no new picture once the daily limit is used up", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<BankDetail bankQuestion={withOptions(true)} />);
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 1" }));
+    await screen.findByRole("menuitem", { name: "Detail pemeriksaan" });
+    expect(screen.queryByRole("menuitem", { name: "Tambah gambar" })).toBeNull();
+  });
+
+  it("explains a picture that went with a changed story", () => {
+    renderWithIntl(
+      <BankDetail
+        bankQuestion={{
+          ...bankQuestion,
+          question: { ...bankQuestion.question, pictureRemoved: true },
+        }}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Gambar dihapus karena cerita berubah. Tambahkan gambar baru jika perlu.",
+      ),
+    ).toBeDefined();
+  });
+
   it("links to the version history of the question", () => {
     renderWithIntl(<BankDetail bankQuestion={bankQuestion} />);
     expect(screen.getByRole("link", { name: "Riwayat versi" }).getAttribute("href")).toBe(

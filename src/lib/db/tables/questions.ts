@@ -120,6 +120,10 @@ export const questionVersions = pgTable.withRLS(
     parts: jsonb("parts"),
     figure: jsonb("figure"),
     stimulusId: uuid("stimulus_id"),
+    // A decorative picture in object storage (D-053): see lib/illustration.ts.
+    illustration: jsonb("illustration"),
+    // The words of the fixed scene list the model chose for it (lib/scene-words.ts).
+    sceneWords: jsonb("scene_words"),
     answerRules: jsonb("answer_rules"),
     verificationClaims: jsonb("verification_claims").notNull(),
     verificationStatus: text("verification_status").notNull(),
@@ -131,7 +135,7 @@ export const questionVersions = pgTable.withRLS(
     check("question_versions_author_check", sql`${t.author} in ('ai', 'teacher')`),
     check(
       "question_versions_change_kind_check",
-      sql`${t.changeKind} in ('generated', 'edited', 'regenerated', 'restored')`,
+      sql`${t.changeKind} in ('generated', 'edited', 'regenerated', 'restored', 'illustrated')`,
     ),
     check(
       "question_versions_difficulty_check",

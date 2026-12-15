@@ -13,7 +13,7 @@ import type { GenerationParams } from "./request-params";
 export function buildContextPack(
   topic: TopicDetail,
   params: Pick<GenerationParams, "difficulty" | "quantity"> &
-    Partial<Pick<GenerationParams, "style" | "levels" | "figures">>,
+    Partial<Pick<GenerationParams, "style" | "levels" | "figures" | "pictures">>,
   batch?: {
     count: number;
     levels: CognitiveLevel[];
@@ -27,6 +27,7 @@ export function buildContextPack(
   return {
     ...(params.style ? { style: params.style } : {}),
     ...(params.figures === "auto" && batch?.figures !== false ? { figures: true } : {}),
+    ...(params.pictures ? { pictures: true } : {}),
     ...(batch?.stimulusSet ? { stimulusSet: true } : {}),
     ...(batch
       ? { levels: batch.levels }

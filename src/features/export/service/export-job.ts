@@ -53,6 +53,7 @@ import {
   exportPrefix,
   type ExportFile,
 } from "./file-names";
+import { loadPictures } from "./load-pictures";
 import { loadVersions } from "./load-snapshot";
 import { createMathCache, type MathCache } from "./pdf/math-box";
 import { oneAtATime } from "./render-queue";
@@ -65,7 +66,7 @@ import {
   type RenderPdfResult,
 } from "./render-pdf";
 import type { RenderWarning } from "./rich-text";
-import type { LogoOmittedWarning } from "./warnings";
+import type { LogoOmittedWarning, PictureMissingWarning } from "./warnings";
 
 export const EXPORT_JOB_TYPE = "render_export";
 /** How long the files of an export can be downloaded. */
@@ -207,7 +208,11 @@ export interface LogoMissingWarning {
 
 /** What a stored file's row records for the teacher to check. */
 export type ExportWarning =
-  RenderWarning | DocxWarning | LogoOmittedWarning | LogoMissingWarning;
+  | RenderWarning
+  | DocxWarning
+  | LogoOmittedWarning
+  | LogoMissingWarning
+  | PictureMissingWarning;
 
 const LOGO_MISSING: LogoMissingWarning = {
   code: "logoMissing",
@@ -295,7 +300,18 @@ export function createRenderExportHandler(deps: ExportJobDeps): JobHandler {
           logo = read.data;
         } else logoMissing = true;
       }
-      const doc = buildDocumentModel(loaded.snapshot, loaded.template, { logo });
+      const pictures = await loadPictures(store, ownerId, loaded.snapshot);
+      const doc = buildDocumentModel(loaded.snapshot, loaded.template, {
+        logo,
+        pictures,
+      });
+      const missingPictures: PictureMissingWarning[] = doc.sections
+        .flatMap((section) => section.items)
+        .filter((item) => item.pictureMissing)
+        .map(({ number }) => ({
+          code: "pictureMissing",
+          where: { part: "stem", number },
+        }));
 
       // One cache for the three PDFs: the paper and the solutions share formulas.
       const math = createMathCache();
@@ -329,10 +345,14 @@ export function createRenderExportHandler(deps: ExportJobDeps): JobHandler {
           ...file,
           key,
           sizeBytes: bytes.byteLength,
-          warnings:
-            logoMissing && file.document !== "zip"
-              ? [...warnings, LOGO_MISSING]
-              : warnings,
+          warnings: [
+            ...warnings,
+            ...(logoMissing && file.document !== "zip" ? [LOGO_MISSING] : []),
+            // The key prints no picture, and the ZIP only holds the other files.
+            ...(file.document === "paper" || file.document === "solutions"
+              ? missingPictures
+              : []),
+          ],
         });
         if (file.document !== "zip") {
           zipEntries.push({ name: downloadName(loaded.snapshot.title, file), bytes });

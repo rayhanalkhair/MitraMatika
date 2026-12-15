@@ -17,6 +17,7 @@ export type {
   DecisionSuccess,
 } from "./service/decision";
 export {
+  addPictureOptions,
   getRequestReview,
   loadVersionContent,
   projectCurriculum,
@@ -42,3 +43,4 @@ export { editQuestion, getEditableQuestion } from "./service/edit-question";
 export type { EditableQuestion, EditFailure, EditSuccess } from "./service/edit-question";
 export { editStimulus } from "./service/edit-stimulus";
 export type { StimulusEditFailure } from "./service/edit-stimulus";
+export { handlePictureRequest } from "./service/picture-route";

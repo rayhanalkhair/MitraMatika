@@ -259,6 +259,7 @@ describe("restoreVersion", () => {
           answerRules: { unit: "cm" },
           parts: { note: "bagian" },
           figure: { kind: "gambar" },
+          illustration: { key: "illustrations/a/q/one.png" },
           stimulusId: stimulus.id,
         })
         .returning();

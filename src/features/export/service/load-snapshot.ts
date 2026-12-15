@@ -16,6 +16,7 @@ import {
   type QuestionBody,
 } from "@/features/question-types";
 import { questions, questionVersions, stimuli } from "@/lib/db/schema";
+import { readPicture } from "@/lib/illustration";
 import { matchType } from "@/lib/match-type";
 import type { ExportSnapshot, ExportVersion } from "./document-model";
 
@@ -93,6 +94,11 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
   });
 }
 
+function pictureOf(stored: unknown) {
+  const picture = readPicture(stored);
+  return picture ? { picture } : {};
+}
+
 /**
  * The owner's assessment with the content of every pinned version, draft or approved. `notFound`
  * for an unknown, foreign, trashed or malformed id; `missingVersion` when a pinned version cannot
@@ -136,6 +142,7 @@ export async function loadVersions(
             explanationMd: questionVersions.explanationMd,
             parts: questionVersions.parts,
             figure: questionVersions.figure,
+            illustration: questionVersions.illustration,
             stimulusId: stimuli.id,
             stimulusBodyMd: stimuli.bodyMd,
             stimulusFigure: stimuli.figure,
@@ -179,6 +186,7 @@ export async function loadVersions(
     versions.set(row.id, {
       ...version,
       ...figureProp(row.figure),
+      ...pictureOf(row.illustration),
       ...(stimulus ? { stimulus } : {}),
     });
   }

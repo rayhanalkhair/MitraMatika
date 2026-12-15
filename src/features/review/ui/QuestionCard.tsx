@@ -16,7 +16,7 @@ import { MatchingColumns } from "./bodies/matching";
 import { McMistakes, McOptions } from "./bodies/mc";
 import { ShortAnswerAccepted, ShortAnswerBlank } from "./bodies/short-answer";
 import { TwoTierMistakes, TwoTierOptions } from "./bodies/two-tier";
-import { CardMenu } from "./CardMenu";
+import { CardMenu, type PictureAction } from "./CardMenu";
 import { DecisionBar } from "./DecisionBar";
 import { MaterialSource } from "./MaterialSource";
 import { displayStatus, type JobState } from "./status-meta";
@@ -42,7 +42,13 @@ export function QuestionCard({
   regenerate,
   footer,
   inSet = false,
+  pictureActions,
+  pictureStatus,
 }: {
+  // What is happening with the picture: shown on an open card and on a saved, collapsed one.
+  pictureStatus?: ReactNode;
+  // Add, replace or remove the decorative picture, in the "..." menu.
+  pictureActions?: PictureAction[];
   number: number;
   question: ReviewQuestion;
   jobState: JobState;
@@ -99,6 +105,7 @@ export function QuestionCard({
         setDetailsOpen(true);
       }}
       triggerRef={menuTriggerRef}
+      pictureActions={pictureActions}
     />
   );
 
@@ -159,6 +166,21 @@ export function QuestionCard({
             text={question.stemMd}
             className="block min-w-0 overflow-x-auto break-words"
           />
+          {question.illustration && (
+            // The app's own owner-checked route: the image optimiser cannot sign in to it.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={question.illustration.src}
+              alt={question.illustration.alt}
+              width={question.illustration.width}
+              height={question.illustration.height}
+              loading="lazy"
+              className="h-auto w-full max-w-60 rounded-lg border"
+            />
+          )}
+          {question.pictureRemoved && (
+            <p className="text-sm text-muted-foreground">{t("picture.storyChanged")}</p>
+          )}
           {question.figure && <FigureView figure={question.figure} />}
           <MaterialSource sources={question.sources} />
 
@@ -258,6 +280,14 @@ export function QuestionCard({
         />
       )}
       {!collapsed && footer}
+      {collapsed && question.banked && question.pictureRemoved && (
+        <p className="w-full text-sm text-muted-foreground">
+          {t("picture.storyChanged")}
+        </p>
+      )}
+      {(!collapsed || question.banked) && pictureStatus && (
+        <div className={collapsed ? "w-full" : ""}>{pictureStatus}</div>
+      )}
       <VerificationSheet
         questionNumber={number}
         verification={question.verification}

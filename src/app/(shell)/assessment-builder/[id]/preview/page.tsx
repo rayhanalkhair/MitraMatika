@@ -10,6 +10,7 @@ import { requireAllowedUser } from "@/features/auth";
 import {
   buildDocumentModel,
   loadExportSnapshot,
+  loadPictures,
   renderDocument,
   type DocumentKind,
   type WarningWhere,
@@ -143,7 +144,18 @@ export default async function AssessmentPreviewPage({
     }
   }
 
-  const doc = buildDocumentModel(snapshot, template, { logo });
+  // Decoration only: a preview never fails over a picture.
+  let pictures = new Map<string, Uint8Array>();
+  try {
+    pictures = await loadPictures(getObjectStore(), ownerId, snapshot);
+  } catch (error) {
+    logger.warn(
+      { module: "export", err: safeErrorSummary(error) },
+      "export: could not read the pictures for the preview",
+    );
+  }
+
+  const doc = buildDocumentModel(snapshot, template, { logo, pictures });
   const { html, warnings } = renderDocument(doc, kind, doc.page);
   const failed = warnings.filter((warning) => warning.code === "mathFailed");
   const tooWide = warnings.filter((warning) => warning.code === "mathTooWide");

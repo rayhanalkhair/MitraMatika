@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { figureField } from "./figure-field";
+import { sceneField } from "./scene-field";
 import { normalizeAiText } from "@/lib/normalize-ai-text";
 import { citationsSchema, metadataSchema } from "./mc-schema";
 
@@ -35,6 +36,7 @@ const modelQuestion = z.object({
   metadata: metadataSchema,
   citations: citationsSchema,
   figure: figureField,
+  scene_words: sceneField,
 });
 
 /**

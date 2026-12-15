@@ -70,7 +70,15 @@ afterEach(() => {
 const usageOf = (usedBytes: number): AppStorageUsage => ({
   usedBytes,
   capBytes: CAP,
-  parts: { materials: usedBytes, pages: 0, uploads: 0, exports: 0, logos: 0, photos: 0 },
+  parts: {
+    materials: usedBytes,
+    pages: 0,
+    uploads: 0,
+    exports: 0,
+    logos: 0,
+    photos: 0,
+    pictures: 0,
+  },
 });
 // The smallest total that is at `percent` of the cap.
 const atPercent = (percent: number) => Math.ceil((CAP * percent) / 100);

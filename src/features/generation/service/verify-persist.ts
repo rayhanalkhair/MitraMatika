@@ -372,6 +372,7 @@ export async function persistRegeneratedVersion(
       changeKind: "regenerated",
       difficulty: input.difficulty,
       ...content,
+      sceneWords: input.question.scene_words ?? null,
       stimulusId: replaced?.stimulusId ?? null,
       answerRules: null,
       verificationStatus: "belum_dapat_diverifikasi",

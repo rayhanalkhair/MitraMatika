@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "924568d4-eba5-49d9-afec-95f11b79bdee",
+  "prevIds": ["fbe6fb4d-f3f8-4c6f-9cde-98386a7182dd"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "question_versions", "illustration"],
+      "writes": [
+        "s|col|public.question_versions.illustration",
+        "n|col|public.question_versions.illustration",
+        "e|col|public.question_versions.illustration"
+      ],
+      "reads": ["n|tbl|public.question_versions", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "question_versions",
+        "name": "illustration",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

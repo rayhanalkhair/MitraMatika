@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useJobStatus } from "@/lib/jobs/client/use-job-status";
 import { CurriculumPanel } from "./CurriculumPanel";
 import { QuestionCard } from "./QuestionCard";
+import { usePictureControl } from "./PictureControl";
 import type { ReviewQuestion } from "../service/review";
 import { useRegenerateControl } from "./RegenerateControl";
 import {
@@ -76,6 +77,7 @@ const ReviewItem = memo(function ReviewItem({
 }) {
   const regenerate = useRegenerateControl({ question, onSettled });
   const finished = jobState === "finished";
+  const picture = usePictureControl({ question, enabled: finished, onSettled });
   return (
     <QuestionCard
       number={number}
@@ -90,7 +92,9 @@ const ReviewItem = memo(function ReviewItem({
           : undefined
       }
       regenerate={finished ? regenerate.toggle : undefined}
+      pictureActions={picture.actions}
       footer={finished ? regenerate.panel : undefined}
+      pictureStatus={picture.status}
       inSet={inSet}
     />
   );
@@ -252,6 +256,23 @@ export function ReviewList({
                   {t("makeMore", { count: review.requested - review.questions.length })}
                 </Link>
               )}
+            </p>
+          )}
+          {review.pictureSkips?.limit !== undefined && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.limit", {
+                limit: String(review.pictureSkips.limit),
+              })}
+            </p>
+          )}
+          {review.pictureSkips?.appFull && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.appFull")}
+            </p>
+          )}
+          {review.pictureSkips?.unavailable && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.unavailable")}
             </p>
           )}
           {query.isError && (

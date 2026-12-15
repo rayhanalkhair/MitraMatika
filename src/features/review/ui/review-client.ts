@@ -28,6 +28,17 @@ const commonQuestion = z.object({
       figure: figureSchema.nullable(),
     })
     .optional(),
+  illustration: z
+    .object({ src: z.string(), alt: z.string(), width: z.number(), height: z.number() })
+    .optional(),
+  pictureRemoved: z.literal(true).optional(),
+  pictureOptions: z
+    .object({
+      canDraw: z.boolean(),
+      pendingJobId: z.string().nullable(),
+      atLimit: z.literal(true).optional(),
+    })
+    .optional(),
   answerDisplayMd: z.string(),
   explanationMd: z.string(),
   steps: z.array(z.string()),
@@ -122,6 +133,13 @@ const reviewSchema = z.object({
     })
     .nullable(),
   questions: z.array(z.union(Object.values(questionSchemas))),
+  pictureSkips: z
+    .object({
+      limit: z.number().optional(),
+      appFull: z.literal(true).optional(),
+      unavailable: z.literal(true).optional(),
+    })
+    .optional(),
 });
 
 export type ReviewResult =
@@ -150,6 +168,11 @@ export function reviewRefetchInterval(
   state: { status: "pending" | "error" | "success"; data?: ReviewResult },
   jobStatus: ReviewJobStatus,
 ): number | false {
+  // A picture job runs after its request's own job: ask until it is done.
+  const drawing =
+    state.data?.kind === "ok" &&
+    state.data.review.questions.some((q) => q.pictureOptions?.pendingJobId);
+  if (drawing && state.status !== "error") return 3_000;
   if (jobStatus === "stopped") return false;
   if (state.status === "error") return 15_000;
   if (state.data && state.data.kind !== "ok") return false;

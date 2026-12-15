@@ -162,6 +162,27 @@ describe("GenerationForm", () => {
     expect(actionMock.fn.mock.calls[0][1].get("figures")).toBe("off");
   });
 
+  it("offers decorative pictures only when the feature is on, off by default", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await userEvent.click(screen.getByText("Opsi lain"));
+    expect(screen.queryByRole("group", { name: "Gambar ilustrasi" })).toBeNull();
+    cleanup();
+
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" pictures>
+        {null}
+      </GenerationForm>,
+    );
+    await userEvent.click(screen.getByText("Opsi lain"));
+    const group = screen.getByRole("group", { name: "Gambar ilustrasi" });
+    const radio = (name: string) =>
+      within(group).getByRole<HTMLInputElement>("radio", { name });
+    expect(radio("Tidak").checked).toBe(true);
+    await userEvent.click(radio("Ya"));
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    expect(actionMock.fn.mock.calls[0][1].get("pictures")).toBe("on");
+  });
+
   it("announces how the chosen number of questions is split over the levels", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     const plan = screen.getByText("1 LOTS, 2 MOTS, 2 HOTS");

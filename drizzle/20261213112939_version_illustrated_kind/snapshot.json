@@ -1,0 +1,30 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d0ec4de9-b7d8-4414-9708-ad62f84e57cc",
+  "prevIds": ["924568d4-eba5-49d9-afec-95f11b79bdee"],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": ["table", "public", "question_versions"],
+      "writes": ["s|ck|public.question_versions.question_versions_change_kind_check"],
+      "reads": [
+        "n|tbl|public.question_versions",
+        "n|sch|public",
+        "n|col|public.question_versions.change_kind",
+        "e|col|public.question_versions.change_kind"
+      ],
+      "sqlHash": "99e802412257c574"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"question_versions\",\"question_versions_change_kind_check\"]",
+      "set": {
+        "value": "\"change_kind\" in ('generated', 'edited', 'regenerated', 'restored', 'illustrated')"
+      }
+    }
+  ]
+}

@@ -95,6 +95,13 @@
     },
     "figuresHint": "Allow figures: a question that suits one gets a shape, graph, table or chart drawn from its numbers.",
     "figuresMaterialHint": "Figures are not used when questions are made from a material.",
+    "picturesLegend": "Illustration",
+    "pictureModes": {
+      "off": "No",
+      "on": "Yes"
+    },
+    "picturesHint": "Yes: story questions that mention an everyday place or thing get a decorative picture with no numbers or text, at most 10 pictures a day. They are drawn after the questions are ready; a question you approve first gets none.",
+    "picturesMaterialHint": "Illustrations are not used when questions come from your material.",
     "quantityLegend": "Number of questions",
     "difficultyLegend": "Difficulty level",
     "difficulties": {
@@ -297,7 +304,8 @@
         "generated": "Created",
         "regenerated": "Regenerated",
         "edited": "Edited",
-        "restored": "Restored"
+        "restored": "Restored",
+        "illustrated": "Picture changed"
       },
       "openHint": "Choose a version to read it.",
       "viewCurrent": "View the current version",
@@ -839,6 +847,34 @@
       "deleted": "The source material has been deleted",
       "unknownPage": "Source: {title}"
     },
+    "picture": {
+      "menu": {
+        "add": "Add picture",
+        "replace": "Replace picture",
+        "remove": "Remove picture"
+      },
+      "drawing": "Drawing the picture. You can review other questions meanwhile.",
+      "added": "Picture added.",
+      "addedReapprove": "Picture added. Approve the question again.",
+      "removed": "Picture removed.",
+      "skipped": {
+        "appFull": "Pictures are not available today. Try again tomorrow.",
+        "limit": "Pictures not made: the daily limit ({limit}) is reached. Try again tomorrow.",
+        "unavailable": "Pictures are not available right now."
+      },
+      "storyChanged": "The picture was removed because the story changed. Add a new one if you need it.",
+      "errors": {
+        "storage": "Storage is full, so the picture was not saved.",
+        "failed": "The picture could not be drawn. Try again from the question's menu.",
+        "skipped": "The question changed, so no picture was added.",
+        "notReady": "This question is still being processed. Wait a moment, then try again.",
+        "hasPicture": "This question already has a picture. Reload the page.",
+        "noScene": "This question has no story to draw.",
+        "stale": "The question changed somewhere else. Reload the page, then try again.",
+        "signedOut": "Your session has ended. Sign in again.",
+        "generic": "The picture could not be changed. Try again."
+      }
+    },
     "keyFold": "Key and explanation",
     "stepsHeading": "Solution steps",
     "cardMenu": "More for question {number}",
@@ -1202,6 +1238,7 @@
     "aiGroq": "Groq writes and checks the questions. Groq receives curriculum data (grade, topic, learning objectives, difficulty) and the text of the questions being written. Your name, email and school name are never sent.",
     "aiGroqMaterials": "Learning materials: when you use a material to create questions, propose its structure or read its pages with AI, the text and page images of that material are sent to Groq. This is data class C2 (teacher material): only Groq may receive it and there is no other provider as a fallback. We ask Groq not to keep this data (zero data retention).",
     "aiSolver": "Solve a problem: the text of the problem and the photo of a problem that you send are sent to Groq, also as data class C2, to be read, solved and cross-checked.",
+    "aiPictures": "Illustrations (only when you ask): the only things sent to Cloudflare's Workers AI service are the same drawing instruction for every question and the English words for one to three entries of a fixed list in the app (for example \"garden\") that fit the question's story. The question's text, numbers and names are not sent. At most 10 pictures a day. The pictures are stored in Cloudflare R2 and removed when the question is deleted for good or your account is deleted.",
     "aiLimits": "Daily limits per account, counted by the day in Jakarta: 30 questions created, 30 problems solved, 20 material pages read with AI and 10 structure proposals. These limits count requests, not the size of data.",
     "aiGemini": "Gemini by Google is not used at the moment. If it is added later as a fallback, it will only receive curriculum data that is public anyway.",
     "emailService": "Resend sends the confirmation and new password emails, so Resend receives your email address. Resend also sends an email to the MitraMatika owner whenever a new account with a verified email is waiting for approval; that email contains your name, your email address and your school name if you gave one.",
@@ -1467,6 +1504,7 @@
       "warningsHint": "These formulas could not be turned into equations and were written as plain text:",
       "tooWideHint": "These formulas are wider than the page and are printed smaller; in the PDF they may run past the edge of the page. Check the file, or split the formula over several lines in the question bank:",
       "warningItem": "{file}: {where}",
+      "pictureMissingHint": "These illustrations could not be read, so the files were made without them:",
       "figureOmittedHint": "These figures could not be drawn in the Word file. Use the PDF, which has them:",
       "logoOmitted": "An SVG school logo cannot be placed in the PDF and Word files. Upload a PNG or JPG logo in the template.",
       "logoMissing": "The template's logo file was not found, so the documents have no logo. Upload the logo again in the template, then export again.",

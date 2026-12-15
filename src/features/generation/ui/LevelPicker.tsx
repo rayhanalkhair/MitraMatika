@@ -8,6 +8,7 @@ import {
   GENERATION_STYLES,
   LEVEL_PRESETS,
   levelMixOf,
+  PICTURE_MODES,
 } from "@/features/generation/schema/quality";
 import type { GenerationFormValues } from "@/features/generation/schema/request-input";
 import { levelSlots } from "@/features/generation/service/level-slots";
@@ -17,7 +18,7 @@ import { choiceClass } from "./choice-class";
  * "Tingkat berpikir" (D-052): the default mix or one level, with the split of the chosen number of
  * questions read out as it changes, and "Opsi lain" with the style. Reads the form context.
  */
-export function LevelPicker() {
+export function LevelPicker({ pictures = false }: { pictures?: boolean }) {
   const t = useTranslations("generate");
   const { register, control, formState } = useFormContext<GenerationFormValues>();
   const initial = formState.defaultValues;
@@ -139,6 +140,36 @@ export function LevelPicker() {
             {t(fromMaterial ? "figuresMaterialHint" : "figuresHint")}
           </p>
         </fieldset>
+        {pictures && (
+          <fieldset aria-describedby="pictures-hint" className="mt-4 flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-semibold text-foreground">
+              {t("picturesLegend")}
+            </legend>
+            {/* Material text never leaves for the picture service: none from a material. */}
+            {!fromMaterial && (
+              <div className="grid grid-cols-2 gap-2">
+                {PICTURE_MODES.map((value) => (
+                  <div key={value}>
+                    <input
+                      type="radio"
+                      {...register("pictures")}
+                      id={`pictures-${value}`}
+                      value={value}
+                      defaultChecked={(initial?.pictures ?? "off") === value}
+                      className="peer sr-only"
+                    />
+                    <label htmlFor={`pictures-${value}`} className={choiceClass}>
+                      {t(`pictureModes.${value}`)}
+                    </label>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p id="pictures-hint" className="text-sm text-muted-foreground">
+              {t(fromMaterial ? "picturesMaterialHint" : "picturesHint")}
+            </p>
+          </fieldset>
+        )}
       </details>
     </>
   );

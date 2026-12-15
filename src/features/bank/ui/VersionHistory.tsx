@@ -14,7 +14,7 @@ import { DEFAULT_TIMEZONE } from "@/lib/timezone-shared";
 import { cn } from "@/lib/utils";
 import type { VersionSummary } from "../service/versions";
 
-const KINDS = ["generated", "regenerated", "edited", "restored"] as const;
+const KINDS = ["generated", "regenerated", "edited", "restored", "illustrated"] as const;
 const AUTHORS = ["ai", "teacher"] as const;
 const REASONS = {
   stale: "stale",

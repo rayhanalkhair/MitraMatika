@@ -1,11 +1,11 @@
 // A figure in the PDF: the scene as React-PDF's Svg primitives, or a ruled table. The drawing's
 // text uses the fonts the document embeds, split by which one has each character, like the prose.
-import { Circle, G, Line, Path, Rect, Svg, Text, View } from "@react-pdf/renderer";
+import { Circle, G, Image, Line, Path, Rect, Svg, Text, View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
 import type { TableBlock } from "@/features/figures/layout";
 import type { FigureScene, SceneNode } from "@/features/figures/scene";
 import type { TemplateFont } from "@/features/templates";
-import type { ExportFigure } from "../document-model";
+import type { ExportItem, ExportFigure } from "../document-model";
 import { FIGURE_MAX_PT, PRINT_PAINT } from "../figure-paint";
 import { xmlSafe } from "../xml";
 import type { PdfLayout } from "./context";
@@ -190,6 +190,38 @@ export function figureBlock(
   return figure.type === "table"
     ? table(figure.table, lay, widthPt)
     : drawing(figure.scene, lay.font, widthPt);
+}
+
+/** The widest a decorative picture prints, in points (about 53 mm). */
+const PICTURE_PT = 150;
+
+/**
+ * A question's decorative picture at reduced width, above its figure when it has both. React-PDF's
+ * Image has no alt prop.
+ */
+export function withPicture(
+  picture: ExportItem["picture"],
+  figure: FigureBlock | undefined,
+  widthPt: number,
+): FigureBlock | undefined {
+  if (!picture) return figure;
+  const width = Math.min(PICTURE_PT, widthPt);
+  const height = (width * picture.height) / picture.width;
+  const node = (
+    // React-PDF's Image, not an HTML <img>: it has no alt prop.
+    // eslint-disable-next-line jsx-a11y/alt-text
+    <Image key="picture" src={picture.dataUri} style={{ width, height }} />
+  );
+  if (!figure) return { node, heightPt: height };
+  return {
+    node: (
+      <View>
+        {node}
+        <View style={{ marginTop: PARAGRAPH_GAP }}>{figure.node}</View>
+      </View>
+    ),
+    heightPt: height + PARAGRAPH_GAP + figure.heightPt,
+  };
 }
 
 /** The stem, and the figure under it: together on one page whenever a page can hold both. */

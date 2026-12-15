@@ -6,6 +6,7 @@ export const GENERATION_STYLES = ["kontekstual", "langsung"] as const;
 export type GenerationStyle = (typeof GENERATION_STYLES)[number];
 
 /** Whether questions may come with a figure drawn from their numbers. */
+export const PICTURE_MODES = ["off", "on"] as const;
 export const FIGURE_MODES = ["off", "auto"] as const;
 export type FigureMode = (typeof FIGURE_MODES)[number];
 

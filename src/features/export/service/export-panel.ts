@@ -25,7 +25,7 @@ import type { WarningWhere } from "./rich-text";
 export type PanelWarning =
   | { code: "mathFailed" | "mathTooWide"; where: WarningWhere }
   | { code: "logoOmitted" | "logoMissing" }
-  | { code: "figureOmitted"; where: WarningWhere };
+  | { code: "figureOmitted" | "pictureMissing"; where: WarningWhere };
 
 export interface ExportPanelFile {
   id: string;
@@ -55,7 +55,7 @@ const whereSchema: z.ZodType<WarningWhere> = z.union([
 ]);
 const warningSchema = z.union([
   z.object({
-    code: z.enum(["mathFailed", "mathTooWide", "figureOmitted"]),
+    code: z.enum(["mathFailed", "mathTooWide", "figureOmitted", "pictureMissing"]),
     where: whereSchema,
   }),
   z.object({ code: z.enum(["logoOmitted", "logoMissing"]) }),

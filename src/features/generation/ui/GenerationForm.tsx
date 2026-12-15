@@ -79,7 +79,10 @@ export function GenerationForm({
   materials,
   materialsTruncated = false,
   quota = null,
+  pictures = false,
 }: {
+  // Whether decorative pictures are offered at all.
+  pictures?: boolean;
   children: ReactNode;
   gradeSlot?: ReactNode;
   // The topic in the URL when the page rendered (the picker keeps the form in step afterwards).
@@ -291,7 +294,7 @@ export function GenerationForm({
         </StepCard>
 
         <StepCard step={5 + offset} title={t("steps.level")}>
-          <LevelPicker />
+          <LevelPicker pictures={pictures} />
         </StepCard>
 
         <FormError message={state.error ? t(`formErrors.${state.error}`) : undefined} />

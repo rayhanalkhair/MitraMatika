@@ -31,6 +31,8 @@ const paramsV2 = z
     figures: z.enum(["auto", "off"]),
     levels: levelMixSchema,
     composition: z.array(compositionRow).min(1),
+    // A decorative picture per question with a story (D-053); absent means none.
+    pictures: z.boolean().optional(),
   })
   .refine(
     (params) =>

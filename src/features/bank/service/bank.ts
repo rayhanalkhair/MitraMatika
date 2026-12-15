@@ -30,6 +30,7 @@ import { builtQuestionType, type BuiltQuestionType } from "@/features/question-t
 import {
   loadVersionContent,
   projectCurriculum,
+  addPictureOptions,
   projectReviewQuestion,
   toReviewStatus,
   type RequestReview,
@@ -383,7 +384,14 @@ export async function getBankList(
  */
 export async function getBankQuestion(
   db: AnyDb,
-  input: { ownerId: string; questionId: string },
+  input: {
+    ownerId: string;
+    questionId: string;
+    /** Whether pictures are offered; the configured feature by default. */
+    pictures?: () => boolean;
+    /** How many the teacher may still ask for today (read on the service connection). */
+    picturesLeft?: number;
+  },
 ): Promise<BankQuestion | null> {
   const row = (
     await db
@@ -414,6 +422,13 @@ export async function getBankQuestion(
   const [content] = await loadVersionContent(db, input.ownerId, [row.versionId]);
   const question = projectReviewQuestion(trace, content);
   if (!question) return null;
+  await addPictureOptions(db, {
+    ownerId: input.ownerId,
+    questions: [question],
+    content: [content],
+    pictures: input.pictures,
+    picturesLeft: input.picturesLeft,
+  });
   return {
     question,
     curriculum: projectCurriculum(trace),

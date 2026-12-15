@@ -70,7 +70,7 @@ import {
   type ShortAnswerItem,
 } from "./layouts/short-answer";
 import { figurePng } from "./figure-png";
-import { imageSize } from "./image-size";
+import { imageSize } from "@/lib/image-size";
 import { latexToOmml, LatexToOmmlError } from "./latex-to-omml";
 import { formatPoints, type DocumentKind, type RenderOptions } from "./render-html";
 import { cutText, xmlSafe } from "./xml";
@@ -1075,6 +1075,35 @@ async function drawFigures(
   return pictures;
 }
 
+/** The width of a decorative picture in Word, in pixels (about 53 mm). */
+const PICTURE_PX = 200;
+
+function pictureBlocks(item: ExportItem): Paragraph[] {
+  const picture = item.picture;
+  if (!picture) return [];
+  const image = new ImageRun({
+    type: picture.contentType === "image/png" ? "png" : "jpg",
+    data: picture.bytes,
+    transformation: {
+      width: PICTURE_PX,
+      height: Math.round((PICTURE_PX * picture.height) / picture.width),
+    },
+    altText: {
+      name: `Ilustrasi soal ${String(item.number)}`,
+      title: "Ilustrasi",
+      description: xmlSafe(picture.alt),
+    },
+  });
+  return [
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 40, after: 80 },
+      children: [image],
+    }),
+  ];
+}
+
 /** What a set shares, above its first question and kept with it. */
 function stimulusBlocks(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
   const stimulus = item.stimulus;
@@ -1113,6 +1142,7 @@ function itemBlocks(
   const stem = [
     ...stimulusBlocks(ctx, item),
     ...stemParagraphs(ctx, item),
+    ...pictureBlocks(item),
     ...figureBlocks(ctx, item.figure, item.itemId, `Gambar soal ${String(item.number)}`),
   ];
   const blocks =

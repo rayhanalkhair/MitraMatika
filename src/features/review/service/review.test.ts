@@ -407,3 +407,169 @@ describe("getRequestReview", () => {
     },
   );
 });
+
+describe("pictures in a review", () => {
+  const STORY = "Sebuah kebun bunga ada di belakang rumah. Berapakah $1 + 1$?";
+
+  // Versions are immutable, so a picture is written on the insert of a new one.
+  async function withPicture(questionId: string) {
+    const [current] = await database.db
+      .select()
+      .from(questionVersions)
+      .where(eq(questionVersions.questionId, questionId));
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...current,
+        id: undefined,
+        versionNo: 2,
+        changeKind: "illustrated",
+        stemMd: STORY,
+        illustration: {
+          key: `illustrations/${USER_A}/${questionId}/a.png`,
+          contentType: "image/png",
+          width: 480,
+          height: 320,
+          bytes: 10,
+          alt: "Sebuah kebun bunga",
+          promptHash: "x",
+        },
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: next.id })
+      .where(eq(questions.id, questionId));
+    return next.id;
+  }
+
+  it("shows the picture by its version, and does not call it a regeneration", async () => {
+    const { requestId, questionIds } = await seed(1);
+    const versionId = await withPicture(questionIds[0]);
+    const review = await getRequestReview(db(), {
+      ownerId: USER_A,
+      requestId,
+      pictures: () => false,
+    });
+    const [question] = review!.questions;
+    expect(question.illustration).toEqual({
+      src: `/api/illustrations/${versionId}`,
+      alt: "Sebuah kebun bunga",
+      width: 480,
+      height: 320,
+    });
+    expect(question.verification.regenerated).toBe(false);
+    // Off: nothing to offer, though the picture it has still shows.
+    expect(question.pictureOptions).toBeUndefined();
+    expect(JSON.stringify(question)).not.toContain("illustrations/1");
+  });
+
+  it("says a picture went with a changed story, until the next version", async () => {
+    const { requestId, questionIds } = await seed(1);
+    await withPicture(questionIds[0]);
+    const read = async () =>
+      (await getRequestReview(db(), { ownerId: USER_A, requestId }))!.questions[0];
+    expect((await read()).pictureRemoved).toBeUndefined();
+
+    const addVersion = async (versionNo: number, changeKind: string) => {
+      const [q] = await database.db
+        .select()
+        .from(questions)
+        .where(eq(questions.id, questionIds[0]));
+      const [current] = await database.db
+        .select()
+        .from(questionVersions)
+        .where(eq(questionVersions.id, q.currentVersionId!));
+      const [next] = await database.db
+        .insert(questionVersions)
+        .values({
+          ...current,
+          id: undefined,
+          versionNo,
+          changeKind,
+          illustration: null,
+        })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: next.id })
+        .where(eq(questions.id, questionIds[0]));
+    };
+    await addVersion(3, "edited");
+    expect((await read()).pictureRemoved).toBe(true);
+    // Removed on purpose: nothing to explain.
+    await addVersion(4, "illustrated");
+    expect((await read()).pictureRemoved).toBeUndefined();
+  });
+
+  it.each([
+    [undefined, undefined],
+    [3, undefined],
+    [0, true],
+  ])("says when nothing is left of today's pictures (%s left)", async (left, atLimit) => {
+    const { requestId } = await seed(1);
+    const review = await getRequestReview(db(), {
+      ownerId: USER_A,
+      requestId,
+      pictures: () => true,
+      ...(left === undefined ? {} : { picturesLeft: left }),
+    });
+    expect(review!.questions[0].pictureOptions?.atLimit).toBe(atLimit);
+  });
+
+  it("carries what was skipped of the pictures asked for", async () => {
+    const { requestId } = await seed(1);
+    const read = async () =>
+      (await getRequestReview(db(), {
+        ownerId: USER_A,
+        requestId,
+        pictures: () => false,
+      }))!.pictureSkips;
+    expect(await read()).toBeUndefined();
+    await database.db
+      .update(generationRequests)
+      .set({ pictureSkips: { limit: 10, unavailable: true, other: "x" } });
+    expect(await read()).toEqual({ limit: 10, unavailable: true });
+  });
+
+  it("offers no picture for a question of a material request", async () => {
+    const { requestId, questionIds } = await seed(1);
+    await withPicture(questionIds[0]);
+    await database.db.update(generationRequests).set({ mode: "material" });
+    const review = await getRequestReview(db(), {
+      ownerId: USER_A,
+      requestId,
+      pictures: () => true,
+    });
+    expect(review!.questions[0].pictureOptions?.canDraw).toBe(false);
+  });
+
+  it("offers a picture for a story, and names the job still drawing one", async () => {
+    const { requestId, questionIds } = await seed(2);
+    await withPicture(questionIds[0]);
+    const [job] = await database.db
+      .insert(jobs)
+      .values({
+        ownerId: USER_A,
+        type: "illustrate_question",
+        payload: { questionId: questionIds[0] },
+        status: "queued",
+      })
+      .returning({ id: jobs.id });
+    const review = await getRequestReview(db(), {
+      ownerId: USER_A,
+      requestId,
+      pictures: () => true,
+    });
+    const byId = new Map(review!.questions.map((q) => [q.questionId, q]));
+    expect(byId.get(questionIds[0])?.pictureOptions).toEqual({
+      canDraw: true,
+      pendingJobId: job.id,
+    });
+    // "Hitung ..." tells no story.
+    expect(byId.get(questionIds[1])?.pictureOptions).toEqual({
+      canDraw: false,
+      pendingJobId: null,
+    });
+  });
+});

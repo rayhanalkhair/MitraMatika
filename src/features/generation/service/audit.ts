@@ -10,3 +10,5 @@ export const AUDIT_QUESTIONS_BANKED = "questions_banked";
 export const AUDIT_QUESTION_EDITED = "question_edited";
 export const AUDIT_REGENERATION_REQUESTED = "question_regeneration_requested";
 export const AUDIT_QUESTION_RESTORED = "question_restored";
+export const AUDIT_PICTURE_REQUESTED = "question_picture_requested";
+export const AUDIT_PICTURE_REMOVED = "question_picture_removed";

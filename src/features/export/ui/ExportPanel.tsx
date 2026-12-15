@@ -302,7 +302,9 @@ function Warnings({
     files.some((file) => file.warnings.some((warning) => warning.code === code));
   const logo = has("logoOmitted");
   const logoMissing = has("logoMissing");
-  const listOf = (code: "mathFailed" | "mathTooWide" | "figureOmitted") =>
+  const listOf = (
+    code: "mathFailed" | "mathTooWide" | "figureOmitted" | "pictureMissing",
+  ) =>
     files.flatMap((file) =>
       file.warnings.flatMap((warning: PanelWarning, index) =>
         warning.code === code && "where" in warning
@@ -321,7 +323,8 @@ function Warnings({
   const math = listOf("mathFailed");
   const tooWide = listOf("mathTooWide");
   const figures = listOf("figureOmitted");
-  const none = math.length + tooWide.length + figures.length === 0;
+  const pictures = listOf("pictureMissing");
+  const none = math.length + tooWide.length + figures.length + pictures.length === 0;
   if (none && !logo && !logoMissing) return null;
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm text-warning-foreground">
@@ -343,6 +346,16 @@ function Warnings({
           <p>{t("figureOmittedHint")}</p>
           <ul className="list-disc pl-5">
             {figures.map((entry) => (
+              <li key={entry.key}>{entry.text}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {pictures.length > 0 && (
+        <>
+          <p>{t("pictureMissingHint")}</p>
+          <ul className="list-disc pl-5">
+            {pictures.map((entry) => (
               <li key={entry.key}>{entry.text}</li>
             ))}
           </ul>
