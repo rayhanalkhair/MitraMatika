@@ -94,9 +94,13 @@ export async function claimJob(
   return job;
 }
 
+// The solver tests freeze their clock at this instant (their `NOW`), so a deadline counts from it:
+// a real-clock deadline against it is a gap that grows every day.
+const FROZEN_NOW = Date.parse("2026-11-20T03:00:00.000Z");
+
 export const contextFor = (
   job: ClaimedJob,
-  deadline = Date.now() + 240_000,
+  deadline = FROZEN_NOW + 240_000,
 ): JobContext => ({
   job,
   ownerId: job.ownerId,
