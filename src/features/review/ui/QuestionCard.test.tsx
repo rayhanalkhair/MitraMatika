@@ -256,6 +256,26 @@ describe("QuestionCard", () => {
     expect(screen.queryByRole("button", { name: "Batalkan keputusan" })).toBeNull();
   });
 
+  it("keeps a menu, the picture note and its status on a saved card", () => {
+    renderWithIntl(
+      <QuestionCard
+        number={2}
+        question={{
+          ...question,
+          decision: "approved",
+          banked: true,
+          pictureRemoved: true,
+        }}
+        jobState="finished"
+        pictureStatus={<p>status gambar</p>}
+        {...wiring()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Lainnya untuk soal 2" })).toBeTruthy();
+    expect(screen.getByText(/Gambar dihapus karena cerita berubah/)).toBeTruthy();
+    expect(screen.getByText("status gambar")).toBeTruthy();
+  });
+
   it("keeps a draft card open", () => {
     const { container } = renderWithIntl(
       <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,

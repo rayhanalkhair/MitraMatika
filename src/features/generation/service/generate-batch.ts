@@ -35,6 +35,7 @@ import {
   setRequestStatus,
   type AnyDb,
 } from "./persist";
+import { enqueueRequestPictures } from "./illustrate";
 import { materialContextBudget, type GenerateMcParams } from "./prompts/generate-mc.id";
 import {
   materialSelectionSchema,
@@ -85,6 +86,8 @@ export interface GenerateBatchDeps {
   // Run the verification phase (claims, cross-check, regeneration) after the drafts are saved.
   // Default true; only the generation-only tests turn it off.
   verify?: boolean;
+  /** Whether pictures are offered; the configured feature by default. */
+  picturesAvailable?: () => boolean;
 }
 
 const payloadSchema = z.object({ requestId: z.guid() });
@@ -203,6 +206,23 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
   const now = deps.now ?? (() => new Date());
   const curriculum = createCurriculumRepository(deps.db);
   const verifyEnabled = deps.verify ?? true;
+
+  // Pictures are decoration: a failure to queue them never fails the request.
+  async function queuePictures(requestId: string, ownerId: string): Promise<void> {
+    try {
+      await enqueueRequestPictures(deps.db, {
+        ownerId,
+        requestId,
+        now: now(),
+        available: deps.picturesAvailable,
+      });
+    } catch (error) {
+      logger.error(
+        { module: "generation", code: pgCodeOf(error) },
+        "generate_batch: could not queue the pictures",
+      );
+    }
+  }
 
   async function run(ctx: JobContext, requestId: string): Promise<HandlerResult> {
     const { job, ownerId } = ctx;
@@ -340,6 +360,10 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       tally: Tally,
       verified?: { counts: StatusCounts; regenerated: number },
     ): Promise<HandlerResult> => {
+      // Queued before the request reads as finished, so the review page never misses them.
+      if (params.pictures && selection === null) {
+        await queuePictures(requestId, ownerId);
+      }
       const status = saved >= params.quantity ? "succeeded" : "partial";
       await setRequestStatus(deps.db, {
         requestId,

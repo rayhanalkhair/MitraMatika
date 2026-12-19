@@ -24,7 +24,14 @@ import {
   questionVersions,
   stimuli,
 } from "@/lib/db/schema";
-import type { AnyDb } from "@/features/generation";
+import {
+  questionsAwaitingPicture,
+  questionsFromCurriculum,
+  type AnyDb,
+} from "@/features/generation";
+import { picturesAvailable } from "@/lib/ai/illustration";
+import { sceneWordsFor } from "@/lib/scene-words";
+import { readPicture, readPictureSkips, type PictureSkips } from "@/lib/illustration";
 import { generationParamsSchema } from "@/features/generation";
 import { getRequestTraces, type QuestionTrace } from "@/features/generation";
 
@@ -104,6 +111,13 @@ interface ReviewCommon {
   stemMd: string;
   // Drawn by code from this spec; absent on a question without one.
   figure?: FigureSpec | null;
+  // A decorative picture (D-053), read through the app's own route.
+  illustration?: { src: string; alt: string; width: number; height: number };
+  // An edit of the story left the picture behind: the card says so.
+  pictureRemoved?: true;
+  // Only where the teacher may ask for one: whether it can be drawn, the job still drawing it,
+  // and whether today's cap is used up.
+  pictureOptions?: { canDraw: boolean; pendingJobId: string | null; atLimit?: true };
   // The shared stimulus of its set; absent on a question of its own.
   stimulus?: ReviewStimulus;
   // A version of the history written under an earlier stimulus: `stimulus` is the current one.
@@ -137,6 +151,8 @@ export interface RequestReview {
     sourceAnchor: string | null;
   } | null;
   questions: ReviewQuestion[];
+  // What was skipped of the pictures the request asked for.
+  pictureSkips?: PictureSkips;
 }
 
 const CHECK_TYPES = [
@@ -216,6 +232,8 @@ export async function loadVersionContent(
       steps: questionVersions.steps,
       parts: questionVersions.parts,
       figure: questionVersions.figure,
+      sceneWords: questionVersions.sceneWords,
+      illustration: questionVersions.illustration,
       stimulusId: stimuli.id,
       stimulusBodyMd: stimuli.bodyMd,
       stimulusFigure: stimuli.figure,
@@ -352,6 +370,15 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
   });
 }
 
+function pictureProp(versionId: string, stored: unknown) {
+  const picture = readPicture(stored);
+  if (!picture) return {};
+  const { alt, width, height } = picture;
+  return {
+    illustration: { src: `/api/illustrations/${versionId}`, alt, width, height },
+  };
+}
+
 /**
  * The one place a stored version becomes what the teacher may see. Nothing about models, providers,
  * tokens, prompts or the machine answer leaves this function. Returns null for malformed stored
@@ -393,6 +420,8 @@ export function projectReviewQuestion(
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
     stemMd: row.stemMd,
     ...figureProp(row.figure),
+    ...pictureProp(row.id, row.illustration),
+    ...(trace.pictureRemoved ? { pictureRemoved: true as const } : {}),
     ...(row.stimulusId === null
       ? {}
       : {
@@ -412,10 +441,54 @@ export function projectReviewQuestion(
         verdict === "agree" || verdict === "disagree" || verdict === "unknown"
           ? verdict
           : null,
-      regenerated: trace.versionNo >= 2,
+      // A picture change is a version of its own, not a rewrite of the question.
+      regenerated:
+        trace.versionNo -
+          trace.versions.filter(
+            (v) => v.changeKind === "illustrated" && v.versionNo <= trace.versionNo,
+          ).length >=
+        2,
       regenerationFailed: trace.verification.regenerationFailed,
     },
   };
+}
+
+/**
+ * Says, on each question, what the teacher may do about its picture. Nothing when pictures are
+ * off. Under RLS or on the service connection: every read names the owner.
+ */
+export async function addPictureOptions(
+  db: AnyDb,
+  input: {
+    ownerId: string;
+    questions: ReviewQuestion[];
+    content: VersionContent[];
+    pictures?: () => boolean;
+    picturesLeft?: number;
+  },
+): Promise<void> {
+  if (!(input.pictures ?? picturesAvailable)()) return;
+  const { ownerId, questions: list } = input;
+  const drawing = await questionsAwaitingPicture(db, ownerId);
+  const fromCurriculum = await questionsFromCurriculum(
+    db,
+    ownerId,
+    list.map((question) => question.questionId),
+  );
+  // Pictures still being drawn are already spoken for.
+  const atLimit =
+    input.picturesLeft !== undefined && input.picturesLeft - drawing.size <= 0;
+  for (const question of list) {
+    const row = input.content.find((candidate) => candidate.id === question.versionId);
+    question.pictureOptions = {
+      canDraw:
+        fromCurriculum.has(question.questionId) &&
+        row !== undefined &&
+        sceneWordsFor(row).length > 0,
+      pendingJobId: drawing.get(question.questionId) ?? null,
+      ...(atLimit ? { atLimit: true as const } : {}),
+    };
+  }
 }
 
 /**
@@ -424,7 +497,14 @@ export function projectReviewQuestion(
  */
 export async function getRequestReview(
   db: AnyDb,
-  input: { ownerId: string; requestId: string },
+  input: {
+    ownerId: string;
+    requestId: string;
+    /** Whether pictures are offered; the configured feature by default. */
+    pictures?: () => boolean;
+    /** How many the teacher may still ask for today (read on the service connection). */
+    picturesLeft?: number;
+  },
 ): Promise<RequestReview | null> {
   const request = (
     await db
@@ -456,6 +536,26 @@ export async function getRequestReview(
     if (projected) reviewQuestions.push(projected);
   }
 
+  await addPictureOptions(db, {
+    ownerId: input.ownerId,
+    questions: reviewQuestions,
+    content,
+    pictures: input.pictures,
+    picturesLeft: input.picturesLeft,
+  });
+
+  // Read after the pending jobs: a job notes its skip before it finishes.
+  const [noted] = await db
+    .select({ pictureSkips: generationRequests.pictureSkips })
+    .from(generationRequests)
+    .where(
+      and(
+        eq(generationRequests.id, input.requestId),
+        eq(generationRequests.ownerId, input.ownerId),
+      ),
+    );
+  const pictureSkips = readPictureSkips(noted.pictureSkips);
+
   const requestParams = generationParamsSchema.safeParse(request.params);
   return {
     requested: requestParams.success
@@ -463,5 +563,6 @@ export async function getRequestReview(
       : reviewQuestions.length,
     curriculum: projectCurriculum(traces[0]),
     questions: reviewQuestions,
+    ...(pictureSkips ? { pictureSkips } : {}),
   };
 }

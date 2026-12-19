@@ -35,6 +35,51 @@ async function bankCount(page: Page): Promise<number> {
 test.describe("happy path", () => {
   test.describe.configure({ mode: "serial" });
 
+  test("a question's picture: asked with the request, removed and added again", async ({
+    page,
+    request,
+  }) => {
+    await resetScenario(request);
+    await setScenario(request, "stories");
+
+    await page.goto("/generate");
+    await pickTopic(page);
+    await page.getByText("Opsi lain").click();
+    const pictures = page.getByRole("group", { name: "Gambar ilustrasi" });
+    await expect(pictures.getByRole("radio", { name: "Tidak" })).toBeChecked();
+    await pictures.getByText("Ya", { exact: true }).click();
+    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await waitForReviewReady(page, 5);
+
+    // The pictures are drawn after the questions, and the list keeps reading until they are.
+    const first = page.getByRole("article", { name: "Soal 1", exact: true });
+    const picture = first.getByRole("img", { name: "Gambar ilustrasi: kebun, pohon" });
+    const drawn = async () => {
+      await expect(picture).toBeVisible({ timeout: GENERATION_WAIT });
+      await picture.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+    };
+    await drawn();
+    await expectAllPassed(page);
+    await expectNoHorizontalScroll(page, "review with pictures");
+    await expectNoAxeViolations(page, "review with pictures");
+
+    const menu = first.getByRole("button", { name: "Lainnya untuk soal 1" });
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Hapus gambar" }).click();
+    await expect(picture).toHaveCount(0);
+    await expect(first.getByText("Gambar dihapus.")).toBeVisible();
+
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Tambah gambar" }).click();
+    await drawn();
+    await menu.click();
+    await expect(page.getByRole("menuitem", { name: "Ganti gambar" })).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
   test("generate, review, save to the bank, find it again", async ({ page, request }) => {
     await resetScenario(request);
     await setScenario(request, "valid");

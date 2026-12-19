@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "187699cf-9d5d-400d-a7b3-38cf844c57b3",
+  "prevIds": ["d0ec4de9-b7d8-4414-9708-ad62f84e57cc"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "question_versions", "scene_words"],
+      "writes": [
+        "s|col|public.question_versions.scene_words",
+        "n|col|public.question_versions.scene_words",
+        "e|col|public.question_versions.scene_words"
+      ],
+      "reads": ["n|tbl|public.question_versions", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "question_versions",
+        "name": "scene_words",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

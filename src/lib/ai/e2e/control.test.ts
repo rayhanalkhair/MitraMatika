@@ -59,6 +59,7 @@ describe("e2e AI state", () => {
       "malformed_repairable",
       "malformed_twice",
       "rate_limited",
+      "stories",
       "valid",
       "wrong_key_persistent",
     ]);

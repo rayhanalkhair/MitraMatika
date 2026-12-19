@@ -2,7 +2,16 @@ import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import JSZip from "jszip";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { exports, materials, questionUsages, schoolTemplates } from "@/lib/db/schema";
+import { pngFixture } from "@/lib/ai/picture-fixtures";
+import {
+  assessmentItems,
+  exports,
+  materials,
+  questions,
+  questionUsages,
+  questionVersions,
+  schoolTemplates,
+} from "@/lib/db/schema";
 import {
   createTestDatabase,
   DB_TEST_TIMEOUT,
@@ -117,7 +126,79 @@ beforeEach(async () => {
   await clearAll(database);
 });
 
+// Gives the first pinned question a picture (a new version, as the app writes it) and approves again.
+async function pinPicture(assessmentId: string) {
+  const [item] = await database.db
+    .select()
+    .from(assessmentItems)
+    .where(eq(assessmentItems.assessmentId, assessmentId))
+    .limit(1);
+  const [current] = await database.db
+    .select()
+    .from(questionVersions)
+    .where(eq(questionVersions.id, item.questionVersionId));
+  const key = `illustrations/${USER_A}/${item.questionId}/aa.png`;
+  const [next] = await database.db
+    .insert(questionVersions)
+    .values({
+      ...current,
+      id: undefined,
+      versionNo: current.versionNo + 1,
+      changeKind: "illustrated",
+      illustration: {
+        key,
+        contentType: "image/png",
+        width: 48,
+        height: 32,
+        bytes: 100,
+        alt: "Kebun",
+        promptHash: "x",
+      },
+    })
+    .returning({ id: questionVersions.id });
+  await database.db
+    .update(questions)
+    .set({ currentVersionId: next.id, approvedVersionId: next.id })
+    .where(eq(questions.id, item.questionId));
+  await database.db
+    .update(assessmentItems)
+    .set({ questionVersionId: next.id })
+    .where(eq(assessmentItems.id, item.id));
+  return { key, hash: await reapprove(database, { ownerId: USER_A, assessmentId }) };
+}
+
 describe("render_export", () => {
+  it.each([
+    ["stored", true],
+    ["gone from storage", false],
+  ])(
+    "prints a picture that is %s",
+    async (_name, present) => {
+      const seeded = await seedApprovedAssessment(database, { ownerId: USER_A });
+      const { key, hash } = await pinPicture(seeded.assessmentId);
+      const job = await enqueueAndClaim({
+        assessmentId: seeded.assessmentId,
+        snapshotHash: hash,
+      });
+      const { store, pdfCalls, handler } = setup();
+      if (present) await store.put(key, pngFixture(48, 32), "image/png");
+
+      expect((await handler(context(job))).kind).toBe("done");
+
+      const items = pdfCalls[0].doc.sections.flatMap((section) => section.items);
+      expect(items.filter((item) => item.picture)).toHaveLength(present ? 1 : 0);
+      const missing = (await exportRows(job.id)).flatMap((row) =>
+        (row.warnings as { code: string }[]).some((w) => w.code === "pictureMissing")
+          ? [`${row.document}.${row.format}`]
+          : [],
+      );
+      expect(missing.sort()).toEqual(
+        present ? [] : ["paper.docx", "paper.pdf", "solutions.docx", "solutions.pdf"],
+      );
+    },
+    DB_TEST_TIMEOUT,
+  );
+
   it(
     "stores six documents and a ZIP under the job's prefix, with rows that expire in 7 days",
     async () => {

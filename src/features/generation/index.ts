@@ -30,6 +30,8 @@ export type { StructuralFinding, StructuralFindingCode } from "@/features/questi
 export { buildTraces, getQuestionTrace, getRequestTraces } from "./service/trace";
 export type { QuestionTrace } from "./service/trace";
 export {
+  AUDIT_PICTURE_REMOVED,
+  AUDIT_PICTURE_REQUESTED,
   AUDIT_QUESTION_APPROVED,
   AUDIT_QUESTION_DECISION_RESET,
   AUDIT_QUESTION_EDITED,
@@ -141,3 +143,11 @@ export {
   QUOTA_RETRY_MS,
 } from "./service/step-support";
 export type { Gateway } from "./service/step-support";
+export {
+  questionsAwaitingPicture,
+  questionsFromCurriculum,
+  removePicture,
+  requestPicture,
+} from "./service/illustrate";
+export type { PictureRefusal } from "./service/illustrate";
+export { picturesLeftToday, TEACHER_DAILY_PICTURES } from "./service/illustration-quota";

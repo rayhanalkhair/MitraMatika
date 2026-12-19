@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { solutionAnswer, solutionExtras, type ExportItem } from "../document-model";
 import { parseRich, type RichBlock } from "../rich-blocks";
 import type { PdfContext, PdfLayout } from "./context";
-import { figureBlock, stemWithFigure } from "./figure";
+import { figureBlock, stemWithFigure, withPicture } from "./figure";
 import { pdfFontFamily } from "./fonts";
 import { bodyWidth, itemShell, type PlacedItem } from "./paper";
 import { richBlocks, richText } from "./rich";
@@ -50,7 +50,11 @@ export function solutionItem(
     bold: true,
     inline: true,
   });
-  const figure = item.figure && figureBlock(item.figure, lay, width);
+  const figure = withPicture(
+    item.picture,
+    item.figure && figureBlock(item.figure, lay, width),
+    width,
+  );
   const head = stemWithFigure(stem, figure, lay);
   const body: ReactElement[] = [
     head.node,

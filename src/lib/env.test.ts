@@ -184,6 +184,21 @@ describe("createAppEnv with validation on", () => {
     expect(set.R2_APP_BUCKET).toBe("bucket");
   });
 
+  it("keeps CLOUDFLARE_AI_TOKEN optional, with an empty value counting as unset", () => {
+    const read = (value?: string) =>
+      createAppEnv({
+        skipValidation: false,
+        isServer: true,
+        runtimeEnv: {
+          ...base,
+          ...(value === undefined ? {} : { CLOUDFLARE_AI_TOKEN: value }),
+        },
+      }).CLOUDFLARE_AI_TOKEN;
+    expect(read()).toBeUndefined();
+    expect(read("")).toBeUndefined();
+    expect(read("tok")).toBe("tok");
+  });
+
   it("rejects a BETTER_AUTH_SECRET shorter than 32 characters", () => {
     expect(() =>
       createAppEnv({

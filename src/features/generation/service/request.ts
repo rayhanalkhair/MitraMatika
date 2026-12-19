@@ -44,6 +44,8 @@ export interface CreateRequestInput {
   style?: GenerationStyle;
   figures?: FigureMode;
   levels?: LevelMix;
+  // A decorative picture per question with a story; never from a material.
+  pictures?: boolean;
   // The rows of a mixed request, adding up to `quantity`; multiple choice only when not given.
   composition?: GenerationParams["composition"];
   // Material mode: the material and the part of it the questions are written from.
@@ -235,6 +237,7 @@ export async function createGenerationRequest<
           figures,
           levels: input.levels ?? DEFAULT_LEVEL_MIX,
           composition,
+          ...(input.pictures && !input.material ? { pictures: true } : {}),
         } satisfies GenerationParams,
         // The daily count reads createdAt against `now`, so the row carries the same clock.
         createdAt: input.now,

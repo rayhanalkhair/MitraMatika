@@ -75,6 +75,7 @@ export async function createGenerationRequestAction(
     level,
     style,
     figures,
+    pictures,
     material,
   } = parsed.value;
 
@@ -102,6 +103,7 @@ export async function createGenerationRequestAction(
       levels: levelMixOf(level),
       style,
       figures,
+      ...(pictures ? { pictures } : {}),
       // Checked by the service for this owner (not trashed, ingested, pages readable).
       ...(material ? { material } : {}),
       now: new Date(),

@@ -95,7 +95,8 @@ export function DecisionBar({
           <Archive aria-hidden="true" className="size-4 shrink-0" />
           {t("bank.savedLabel")}
         </p>
-        {!compact && menu}
+        {/* Also on the collapsed card: a saved question can still gain or lose its picture. */}
+        {menu}
       </div>
     );
   }

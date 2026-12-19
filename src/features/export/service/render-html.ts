@@ -215,6 +215,11 @@ function figureBlock(figure: ExportFigure | undefined, font: TemplateFont): stri
   return `<table class="figure-table" aria-label="${esc(figure.alt)}"><thead>${row(headers, "th")}</thead><tbody>${rows.map((cells) => row(cells, "td")).join("")}</tbody></table>`;
 }
 
+function pictureBlock(picture: ExportItem["picture"]): string {
+  if (!picture) return "";
+  return `<div class="picture"><img src="${picture.dataUri}" alt="${esc(picture.alt)}" width="${String(picture.width)}" height="${String(picture.height)}"></div>`;
+}
+
 /** What a set shares, above its first question. */
 function stimulusBlock(item: ExportItem, ctx: RichContext, font: TemplateFont): string {
   const stimulus = item.stimulus;
@@ -234,7 +239,7 @@ function paperItem(item: ExportItem, ctx: RichContext, font: TemplateFont): stri
     matching: (matching) => matchingBody(matching, ctx),
     two_tier: (tiers) => twoTierBody(tiers, ctx),
   });
-  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${figureBlock(item.figure, font)}${body}</div></div>`;
+  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${pictureBlock(item.picture)}${figureBlock(item.figure, font)}${body}</div></div>`;
 }
 
 function solutionItem(item: ExportItem, ctx: RichContext, font: TemplateFont): string {
@@ -257,7 +262,7 @@ function solutionItem(item: ExportItem, ctx: RichContext, font: TemplateFont): s
       return `<li>${renderRich(step, ctx, true)}</li>`;
     })
     .join("");
-  return `<div class="item" id="q-${n}"><div class="num">${n}.</div><div class="body"><div class="stem">${stem}</div>${figureBlock(item.figure, font)}<p class="answer">${answer}</p>${extras}${
+  return `<div class="item" id="q-${n}"><div class="num">${n}.</div><div class="body"><div class="stem">${stem}</div>${pictureBlock(item.picture)}${figureBlock(item.figure, font)}<p class="answer">${answer}</p>${extras}${
     steps ? `<ol class="steps">${steps}</ol>` : ""
   }</div></div>`;
 }

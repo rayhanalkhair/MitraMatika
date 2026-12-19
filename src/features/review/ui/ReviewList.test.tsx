@@ -125,6 +125,34 @@ describe("ReviewList", () => {
     expect(screen.queryByText(/Soal berikutnya masih ditulis/)).toBeNull();
   });
 
+  it.each([
+    [
+      { limit: 10 },
+      ["Gambar tidak dibuat: batas harian (10) sudah tercapai. Coba lagi besok."],
+    ],
+    [{ unavailable: true }, ["Gambar tidak tersedia saat ini."]],
+    [{ appFull: true }, ["Gambar tidak tersedia hari ini. Coba lagi besok."]],
+    [
+      { appFull: true, unavailable: true },
+      [
+        "Gambar tidak tersedia hari ini. Coba lagi besok.",
+        "Gambar tidak tersedia saat ini.",
+      ],
+    ],
+    [undefined, []],
+  ])("says which pictures were skipped (%j)", (pictureSkips, lines) => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    const result = review([q(1)]);
+    hooks.useRequestReview.mockReturnValue({
+      ...result,
+      data: { ...result.data, review: { ...result.data.review, pictureSkips } },
+    });
+    renderWithIntl(<ReviewList requestId="r" jobId="j" />);
+    expect(screen.queryAllByText(/^Gambar tidak/).map((el) => el.textContent)).toEqual(
+      lines,
+    );
+  });
+
   it("renders nothing until a question exists", () => {
     hooks.useJobStatus.mockReturnValue(job("running"));
     hooks.useRequestReview.mockReturnValue(review([]));
@@ -513,8 +541,11 @@ describe("ReviewList", () => {
     expect(
       (await screen.findByRole("menuitem", { name: "Ubah soal" })).getAttribute("href"),
     ).toBe("/question-bank/q1/edit?next=%2Fgenerate%2Fr1");
-    // The saved question is one collapsed line: no menu, so no edit.
-    expect(screen.queryByRole("button", { name: "Lainnya untuk soal 2" })).toBeNull();
+    // The saved question is one collapsed line: its menu offers no edit here.
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Lainnya untuk soal 2" }));
+    await screen.findByRole("menuitem", { name: "Detail pemeriksaan" });
+    expect(screen.queryByRole("menuitem", { name: "Ubah soal" })).toBeNull();
   });
 
   it("offers no edit page while the job still runs", async () => {

@@ -95,6 +95,13 @@
     },
     "figuresHint": "Boleh bergambar: soal yang cocok diberi bangun, grafik, tabel, atau diagram dari angka soal.",
     "figuresMaterialHint": "Gambar tidak dipakai bila soal dibuat dari materi.",
+    "picturesLegend": "Gambar ilustrasi",
+    "pictureModes": {
+      "off": "Tidak",
+      "on": "Ya"
+    },
+    "picturesHint": "Ya: soal cerita yang menyebut tempat atau benda sehari-hari diberi gambar hiasan tanpa angka atau tulisan, paling banyak 10 gambar per hari. Gambar digambar setelah soal selesai; soal yang sudah Anda setujui lebih dulu tidak diberi gambar.",
+    "picturesMaterialHint": "Gambar ilustrasi tidak dipakai bila soal dibuat dari materi.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
     "difficulties": {
@@ -297,7 +304,8 @@
         "generated": "Dibuat",
         "regenerated": "Dibuat ulang",
         "edited": "Diedit",
-        "restored": "Dipulihkan"
+        "restored": "Dipulihkan",
+        "illustrated": "Gambar diubah"
       },
       "openHint": "Pilih versi untuk melihat isinya.",
       "viewCurrent": "Lihat versi saat ini",
@@ -839,6 +847,34 @@
       "deleted": "Materi sumber telah dihapus",
       "unknownPage": "Sumber: {title}"
     },
+    "picture": {
+      "menu": {
+        "add": "Tambah gambar",
+        "replace": "Ganti gambar",
+        "remove": "Hapus gambar"
+      },
+      "drawing": "Sedang menggambar. Anda boleh meninjau soal lain.",
+      "added": "Gambar ditambahkan.",
+      "addedReapprove": "Gambar ditambahkan. Soal perlu disetujui lagi.",
+      "removed": "Gambar dihapus.",
+      "skipped": {
+        "appFull": "Gambar tidak tersedia hari ini. Coba lagi besok.",
+        "limit": "Gambar tidak dibuat: batas harian ({limit}) sudah tercapai. Coba lagi besok.",
+        "unavailable": "Gambar tidak tersedia saat ini."
+      },
+      "storyChanged": "Gambar dihapus karena cerita berubah. Tambahkan gambar baru jika perlu.",
+      "errors": {
+        "storage": "Penyimpanan penuh, jadi gambar tidak disimpan.",
+        "failed": "Gambar belum bisa dibuat. Coba lagi lewat menu soal.",
+        "skipped": "Soal berubah, jadi gambar tidak ditambahkan.",
+        "notReady": "Soal ini masih diproses. Tunggu sebentar, lalu coba lagi.",
+        "hasPicture": "Soal ini sudah punya gambar. Muat ulang halaman.",
+        "noScene": "Soal ini tidak punya cerita yang bisa digambar.",
+        "stale": "Soal sudah berubah di tempat lain. Muat ulang halaman, lalu coba lagi.",
+        "signedOut": "Sesi Anda sudah berakhir. Silakan masuk lagi.",
+        "generic": "Gambar belum bisa diubah. Coba lagi."
+      }
+    },
     "keyFold": "Kunci dan pembahasan",
     "stepsHeading": "Langkah penyelesaian",
     "cardMenu": "Lainnya untuk soal {number}",
@@ -1202,6 +1238,7 @@
     "aiGroq": "Groq membuat dan memeriksa soal. Groq menerima data kurikulum (kelas, topik, tujuan pembelajaran, tingkat kesulitan) dan isi soal yang sedang dibuat. Nama, email, dan nama sekolah Anda tidak pernah dikirim.",
     "aiGroqMaterials": "Materi pembelajaran: saat Anda memakai materi untuk membuat soal, menyusun struktur, atau membaca halaman dengan AI, teks dan gambar halaman dari materi itu dikirim ke Groq. Ini kelas data C2 (bahan milik guru): hanya Groq yang boleh menerimanya dan tidak ada penyedia lain sebagai cadangan. Kami meminta Groq untuk tidak menyimpan data ini (zero data retention).",
     "aiSolver": "Selesaikan soal: teks soal dan foto soal yang Anda kirim dikirim ke Groq, juga sebagai kelas data C2, untuk dibaca, diselesaikan, dan diperiksa silang.",
+    "aiPictures": "Gambar ilustrasi (hanya bila Anda memintanya): yang dikirim ke Cloudflare Workers AI hanya perintah gambar yang sama untuk semua soal dan padanan bahasa Inggris dari satu sampai tiga kata dari daftar tetap di aplikasi (misalnya \"garden\" untuk kebun) yang cocok dengan cerita soal. Teks soal, angka, dan nama tidak dikirim. Paling banyak 10 gambar per hari. Gambarnya disimpan di Cloudflare R2 dan dihapus bila soalnya dihapus untuk selamanya atau akun Anda dihapus.",
     "aiLimits": "Batas harian per akun, dihitung menurut hari di Jakarta: 30 soal dibuat, 30 soal diselesaikan, 20 halaman materi dibaca dengan AI, dan 10 usulan struktur materi. Batas ini menghitung permintaan, bukan ukuran data.",
     "aiGemini": "Gemini dari Google saat ini tidak dipakai. Jika kelak ditambahkan sebagai cadangan, Gemini hanya akan menerima data kurikulum yang memang publik.",
     "emailService": "Resend mengirim email konfirmasi dan email untuk membuat kata sandi baru, jadi Resend menerima alamat email Anda. Resend juga mengirim email kepada pemilik MitraMatika setiap kali ada akun baru yang emailnya sudah terverifikasi dan menunggu persetujuan; email itu memuat nama Anda, alamat email Anda, dan nama sekolah Anda jika Anda mengisinya.",
@@ -1467,6 +1504,7 @@
       "warningsHint": "Rumus berikut tidak dapat dijadikan persamaan dan ditulis sebagai teks biasa:",
       "tooWideHint": "Rumus berikut lebih lebar dari halaman dan dicetak lebih kecil; di PDF rumus itu bisa melewati tepi halaman. Periksa berkasnya, atau pecah rumusnya menjadi beberapa baris di Bank Soal:",
       "warningItem": "{file}: {where}",
+      "pictureMissingHint": "Gambar ilustrasi berikut tidak dapat dibaca, jadi berkasnya dibuat tanpa gambar itu:",
       "figureOmittedHint": "Gambar berikut tidak dapat dibuat di berkas Word. Pakai berkas PDF, yang memuat gambarnya:",
       "logoOmitted": "Logo sekolah berformat SVG tidak dapat dimuat di berkas PDF dan Word. Unggah logo PNG atau JPG di templat.",
       "logoMissing": "Berkas logo templat tidak ditemukan, jadi dokumen dibuat tanpa logo. Unggah logo lagi di templat, lalu ekspor ulang.",

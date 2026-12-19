@@ -24,6 +24,7 @@ const SECTIONS = [
       "aiGroq",
       "aiGroqMaterials",
       "aiSolver",
+      "aiPictures",
       "aiLimits",
       "aiGemini",
       "emailService",

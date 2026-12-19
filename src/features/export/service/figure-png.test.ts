@@ -5,7 +5,7 @@ import { FIGURE_SAMPLES } from "@/features/figures/samples";
 import { textNode, type FigureScene } from "@/features/figures/scene";
 import { parseFigure } from "@/features/figures/spec";
 import { figurePng, PNG_SCALE } from "./figure-png";
-import { imageSize } from "./image-size";
+import { imageSize } from "@/lib/image-size";
 
 const sceneOf = (input: unknown): FigureScene => {
   const parsed = parseFigure(input);

@@ -603,4 +603,58 @@ describe("migrations on a bare database", () => {
     },
     DB_TEST_TIMEOUT,
   );
+
+  it(
+    "add the picture column to versions without touching rows written before",
+    async () => {
+      // Every migration before the one that adds question_versions.illustration.
+      const before = mkdtempSync(join(tmpdir(), "migrations-"));
+      for (const entry of readdirSync(MIGRATIONS_FOLDER)) {
+        if (entry < "20261213112810") {
+          cpSync(join(MIGRATIONS_FOLDER, entry), join(before, entry), {
+            recursive: true,
+          });
+        }
+      }
+      const client = new PGlite({ extensions: { pg_trgm } });
+      try {
+        const db = drizzle({ client, relations });
+        await migrate(db, { migrationsFolder: before });
+        await client.exec(`
+          insert into "user" (id, name, email) values
+            ('${USER_A}', 'A', 'a@example.test'), ('${USER_B}', 'B', 'b@example.test');
+          insert into profiles (id) values ('${USER_A}'), ('${USER_B}');
+        `);
+        await seedFixtures(db);
+        const content = `select id, stem_md, options, answer, figure, stimulus_id
+          from question_versions order by id`;
+        const old = (await client.query(content)).rows;
+        expect(old.length).toBeGreaterThan(0);
+
+        await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+
+        expect((await client.query(content)).rows).toEqual(old);
+        const added = await client.query<{ n: number }>(
+          "select count(*)::int as n from question_versions where illustration is not null",
+        );
+        expect(added.rows).toEqual([{ n: 0 }]);
+        // A picture change is its own kind of version; anything else is still refused.
+        const copy = (kind: string, no: number) =>
+          client.exec(`insert into question_versions
+            (owner_id, question_id, version_no, author, change_kind, difficulty, stem_md, options,
+             answer, explanation_md, steps, verification_claims, verification_status)
+            select owner_id, question_id, ${String(no)}, 'teacher', '${kind}', difficulty, stem_md,
+              options, answer, explanation_md, steps, verification_claims, verification_status
+            from question_versions order by id limit 1`);
+        await expect(copy("illustrated", 90)).resolves.toBeDefined();
+        await expect(copy("x", 91)).rejects.toThrow(
+          /question_versions_change_kind_check/,
+        );
+      } finally {
+        await client.close();
+        rmSync(before, { recursive: true, force: true });
+      }
+    },
+    DB_TEST_TIMEOUT,
+  );
 });

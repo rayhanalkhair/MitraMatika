@@ -1,5 +1,5 @@
-// Pixel size of a PNG or JPEG from its header, shared by the Word and PDF logo code. A malformed
-// or truncated image gives null: the caller leaves the logo out.
+// Pixel size of a PNG or JPEG from its header, shared by the logo and picture code. A malformed
+// or truncated image gives null: the caller leaves the image out.
 
 /** Width and height in pixels, or null when the bytes are not a readable PNG / JPEG header. */
 export function imageSize(

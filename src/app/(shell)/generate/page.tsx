@@ -17,6 +17,7 @@ import {
   parseCountParam,
   type GenerationMaterial,
 } from "@/features/generation";
+import { picturesAvailable } from "@/lib/ai/illustration";
 import { runAsUser } from "@/lib/db/client";
 import { getDb } from "@/lib/db/runtime";
 
@@ -141,6 +142,7 @@ export default async function BuatSoalPage({
           materials={materials.materials}
           materialsTruncated={materials.truncated}
           quota={quota}
+          pictures={picturesAvailable()}
         >
           <TopicPicker
             topics={catalogue.topics}

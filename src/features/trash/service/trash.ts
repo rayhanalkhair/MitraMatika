@@ -2,6 +2,7 @@
 // it back, deleting it for good, and the trash list. The `authenticated` role may not write
 // deleted_at, so the writes run on the service connection (R9) and every statement names owner_id;
 // the list runs under runAsUser and names owner_id as well.
+import type { ObjectStore } from "@/lib/storage/types";
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import {
   assessmentItems,
@@ -102,10 +103,10 @@ export async function restoreQuestion(
  */
 export async function deletePermanently(
   db: AnyDb,
-  input: { ownerId: string; questionId: string; now: Date },
+  input: { ownerId: string; questionId: string; now: Date; store?: () => ObjectStore },
 ): Promise<Result<PurgeCounts, TrashFailure | InUse>> {
-  const { ownerId, questionId, now } = input;
-  const outcome = await purgeQuestion(db, { questionId, ownerId, now });
+  const { ownerId, questionId, now, store } = input;
+  const outcome = await purgeQuestion(db, { questionId, ownerId, now, store });
   if (outcome) return isInUse(outcome) ? err(outcome) : ok(outcome);
   return err((await ownsQuestion(db, ownerId, questionId)) ? "notInTrash" : "notFound");
 }
