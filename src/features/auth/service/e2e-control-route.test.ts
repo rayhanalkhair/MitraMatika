@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { E2E_FAKE_USER } from "@/features/auth/service/e2e-session";
 import {
@@ -15,10 +15,13 @@ import {
   schoolTemplates,
   solverSessions,
   solverSolutions,
+  usageEvents,
 } from "@/lib/db/schema";
 import { FIXTURE, seedFixtures } from "@/lib/db/test-fixtures";
 import {
+  picturesLeftToday,
   questionsRequestedToday,
+  TEACHER_DAILY_PICTURES,
   USER_DAILY_QUESTION_LIMIT,
 } from "@/features/generation";
 import {
@@ -354,6 +357,43 @@ describe("daily usage seams", () => {
       .where(eq(jobs.type, "generate_batch"));
     expect(batch[0].createdAt.getTime()).toBe(NOW.getTime());
     await database.db.delete(jobs);
+  });
+
+  it("gives the fake user's picture reservations of the last day back, and only those", async () => {
+    await database.db.delete(usageEvents);
+    await database.db.insert(usageEvents).values([
+      { ownerId: FAKE, event: "illustration_reserved", createdAt: NOW },
+      { ownerId: FAKE, event: "illustration_reserved", createdAt: NOW },
+      { ownerId: FAKE, event: "generation_requested", createdAt: NOW },
+      { ownerId: USER_B, event: "illustration_reserved", createdAt: NOW },
+    ]);
+    const reserved = (ownerId: string) =>
+      database.db
+        .select({ at: usageEvents.createdAt })
+        .from(usageEvents)
+        .where(
+          and(
+            eq(usageEvents.ownerId, ownerId),
+            eq(usageEvents.event, "illustration_reserved"),
+          ),
+        );
+
+    expect(await rewindDailyUsage(database.db, FAKE)).toBe(2);
+
+    const mine = await reserved(FAKE);
+    expect(mine).toHaveLength(2);
+    for (const row of mine) expect(row.at.getTime()).toBe(NOW.getTime() - 86_400_000);
+    expect((await reserved(USER_B))[0].at.getTime()).toBe(NOW.getTime());
+    const other = await database.db
+      .select({ at: usageEvents.createdAt })
+      .from(usageEvents)
+      .where(eq(usageEvents.event, "generation_requested"));
+    expect(other[0].at.getTime()).toBe(NOW.getTime());
+    // The cap that counts them is back to full.
+    expect(await picturesLeftToday(database.db, { ownerId: FAKE, now: NOW })).toBe(
+      TEACHER_DAILY_PICTURES,
+    );
+    await database.db.delete(usageEvents);
   });
 
   it("fills the fake user's day up to the daily limit", async () => {
