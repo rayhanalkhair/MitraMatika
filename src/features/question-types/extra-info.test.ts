@@ -57,6 +57,23 @@ describe("unmarkExtraInfo", () => {
     );
   });
 
+  it("drops a bare clause saying the aside is not needed", () => {
+    expect(
+      unmarkExtraInfo(
+        "Berapa jarak lurus antara kedua titik tersebut? (Informasi tambahan: suhu hari itu " +
+          "$30^\\circ C$, tidak diperlukan untuk menghitung.)",
+      ),
+    ).toBe(
+      "Suhu hari itu $30^\\circ C$. Berapa jarak lurus antara kedua titik tersebut?",
+    );
+  });
+
+  it("leaves a question about what is not needed alone", () => {
+    const text =
+      "Pak Ali membeli 20 ubin. Berapa ubin yang tidak diperlukan untuk lantai itu?";
+    expect(unmarkExtraInfo(text)).toBe(text);
+  });
+
   it("leaves a text without markers as it is", () => {
     const text =
       "Pak Budi menemukan tiga batang kayu. Apakah membentuk segitiga siku-siku?";

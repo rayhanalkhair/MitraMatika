@@ -57,6 +57,16 @@ describe("arrangeOptions: numbers go smallest first (D-052)", () => {
       [String.raw`$3\sqrt{2}$ cm`, "4 cm", String.raw`$2\sqrt{3}$ cm`, "√10 cm"],
       ["√10 cm", String.raw`$2\sqrt{3}$ cm`, "4 cm", String.raw`$3\sqrt{2}$ cm`],
     ],
+    [
+      "rounded values among numbers and surds",
+      ["13 cm", "≈ 9,43 cm", "5 cm", String.raw`$\sqrt{61}$ cm`],
+      ["5 cm", String.raw`$\sqrt{61}$ cm`, "≈ 9,43 cm", "13 cm"],
+    ],
+    [
+      "rounded values written in LaTeX or in words",
+      [String.raw`$\approx 9{,}4$`, "sekitar 7,8", "12", "3"],
+      ["3", "sekitar 7,8", String.raw`$\approx 9{,}4$`, "12"],
+    ],
   ])("%s", (_name, given, sorted) => {
     for (const label of ["A", "B", "C", "D"]) {
       const question = make(given, label);

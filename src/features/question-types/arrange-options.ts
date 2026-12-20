@@ -8,13 +8,17 @@ import type { MultipleChoiceQuestion } from "./mc-schema";
 import { prose, reorderOptions } from "./mc-shuffle";
 import { parseQuantity, parseSurd } from "./quantity";
 
+// "≈ 9,43 cm", "$\\approx 9{,}43$", "sekitar 9,43 cm": placed by the number it rounds to.
+const APPROXIMATELY = /(?:≈|\\approx\b|^\s*(?:kira-kira|sekitar|kurang lebih)\s+)\s*/giu;
+
 const numbersFirst =
   (seed: number) =>
   <T extends { option: { text_md: string } }>(movable: T[]): T[] => {
     const parsed = movable.flatMap((item) => {
-      // A surd is read here only, to place it among numbers ("5, √89, 13").
-      const quantity =
-        parseQuantity(item.option.text_md) ?? parseSurd(item.option.text_md);
+      // Surds and rounded values are read here only, to place them among numbers
+      // ("5, √61, ≈ 9,43, 13"): they never decide that two answers are equal.
+      const text = item.option.text_md.replace(APPROXIMATELY, "");
+      const quantity = parseQuantity(text) ?? parseSurd(text);
       return quantity ? [{ item, ...quantity }] : [];
     });
     const numeric =

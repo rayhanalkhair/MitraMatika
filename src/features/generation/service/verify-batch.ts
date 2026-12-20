@@ -61,7 +61,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { typeDef, withUncheckedPart } from "@/features/question-types";
+import { typeDef, unmarkExtraInfo, withUncheckedPart } from "@/features/question-types";
 import {
   insertRegenerationMarker,
   insertVerificationRun,
@@ -668,7 +668,8 @@ async function regenerateQuestion(
       // Shuffled like the first version (generate-batch.ts), before it is saved.
       const question = replacement
         ? typeDef(version.type).arrangeOptions(
-            replacement,
+            // As in generate-batch.ts: nothing in the text points at the extra information.
+            { ...replacement, stem_md: unmarkExtraInfo(replacement.stem_md) },
             hashSeed(`${input.requestId}:regen:${version.questionId}`),
           )
         : undefined;
