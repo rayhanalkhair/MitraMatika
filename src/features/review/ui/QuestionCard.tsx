@@ -181,6 +181,8 @@ export function QuestionCard({
           {question.pictureRemoved && (
             <p className="text-sm text-muted-foreground">{t("picture.storyChanged")}</p>
           )}
+          {/* Where the picture appears, so "Sedang menggambar" is in view after the menu. */}
+          {pictureStatus}
           {question.figure && <FigureView figure={question.figure} />}
           <MaterialSource sources={question.sources} />
 
@@ -285,8 +287,8 @@ export function QuestionCard({
           {t("picture.storyChanged")}
         </p>
       )}
-      {(!collapsed || question.banked) && pictureStatus && (
-        <div className={collapsed ? "w-full" : ""}>{pictureStatus}</div>
+      {collapsed && question.banked && pictureStatus && (
+        <div className="w-full">{pictureStatus}</div>
       )}
       <VerificationSheet
         questionNumber={number}

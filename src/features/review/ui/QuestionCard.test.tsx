@@ -276,6 +276,29 @@ describe("QuestionCard", () => {
     expect(screen.getByText("status gambar")).toBeTruthy();
   });
 
+  it("shows the picture status where the picture goes, above the answer area", () => {
+    const { container } = renderWithIntl(
+      <QuestionCard
+        number={1}
+        question={question}
+        jobState="finished"
+        pictureStatus={<p data-testid="picture-status">status gambar</p>}
+        footer={<p data-testid="footer">kaki</p>}
+        {...wiring()}
+      />,
+    );
+    const status = screen.getByTestId("picture-status");
+    const footer = screen.getByTestId("footer");
+    const stem = container.querySelector("article")!.querySelector(".break-words")!;
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    // After the stem and before the footer and the decision area, so the teacher sees it after
+    // choosing "Tambah gambar" from the menu at the top.
+    expect(follows(stem, status)).toBe(true);
+    expect(follows(status, footer)).toBe(true);
+    expect(screen.getAllByText("status gambar")).toHaveLength(1);
+  });
+
   it("keeps a draft card open", () => {
     const { container } = renderWithIntl(
       <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
