@@ -227,7 +227,8 @@ const table = z
   .object({
     kind: z.literal("table"),
     headers: z.array(cell).min(1).max(6),
-    rows: z.array(z.array(cell)).min(1).max(10),
+    // The prompt asks for at most 10; a few more (a class list of 12) still print well.
+    rows: z.array(z.array(cell)).min(1).max(20),
   })
   .refine(
     (f) => f.rows.every((row) => row.length === f.headers.length),
