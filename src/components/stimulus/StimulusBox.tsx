@@ -2,6 +2,7 @@
 import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
 import type { FigureSpec } from "@/features/figures/spec";
+import { liftMarkdownTable } from "@/features/question-types/stimulus-table";
 
 export function StimulusBody({
   bodyMd,
@@ -10,13 +11,15 @@ export function StimulusBody({
   bodyMd: string;
   figure?: FigureSpec | null;
 }) {
+  // A set saved before tables were converted keeps its Markdown table in the text: drawn as one.
+  const shown = liftMarkdownTable({ bodyMd, figure: figure ?? null });
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <MathText
-        text={bodyMd}
+        text={shown.bodyMd}
         className="block min-w-0 overflow-x-auto break-words whitespace-pre-line"
       />
-      {figure && <FigureView figure={figure} />}
+      {shown.figure && <FigureView figure={shown.figure} />}
     </div>
   );
 }
