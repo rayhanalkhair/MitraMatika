@@ -26,11 +26,11 @@ const INJECTION =
 
 describe("material variant of generate-mc", () => {
   it("is a new prompt version; the topic prompt keeps its own", () => {
-    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@4");
-    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@5");
-    expect(promptVersionOf(base)).toBe("generate-mc.id@4");
+    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@6");
+    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@7");
+    expect(promptVersionOf(base)).toBe("generate-mc.id@6");
     expect(promptVersionOf({ ...base, passages: [{ id: "P1", text: "x" }] })).toBe(
-      "generate-mc.id@5",
+      "generate-mc.id@7",
     );
   });
 

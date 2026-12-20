@@ -260,7 +260,7 @@ describe("generate_batch handler", () => {
     const versions = await database.db.select().from(questionVersions);
     expect(versions.map((v) => v.stimulusId)).toEqual(Array(3).fill(rows[0].id));
     const [call] = await database.db.select().from(aiCalls);
-    expect(call.promptVersion).toBe("generate-mc.id@4+stimulus-set.id@2");
+    expect(call.promptVersion).toBe("generate-mc.id@6+stimulus-set.id@2");
     expect(await requestStatus(requestId)).toBe("succeeded");
   });
 
@@ -350,7 +350,7 @@ describe("generate_batch handler", () => {
       outcome: "ok",
       provider: "groq",
       model: GENERATE_QUOTA.model,
-      promptVersion: "generate-mc.id@4",
+      promptVersion: "generate-mc.id@6",
       inputTokens: 100,
       outputTokens: 50,
     });
