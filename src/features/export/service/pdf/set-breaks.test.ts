@@ -38,11 +38,23 @@ describe("nextMoves", () => {
     expect(asObject(nextMoves(layout(seen), new Set()))).toEqual({ 1: "withHeading" });
   });
 
-  it("leaves a set that straddles from the top of a page: it is taller than a page", () => {
-    const tooTall = new Set<number>();
-    const seen = { "end:0": 1, "start:1": 2, "top:1": 2, "end:1": 3 };
-    expect(nextMoves(layout(seen), tooTall).size).toBe(0);
-    expect([...tooTall]).toEqual([1]);
+  it("lets a set with no question above it start where it falls, split if need be", () => {
+    // From the top of a page.
+    const atTop = { "end:0": 1, "start:1": 2, "top:1": 2, "end:1": 3 };
+    expect(asObject(nextMoves(layout(atTop), new Set()))).toEqual({ 1: "split" });
+    // Under the title block, its stimulus pushed to the next page away from its heading.
+    const underTitle = { "lead:0": 1, "start:0": 1, "top:0": 2, "end:0": 2 };
+    expect(asObject(nextMoves(layout(underTitle), new Set()))).toEqual({ 0: "split" });
+    // And it stays so.
+    const placed = { "lead:0": 1, "start:0": 1, "top:0": 1, "end:0": 2 };
+    expect(asObject(nextMoves(layout(placed, { 0: "split" }), new Set()))).toEqual({
+      0: "split",
+    });
+  });
+
+  it("leaves a set under the title block that fits where it falls", () => {
+    const seen = { "lead:0": 1, "start:0": 1, "top:0": 1, "end:0": 1 };
+    expect(nextMoves(layout(seen), new Set()).size).toBe(0);
   });
 
   it("drops the heading when the set fits a page only without it", () => {

@@ -186,7 +186,7 @@ describe("a stimulus set across PDF pages", () => {
     expect(at("Soal i2")).toBe(at("Tarif parkir"));
   }, 60_000);
 
-  it("leaves the heading behind when the set fits a fresh page only without it", async () => {
+  it("starts a set under the title block where it falls, not on a fresh page", async () => {
     const base = snapshot();
     const stimulus = {
       id: "s",
@@ -203,8 +203,9 @@ describe("a stimulus set across PDF pages", () => {
     );
     const pages = await readPages((await renderForTest(doc, "paper")).bytes);
     const at = (text: string) => pages.findIndex((page) => page.text.includes(text)) + 1;
+    // Moving the set would leave page 1 with only the title block and the heading.
     expect(at("A. Pilihan ganda")).toBe(1);
-    expect(at("Tarif parkir")).toBe(2);
+    expect(at("Tarif parkir")).toBe(1);
     expect(at("Soal i3")).toBe(2);
   }, 60_000);
 
