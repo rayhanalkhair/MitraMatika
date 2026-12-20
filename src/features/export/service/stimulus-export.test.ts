@@ -134,12 +134,28 @@ describe("a stimulus set on a PDF page", () => {
       );
     });
 
-  it("keeps every question of a set with its stimulus when the set fits on a page", async () => {
+  it("breaks before a set only where a measured layout asked for it", async () => {
     await loadPdfFonts();
-    const tree = ExportPdfDocument({ doc: withSet(), kind: "paper", ctx: newContext() });
-    expect(blockWith(tree, ["q-2", "q-3"])).toBe(true);
-    // The question after the set is not pulled in.
-    expect(blockWith(tree, ["q-2", "q-3", "q-4"])).toBe(false);
+    const tree = (alone: number[]) =>
+      ExportPdfDocument({
+        doc: withSet(),
+        kind: "paper",
+        ctx: newContext(),
+        sets: {
+          moves: new Map(alone.map((unit) => [unit, "alone" as const])),
+          seen: new Map(),
+        },
+      });
+    const breaksAtSet = (root: unknown) =>
+      [...elements(root)].some(
+        (element) =>
+          String(element.key).startsWith("probe-start:") && element.props.break === true,
+      );
+    // The set is the second unit (index 1) of the paper.
+    expect(breaksAtSet(tree([]))).toBe(false);
+    expect(breaksAtSet(tree([1]))).toBe(true);
+    // Questions are never pulled into one unbreakable block with the whole set.
+    expect(blockWith(tree([]), ["q-2", "q-3"])).toBe(false);
   });
 
   it("lets a set taller than a page flow, keeping the stimulus with its first question", async () => {
@@ -204,6 +220,28 @@ describe("a stimulus set across PDF pages", () => {
     expect(at("Tarif parkir")).toBeGreaterThan(1);
     expect(at("A. Pilihan ganda")).toBe(at("Tarif parkir"));
     expect(at("Soal i2")).toBe(at("Tarif parkir"));
+  }, 60_000);
+
+  it("leaves the heading behind when the set fits a fresh page only without it", async () => {
+    const base = snapshot();
+    const stimulus = {
+      id: "s",
+      bodyMd: "Tarif parkir di pasar berubah setiap jam menurut aturan. ".repeat(56),
+      figure: null,
+    };
+    const versions = new Map(base.versions);
+    for (const k of [1, 2, 3]) {
+      versions.set(`v-i${String(k)}`, version(`Soal i${String(k)}`, "B", { stimulus }));
+    }
+    const doc = buildDocumentModel(
+      snapshot({ versions, instructionsMd: "Kerjakan dengan teliti. ".repeat(60) }),
+      template,
+    );
+    const pages = await readPages((await renderForTest(doc, "paper")).bytes);
+    const at = (text: string) => pages.findIndex((page) => page.text.includes(text)) + 1;
+    expect(at("A. Pilihan ganda")).toBe(1);
+    expect(at("Tarif parkir")).toBe(2);
+    expect(at("Soal i3")).toBe(2);
   }, 60_000);
 
   it("lets a set longer than a page flow from where it starts", async () => {
