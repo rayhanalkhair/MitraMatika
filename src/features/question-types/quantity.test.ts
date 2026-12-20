@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuantity } from "./quantity";
+import { parseQuantity, parseSurd } from "./quantity";
 
 describe("parseQuantity", () => {
   it.each([
@@ -47,4 +47,23 @@ describe("parseQuantity", () => {
   ])("refuses %s", (text) => {
     expect(parseQuantity(text)).toBeNull();
   });
+});
+
+describe("parseSurd", () => {
+  it.each([
+    [String.raw`$\sqrt{89}$`, Math.sqrt(89), ""],
+    ["3√2", 3 * Math.sqrt(2), ""],
+    [String.raw`$2\sqrt{3}$ cm`, 2 * Math.sqrt(3), "cm"],
+    [String.raw`$-\sqrt{5}$`, -Math.sqrt(5), ""],
+    [String.raw`$4 \times \sqrt{2}$`, 4 * Math.sqrt(2), ""],
+  ])("reads %s", (text, value, unit) => {
+    expect(parseSurd(text)).toEqual({ value, unit });
+  });
+
+  it.each([String.raw`$1 + \sqrt{2}$`, "2√2 + 1", String.raw`$\sqrt{x}$`, "√2 x", "13"])(
+    "does not read %s",
+    (text) => {
+      expect(parseSurd(text)).toBeNull();
+    },
+  );
 });
