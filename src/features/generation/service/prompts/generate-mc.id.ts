@@ -10,10 +10,10 @@ import {
 import { FIGURE_RULES } from "./figure-rules.id";
 import { SCENE_WORDS_RULE } from "./scene-words.id";
 
-export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@4";
+export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@6";
 // The material variant (plan decision 8): passages of the teacher's material as untrusted data,
 // and a `citations` array of passage ids in every question.
-export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@5";
+export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@7";
 
 /**
  * The material tokens a call of `count` questions may carry: 3,500 (decision 8) when that fits,
@@ -93,7 +93,9 @@ const STYLE_RULES: Record<GenerationStyle, string> = {
     "- Gaya soal kontekstual: setiap soal berangkat dari situasi kehidupan sehari-hari di " +
     "Indonesia, dengan konteks yang berbeda untuk setiap soal. Boleh menyertakan satu informasi " +
     "tambahan yang tidak diperlukan untuk menjawab; bila ada, sebutkan di explanation_md bahwa " +
-    "informasi itu tidak dipakai.",
+    "informasi itu tidak dipakai. Jangan menandai informasi tambahan itu di stem_md, di pilihan, " +
+    "atau di stimulus (misalnya dengan menulis bahwa informasi itu tidak diperlukan): siswa harus " +
+    "memilahnya sendiri.",
   langsung:
     "- Gaya soal langsung: tulis pertanyaan matematika yang ringkas, tanpa cerita atau konteks.",
 };

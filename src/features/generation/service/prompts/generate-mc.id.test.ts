@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildGenerateMcPrompt,
   clampCorrectionNote,
+  GENERATE_MC_MATERIAL_PROMPT_VERSION,
   GENERATE_MC_PROMPT_VERSION,
 } from "./generate-mc.id";
 
@@ -96,7 +97,7 @@ describe("objectives in the prompt", () => {
   });
 
   it("exposes a prompt version", () => {
-    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@4");
+    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@6");
   });
 });
 
@@ -139,6 +140,15 @@ describe("quality rules (D-052)", () => {
     expect(prompt).toContain("kehidupan sehari-hari");
     expect(prompt).toContain("konteks yang berbeda");
     expect(prompt).toContain("informasi tambahan yang tidak diperlukan");
+  });
+
+  it("keeps the extra information unmarked in the question and the stimulus", () => {
+    const { prompt } = buildGenerateMcPrompt(base);
+    expect(prompt).toContain(
+      "Jangan menandai informasi tambahan itu di stem_md, di pilihan, atau di stimulus",
+    );
+    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@6");
+    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@7");
   });
 
   it("asks for a plain question in the direct style", () => {
