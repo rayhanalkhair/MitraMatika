@@ -260,7 +260,27 @@ describe("generate_batch handler", () => {
     const versions = await database.db.select().from(questionVersions);
     expect(versions.map((v) => v.stimulusId)).toEqual(Array(3).fill(rows[0].id));
     const [call] = await database.db.select().from(aiCalls);
-    expect(call.promptVersion).toBe("generate-mc.id@4+stimulus-set.id@1");
+    expect(call.promptVersion).toBe("generate-mc.id@4+stimulus-set.id@2");
+    expect(await requestStatus(requestId)).toBe("succeeded");
+  });
+
+  it("stores a Markdown table in the stimulus text as a table figure", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedSet(c);
+    const body =
+      "Tarif parkir per jam:\n\n| Kendaraan | Tarif |\n|---|---|\n| Motor | 2000 |";
+    const { handler } = setup([setOf(3, { body_md: body })]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    const [row] = await database.db.select().from(stimuli);
+    expect(row.kind).toBe("table");
+    expect(row.bodyMd).toBe("Tarif parkir per jam:");
+    expect(row.figure).toEqual({
+      kind: "table",
+      headers: ["Kendaraan", "Tarif"],
+      rows: [["Motor", "2000"]],
+    });
     expect(await requestStatus(requestId)).toBe("succeeded");
   });
 
