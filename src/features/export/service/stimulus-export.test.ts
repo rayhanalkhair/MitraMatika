@@ -72,6 +72,42 @@ function* elements(node: unknown): Generator<ReactElement<Record<string, unknown
   yield* elements(node.props.children);
 }
 
+describe("a stimulus saved with a Markdown table in its text", () => {
+  // As sets were saved before tables were converted.
+  const OLD_BODY = [
+    "Data yang tercatat untuk 3 siswa adalah:",
+    "| Siswa | Jumlah buah |",
+    "|-------|-------------|",
+    "| 1 | 2 |",
+    "| 2 | 3 |",
+    "| 3 | 2 |",
+    "Selain itu, ada 2 siswa laki-laki.",
+  ].join("\n");
+  const oldSet = (): ExportDocument => {
+    const base = snapshot();
+    const stimulus = { id: "s", bodyMd: OLD_BODY, figure: null };
+    const versions = new Map(base.versions);
+    for (const n of [2, 3]) {
+      versions.set(`v-i${String(n)}`, version(`Soal i${String(n)}`, "B", { stimulus }));
+    }
+    return buildDocumentModel(snapshot({ versions }), template);
+  };
+
+  it("prints the table as a table, not as rows of pipes", async () => {
+    const shared = oldSet().sections[0].items[1].stimulus;
+    expect(shared?.heading).toContain("Perhatikan tabel berikut");
+    expect(shared?.bodyMd).not.toContain("|");
+    expect(shared?.bodyMd).toContain("Selain itu");
+    expect(shared?.figure).toBeDefined();
+    const zip = await JSZip.loadAsync(
+      (await renderDocxDocument(oldSet(), "paper", { paper: "A4", font: "times" })).bytes,
+    );
+    const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
+    expect(xml).not.toContain("|-------|");
+    expect(xml).toContain("Jumlah buah");
+  }, 60_000);
+});
+
 describe("a stimulus set on a PDF page", () => {
   it("is one unbreakable block with its first question", async () => {
     await loadPdfFonts();

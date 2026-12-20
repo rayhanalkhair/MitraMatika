@@ -12,6 +12,7 @@ import {
 } from "@/features/assessments";
 import { figureAlt } from "@/features/figures/alt";
 import { stimulusKind } from "@/features/question-types/stimulus";
+import { liftMarkdownTable } from "@/features/question-types/stimulus-table";
 import { stimulusHeading, type ExportStimulus } from "./layouts/stimulus";
 import { layoutFigure, type FigureLayout } from "@/features/figures/layout";
 import type { FigureSpec } from "@/features/figures/spec";
@@ -344,7 +345,9 @@ export function buildDocumentModel(
     order: readonly { itemId: string; number: number }[],
     index: number,
   ): ExportStimulus | undefined => {
-    const stimulus = stimulusOf(order[index].itemId);
+    const stored = stimulusOf(order[index].itemId);
+    // A set saved before tables were converted keeps its Markdown table in the text: printed as one.
+    const stimulus = stored && liftMarkdownTable(stored);
     const sameAt = (at: number) =>
       at >= 0 && at < order.length && stimulusOf(order[at].itemId)?.id === stimulus?.id;
     if (!stimulus || sameAt(index - 1)) return undefined;
