@@ -69,6 +69,7 @@ import {
 } from "./step-support";
 import {
   figureOf,
+  liftMarkdownTable,
   stimulusFindings,
   typeDef,
   type StructuralFinding,
@@ -768,10 +769,11 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
               questions: drafts,
               ...(stimulus
                 ? {
-                    stimulus: {
+                    // After the checks, which read the table in the text: stored as a figure.
+                    stimulus: liftMarkdownTable({
                       bodyMd: stimulus.body_md,
                       figure: figureOf(stimulus),
-                    },
+                    }),
                   }
                 : {}),
               batchNo: batch.index + 1,

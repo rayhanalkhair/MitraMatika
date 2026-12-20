@@ -156,7 +156,7 @@ describe("generating a stimulus set", () => {
   it("records the set rules in the prompt version", () => {
     expect(
       generationPromptVersion("short_answer", { ...params, stimulusSet: true }),
-    ).toContain("+stimulus-set.id@1");
+    ).toContain("+stimulus-set.id@2");
   });
 
   it("shows a regenerated question its stimulus, as data", () => {

@@ -26,4 +26,14 @@ describe("the stimulus set prompt", () => {
     expect(set.prompt).toContain('"stimulus.figure"');
     expect(set.prompt).not.toContain("Stimulus berupa teks saja");
   });
+
+  it("keeps tables out of the text when figures are on", () => {
+    const set = withStimulusSetRules(buildGenerateMcPrompt(params), true);
+    expect(set.prompt).toContain("Jangan menulis tabel Markdown di body_md");
+  });
+
+  it("asks for a small Markdown table when figures are off", () => {
+    const set = withStimulusSetRules(buildGenerateMcPrompt(params), false);
+    expect(set.prompt).toContain("paling banyak 6 kolom dan 10 baris");
+  });
 });
