@@ -329,6 +329,35 @@ describe("the illustrate job", () => {
     DB_TEST_TIMEOUT,
   );
 
+  it(
+    "stores a large picture at its display size",
+    async () => {
+      const [id] = (await seed()).ids;
+      const large = {
+        bytes: pngFixture(1024, 1024),
+        contentType: "image/png" as const,
+        width: 1024,
+        height: 1024,
+      };
+      const { store, run } = setup(
+        vi.fn(() => Promise.resolve({ ok: true as const, data: large })),
+      );
+      const jobId = await jobFor(id);
+      expect(await run(jobId)).toBe("saved");
+      const [, second] = await versionsOf(id);
+      const stored = readPicture(second.illustration);
+      expect(stored).toMatchObject({
+        key: `illustrations/${USER_A}/${id}/${jobId}.jpg`,
+        contentType: "image/jpeg",
+        width: 512,
+        height: 512,
+      });
+      expect(stored?.bytes).toBeLessThan(large.bytes.byteLength);
+      expect(store.keys()).toEqual([stored?.key]);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
   it.each([
     ["unavailable", "unavailable"],
     ["failed", "failed"],

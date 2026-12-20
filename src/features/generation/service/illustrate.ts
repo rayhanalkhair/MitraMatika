@@ -27,6 +27,7 @@ import type { JobHandler, HandlerResult } from "@/lib/jobs/handler";
 import { PermanentJobError } from "@/lib/jobs/handler";
 import { createJobQueue } from "@/lib/jobs/queue";
 import { logger } from "@/lib/logger";
+import { shrinkPicture } from "@/lib/images/shrink-picture";
 import { err, ok, type Result } from "@/lib/result";
 import { sceneWordsFor } from "@/lib/scene-words";
 import { assertAppStorageRoom, assertOwnerStorageRoom } from "@/lib/storage/app-total";
@@ -507,6 +508,8 @@ export interface IllustrateDeps extends Availability {
   db: AnyDb;
   getStore: () => ObjectStore;
   draw?: typeof drawPicture;
+  /** The picture at its display size; the original when the resize fails. */
+  shrink?: typeof shrinkPicture;
   now?: () => Date;
 }
 
@@ -521,6 +524,7 @@ const finished = (step: string, extra: { limit?: number } = {}): HandlerResult =
  */
 export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
   const draw = deps.draw ?? drawPicture;
+  const shrink = deps.shrink ?? shrinkPicture;
   const clock = deps.now ?? (() => new Date());
   return async (ctx) => {
     const payload = illustratePayloadSchema.safeParse(ctx.job.payload);
@@ -590,7 +594,7 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
       return unavailable(drawn.error === "unavailable" ? "unavailable" : "failed");
     }
 
-    const { bytes, contentType, width, height } = drawn.data;
+    const { bytes, contentType, width, height } = await shrink(drawn.data);
     const key = pictureKey(ownerId, questionId, ctx.job.id, contentType);
     // Whatever stops the save (a changed question, a database error), the object goes.
     let saved = false;
