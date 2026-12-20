@@ -106,6 +106,16 @@ describe("figure spec", () => {
     expect(figureSchema.safeParse(spec).success).toBe(false);
   });
 
+  it("takes a table of up to 20 rows and refuses 21", () => {
+    const table = (n: number) => ({
+      kind: "table",
+      headers: ["x", "y"],
+      rows: Array.from({ length: n }, (_, i) => [String(i), String(i * 2)]),
+    });
+    expect(figureSchema.safeParse(table(20)).success).toBe(true);
+    expect(figureSchema.safeParse(table(21)).success).toBe(false);
+  });
+
   it("refuses a spec whose stored JSON is over the size cap", () => {
     const rows = Array.from({ length: 10 }, () =>
       Array.from({ length: 6 }, () => "é".repeat(80)),
