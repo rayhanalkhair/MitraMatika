@@ -96,10 +96,45 @@ describe("crossCheckVerdict", () => {
       "disagree",
     );
   });
+
+  it("disagrees when the solver found no option that holds its answer", () => {
+    expect(crossCheckVerdict({ ...base, solverLabel: null, solverMachine: "14" })).toBe(
+      "disagree",
+    );
+  });
+
+  it("disagrees on the same option when the solver's own value is another number", () => {
+    // A forced pick: the solver worked out 4, no option said 4, and it named the keyed 3.
+    expect(
+      crossCheckVerdict({
+        solverLabel: "C",
+        solverMachine: "4",
+        questionLabel: "C",
+        questionMachine: "3",
+      }),
+    ).toBe("disagree");
+  });
+
+  it("still agrees on the same option when the two numbers are the same value", () => {
+    expect(crossCheckVerdict({ ...base, solverLabel: "B", solverMachine: "13,0" })).toBe(
+      "agree",
+    );
+  });
+
+  it("still agrees on the same option when a value cannot be read as a number", () => {
+    expect(
+      crossCheckVerdict({
+        solverLabel: "B",
+        solverMachine: "range bertambah 3",
+        questionLabel: "B",
+        questionMachine: "3",
+      }),
+    ).toBe("agree");
+  });
 });
 
 describe("VERIFIER_VERSION", () => {
   it("is a stable string recorded with every run", () => {
-    expect(VERIFIER_VERSION).toBe("p1-12.1");
+    expect(VERIFIER_VERSION).toBe("p1-12.2");
   });
 });
