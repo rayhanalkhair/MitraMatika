@@ -118,6 +118,42 @@ describe("a stimulus set on a PDF page", () => {
   });
 });
 
+describe("a stimulus set across PDF pages", () => {
+  // The standard items with a set of two whose stimulus is `n` sentences long.
+  const longSet = (n: number): ExportDocument => {
+    const base = snapshot();
+    const stimulus = {
+      id: "s",
+      bodyMd: "Tarif parkir di pasar berubah setiap jam menurut aturan. ".repeat(n),
+      figure: null,
+    };
+    const versions = new Map(base.versions);
+    for (const k of [2, 3]) {
+      versions.set(`v-i${String(k)}`, version(`Soal i${String(k)}`, "B", { stimulus }));
+    }
+    return buildDocumentModel(snapshot({ versions }), template);
+  };
+  const pagesOf = async (doc: ExportDocument) => {
+    const pages = await readPages((await renderForTest(doc, "paper")).bytes);
+    const at = (text: string) => pages.findIndex((page) => page.text.includes(text)) + 1;
+    return { stimulus: at("Tarif parkir"), first: at("Soal i2"), last: at("Soal i3") };
+  };
+
+  it("starts a set on a fresh page when it fits one but not the rest of the current page", async () => {
+    // Estimated at about 1.1 pages (the estimate runs high), really shorter than a page.
+    const where = await pagesOf(longSet(50));
+    expect(where.stimulus).toBe(2);
+    expect(where.first).toBe(2);
+    expect(where.last).toBe(2);
+  }, 60_000);
+
+  it("lets a set longer than a page flow from where it starts", async () => {
+    const where = await pagesOf(longSet(70));
+    expect(where.stimulus).toBe(1);
+    expect(where.last).toBeGreaterThan(1);
+  }, 60_000);
+});
+
 describe("a stimulus set in the three renderers", () => {
   it.each(["paper", "solutions"] as const)(
     "prints it once in the %s, before its first question, with its table",
