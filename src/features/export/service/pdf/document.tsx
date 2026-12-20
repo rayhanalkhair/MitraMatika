@@ -73,10 +73,12 @@ function withStimulus(
   shared: PlacedItem | null,
   questions: PlacedItem[],
   lay: PdfLayout,
+  /** What goes just before the set (a section heading): it moves with the set. */
+  lead: { nodes: ReactElement[]; heightPt: number } = { nodes: [], heightPt: 0 },
 ): ReactElement[] {
   const [first, ...rest] = questions;
   const nodes = (list: PlacedItem[]) => list.map((placed) => placed.node);
-  if (!shared) return nodes(questions);
+  if (!shared) return [...lead.nodes, ...nodes(questions)];
   const block = (list: PlacedItem[]) => (
     <View key={`set-${String(first.node.key)}`} wrap={false}>
       {shared.node}
@@ -84,20 +86,21 @@ function withStimulus(
     </View>
   );
   const total = questions.reduce((sum, placed) => sum + placed.heightPt, shared.heightPt);
-  if (rest.length > 0 && keepsWhole(total, lay)) return [block(questions)];
+  if (rest.length > 0 && keepsWhole(total, lay)) return [...lead.nodes, block(questions)];
   const head = keepsWhole(shared.heightPt + first.heightPt, lay)
     ? [block([first])]
     : [shared.node, first.node];
   if (rest.length === 0 || total > SET_MAY_FIT_PAGES * lay.contentHeight) {
-    return [...head, ...nodes(rest)];
+    return [...lead.nodes, ...head, ...nodes(rest)];
   }
-  // An empty marker before the set asks for the set's room after it on the same page; it cannot
-  // split, so react-pdf breaks before it (and the set) when the rest of the page is too short.
+  // An empty marker before the set (and its heading) asks for their room after it on the same
+  // page; it cannot split, so react-pdf breaks before it when the rest of the page is too short.
   return [
     <View
       key={`set-start-${String(first.node.key)}`}
-      minPresenceAhead={Math.min(total, lay.contentHeight)}
+      minPresenceAhead={Math.min(total + lead.heightPt, lay.contentHeight)}
     />,
+    ...lead.nodes,
     ...head,
     ...nodes(rest),
   ];
@@ -153,7 +156,9 @@ function body(
         groups.push(current);
         flowPt = 0;
       }
-      current.push(...pending, ...withStimulus(shared, questions, lay));
+      current.push(
+        ...withStimulus(shared, questions, lay, { nodes: pending, heightPt: pendingPt }),
+      );
       flowPt += pendingPt + heightPt;
       pending = [];
       pendingPt = 0;

@@ -147,6 +147,29 @@ describe("a stimulus set across PDF pages", () => {
     expect(where.last).toBe(2);
   }, 60_000);
 
+  it("takes the section heading along when the set opens the section", async () => {
+    const base = snapshot();
+    const stimulus = {
+      id: "s",
+      bodyMd: "Tarif parkir di pasar berubah setiap jam menurut aturan. ".repeat(50),
+      figure: null,
+    };
+    const versions = new Map(base.versions);
+    for (const k of [1, 2]) {
+      versions.set(`v-i${String(k)}`, version(`Soal i${String(k)}`, "B", { stimulus }));
+    }
+    // A long title block leaves too little of page 1 for the set.
+    const doc = buildDocumentModel(
+      snapshot({ versions, instructionsMd: "Kerjakan dengan teliti. ".repeat(120) }),
+      template,
+    );
+    const pages = await readPages((await renderForTest(doc, "paper")).bytes);
+    const at = (text: string) => pages.findIndex((page) => page.text.includes(text)) + 1;
+    expect(at("Tarif parkir")).toBeGreaterThan(1);
+    expect(at("A. Pilihan ganda")).toBe(at("Tarif parkir"));
+    expect(at("Soal i2")).toBe(at("Tarif parkir"));
+  }, 60_000);
+
   it("lets a set longer than a page flow from where it starts", async () => {
     const where = await pagesOf(longSet(70));
     expect(where.stimulus).toBe(1);
