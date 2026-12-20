@@ -86,6 +86,36 @@ describe("a stimulus set on a PDF page", () => {
     });
     expect(together).toBe(true);
   });
+
+  // A block holding the stimulus and these question ids, none of them split from the others.
+  const blockWith = (tree: unknown, ids: string[]) =>
+    [...elements(tree)].some((element) => {
+      if (element.props.wrap !== false) return false;
+      const inside = [...elements(element.props.children)];
+      return (
+        inside.some((child) => String(child.key).includes("stimulus-i2")) &&
+        ids.every((id) => inside.some((child) => child.props.id === id))
+      );
+    });
+
+  it("keeps every question of a set with its stimulus when the set fits on a page", async () => {
+    await loadPdfFonts();
+    const tree = ExportPdfDocument({ doc: withSet(), kind: "paper", ctx: newContext() });
+    expect(blockWith(tree, ["q-2", "q-3"])).toBe(true);
+    // The question after the set is not pulled in.
+    expect(blockWith(tree, ["q-2", "q-3", "q-4"])).toBe(false);
+  });
+
+  it("lets a set taller than a page flow, keeping the stimulus with its first question", async () => {
+    await loadPdfFonts();
+    const doc = withSet();
+    const long = "Tarif parkir di pasar berubah setiap jam. ".repeat(60);
+    for (const item of doc.sections[0].items) {
+      if (item.stimulus) item.stimulus = { ...item.stimulus, bodyMd: long };
+    }
+    const tree = ExportPdfDocument({ doc, kind: "paper", ctx: newContext() });
+    expect(blockWith(tree, ["q-2", "q-3"])).toBe(false);
+  });
 });
 
 describe("a stimulus set in the three renderers", () => {
@@ -111,6 +141,23 @@ describe("a stimulus set in the three renderers", () => {
     },
     60_000,
   );
+
+  it("chains the questions of a set in Word, so the set moves to a new page as one", async () => {
+    const keeps = async (doc: ExportDocument) => {
+      const zip = await JSZip.loadAsync(
+        (await renderDocxDocument(doc, "paper", { paper: "A4", font: "times" })).bytes,
+      );
+      const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
+      return count(xml, "<w:keepNext/>");
+    };
+    const set = withSet();
+    const loose = structuredClone(set);
+    for (const item of loose.sections[0].items) {
+      if (item.stimulus) item.stimulus = { ...item.stimulus, questions: 1 };
+    }
+    // Two questions in the set: one link between them, none after the last.
+    expect((await keeps(set)) - (await keeps(loose))).toBe(1);
+  }, 60_000);
 
   it("leaves the key without the stimulus", () => {
     const html = renderHtml(withSet(), "key", { paper: "A4", font: "times" });

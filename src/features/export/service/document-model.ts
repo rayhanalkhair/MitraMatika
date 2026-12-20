@@ -357,6 +357,7 @@ export function buildDocumentModel(
         order[index].number,
         order[last].number,
       ),
+      questions: last - index + 1,
       bodyMd: stimulus.bodyMd,
       ...(figure ? { figure: exportFigure(figure) } : {}),
     };

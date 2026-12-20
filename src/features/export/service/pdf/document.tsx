@@ -3,7 +3,7 @@
 import { Document, Page, Text, View, type DocumentProps } from "@react-pdf/renderer";
 import "server-only";
 import type { ReactElement } from "react";
-import type { ExportDocument } from "../document-model";
+import type { ExportDocument, ExportItem } from "../document-model";
 import { DOCUMENT_TITLES, type DocumentKind } from "../render-html";
 import { xmlSafe } from "../xml";
 import {
@@ -58,22 +58,30 @@ function footer(doc: ExportDocument): ReactElement {
 const present = (nodes: (ReactElement | null)[]): ReactElement[] =>
   nodes.filter((node): node is ReactElement => node !== null);
 
-/** A set's stimulus and its first question: one unbreakable block when a page holds both. */
+/**
+ * A set's stimulus and its questions: one unbreakable block when a page holds them all, else the
+ * stimulus with its first question when a page holds those two, else each on its own.
+ */
 function withStimulus(
   shared: PlacedItem | null,
-  first: PlacedItem,
+  questions: PlacedItem[],
   lay: PdfLayout,
 ): ReactElement[] {
-  if (!shared) return [first.node];
-  if (!keepsWhole(shared.heightPt + first.heightPt, lay)) {
-    return [shared.node, first.node];
-  }
-  return [
+  const [first, ...rest] = questions;
+  const nodes = (list: PlacedItem[]) => list.map((placed) => placed.node);
+  if (!shared) return nodes(questions);
+  const block = (list: PlacedItem[]) => (
     <View key={`set-${String(first.node.key)}`} wrap={false}>
       {shared.node}
-      {first.node}
-    </View>,
-  ];
+      {nodes(list)}
+    </View>
+  );
+  const total = questions.reduce((sum, placed) => sum + placed.heightPt, shared.heightPt);
+  if (rest.length > 0 && keepsWhole(total, lay)) return [block(questions)];
+  if (!keepsWhole(shared.heightPt + first.heightPt, lay)) {
+    return [shared.node, ...nodes(questions)];
+  }
+  return [block([first]), ...nodes(rest)];
 }
 
 /** The content of the document as groups of nodes; each group becomes one flow (one Page element). */
@@ -108,17 +116,25 @@ function body(
     const heading = sectionHeading(section, index, ctx, lay);
     let pending = heading.nodes;
     let pendingPt = heading.heightPt;
-    for (const item of section.items) {
+    const place = (item: ExportItem) =>
+      kind === "paper" ? paperItem(item, ctx, lay) : solutionItem(item, ctx, lay);
+    for (let at = 0; at < section.items.length;) {
+      const item = section.items[at];
       const shared = stimulusBlock(item, ctx, lay);
-      const placed =
-        kind === "paper" ? paperItem(item, ctx, lay) : solutionItem(item, ctx, lay);
-      const heightPt = placed.heightPt + (shared?.heightPt ?? 0);
+      // A set is placed as one: its stimulus hangs on the first question and names how many follow.
+      const size = shared ? Math.max(1, item.stimulus?.questions ?? 1) : 1;
+      const questions = section.items.slice(at, at + size).map(place);
+      at += questions.length;
+      const heightPt = questions.reduce(
+        (sum, placed) => sum + placed.heightPt,
+        shared?.heightPt ?? 0,
+      );
       if (flowPt > 0 && flowPt + pendingPt + heightPt > flowPages * lay.contentHeight) {
         current = [];
         groups.push(current);
         flowPt = 0;
       }
-      current.push(...pending, ...withStimulus(shared, placed, lay));
+      current.push(...pending, ...withStimulus(shared, questions, lay));
       flowPt += pendingPt + heightPt;
       pending = [];
       pendingPt = 0;

@@ -4,6 +4,8 @@ import type { ExportFigure } from "../document-model";
 
 export interface ExportStimulus {
   heading: string;
+  /** How many questions in a row share it, this one first. */
+  questions: number;
   bodyMd: string;
   figure?: ExportFigure;
 }

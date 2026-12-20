@@ -1132,12 +1132,14 @@ function stimulusBlocks(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
  * One question kept on one page: every paragraph of it (stem, options, also inside the option
  * table, answer, steps) has keepLines and keepNext, and the question ends with an empty spacer
  * paragraph that has neither. Word then moves the whole question to the next page instead of
- * splitting it.
+ * splitting it. Within a stimulus set the spacer keeps with the next question too, so the set
+ * moves as one when a page can hold it (Word breaks a chain longer than a page anyway).
  */
 function itemBlocks(
   ctx: Ctx,
   item: ExportItem,
   kind: DocumentKind,
+  joinsNext = false,
 ): (Paragraph | Table)[] {
   const stem = [
     ...stimulusBlocks(ctx, item),
@@ -1159,7 +1161,12 @@ function itemBlocks(
           }),
         ]
       : [...stem, ...solutionParagraphs(ctx, item)];
-  blocks.push(new Paragraph({ spacing: { before: 0, after: ITEM_GAP - 60 } }));
+  blocks.push(
+    new Paragraph({
+      ...(joinsNext ? { keepNext: true } : {}),
+      spacing: { before: 0, after: ITEM_GAP - 60 },
+    }),
+  );
   return blocks;
 }
 
@@ -1275,7 +1282,12 @@ function body(ctx: Ctx, doc: ExportDocument, kind: DocumentKind): (Paragraph | T
         ),
       );
     }
-    for (const item of section.items) out.push(...itemBlocks(ctx, item, kind));
+    // How many questions after this one still belong to the set it is in.
+    let inSet = 0;
+    for (const item of section.items) {
+      inSet = item.stimulus ? item.stimulus.questions - 1 : Math.max(0, inSet - 1);
+      out.push(...itemBlocks(ctx, item, kind, inSet > 0));
+    }
   }
   return out;
 }
