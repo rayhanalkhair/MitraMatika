@@ -58,9 +58,16 @@ function footer(doc: ExportDocument): ReactElement {
 const present = (nodes: (ReactElement | null)[]): ReactElement[] =>
   nodes.filter((node): node is ReactElement => node !== null);
 
+// A set estimated up to this many pages may still fit on one: the estimate runs 16 to 25 % high.
+const SET_MAY_FIT_PAGES = 1.25;
+
 /**
- * A set's stimulus and its questions: one unbreakable block when a page holds them all, else the
- * stimulus with its first question when a page holds those two, else each on its own.
+ * A set's stimulus and its questions: one unbreakable block when a page holds them all by the
+ * estimate. A set that may still fit on one page asks react-pdf for its estimated room
+ * (minPresenceAhead on an empty marker before it), so it starts on a fresh page when the rest of
+ * the current one is too short; react-pdf never breaks at the top of a page, so nothing is cut
+ * off, and the high estimate errs toward a fresh page. A longer set flows, its stimulus kept with
+ * the first question when a page holds those two.
  */
 function withStimulus(
   shared: PlacedItem | null,
@@ -78,10 +85,22 @@ function withStimulus(
   );
   const total = questions.reduce((sum, placed) => sum + placed.heightPt, shared.heightPt);
   if (rest.length > 0 && keepsWhole(total, lay)) return [block(questions)];
-  if (!keepsWhole(shared.heightPt + first.heightPt, lay)) {
-    return [shared.node, ...nodes(questions)];
+  const head = keepsWhole(shared.heightPt + first.heightPt, lay)
+    ? [block([first])]
+    : [shared.node, first.node];
+  if (rest.length === 0 || total > SET_MAY_FIT_PAGES * lay.contentHeight) {
+    return [...head, ...nodes(rest)];
   }
-  return [block([first]), ...nodes(rest)];
+  // An empty marker before the set asks for the set's room after it on the same page; it cannot
+  // split, so react-pdf breaks before it (and the set) when the rest of the page is too short.
+  return [
+    <View
+      key={`set-start-${String(first.node.key)}`}
+      minPresenceAhead={Math.min(total, lay.contentHeight)}
+    />,
+    ...head,
+    ...nodes(rest),
+  ];
 }
 
 /** The content of the document as groups of nodes; each group becomes one flow (one Page element). */
