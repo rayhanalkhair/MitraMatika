@@ -9,6 +9,8 @@ import { ItemRow, sectionTitleId } from "./ItemRow";
 import { StimulusBox } from "@/components/stimulus/StimulusBox";
 import { control, iconButton, linkButton, secondaryButton } from "./styles";
 import type { RunEditorAction } from "./use-editor-run";
+import { destructiveTextClass } from "@/components/ui/destructive";
+import { cn } from "@/lib/utils";
 
 // The questions of one stimulus set go together; every other question is a block of its own.
 function setRuns(items: EditorSection["items"]) {
@@ -113,7 +115,7 @@ export function SectionEditor({
               focus: ["editor-outline"],
             });
           }}
-          className={`${iconButton} text-destructive`}
+          className={cn(iconButton, destructiveTextClass)}
         >
           <Trash2 aria-hidden="true" className="size-5" />
         </button>

@@ -10,6 +10,8 @@ import {
   MIN_SET_SIZE,
   type CompositionKind,
 } from "@/lib/question-types";
+import { destructiveTextClass } from "@/components/ui/destructive";
+import { cn } from "@/lib/utils";
 
 /** The most questions one request holds (D-050). */
 export const MAX_REQUEST_TOTAL = 20;
@@ -173,7 +175,7 @@ export function CompositionRows({
                         <span className="font-medium">{label}</span>
                         <button
                           type="button"
-                          className={stepClass}
+                          className={cn(stepClass, destructiveTextClass)}
                           aria-label={t("sets.remove", { number })}
                           onClick={() => {
                             onSetsChange(sets.filter((other) => other.id !== set.id));

@@ -39,6 +39,8 @@ import {
   primaryButton,
   secondaryButton,
 } from "./styles";
+import { destructiveTextClass } from "@/components/ui/destructive";
+import { cn } from "@/lib/utils";
 
 export interface StructureTopic {
   id: string;
@@ -457,7 +459,7 @@ export function StructureEditor({
                     onClick={() => {
                       remove(index);
                     }}
-                    className={iconButton}
+                    className={cn(iconButton, destructiveTextClass)}
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </button>

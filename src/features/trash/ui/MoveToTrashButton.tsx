@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import type { TrashActionResult } from "../actions/action-support";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useTrashErrorText, type TrashEntity } from "./error-key";
+import { destructiveIconButtonClass } from "@/components/ui/destructive";
 
 export interface MoveToTrashCopy {
   button: string;
@@ -81,7 +82,7 @@ export function MoveToTrashButton({
         }}
         className={
           compact
-            ? "inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            ? destructiveIconButtonClass
             : "inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-destructive hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         }
       >

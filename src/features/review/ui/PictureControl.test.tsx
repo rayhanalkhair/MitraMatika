@@ -149,6 +149,14 @@ describe("usePictureControl", () => {
     expect(image.getAttribute("width")).toBe("480");
     await openMenu(user);
     expect(items()).toEqual(["Detail pemeriksaan", "Ganti gambar", "Hapus gambar"]);
+    // A destructive item reads red; the others do not.
+    const removeItem = screen.getByRole("menuitem", { name: "Hapus gambar" });
+    expect(removeItem.className).toContain("text-destructive");
+    // The merge drops the neutral text colour, so red is not left to CSS order.
+    expect(removeItem.className).not.toContain("text-foreground");
+    expect(
+      screen.getByRole("menuitem", { name: "Ganti gambar" }).className,
+    ).not.toContain("text-destructive");
     await user.click(screen.getByRole("menuitem", { name: "Hapus gambar" }));
     await waitFor(() => {
       expect(mocks.removePictureAction).toHaveBeenCalledWith({

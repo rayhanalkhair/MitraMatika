@@ -11,6 +11,8 @@ import {
 import type { EditorItem } from "../service/editor-items";
 import type { RunEditorAction } from "./use-editor-run";
 import { control, iconButton, secondaryButton } from "./styles";
+import { destructiveTextClass } from "@/components/ui/destructive";
+import { cn } from "@/lib/utils";
 
 /** The title input of a section: where focus goes when an item of it is removed. */
 export const sectionTitleId = (sectionId: string) => `section-${sectionId}-title`;
@@ -312,7 +314,7 @@ export function ItemRow({
               focus: [sectionTitleId(item.sectionId)],
             });
           }}
-          className={`${iconButton} ml-auto text-destructive`}
+          className={cn(iconButton, "ml-auto", destructiveTextClass)}
         >
           <Trash2 aria-hidden="true" className="size-5" />
         </button>
