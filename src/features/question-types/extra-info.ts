@@ -1,19 +1,25 @@
 // Extra information in a contextual question is there for the student to sort out, so the text
-// must not point at it. The prompt says so, but the model still writes "(Informasi tambahan: ...)"
-// or "informasi ini tidak diperlukan": this takes those markers out of a generated text.
+// must not point at it. The prompt says so, but the model still writes "(Informasi tambahan: ...)",
+// "(..., tidak relevan.)" or "informasi ini tidak diperlukan": this takes those markers out.
 
-// "(Informasi tambahan: Papan kayu terbuat dari jati.)": the aside, moved before the question.
-const LABELLED =
-  /\s*\(\s*(?:informasi|info|keterangan)\s+tambahan\s*:\s*([^()]*?)\s*\)/gi;
+// Words that say a fact does not matter: "tidak relevan", "tidak berpengaruh pada hasil", ...
+const NOT_NEEDED =
+  "tidak\\s+(?:diperlukan|dibutuhkan|digunakan|dipakai|relevan|penting|berpengaruh|memengaruhi|mempengaruhi|berkaitan|terkait|berhubungan)";
+// A bracketed aside: "(Informasi tambahan: Papan kayu terbuat dari jati.)" or "(Warna segitiga
+// biru, tidak relevan.)". One with the label or with such words is moved before the question.
+const PAREN = /\s*\(\s*([^()]*?)\s*\)/g;
+const ASIDE_LABEL = /^(?:informasi|info|keterangan)\s+tambahan\s*:\s*/i;
+const SAYS_NOT_NEEDED = new RegExp(`(?:^|[\\s,])${NOT_NEEDED}`, "i");
+// Inside such an aside only (a question may ask what "tidak diperlukan"): the clause goes.
+const ASIDE_DISCLAIMER = new RegExp(
+  `,?\\s*(?:(?:namun|tetapi|dan)\\s*,?\\s*)?(?:yang\\s+)?${NOT_NEEDED}[^.?!]*`,
+  "gi",
+);
 // "Informasi tambahan: ..." without brackets: only the label goes (the next letter capitalised).
 const LABEL = /(?:informasi|info|keterangan)\s+tambahan\s*:\s*(\p{Ll})?/giu;
-// ", namun informasi ini tidak diperlukan untuk menjawab soal": the clause goes.
+// ", namun informasi ini tidak diperlukan untuk menjawab soal": the clause goes anywhere.
 const DISCLAIMER =
-  /,?\s*(?:(?:namun|tetapi|akan tetapi)\s*,?\s*)?(?:informasi|data|keterangan)\s+(?:ini|itu|tersebut)\s+tidak\s+(?:diperlukan|dibutuhkan|digunakan|dipakai)[^.?!]*/gi;
-// Inside a labelled aside only (a question may ask about what "tidak diperlukan"):
-// ", yang tidak diperlukan untuk menghitung jarak" or ", tidak diperlukan untuk menghitung".
-const ASIDE_DISCLAIMER =
-  /,?\s*(?:(?:namun|tetapi)\s*,?\s*)?(?:yang\s+)?tidak\s+(?:diperlukan|dibutuhkan|digunakan|dipakai)[^.?!]*/gi;
+  /,?\s*(?:(?:namun|tetapi|akan tetapi)\s*,?\s*)?(?:informasi|data|keterangan)\s+(?:ini|itu|tersebut)\s+tidak\s+(?:diperlukan|dibutuhkan|digunakan|dipakai|relevan)[^.?!]*/gi;
 
 const sentence = (text: string) => {
   const trimmed = text.trim();
@@ -41,8 +47,13 @@ function lastSentenceStart(text: string): number {
 /** The text without markers that point at its extra information. Unchanged when it has none. */
 export function unmarkExtraInfo(md: string): string {
   const asides: string[] = [];
-  let text = md.replace(LABELLED, (_match, aside: string) => {
-    const kept = aside.replace(DISCLAIMER, "").replace(ASIDE_DISCLAIMER, "").trim();
+  let text = md.replace(PAREN, (match, inner: string) => {
+    if (!ASIDE_LABEL.test(inner) && !SAYS_NOT_NEEDED.test(inner)) return match;
+    const kept = inner
+      .replace(ASIDE_LABEL, "")
+      .replace(DISCLAIMER, "")
+      .replace(ASIDE_DISCLAIMER, "")
+      .trim();
     if (kept !== "") asides.push(sentence(kept));
     return "";
   });

@@ -68,6 +68,33 @@ describe("unmarkExtraInfo", () => {
     );
   });
 
+  it("treats a bracketed aside that calls itself irrelevant as extra information", () => {
+    expect(
+      unmarkExtraInfo(
+        "Sebuah segitiga siku-siku memiliki sisi siku-siku $9$ cm dan $12$ cm. Hitung panjang sisi " +
+          "miringnya. (Warna segitiga biru, tidak relevan.)",
+      ),
+    ).toBe(
+      "Sebuah segitiga siku-siku memiliki sisi siku-siku $9$ cm dan $12$ cm. Warna segitiga biru. " +
+        "Hitung panjang sisi miringnya.",
+    );
+    expect(
+      unmarkExtraInfo(
+        "Titik $A$ di $(1, 2)$ dan $B$ di $(4, 6)$. Berapakah jarak $A$ dan $B$? (Suhu udara saat " +
+          "pengukuran $30^\\circ$C, tidak berpengaruh pada hasil.)",
+      ),
+    ).toBe(
+      "Titik $A$ di $(1, 2)$ dan $B$ di $(4, 6)$. Suhu udara saat pengukuran $30^\\circ$C. " +
+        "Berapakah jarak $A$ dan $B$?",
+    );
+  });
+
+  it("leaves other brackets alone", () => {
+    const text =
+      "Titik $A(1, 2)$ ada di kebun (sebelah barat). Hitung jaraknya ke $(0, 0)$.";
+    expect(unmarkExtraInfo(text)).toBe(text);
+  });
+
   it("leaves a question about what is not needed alone", () => {
     const text =
       "Pak Ali membeli 20 ubin. Berapa ubin yang tidak diperlukan untuk lantai itu?";
