@@ -4,10 +4,15 @@
 //
 // A set tries, in order: where it falls; on a fresh page with the section heading before it;
 // on a fresh page without that heading (the heading stays at the foot of the page before);
-// and when even that straddles, it is taller than a page and flows where it falls.
+// and when even that straddles, it is taller than a page and flows where it falls. A set with
+// no question above it on its page never moves, so no page is left with only a title block or
+// a heading: it starts where it falls, its stimulus no longer held with the first question.
 
-/** How a set is placed on the next pass. Left out: where it falls. */
-export type SetMove = "withHeading" | "alone";
+/**
+ * How a set is placed on the next pass. Left out: where it falls. `split`: where it falls, with
+ * its stimulus free to leave the first question on the next page.
+ */
+export type SetMove = "withHeading" | "alone" | "split";
 
 /** One layout pass: the moves to apply, and the pages the render reports back. */
 export interface SetLayout {
@@ -45,17 +50,22 @@ export function nextMoves(layout: SetLayout, tooTall: Set<number>): Map<number, 
     const lead = page(leadProbe(unit));
     const straddles = end > top;
     const move = layout.moves.get(unit);
-    if (move === "alone") {
+    // No question above it on its page: moving would leave that page nearly empty.
+    const before = page(endProbe(unit - 1));
+    const firstOnPage =
+      before === undefined || before < (lead ?? page(startProbe(unit)) ?? top);
+    if (move === "split") {
+      next.set(unit, "split");
+    } else if (move === "alone") {
       if (straddles) tooTall.add(unit);
       else next.set(unit, "alone");
     } else if (move === "withHeading") {
       next.set(unit, straddles ? "alone" : "withHeading");
+    } else if (firstOnPage) {
+      // Straddling, or its stimulus pushed off the page under its heading: start where it falls.
+      if (straddles || (lead !== undefined && lead < top)) next.set(unit, "split");
     } else if (straddles) {
-      // Already the first thing on its page: no move gives it more room.
-      const first = lead ?? page(startProbe(unit)) ?? top;
-      const before = page(endProbe(unit - 1));
-      if (before !== undefined && before < first) tooTall.add(unit);
-      else next.set(unit, lead === undefined ? "alone" : "withHeading");
+      next.set(unit, lead === undefined ? "alone" : "withHeading");
     } else if (lead !== undefined && lead < top) {
       // The set fits, but its heading was left alone on the page before.
       next.set(unit, "withHeading");

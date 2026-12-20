@@ -100,15 +100,16 @@ function withStimulus(
   if (!shared) return present([...lead, ...nodes(questions), end]);
   const move = sets?.moves.get(unit);
   const top = probe(topProbe(unit), sets);
-  const head = keepsWhole(shared.heightPt + first.heightPt, lay)
-    ? [
-        <View key={`set-${String(first.node.key)}`} wrap={false}>
-          {top}
-          {shared.node}
-          {first.node}
-        </View>,
-      ]
-    : present([top, shared.node, first.node]);
+  const head =
+    move !== "split" && keepsWhole(shared.heightPt + first.heightPt, lay)
+      ? [
+          <View key={`set-${String(first.node.key)}`} wrap={false}>
+            {top}
+            {shared.node}
+            {first.node}
+          </View>,
+        ]
+      : present([top, shared.node, first.node]);
   const before =
     lead.length > 0
       ? [probe(leadProbe(unit), sets, move === "withHeading"), ...lead]
