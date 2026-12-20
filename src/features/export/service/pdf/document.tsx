@@ -26,6 +26,7 @@ import {
   studentBlock,
   titleBlock,
 } from "./paper";
+import { endProbe, leadProbe, startProbe, topProbe, type SetLayout } from "./set-breaks";
 import { solutionItem } from "./solutions";
 import { BODY_PT, FLOW_PAGES } from "./styles";
 
@@ -58,49 +59,63 @@ function footer(doc: ExportDocument): ReactElement {
 const present = (nodes: (ReactElement | null)[]): ReactElement[] =>
   nodes.filter((node): node is ReactElement => node !== null);
 
-// A set estimated up to this many pages may still fit on one: the estimate runs 16 to 25 % high.
-const SET_MAY_FIT_PAGES = 1.25;
+/** An empty node that reports the page it lands on (and, with `breakHere`, starts a page). */
+function probe(
+  key: string,
+  sets: SetLayout | undefined,
+  breakHere = false,
+): ReactElement | null {
+  if (!sets) return null;
+  return (
+    <View
+      key={`probe-${key}`}
+      break={breakHere}
+      render={({ pageNumber }) => {
+        // Called on every layout of the page; the last call has the final page number.
+        sets.seen.set(key, pageNumber);
+        return null;
+      }}
+    />
+  );
+}
 
 /**
- * A set's stimulus and its questions: one unbreakable block when a page holds them all by the
- * estimate. A set that may still fit on one page asks react-pdf for its estimated room
- * (minPresenceAhead on an empty marker before it), so it starts on a fresh page when the rest of
- * the current one is too short; react-pdf never breaks at the top of a page, so nothing is cut
- * off, and the high estimate errs toward a fresh page. A longer set flows, its stimulus kept with
- * the first question when a page holds those two.
+ * A set's stimulus and its questions, with what goes just before it (a section heading). The
+ * stimulus is kept with the first question when a page holds those two. Whether the set starts on
+ * a fresh page, and whether its heading goes with it, is decided from a measured layout
+ * (`layOutSets`): probes around the set report its pages, and `sets.moves` breaks before the
+ * heading or before the set on the next pass.
  */
 function withStimulus(
   shared: PlacedItem | null,
   questions: PlacedItem[],
   lay: PdfLayout,
+  lead: ReactElement[],
+  unit: number,
+  sets: SetLayout | undefined,
 ): ReactElement[] {
   const [first, ...rest] = questions;
   const nodes = (list: PlacedItem[]) => list.map((placed) => placed.node);
-  if (!shared) return nodes(questions);
-  const block = (list: PlacedItem[]) => (
-    <View key={`set-${String(first.node.key)}`} wrap={false}>
-      {shared.node}
-      {nodes(list)}
-    </View>
-  );
-  const total = questions.reduce((sum, placed) => sum + placed.heightPt, shared.heightPt);
-  if (rest.length > 0 && keepsWhole(total, lay)) return [block(questions)];
-  const head = keepsWhole(shared.heightPt + first.heightPt, lay)
-    ? [block([first])]
-    : [shared.node, first.node];
-  if (rest.length === 0 || total > SET_MAY_FIT_PAGES * lay.contentHeight) {
-    return [...head, ...nodes(rest)];
-  }
-  // An empty marker before the set asks for the set's room after it on the same page; it cannot
-  // split, so react-pdf breaks before it (and the set) when the rest of the page is too short.
-  return [
-    <View
-      key={`set-start-${String(first.node.key)}`}
-      minPresenceAhead={Math.min(total, lay.contentHeight)}
-    />,
-    ...head,
-    ...nodes(rest),
-  ];
+  const end = probe(endProbe(unit), sets);
+  if (!shared) return present([...lead, ...nodes(questions), end]);
+  const move = sets?.moves.get(unit);
+  const top = probe(topProbe(unit), sets);
+  const head =
+    move !== "split" && keepsWhole(shared.heightPt + first.heightPt, lay)
+      ? [
+          <View key={`set-${String(first.node.key)}`} wrap={false}>
+            {top}
+            {shared.node}
+            {first.node}
+          </View>,
+        ]
+      : present([top, shared.node, first.node]);
+  const before =
+    lead.length > 0
+      ? [probe(leadProbe(unit), sets, move === "withHeading"), ...lead]
+      : [];
+  const start = probe(startProbe(unit), sets, move === "alone");
+  return present([...before, start, ...head, ...nodes(rest), end]);
 }
 
 /** The content of the document as groups of nodes; each group becomes one flow (one Page element). */
@@ -109,6 +124,7 @@ function body(
   kind: DocumentKind,
   ctx: PdfContext,
   flowPages: number,
+  sets: SetLayout | undefined,
 ): ReactElement[][] {
   const lay = layoutFor(doc.page.paper, doc.page.font);
   const head: (ReactElement | null)[] = [
@@ -129,6 +145,7 @@ function body(
   const groups: ReactElement[][] = [present(head)];
   let current = groups[0];
   let flowPt = 0;
+  let unit = 0;
   for (const [index, section] of doc.sections.entries()) {
     // The heading (and the section's instructions) travel with the first item: the cut is
     // decided for them together, so a heading is never the last thing of a flow.
@@ -153,7 +170,8 @@ function body(
         groups.push(current);
         flowPt = 0;
       }
-      current.push(...pending, ...withStimulus(shared, questions, lay));
+      current.push(...withStimulus(shared, questions, lay, pending, unit, sets));
+      unit += 1;
       flowPt += pendingPt + heightPt;
       pending = [];
       pendingPt = 0;
@@ -177,10 +195,12 @@ export function ExportPdfDocument(props: {
   ctx: PdfContext;
   /** Pages of estimated height after which a flow is cut (default `FLOW_PAGES`; tests lower it). */
   flowPages?: number;
+  /** One pass of the measured set layout (`layOutSets`); left out, nothing is measured. */
+  sets?: SetLayout;
 }): ReactElement<DocumentProps> {
   const { doc, kind, ctx } = props;
   ensurePdfFonts();
-  const content = body(doc, kind, ctx, props.flowPages ?? FLOW_PAGES);
+  const content = body(doc, kind, ctx, props.flowPages ?? FLOW_PAGES, props.sets);
   return (
     <Document
       title={xmlSafe(`${DOCUMENT_TITLES[kind]} - ${doc.meta.title}`)}
