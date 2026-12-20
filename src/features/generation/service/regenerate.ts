@@ -73,7 +73,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { typeDef } from "@/features/question-types";
+import { typeDef, unmarkExtraInfo } from "@/features/question-types";
 import { verifyVersion } from "./verify-batch";
 import type { FigureMode, GenerationStyle } from "../schema/quality";
 import { generationParamsSchema } from "./request-params";
@@ -929,7 +929,8 @@ async function generateVersion(
       }
       // Shuffled before it is saved (versions are immutable), seeded by the job so a retry agrees.
       const question = typeDef(previous.type).arrangeOptions(
-        candidate,
+        // The student sorts out the extra information: nothing in the text points at it.
+        { ...candidate, stem_md: unmarkExtraInfo(candidate.stem_md) },
         hashSeed(`regen:${job.id}`),
       );
       // Valid citations become its sources; invented ones are dropped (verification then marks

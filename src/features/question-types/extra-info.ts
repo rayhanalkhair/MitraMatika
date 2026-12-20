@@ -7,10 +7,13 @@ const LABELLED =
   /\s*\(\s*(?:informasi|info|keterangan)\s+tambahan\s*:\s*([^()]*?)\s*\)/gi;
 // "Informasi tambahan: ..." without brackets: only the label goes (the next letter capitalised).
 const LABEL = /(?:informasi|info|keterangan)\s+tambahan\s*:\s*(\p{Ll})?/giu;
-// ", namun informasi ini tidak diperlukan untuk menjawab soal" or ", yang tidak diperlukan untuk
-// menghitung jarak": the clause goes.
+// ", namun informasi ini tidak diperlukan untuk menjawab soal": the clause goes.
 const DISCLAIMER =
-  /,?\s*(?:(?:namun|tetapi|akan tetapi)\s*,?\s*)?(?:(?:informasi|data|keterangan)\s+(?:ini|itu|tersebut)|yang)\s+tidak\s+(?:diperlukan|dibutuhkan|digunakan|dipakai)[^.?!]*/gi;
+  /,?\s*(?:(?:namun|tetapi|akan tetapi)\s*,?\s*)?(?:informasi|data|keterangan)\s+(?:ini|itu|tersebut)\s+tidak\s+(?:diperlukan|dibutuhkan|digunakan|dipakai)[^.?!]*/gi;
+// Inside a labelled aside only (a question may ask about what "tidak diperlukan"):
+// ", yang tidak diperlukan untuk menghitung jarak" or ", tidak diperlukan untuk menghitung".
+const ASIDE_DISCLAIMER =
+  /,?\s*(?:(?:namun|tetapi)\s*,?\s*)?(?:yang\s+)?tidak\s+(?:diperlukan|dibutuhkan|digunakan|dipakai)[^.?!]*/gi;
 
 const sentence = (text: string) => {
   const trimmed = text.trim();
@@ -39,7 +42,7 @@ function lastSentenceStart(text: string): number {
 export function unmarkExtraInfo(md: string): string {
   const asides: string[] = [];
   let text = md.replace(LABELLED, (_match, aside: string) => {
-    const kept = aside.replace(DISCLAIMER, "").trim();
+    const kept = aside.replace(DISCLAIMER, "").replace(ASIDE_DISCLAIMER, "").trim();
     if (kept !== "") asides.push(sentence(kept));
     return "";
   });
