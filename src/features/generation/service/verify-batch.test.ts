@@ -219,7 +219,7 @@ describe("verifyRequest", () => {
     const [run] = await database.db.select().from(verificationRuns);
     expect(run).toMatchObject({
       ownerId: USER_A,
-      verifierVersion: "p1-12.1",
+      verifierVersion: "p1-12.2",
       status: "terverifikasi",
       crossCheck: { provider: "groq", model: SOLVE_QUOTA.model, verdict: "agree" },
     });
@@ -232,7 +232,7 @@ describe("verifyRequest", () => {
       jobId: seeded.jobId,
       task: "solve_independent",
       model: SOLVE_QUOTA.model,
-      promptVersion: "solve-independent.id@1",
+      promptVersion: "solve-independent.id@2",
       outcome: "ok",
       inputTokens: 100,
       outputTokens: 50,
@@ -388,7 +388,8 @@ describe("verifyRequest", () => {
   it("records a failed regeneration so a re-run does not retry it", async () => {
     const seeded = await seed([failingClaim(1)]);
     // The regeneration call fails (no queued response after the cross-check).
-    const first = setup([solver("B", "2")]);
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]);
     await verifyRequest(first.deps, await first.input(seeded));
 
     const again = setup([batchOf([questionJson(5)])]);
@@ -406,7 +407,7 @@ describe("verifyRequest", () => {
       task: "solve_independent",
       provider: "groq",
       model: SOLVE_QUOTA.model,
-      promptVersion: "solve-independent.id@1",
+      promptVersion: "solve-independent.id@2",
       inputTokens: 7_500,
       outputTokens: 0,
       outcome: "ok",
@@ -446,7 +447,9 @@ describe("verifyRequest", () => {
     // Processing order is by id (random): the failing question may come first or second.
     const seeded = await seed([failingClaim(1), questionJson(2)]);
     await exhaustGenerationBudget();
-    const { deps, input, provider } = setup([solver("B", "2"), solver("B", "2")]);
+    // Processing order is random, so the solver agrees by letter only (a non-numeric value):
+    // a number would contradict whichever question it does not belong to.
+    const { deps, input, provider } = setup([solver("B", "B"), solver("B", "B")]);
 
     const outcome = await verifyRequest(deps, await input(seeded));
 
@@ -472,7 +475,8 @@ describe("verifyRequest", () => {
   it("defers a regeneration on the generation budget and resumes it exactly once", async () => {
     const seeded = await seed([failingClaim(1)]);
     await exhaustGenerationBudget();
-    const first = setup([solver("B", "2")]);
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]);
 
     const outcome = await verifyRequest(first.deps, await first.input(seeded));
 
@@ -552,7 +556,8 @@ describe("verifyRequest", () => {
     const seeded = await seed([questionJson(1), questionJson(2), questionJson(3)]);
     // Deterministic stop: 95 s left passes the 90 s guard for the first version; the clock then
     // moves 10 s after the first model call, so the guard of the next iteration defers.
-    const first = setup([solver("B", "2")]);
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]);
     const firstInput = await first.input(seeded);
     const clocked = {
       ...first.deps,
@@ -573,7 +578,7 @@ describe("verifyRequest", () => {
     expect(runs).toHaveLength(1);
     const verifiedIds = new Set(runs.map((r) => r.questionVersionId));
 
-    const second = setup([solver("B", "2"), solver("B", "4"), solver("B", "6")]);
+    const second = setup([solver("B", "B"), solver("B", "B"), solver("B", "B")]);
     const outcome = await verifyRequest(second.deps, await second.input(seeded));
 
     expect(outcome.kind).toBe("done");
@@ -586,7 +591,8 @@ describe("verifyRequest", () => {
 
   it("makes no model call when everything is already verified", async () => {
     const seeded = await seed([questionJson(1)]);
-    const first = setup([solver("B", "2")]);
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]);
     await verifyRequest(first.deps, await first.input(seeded));
 
     const again = setup([]);
@@ -667,7 +673,8 @@ describe("verifyRequest", () => {
 
   it("emits no regeneration audit when the regeneration was not usable", async () => {
     const seeded = await seed([failingClaim(1)]);
-    const first = setup([solver("B", "2")]); // the regeneration call finds no response
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]); // the regeneration call finds no response
     await verifyRequest(first.deps, await first.input(seeded));
     expect(await database.db.select().from(auditLog)).toHaveLength(0);
   });
@@ -711,7 +718,7 @@ describe("verifyRequest", () => {
         task: "solve_independent",
         provider: "groq",
         model: SOLVE_QUOTA.model,
-        promptVersion: "solve-independent.id@1",
+        promptVersion: "solve-independent.id@2",
         inputTokens: 0,
         outputTokens: 0,
         outcome: "error",
@@ -747,7 +754,7 @@ describe("verifyRequest", () => {
       task: "solve_independent",
       provider: "groq",
       model: SOLVE_QUOTA.model,
-      promptVersion: "solve-independent.id@1",
+      promptVersion: "solve-independent.id@2",
       inputTokens: 199_000,
       outputTokens: 0,
       outcome: "ok",

@@ -45,6 +45,19 @@ describe("solveIndependent", () => {
     expect(groq.calls[0].prompt).not.toMatch(/jawaban yang benar adalah/i);
   });
 
+  it("accepts null when no option holds the solver's answer", async () => {
+    const { gateway, groq } = setup([
+      JSON.stringify({
+        correctLabel: null,
+        answer: { display_md: "4", machine: "4" },
+        steps: ["Jangkauan awal $4 - 0 = 4$, baru $8 - 0 = 8$, berubah 4."],
+      }),
+    ]);
+    const result = await solveIndependent(gateway, baseParams);
+    expect(result.value.correctLabel).toBeNull();
+    expect(groq.calls).toHaveLength(1);
+  });
+
   it("repairs a schema violation", async () => {
     const { gateway, groq } = setup([
       JSON.stringify({

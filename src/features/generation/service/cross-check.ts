@@ -41,7 +41,7 @@ export interface CrossCheckResult {
   model: string;
   verdict: CrossCheckVerdict;
   // What is stored with the verdict (never shown to the teacher beyond the verdict).
-  details: { correctLabel?: string; reasonLabel?: string; machine: string };
+  details: { correctLabel?: string | null; reasonLabel?: string; machine: string };
 }
 
 export function crossCheckPromptVersion(type: BuiltQuestionType): string {

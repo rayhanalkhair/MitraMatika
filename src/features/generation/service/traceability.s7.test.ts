@@ -110,7 +110,7 @@ describe("S7 traceability", () => {
         sourceAnchor: c.sourceRef,
       });
       expect(trace.verification.status).toBe("terverifikasi");
-      expect(trace.verification.verifierVersion).toBe("p1-12.1");
+      expect(trace.verification.verifierVersion).toBe("p1-12.2");
       expect(trace.verification.crossCheck).toMatchObject({
         model: "openai/gpt-oss-20b",
         verdict: "agree",

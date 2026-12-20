@@ -1,4 +1,4 @@
-export const SOLVE_INDEPENDENT_PROMPT_VERSION = "solve-independent.id@1";
+export const SOLVE_INDEPENDENT_PROMPT_VERSION = "solve-independent.id@2";
 
 export interface SolveIndependentParams {
   questionStemMd: string;
@@ -15,6 +15,12 @@ const SOLVER_ANSWER_RULES = `- Field "answer.display_md" menggunakan format angk
   diartikan sebagai escape character JSON seperti \\f atau \\t dan merusak notasi matematika).
 - Jangan menulis dua karakter \\n (garis miring terbalik lalu n) di luar rumus untuk pindah baris. Untuk baris baru pakai baris baru JSON biasa (satu escape JSON), atau letakkan rumus blok $$...$$ pada barisnya sendiri. Di dalam rumus, perintah LaTeX seperti \\\\neq tetap ditulis dengan backslash ganda.
 `;
+
+// A forced pick hides a question whose options are all wrong.
+const NO_FORCED_PICK =
+  "- Hitung jawabanmu sendiri lebih dulu. Jika tidak ada pilihan yang nilainya sama dengan " +
+  "jawabanmu, isi correctLabel dengan null; jangan memilih pilihan yang paling mendekati. Tetap " +
+  "tulis jawabanmu sendiri di answer.\n";
 
 export function buildSolveIndependentPrompt(params: SolveIndependentParams): {
   system: string;
@@ -36,8 +42,8 @@ D. ${d}
 
 Ketentuan wajib:
 - Tentukan sendiri pilihan mana yang benar (correctLabel), berdasarkan penyelesaianmu sendiri.
-${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
-  { "correctLabel": "A"|"B"|"C"|"D", "answer": { "display_md": string, "machine": string }, "steps": string[] }`;
+${NO_FORCED_PICK}${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
+  { "correctLabel": "A"|"B"|"C"|"D"|null, "answer": { "display_md": string, "machine": string }, "steps": string[] }`;
 
   return { system, prompt };
 }
@@ -120,7 +126,7 @@ ${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
   return { system, prompt };
 }
 
-export const SOLVE_TWO_TIER_PROMPT_VERSION = "solve-two-tier.id@1";
+export const SOLVE_TWO_TIER_PROMPT_VERSION = "solve-two-tier.id@2";
 
 export interface SolveTwoTierParams extends SolveIndependentParams {
   reasonTexts_md: [string, string, string, string];
@@ -148,8 +154,8 @@ ${lines(params.reasonTexts_md)}
 Ketentuan wajib:
 - Tentukan sendiri jawaban yang benar (correctLabel) dan alasan yang tepat untuk jawaban itu
   (reasonLabel).
-${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
-  { "correctLabel": "A"|"B"|"C"|"D", "reasonLabel": "A"|"B"|"C"|"D", "answer": { "display_md": string, "machine": string }, "steps": string[] }`;
+${NO_FORCED_PICK}${SOLVER_ANSWER_RULES}- Kembalikan objek JSON dengan bentuk persis:
+  { "correctLabel": "A"|"B"|"C"|"D"|null, "reasonLabel": "A"|"B"|"C"|"D", "answer": { "display_md": string, "machine": string }, "steps": string[] }`;
 
   return { system, prompt };
 }

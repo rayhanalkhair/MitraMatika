@@ -18,8 +18,10 @@ import {
 
 export type { SolveIndependentParams } from "./prompts/solve-independent.id";
 
+// null: no option holds the solver's own answer , which the cross-check counts as a
+// contradiction instead of forcing a pick of the nearest option.
 const solveIndependentResultSchema = z.object({
-  correctLabel: z.enum(OPTION_LABELS),
+  correctLabel: z.enum(OPTION_LABELS).nullable(),
   answer: z.object({
     display_md: z.string().min(1).transform(normalizeAiText),
     machine: z.string().min(1).max(300),
