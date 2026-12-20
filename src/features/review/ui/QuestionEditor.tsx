@@ -47,6 +47,8 @@ import { figureChange, FigureFields, figureForm } from "./editors/figure";
 import { MatchingFields } from "./editors/matching";
 import { ShortAnswerFields } from "./editors/short-answer";
 import { TwoTierReasonFields } from "./editors/two-tier";
+import { destructiveTextClass } from "@/components/ui/destructive";
+import { cn } from "@/lib/utils";
 
 // The keys are in the draft schema's order: a draft is compared with this as JSON.
 const toForm = (input: EditInput, figure?: FigureSpec): EditFormValues => ({
@@ -515,7 +517,11 @@ export function QuestionEditor({
           className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-card p-3 text-sm"
         >
           <span>{t("draftRestored")}</span>
-          <button type="button" onClick={discard} className={TEXT_BUTTON}>
+          <button
+            type="button"
+            onClick={discard}
+            className={cn(TEXT_BUTTON, "text-destructive")}
+          >
             {t("discardDraft")}
           </button>
         </p>
@@ -530,7 +536,11 @@ export function QuestionEditor({
           <button type="button" onClick={useOlderDraft} className={TEXT_BUTTON}>
             {t("useDraft")}
           </button>
-          <button type="button" onClick={discard} className={TEXT_BUTTON}>
+          <button
+            type="button"
+            onClick={discard}
+            className={cn(TEXT_BUTTON, "text-destructive")}
+          >
             {t("discardDraft")}
           </button>
         </p>
@@ -833,7 +843,7 @@ export function QuestionEditor({
                       clearNotices();
                       remove(index);
                     }}
-                    className={ICON_BUTTON}
+                    className={cn(ICON_BUTTON, destructiveTextClass)}
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </button>

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Ellipsis, Image as ImageIcon, ImageOff, ListChecks, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Ref } from "react";
+import { cn } from "@/lib/utils";
 
 const itemClass =
   "flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium text-foreground select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-highlighted:bg-secondary";
@@ -67,7 +68,14 @@ export function CardMenu({
                 <Menu.Item
                   key={action.id}
                   onClick={action.onSelect}
-                  className={itemClass}
+                  className={
+                    action.id === "remove"
+                      ? cn(
+                          itemClass,
+                          "text-destructive data-highlighted:bg-destructive-soft",
+                        )
+                      : itemClass
+                  }
                 >
                   <Icon aria-hidden="true" className="size-4 shrink-0" />
                   {action.label}
