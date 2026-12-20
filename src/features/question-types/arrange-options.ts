@@ -1,4 +1,4 @@
-// The order the options are saved in (D-052): numbers in one unit go smallest first, as a teacher
+// The order the options are saved in (D-052): numbers (and surds) in one unit go smallest first, as a teacher
 // would write them; anything else is shuffled.
 import { seededShuffle } from "@/lib/seeded-shuffle";
 import { responseLabel, statementLabel } from "@/lib/question-types";
@@ -6,13 +6,15 @@ import type { ComplexChoiceQuestion } from "./complex-choice-schema";
 import type { MatchingQuestion } from "./matching-schema";
 import type { MultipleChoiceQuestion } from "./mc-schema";
 import { prose, reorderOptions } from "./mc-shuffle";
-import { parseQuantity } from "./quantity";
+import { parseQuantity, parseSurd } from "./quantity";
 
 const numbersFirst =
   (seed: number) =>
   <T extends { option: { text_md: string } }>(movable: T[]): T[] => {
     const parsed = movable.flatMap((item) => {
-      const quantity = parseQuantity(item.option.text_md);
+      // A surd is read here only, to place it among numbers ("5, √89, 13").
+      const quantity =
+        parseQuantity(item.option.text_md) ?? parseSurd(item.option.text_md);
       return quantity ? [{ item, ...quantity }] : [];
     });
     const numeric =

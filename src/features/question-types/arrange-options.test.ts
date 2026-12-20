@@ -47,6 +47,16 @@ describe("arrangeOptions: numbers go smallest first (D-052)", () => {
       ["Rp15.000", "Rp9.500", "Rp12.000", "Rp100.000"],
       ["Rp9.500", "Rp12.000", "Rp15.000", "Rp100.000"],
     ],
+    [
+      "surds among whole numbers",
+      ["13", String.raw`$\sqrt{89}$`, "5", "89"],
+      ["5", String.raw`$\sqrt{89}$`, "13", "89"],
+    ],
+    [
+      "surds with a coefficient and a unit",
+      [String.raw`$3\sqrt{2}$ cm`, "4 cm", String.raw`$2\sqrt{3}$ cm`, "√10 cm"],
+      ["√10 cm", String.raw`$2\sqrt{3}$ cm`, "4 cm", String.raw`$3\sqrt{2}$ cm`],
+    ],
   ])("%s", (_name, given, sorted) => {
     for (const label of ["A", "B", "C", "D"]) {
       const question = make(given, label);
@@ -59,6 +69,15 @@ describe("arrangeOptions: numbers go smallest first (D-052)", () => {
         expect(option.mistake_md).toBe(`Catatan ${option.text_md}`);
       }
     }
+  });
+
+  it("does not read a surd in a sum as a number, so such options are shuffled", () => {
+    const given = [String.raw`$1 + \sqrt{2}$`, "2", "3", "4"];
+    const sorted = ["2", "3", "4", String.raw`$1 + \sqrt{2}$`];
+    const orders = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) =>
+      texts(arrangeOptions(make(given), seed)).join("|"),
+    );
+    expect(orders.every((order) => order === sorted.join("|"))).toBe(false);
   });
 
   it("reorders the choice claim with the options", () => {
