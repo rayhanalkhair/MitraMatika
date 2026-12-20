@@ -130,15 +130,37 @@ export function keepSceneWords(value: unknown): string[] {
   );
 }
 
+// "kelas 8", "kelas VIII": a grade, not a classroom.
+const GRADE = /\bkelas\s+(?:\d|[ivx]+\b)/gi;
+// The possessive endings that keep a word the same place: "kebunnya", "rumahku".
+const SUFFIX = /(?:nya|ku|mu)$/;
+
+/** The listed words that stand in the story, whole or with a possessive ending. */
+function namedIn(stemMd: string): Set<string> {
+  const words = stemMd
+    .toLowerCase()
+    .replace(GRADE, " ")
+    .split(/[^a-z]+/);
+  return new Set(
+    words.flatMap((word) => {
+      const bare = word.replace(SUFFIX, "");
+      return LISTED.has(word) ? [word] : LISTED.has(bare) ? [bare] : [];
+    }),
+  );
+}
+
 /**
- * The words a question's picture is drawn from: the model's, else the listed words that stand
- * whole in its story (a question written before, or a story the teacher rewrote).
+ * The words a question's picture is drawn from: those the model chose that its story also names,
+ * else the listed words that stand in its story (a question written before, or a story the
+ * teacher rewrote). A question with no story, such as a bare calculation, gets none, whatever
+ * the model chose.
  */
 export function sceneWordsFor(version: {
   sceneWords: unknown;
   stemMd: string;
 }): string[] {
+  const named = namedIn(version.stemMd);
   const chosen = keepSceneWords(version.sceneWords);
-  if (chosen.length > 0) return chosen;
-  return listedOnce(version.stemMd.toLowerCase().split(/[^a-z]+/));
+  if (chosen.length > 0) return chosen.filter((word) => named.has(word));
+  return listedOnce([...named]);
 }
