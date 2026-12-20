@@ -26,6 +26,7 @@ import {
   HEADER_LINE_FIELDS,
   LOGO_ACCEPT,
   MAX_LOGO_BYTES,
+  DEFAULT_PAPER_SIZE,
   PAPER_SIZES,
   STUDENT_FIELDS,
   TEMPLATE_LIMITS,
@@ -156,7 +157,7 @@ function LogoForm({ template }: { template: TemplateView }) {
 }
 
 const asPaperSize = (value: string): PaperSize =>
-  PAPER_SIZES.find((size) => size === value) ?? "A4";
+  PAPER_SIZES.find((size) => size === value) ?? DEFAULT_PAPER_SIZE;
 const asFont = (value: string): TemplateFont =>
   FONTS.find((font) => font === value) ?? "times";
 
@@ -172,7 +173,7 @@ function templateFormDefaults(template: TemplateView | null): TemplateFormValues
     subject: template?.subject ?? DEFAULT_SUBJECT,
     studentFields: template ? [...template.studentFields] : [...STUDENT_FIELDS],
     defaultInstructions: template?.defaultInstructions ?? "",
-    paperSize: template?.paperSize ?? "A4",
+    paperSize: template?.paperSize ?? DEFAULT_PAPER_SIZE,
     font: template?.font ?? "times",
     answerLines: String(template?.answerLines ?? ANSWER_LINES.default),
     isDefault: false,

@@ -33,6 +33,8 @@ export const LOGO_ACCEPT = "image/png,image/jpeg";
 export const STUDENT_FIELDS = ["name", "class", "number", "date"] as const;
 export type StudentField = (typeof STUDENT_FIELDS)[number];
 export const PAPER_SIZES = ["A4", "F4"] as const;
+/** Folio, the paper most schools print on; A4 stays a choice in a template. */
+export const DEFAULT_PAPER_SIZE = "F4" satisfies (typeof PAPER_SIZES)[number];
 export type PaperSize = (typeof PAPER_SIZES)[number];
 export const FONTS = ["times", "arial"] as const;
 export type TemplateFont = (typeof FONTS)[number];
@@ -85,7 +87,7 @@ export const templateSchema = z.object({
     .array(z.enum(STUDENT_FIELDS, { message: "invalid" }))
     .transform((fields) => STUDENT_FIELDS.filter((field) => fields.includes(field))),
   defaultInstructions: instructionsSchema.nullable().default(null),
-  paperSize: z.enum(PAPER_SIZES, { message: "invalid" }).default("A4"),
+  paperSize: z.enum(PAPER_SIZES, { message: "invalid" }).default(DEFAULT_PAPER_SIZE),
   font: z.enum(FONTS, { message: "invalid" }).default("times"),
   answerLines: answerLines.default(ANSWER_LINES.default),
   isDefault: z.boolean().default(false),

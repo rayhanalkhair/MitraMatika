@@ -16,6 +16,7 @@ import { stimulusHeading, type ExportStimulus } from "./layouts/stimulus";
 import { layoutFigure, type FigureLayout } from "@/features/figures/layout";
 import type { FigureSpec } from "@/features/figures/spec";
 import {
+  DEFAULT_PAPER_SIZE,
   sanitizeSvg,
   type PaperSize,
   type StudentField,
@@ -410,7 +411,10 @@ export function buildDocumentModel(
       label: STUDENT_FIELD_LABELS[key],
     })),
     sections,
-    page: { paper: template?.paperSize ?? "A4", font: template?.font ?? "times" },
+    page: {
+      paper: template?.paperSize ?? DEFAULT_PAPER_SIZE,
+      font: template?.font ?? "times",
+    },
   };
 }
 

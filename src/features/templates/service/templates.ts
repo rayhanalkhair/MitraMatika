@@ -10,6 +10,7 @@ import { schoolTemplates } from "@/lib/db/schema";
 import { err, ok, type Result } from "@/lib/result";
 import {
   FONTS,
+  DEFAULT_PAPER_SIZE,
   PAPER_SIZES,
   STUDENT_FIELDS,
   type TemplateInput,
@@ -39,7 +40,7 @@ function toView(row: Row): TemplateView {
     subject: row.subject,
     studentFields: STUDENT_FIELDS.filter((field) => fields.includes(field)),
     defaultInstructions: row.defaultInstructionsMd,
-    paperSize: PAPER_SIZES.find((size) => size === row.paperSize) ?? "A4",
+    paperSize: PAPER_SIZES.find((size) => size === row.paperSize) ?? DEFAULT_PAPER_SIZE,
     font: FONTS.find((font) => font === row.font) ?? "times",
     answerLines: row.answerLines,
     isDefault: row.isDefault,

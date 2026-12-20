@@ -115,7 +115,7 @@ describe("buildDocumentModel content", () => {
   it("works without a template (defaults)", () => {
     const doc = buildDocumentModel(snapshot(), null);
     expect(doc.header.schoolName).toBe("");
-    expect(doc.page).toEqual({ paper: "A4", font: "times" });
+    expect(doc.page).toEqual({ paper: "F4", font: "times" });
     expect(doc.meta.subject).toBe("Matematika");
   });
 
