@@ -76,5 +76,6 @@ export type { KeyPart, QuestionTypeDef, StoredVersion, VersionColumns } from "./
 export { figureFindings, figureOf } from "./figure-field";
 export { STIMULUS_BODY_MAX, stimulusKind, stimulusText } from "./stimulus";
 export { liftMarkdownTable } from "./stimulus-table";
+export { unmarkExtraInfo } from "./extra-info";
 export type { StimulusContent, StimulusKind } from "./stimulus";
 export { stimulusFindings } from "./figure-field";

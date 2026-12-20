@@ -487,6 +487,27 @@ describe("generate_batch handler", () => {
     });
   });
 
+  it("saves a question without a marker on its extra information", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    const marked = {
+      ...questionJson(1),
+      stem_md: "Ali punya kebun. Hitung $1 + 1$. (Informasi tambahan: Kebun itu luas.)",
+    };
+    const { handler } = setup([batchOf([marked])]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    const versions = await database.db.select().from(questionVersions);
+    expect(versions.map((v) => v.stemMd)).toEqual([
+      "Ali punya kebun. Kebun itu luas. Hitung $1 + 1$.",
+    ]);
+  });
+
   it("drops a question whose marked option is not the final answer", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedGenerationRequest(database.db, {

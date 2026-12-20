@@ -70,6 +70,7 @@ import {
 import {
   figureOf,
   liftMarkdownTable,
+  unmarkExtraInfo,
   stimulusFindings,
   typeDef,
   type StructuralFinding,
@@ -709,7 +710,12 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           .map(({ question, target }, index) => {
             const level = question.metadata.level ?? target;
             return typeDef(batch.type).arrangeOptions(
-              { ...question, metadata: { ...question.metadata, level } },
+              {
+                ...question,
+                // The student sorts out the extra information: nothing in the text points at it.
+                stem_md: unmarkExtraInfo(question.stem_md),
+                metadata: { ...question.metadata, level },
+              },
               hashSeed(`${requestId}:${String(batch.start + index)}`),
             );
           });
@@ -771,7 +777,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
                 ? {
                     // After the checks, which read the table in the text: stored as a figure.
                     stimulus: liftMarkdownTable({
-                      bodyMd: stimulus.body_md,
+                      bodyMd: unmarkExtraInfo(stimulus.body_md),
                       figure: figureOf(stimulus),
                     }),
                   }
