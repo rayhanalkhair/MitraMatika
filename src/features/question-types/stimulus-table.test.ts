@@ -80,6 +80,29 @@ describe("liftMarkdownTable", () => {
     expect(liftMarkdownTable(input)).toBe(input);
   });
 
+  it("lifts a table of a dozen rows, as a class list often is", () => {
+    const rows = Array.from(
+      { length: 12 },
+      (_, i) => `| ${String(i + 1)} | ${String((i % 4) + 2)} |`,
+    );
+    const input = {
+      bodyMd: [
+        "Data:",
+        "| Siswa | Jumlah buah |",
+        "|-------|-------------|",
+        ...rows,
+      ].join("\n"),
+      figure: null,
+    };
+    const out = liftMarkdownTable(input);
+    expect(out.bodyMd).toBe("Data:");
+    expect(out.figure).toMatchObject({
+      kind: "table",
+      headers: ["Siswa", "Jumlah buah"],
+    });
+    expect((out.figure as unknown as { rows: string[][] }).rows).toHaveLength(12);
+  });
+
   it("leaves the text alone when a row has another number of cells", () => {
     const input = { bodyMd: "| A | B |\n|---|---|\n| 1 | 2 | 3 |", figure: null };
     expect(liftMarkdownTable(input)).toBe(input);
