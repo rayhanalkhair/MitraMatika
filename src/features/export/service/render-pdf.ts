@@ -25,6 +25,7 @@ import {
 import { createMathCache, type MathCache } from "./pdf/math-box";
 import { ExportPdfDocument } from "./pdf/document";
 import { loadPdfFonts } from "./pdf/fonts";
+import { layOutSets } from "./pdf/set-breaks";
 import type { PdfContext } from "./pdf/context";
 import { parseRich } from "./rich-blocks";
 import type { DocumentKind } from "./render-html";
@@ -231,14 +232,18 @@ export async function renderPdf(
       math: options.math ?? createMathCache(),
     };
     let laidOutPages = null as number | null;
-    const element = cloneElement(ExportPdfDocument({ doc, kind, ctx }), {
-      onRender: (rendered) => {
-        laidOutPages = layoutPageCount(rendered);
-      },
+    // A stimulus set that would fit on one page starts a fresh one: measured, then laid out again.
+    const bytes = await layOutSets(async (sets) => {
+      ctx.warnings.length = 0;
+      const element = cloneElement(ExportPdfDocument({ doc, kind, ctx, sets }), {
+        onRender: (rendered) => {
+          laidOutPages = layoutPageCount(rendered);
+        },
+      });
+      const rendering = renderToBuffer(element);
+      unfinished = rendering.catch(() => undefined);
+      return new Uint8Array(await rendering);
     });
-    const rendering = renderToBuffer(element);
-    unfinished = rendering.catch(() => undefined);
-    const bytes = new Uint8Array(await rendering);
     const pages = confirmedPages(countPdfPages(bytes), laidOutPages);
     // The layout runs on the event loop without yielding to timers for long stretches, so the
     // race below may never see the timer fire: a render that overran is a timeout all the same.

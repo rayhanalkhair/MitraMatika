@@ -86,6 +86,134 @@ describe("a stimulus set on a PDF page", () => {
     });
     expect(together).toBe(true);
   });
+
+  // A block holding the stimulus and these question ids, none of them split from the others.
+  const blockWith = (tree: unknown, ids: string[]) =>
+    [...elements(tree)].some((element) => {
+      if (element.props.wrap !== false) return false;
+      const inside = [...elements(element.props.children)];
+      return (
+        inside.some((child) => String(child.key).includes("stimulus-i2")) &&
+        ids.every((id) => inside.some((child) => child.props.id === id))
+      );
+    });
+
+  it("breaks before a set only where a measured layout asked for it", async () => {
+    await loadPdfFonts();
+    const tree = (alone: number[]) =>
+      ExportPdfDocument({
+        doc: withSet(),
+        kind: "paper",
+        ctx: newContext(),
+        sets: {
+          moves: new Map(alone.map((unit) => [unit, "alone" as const])),
+          seen: new Map(),
+        },
+      });
+    const breaksAtSet = (root: unknown) =>
+      [...elements(root)].some(
+        (element) =>
+          String(element.key).startsWith("probe-start:") && element.props.break === true,
+      );
+    // The set is the second unit (index 1) of the paper.
+    expect(breaksAtSet(tree([]))).toBe(false);
+    expect(breaksAtSet(tree([1]))).toBe(true);
+    // Questions are never pulled into one unbreakable block with the whole set.
+    expect(blockWith(tree([]), ["q-2", "q-3"])).toBe(false);
+  });
+
+  it("lets a set taller than a page flow, keeping the stimulus with its first question", async () => {
+    await loadPdfFonts();
+    const doc = withSet();
+    const long = "Tarif parkir di pasar berubah setiap jam. ".repeat(60);
+    for (const item of doc.sections[0].items) {
+      if (item.stimulus) item.stimulus = { ...item.stimulus, bodyMd: long };
+    }
+    const tree = ExportPdfDocument({ doc, kind: "paper", ctx: newContext() });
+    expect(blockWith(tree, ["q-2", "q-3"])).toBe(false);
+  });
+});
+
+describe("a stimulus set across PDF pages", () => {
+  // The standard items with a set of two whose stimulus is `n` sentences long.
+  const longSet = (n: number): ExportDocument => {
+    const base = snapshot();
+    const stimulus = {
+      id: "s",
+      bodyMd: "Tarif parkir di pasar berubah setiap jam menurut aturan. ".repeat(n),
+      figure: null,
+    };
+    const versions = new Map(base.versions);
+    for (const k of [2, 3]) {
+      versions.set(`v-i${String(k)}`, version(`Soal i${String(k)}`, "B", { stimulus }));
+    }
+    return buildDocumentModel(snapshot({ versions }), template);
+  };
+  const pagesOf = async (doc: ExportDocument) => {
+    const pages = await readPages((await renderForTest(doc, "paper")).bytes);
+    const at = (text: string) => pages.findIndex((page) => page.text.includes(text)) + 1;
+    return { stimulus: at("Tarif parkir"), first: at("Soal i2"), last: at("Soal i3") };
+  };
+
+  it("starts a set on a fresh page when it fits one but not the rest of the current page", async () => {
+    // Estimated at about 1.1 pages (the estimate runs high), really shorter than a page.
+    const where = await pagesOf(longSet(50));
+    expect(where.stimulus).toBe(2);
+    expect(where.first).toBe(2);
+    expect(where.last).toBe(2);
+  }, 60_000);
+
+  it("takes the section heading along when the set opens the section", async () => {
+    const base = snapshot();
+    const stimulus = {
+      id: "s",
+      bodyMd: "Tarif parkir di pasar berubah setiap jam menurut aturan. ".repeat(50),
+      figure: null,
+    };
+    const versions = new Map(base.versions);
+    for (const k of [1, 2]) {
+      versions.set(`v-i${String(k)}`, version(`Soal i${String(k)}`, "B", { stimulus }));
+    }
+    // A long title block leaves too little of page 1 for the set.
+    const doc = buildDocumentModel(
+      snapshot({ versions, instructionsMd: "Kerjakan dengan teliti. ".repeat(120) }),
+      template,
+    );
+    const pages = await readPages((await renderForTest(doc, "paper")).bytes);
+    const at = (text: string) => pages.findIndex((page) => page.text.includes(text)) + 1;
+    expect(at("Tarif parkir")).toBeGreaterThan(1);
+    expect(at("A. Pilihan ganda")).toBe(at("Tarif parkir"));
+    expect(at("Soal i2")).toBe(at("Tarif parkir"));
+  }, 60_000);
+
+  it("starts a set under the title block where it falls, not on a fresh page", async () => {
+    const base = snapshot();
+    const stimulus = {
+      id: "s",
+      bodyMd: "Tarif parkir di pasar berubah setiap jam menurut aturan. ".repeat(56),
+      figure: null,
+    };
+    const versions = new Map(base.versions);
+    for (const k of [1, 2, 3]) {
+      versions.set(`v-i${String(k)}`, version(`Soal i${String(k)}`, "B", { stimulus }));
+    }
+    const doc = buildDocumentModel(
+      snapshot({ versions, instructionsMd: "Kerjakan dengan teliti. ".repeat(60) }),
+      template,
+    );
+    const pages = await readPages((await renderForTest(doc, "paper")).bytes);
+    const at = (text: string) => pages.findIndex((page) => page.text.includes(text)) + 1;
+    // Moving the set would leave page 1 with only the title block and the heading.
+    expect(at("A. Pilihan ganda")).toBe(1);
+    expect(at("Tarif parkir")).toBe(1);
+    expect(at("Soal i3")).toBe(2);
+  }, 60_000);
+
+  it("lets a set longer than a page flow from where it starts", async () => {
+    const where = await pagesOf(longSet(70));
+    expect(where.stimulus).toBe(1);
+    expect(where.last).toBeGreaterThan(1);
+  }, 60_000);
 });
 
 describe("a stimulus set in the three renderers", () => {
@@ -111,6 +239,23 @@ describe("a stimulus set in the three renderers", () => {
     },
     60_000,
   );
+
+  it("chains the questions of a set in Word, so the set moves to a new page as one", async () => {
+    const keeps = async (doc: ExportDocument) => {
+      const zip = await JSZip.loadAsync(
+        (await renderDocxDocument(doc, "paper", { paper: "A4", font: "times" })).bytes,
+      );
+      const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
+      return count(xml, "<w:keepNext/>");
+    };
+    const set = withSet();
+    const loose = structuredClone(set);
+    for (const item of loose.sections[0].items) {
+      if (item.stimulus) item.stimulus = { ...item.stimulus, questions: 1 };
+    }
+    // Two questions in the set: one link between them, none after the last.
+    expect((await keeps(set)) - (await keeps(loose))).toBe(1);
+  }, 60_000);
 
   it("leaves the key without the stimulus", () => {
     const html = renderHtml(withSet(), "key", { paper: "A4", font: "times" });
