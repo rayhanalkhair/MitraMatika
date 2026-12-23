@@ -46,7 +46,7 @@ describe("templateSchema", () => {
     expect(parsed.defaultInstructions).toBe("Kerjakan dengan teliti.\nTulis nama.");
   });
 
-  it("defaults the subject to Matematika, the paper to A4 and the font to Times", () => {
+  it("defaults the subject to Matematika, the paper to F4 and the font to Times", () => {
     const parsed = templateSchema.parse({
       name: "Kop",
       schoolName: "SMP 2",
@@ -55,7 +55,7 @@ describe("templateSchema", () => {
     });
     expect(parsed).toMatchObject({
       subject: "Matematika",
-      paperSize: "A4",
+      paperSize: "F4",
       font: "times",
       isDefault: false,
       defaultInstructions: null,
