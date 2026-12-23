@@ -145,7 +145,8 @@ function storyBatch(count: number): string {
       const question = questionJson(i + 1);
       return {
         ...question,
-        stem_md: `Sebuah kebun bunga ada di belakang rumah. ${question.stem_md}`,
+        // The story names both chosen words: a word it does not name is not drawn.
+        stem_md: `Sebuah kebun dengan pohon mangga ada di belakang rumah. ${question.stem_md}`,
         scene_words: ["kebun", "pohon"],
       };
     }),
