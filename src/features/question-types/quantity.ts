@@ -19,6 +19,8 @@ export function plain(text: string): string {
     text
       .replace(/\s+/g, " ")
       .replace(/\$|\\[()[\]]/g, "")
+      // "9{,}4": the braces LaTeX needs around a decimal comma.
+      .replace(/\{([.,])\}/g, "$1")
       .replace(/\\(?:text|mathrm|textrm)\s*\{([^{}]*)\}/g, " $1 ")
       // The space keeps "1\frac{1}{2}" a mixed number, not "11/2".
       .replace(
