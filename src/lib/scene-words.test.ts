@@ -61,10 +61,41 @@ describe("keepSceneWords", () => {
 });
 
 describe("sceneWordsFor", () => {
-  it("takes the words the model chose", () => {
+  it("takes the words the model chose that the story names", () => {
     expect(
-      sceneWordsFor({ sceneWords: ["kebun"], stemMd: "Di pasar ada toko." }),
+      sceneWordsFor({ sceneWords: ["toko", "kebun"], stemMd: "Di pasar ada toko." }),
+    ).toEqual(["toko"]);
+    // A suffix still names the place.
+    expect(
+      sceneWordsFor({ sceneWords: ["kebun"], stemMd: "Pak Ali mengukur kebunnya." }),
     ).toEqual(["kebun"]);
+  });
+
+  it("draws nothing for a question with no story, whatever the model chose", () => {
+    expect(
+      sceneWordsFor({
+        sceneWords: ["kelas", "buku"],
+        stemMd: "Manakah nilai $c$ yang membuat $(5, 12, c)$ menjadi tripel Pythagoras?",
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not read a grade as a classroom", () => {
+    expect(
+      sceneWordsFor({
+        sceneWords: ["kelas"],
+        stemMd: "Siswa kelas 8 diminta menentukan panjang sisi miring segitiga.",
+      }),
+    ).toEqual([]);
+    expect(
+      sceneWordsFor({
+        sceneWords: null,
+        stemMd: "Untuk kelas VIII: hitung $3^2 + 4^2$.",
+      }),
+    ).toEqual([]);
+    expect(
+      sceneWordsFor({ sceneWords: ["kelas"], stemMd: "Di dalam kelas ada 32 kursi." }),
+    ).toEqual(["kelas"]);
   });
 
   it("else finds whole list words in the story, and nothing else from it", () => {
