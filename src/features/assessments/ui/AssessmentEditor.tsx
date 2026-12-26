@@ -2,10 +2,11 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useEffect, useId, useState, type SubmitEvent } from "react";
-import { ArrowLeft, Eye, Lock, Plus, Sparkles } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode, type SubmitEvent } from "react";
+import { ArrowLeft, ChevronDown, Eye, Lock, Plus, Sparkles } from "lucide-react";
 import { StatusPill } from "@/components/ui/status-pill";
 import type { BankList, BankQuery } from "@/features/bank";
+import { TrashAssessmentButton } from "@/features/trash/ui/TrashAssessmentButton";
 import { addSectionAction } from "../actions/edit-sections";
 import { ASSESSMENT_LIMITS } from "../schema/assessment";
 import type { ApprovalState } from "../service/approval";
@@ -30,8 +31,9 @@ export interface PickerData {
 }
 
 /**
- * The editor (a client island under the server page): details, the outline of sections and items,
- * the picker for the chosen section and the offer of newly banked questions. Every change goes
+ * The editor (a client island under the server page): the outline of sections and items, the
+ * picker for the chosen section, the offer of newly banked questions and the folded details. Every
+ * change goes
  * through a Server Action and then refreshes the page; the result is announced in a live region.
  * While the assessment is approved everything is read-only.
  */
@@ -42,6 +44,7 @@ export function AssessmentEditor({
   picker,
   offered,
   approval,
+  children,
 }: {
   view: AssessmentEditorView;
   templates: TemplateOption[];
@@ -51,6 +54,8 @@ export function AssessmentEditor({
   offered: BankedSinceItem[];
   /** What blocks approval now, the hash of what the page shows, and the stored approval. */
   approval: ApprovalState;
+  /** Shown after the approval panel and before the trash button (the export panel). */
+  children?: ReactNode;
 }) {
   const t = useTranslations("assessments");
   const { assessment, sections } = view;
@@ -158,30 +163,6 @@ export function AssessmentEditor({
         </p>
       )}
 
-      <section
-        aria-labelledby={`${headingId}-details`}
-        className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-5 shadow-card"
-      >
-        <h2 id={`${headingId}-details`} className="font-heading text-lg font-bold">
-          {t("editor.details")}
-        </h2>
-        <AssessmentForm
-          // A newer row version remounts the form on the server's values, so a later save cannot
-          // write stale fields over a change made elsewhere. The "saved" notice lives here, not in
-          // the form, so the remount after the teacher's own save does not drop it.
-          key={assessment.rowVersion}
-          savedNotice={submittedFrom !== null && assessment.rowVersion > submittedFrom}
-          onSubmitted={() => {
-            setSubmittedFrom(assessment.rowVersion);
-          }}
-          templates={templates}
-          assessmentId={assessment.id}
-          rowVersion={assessment.rowVersion}
-          disabled={locked}
-          existing={existingDetails}
-        />
-      </section>
-
       {!locked && (
         <>
           <NewlyBanked
@@ -283,6 +264,43 @@ export function AssessmentEditor({
         />
       )}
 
+      <section
+        aria-labelledby={`${headingId}-details`}
+        className="min-w-0 rounded-lg border bg-card p-5 shadow-card"
+      >
+        {/* Folded: the questions are the work, the details are set once. */}
+        <details className="group flex min-w-0 flex-col">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            <h2 id={`${headingId}-details`} className="font-heading text-lg font-bold">
+              {t("editor.details")}
+            </h2>
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 shrink-0 group-open:rotate-180"
+            />
+          </summary>
+          <div className="mt-4">
+            <AssessmentForm
+              // A newer row version remounts the form on the server's values, so a later save cannot
+              // write stale fields over a change made elsewhere. The "saved" notice lives here, not in
+              // the form, so the remount after the teacher's own save does not drop it.
+              key={assessment.rowVersion}
+              savedNotice={
+                submittedFrom !== null && assessment.rowVersion > submittedFrom
+              }
+              onSubmitted={() => {
+                setSubmittedFrom(assessment.rowVersion);
+              }}
+              templates={templates}
+              assessmentId={assessment.id}
+              rowVersion={assessment.rowVersion}
+              disabled={locked}
+              existing={existingDetails}
+            />
+          </div>
+        </details>
+      </section>
+
       <ScoringPanel
         assessmentId={assessment.id}
         mode={assessment.scoringMode}
@@ -298,6 +316,14 @@ export function AssessmentEditor({
         busy={pending}
         run={run}
       />
+      {children}
+      <div>
+        <TrashAssessmentButton
+          assessmentId={assessment.id}
+          title={assessment.title}
+          afterTrash="/assessment-builder"
+        />
+      </div>
     </div>
   );
 }

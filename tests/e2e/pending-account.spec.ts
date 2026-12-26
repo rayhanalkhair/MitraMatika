@@ -30,7 +30,7 @@ test.describe("pending account", () => {
     await expect(page.getByText(E2E_FAKE_PENDING_USER.email)).toBeVisible();
     await expect(page.getByText(/Admin sudah diberi tahu/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Cek lagi" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Hapus akun" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hapus akun saya" })).toBeVisible();
     // Checking again while still pending stays on the waiting page and says it checked.
     await expect(page.getByRole("status")).toHaveCount(0);
     await page.getByRole("link", { name: "Cek lagi" }).click();
@@ -86,7 +86,7 @@ test.describe("pending account deletes itself", () => {
       "deletes the shared seeded account, so it runs in one project only",
     );
     await page.goto("/waiting-approval");
-    await page.getByRole("button", { name: "Hapus akun", exact: true }).click();
+    await page.getByRole("button", { name: "Hapus akun saya", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Hapus akun untuk selamanya?" });
     await expect(dialog).toBeVisible();
     const input = dialog.getByLabel(`Ketik ${E2E_FAKE_PENDING_USER.email}`);

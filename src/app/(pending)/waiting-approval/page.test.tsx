@@ -52,7 +52,7 @@ describe("waiting-approval page", () => {
     expect(screen.getByText("Akun: baru@example.test")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Cek lagi" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Keluar" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Hapus akun" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hapus akun saya" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Pemberitahuan privasi" })).toBeTruthy();
   });
 
@@ -83,7 +83,7 @@ describe("waiting-approval page", () => {
     mocks.requireSignedInUser.mockResolvedValue(pending);
     mocks.loadAccountSettings.mockResolvedValue(null);
     renderWithIntl(await WaitingApprovalPage(noSearch));
-    expect(screen.getByRole("button", { name: "Hapus akun" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hapus akun saya" })).toBeTruthy();
   });
 
   it("has the page title", async () => {

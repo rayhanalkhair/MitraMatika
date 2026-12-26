@@ -20,6 +20,7 @@ import {
   type AssessmentFormFields,
   type AssessmentFormState,
 } from "../schema/assessment";
+import { DateField } from "./DateField";
 import { primaryButton } from "./styles";
 
 export interface AssessmentFormValues {
@@ -218,17 +219,16 @@ export function AssessmentForm({
             <Field
               id={`${id}-date`}
               label={t("form.examDate")}
+              hint={t("form.examDateHint")}
               error={fieldError("examDate")}
             >
               {(a11y) => (
-                <input
+                <DateField
                   id={`${id}-date`}
-                  {...register("examDate")}
-                  type="date"
-                  defaultValue={initial.examDate}
+                  control={form.control}
                   disabled={off}
-                  {...a11y}
-                  className={inputClass}
+                  a11y={a11y}
+                  pickLabel={t("form.examDatePick")}
                 />
               )}
             </Field>

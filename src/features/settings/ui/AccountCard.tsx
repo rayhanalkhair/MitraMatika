@@ -9,7 +9,6 @@ import { useFocusFirstInvalid } from "@/lib/forms/focus-first-invalid";
 import { updateProfileAction } from "@/features/settings/actions/update-profile";
 import { accountSectionClass } from "./account-styles";
 import { ChangePasswordForm } from "./ChangePasswordForm";
-import { DeleteAccountDialog } from "./DeleteAccountDialog";
 
 /** The name and school form; the user id comes from the session in the Server Action. */
 function ProfileForm({ account }: { account: AccountSettings }) {
@@ -73,9 +72,9 @@ function ProfileForm({ account }: { account: AccountSettings }) {
 }
 
 /**
- * Settings > Akun (decision 9): the account email, the name and school form, the password change
- * (password accounts only) and account deletion. Takes plain data only, so it can sit under the
- * server page.
+ * Settings > Akun (decision 9): the account email, the name and school form and the password change
+ * (password accounts only). Takes plain data only, so it can sit under the server page. Account
+ * deletion sits in the danger zone at the end of the page.
  */
 export function AccountCard({ account }: { account: AccountSettings }) {
   const t = useTranslations("settings.account");
@@ -102,7 +101,6 @@ export function AccountCard({ account }: { account: AccountSettings }) {
       <ProfileForm account={account} />
       {/* Google-only accounts have no password to change; they set one through the reset flow. */}
       {account.hasPassword && <ChangePasswordForm />}
-      <DeleteAccountDialog email={account.email} hasPassword={account.hasPassword} />
     </section>
   );
 }

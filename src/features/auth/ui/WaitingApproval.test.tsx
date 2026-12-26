@@ -61,6 +61,15 @@ describe("WaitingApproval", () => {
     ).toBe("/privacy");
   });
 
+  it("puts the delete slot at the very bottom, after the privacy notice", () => {
+    renderWithIntl(<WaitingApproval email="baru@example.test" deleteAccount={slot} />);
+    const privacy = screen.getByRole("link", { name: "Pemberitahuan privasi" });
+    const remove = screen.getByRole("button", { name: "Hapus akun" });
+    expect(
+      privacy.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("has English copy", () => {
     renderWithIntl(<WaitingApproval email="new@example.test" deleteAccount={slot} />, {
       locale: "en",

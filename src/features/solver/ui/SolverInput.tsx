@@ -229,16 +229,14 @@ export function SolverInput({
             }}
             className={cn(control, "min-h-36 py-2 leading-relaxed")}
           />
-          <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
             <p id={`${id}-hint`}>{t("textHint")}</p>
             <p id={`${id}-count`}>
               {t("count", { count: text.length, max: MAX_PROBLEM_CHARS })}
             </p>
           </div>
           <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-dashed bg-muted/50 p-3">
-            <p className="text-xs font-semibold tracking-wide text-primary uppercase">
-              {t("preview")}
-            </p>
+            <p className="text-sm font-semibold text-primary">{t("preview")}</p>
             {text.trim() === "" ? (
               <p className="text-sm text-muted-foreground">{t("previewEmpty")}</p>
             ) : (

@@ -1109,7 +1109,8 @@
         "wrongPassword": "The current password is wrong."
       },
       "delete": {
-        "heading": "Delete account",
+        "zone": "Danger zone",
+        "openLink": "Delete my account",
         "description": "Your account, profile and all your questions and question requests are deleted for good. This cannot be undone.",
         "open": "Delete account",
         "dialogTitle": "Delete your account for good?",
@@ -1282,6 +1283,8 @@
       "templateDefault": "{name} (default)",
       "templateHint": "Manage templates in Settings.",
       "examDate": "Date",
+      "examDateHint": "Format dd/mm/yyyy, for example 25/08/2026 or 25082026.",
+      "examDatePick": "Pick a date",
       "duration": "Duration (minutes)",
       "instructions": "Instructions for students",
       "create": "Create assessment",

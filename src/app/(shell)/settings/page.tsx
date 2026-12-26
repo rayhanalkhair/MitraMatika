@@ -3,7 +3,12 @@ import { getTranslations } from "next-intl/server";
 import { PageContainer } from "@/components/shell/PageContainer";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { loadAccountSettings, requireAllowedUser } from "@/features/auth";
-import { AccountCard, AccountCardUnavailable, LanguageSwitch } from "@/features/settings";
+import {
+  AccountCard,
+  AccountCardUnavailable,
+  DeleteAccountDialog,
+  LanguageSwitch,
+} from "@/features/settings";
 import {
   listTemplates,
   TemplateCard,
@@ -51,6 +56,9 @@ export default async function PengaturanPage() {
         {account ? <AccountCard account={account} /> : <AccountCardUnavailable />}
         {templates ? <TemplateCard templates={templates} /> : <TemplateCardUnavailable />}
         <LanguageSwitch />
+        {account && (
+          <DeleteAccountDialog email={account.email} hasPassword={account.hasPassword} />
+        )}
       </div>
     </PageContainer>
   );

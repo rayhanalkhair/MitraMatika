@@ -45,6 +45,15 @@ describe("More", () => {
     expect(screen.getByRole("button", { name: "Keluar" })).toBeTruthy();
   });
 
+  it("puts the page links first and Keluar last", async () => {
+    const { container } = renderWithIntl(await MorePage());
+    const controls = container.querySelectorAll("a, button");
+    expect(controls[0].getAttribute("href")).toBe("/materials");
+    expect(controls[controls.length - 1]).toBe(
+      screen.getByRole("button", { name: "Keluar" }),
+    );
+  });
+
   it("hides the user card from md up, where the sidebar already shows it", async () => {
     renderWithIntl(await MorePage());
     const card = screen

@@ -48,6 +48,13 @@ async function openEditor(page: Page) {
   });
 }
 
+/** The details form is folded under its heading: open it before typing. */
+async function openDetails(page: Page) {
+  const details = page.getByRole("region", { name: "Detail asesmen" });
+  await details.locator("summary").click();
+  return details;
+}
+
 async function confirmMoveToTrash(page: Page, heading: string) {
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: heading })).toBeVisible();
@@ -301,7 +308,7 @@ test.describe("assessment builder and export", () => {
     ).toBeVisible();
     await expect(page.getByRole("region", { name: "Ekspor dokumen" })).toHaveCount(0);
 
-    const details = page.getByRole("region", { name: "Detail asesmen" });
+    const details = await openDetails(page);
     await details.getByLabel("Durasi (menit)", { exact: true }).fill("80");
     await details.getByRole("button", { name: "Simpan detail" }).click();
     await expect(status(details, "Detail disimpan.")).toBeVisible({
@@ -353,7 +360,7 @@ test.describe("assessment builder and export", () => {
     page,
   }) => {
     await openEditor(page);
-    const details = page.getByRole("region", { name: "Detail asesmen" });
+    const details = await openDetails(page);
     const title = details.getByLabel("Judul", { exact: true });
     // A click before React hydrates does not run the client validation, so repeat it until the
     // empty title is refused inline.
