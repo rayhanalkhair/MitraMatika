@@ -8,12 +8,13 @@ import {
   useState,
   type SubmitEvent,
 } from "react";
-import { useWatch, type Control } from "react-hook-form";
+import { Controller, useWatch, type Control } from "react-hook-form";
 import { Field } from "@/components/forms/Field";
 import { inputClass, submitClass } from "@/components/forms/field-styles";
 import { FormError } from "@/components/forms/FormError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { TextField } from "@/components/forms/TextField";
+import { Select } from "@/components/ui/select";
 import { formDataOf } from "@/lib/forms/form-data";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { saveTemplateAction } from "../actions/save-template";
@@ -361,36 +362,46 @@ export function TemplateForm({
               error={fieldError("paperSize")}
             >
               {(a11y) => (
-                <select
-                  id={`${id}-paper`}
-                  {...register("paperSize")}
-                  defaultValue={initial.paperSize}
-                  {...a11y}
-                  className={inputClass}
-                >
-                  {PAPER_SIZES.map((size) => (
-                    <option key={size} value={size}>
-                      {t(`paper.${size}`)}
-                    </option>
-                  ))}
-                </select>
+                <Controller
+                  control={form.control}
+                  name="paperSize"
+                  render={({ field }) => (
+                    <Select
+                      id={`${id}-paper`}
+                      name={field.name}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      options={PAPER_SIZES.map((size) => ({
+                        value: size,
+                        label: t(`paper.${size}`),
+                      }))}
+                      {...a11y}
+                    />
+                  )}
+                />
               )}
             </Field>
             <Field id={`${id}-font`} label={t("fields.font")} error={fieldError("font")}>
               {(a11y) => (
-                <select
-                  id={`${id}-font`}
-                  {...register("font")}
-                  defaultValue={initial.font}
-                  {...a11y}
-                  className={inputClass}
-                >
-                  {FONTS.map((option) => (
-                    <option key={option} value={option}>
-                      {t(`fonts.${option}`)}
-                    </option>
-                  ))}
-                </select>
+                <Controller
+                  control={form.control}
+                  name="font"
+                  render={({ field }) => (
+                    <Select
+                      id={`${id}-font`}
+                      name={field.name}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      options={FONTS.map((option) => ({
+                        value: option,
+                        label: t(`fonts.${option}`),
+                      }))}
+                      {...a11y}
+                    />
+                  )}
+                />
               )}
             </Field>
           </div>

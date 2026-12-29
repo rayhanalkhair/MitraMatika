@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
+import { chooseOption, optionsOf } from "@/test/select";
 import type { EditInput } from "../../schema/edit-input";
 import { QuestionEditor } from "../QuestionEditor";
 
@@ -55,18 +56,16 @@ describe("QuestionEditor, menjodohkan", () => {
     open();
     expect(screen.getByLabelText("Pernyataan 2")).toHaveProperty("value", "2 x 5");
     expect(screen.getByLabelText("Teks pilihan D")).toHaveProperty("value", "12");
-    expect(picker(1)).toHaveProperty("value", "B");
+    expect(picker(1).textContent).toBe("B. 6");
     expect(screen.queryByLabelText("Jawaban akhir")).toBeNull();
   });
 
-  it("shows each response's text in the picker", () => {
+  it("shows each response's text in the picker", async () => {
     open();
-    expect(
-      [...(picker(1) as HTMLSelectElement).options].map((o) => o.textContent),
-    ).toEqual(["A. 2", "B. 6", "C. 10", "D. 12"]);
+    expect(await optionsOf(picker(1))).toEqual(["A. 2", "B. 6", "C. 10", "D. 12"]);
   });
 
-  it("writes simple maths plainly in the picker", () => {
+  it("writes simple maths plainly in the picker", async () => {
     renderWithIntl(
       <QuestionEditor
         questionId="q2"
@@ -85,9 +84,12 @@ describe("QuestionEditor, menjodohkan", () => {
         returnTo="/back"
       />,
     );
-    expect(
-      [...(picker(1) as HTMLSelectElement).options].map((o) => o.textContent),
-    ).toEqual(["A. 1/2", "B. 2,5 cm", "C. 3 × 4", "D. 12"]);
+    expect(await optionsOf(picker(1))).toEqual([
+      "A. 1/2",
+      "B. 2,5 cm",
+      "C. 3 × 4",
+      "D. 12",
+    ]);
   });
 
   it("pairs with the keyboard and saves", async () => {
@@ -95,7 +97,12 @@ describe("QuestionEditor, menjodohkan", () => {
     open();
     picker(1).focus();
     expect(document.activeElement).toBe(picker(1));
-    await user.selectOptions(picker(1), "D");
+    await user.keyboard("{Enter}");
+    await screen.findByRole("listbox");
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    await waitFor(() => {
+      expect(picker(1).textContent).toBe("D. 12");
+    });
     await user.tab();
     save();
     await waitFor(() => {
@@ -108,7 +115,7 @@ describe("QuestionEditor, menjodohkan", () => {
 
   it("refuses two premises with one response", async () => {
     open();
-    fireEvent.change(picker(1), { target: { value: "C" } });
+    await chooseOption(picker(1), "C. 10");
     save();
     expect(
       await screen.findByText("Setiap pernyataan harus punya pasangan yang berbeda."),

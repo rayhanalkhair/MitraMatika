@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Controller,
   get,
   useFieldArray,
   useForm,
@@ -24,6 +25,7 @@ import { z } from "zod";
 import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
 import { SubmitButton } from "@/components/forms/SubmitButton";
+import { Select } from "@/components/ui/select";
 import type { FigureSpec } from "@/features/figures/spec";
 import { MathText } from "@/components/math/MathText";
 import { COGNITIVE_LEVELS, COMPLEX_VARIANTS } from "@/lib/question-types";
@@ -625,6 +627,7 @@ export function QuestionEditor({
       {matching && (
         <MatchingFields
           register={register}
+          control={control}
           saved={saved}
           errorText={errorText}
           pairError={
@@ -868,20 +871,27 @@ export function QuestionEditor({
 
       <Field id={ids.level} label={t("level")}>
         {(a11y) => (
-          <select
-            id={ids.level}
-            {...register("level")}
-            defaultValue={saved.level}
-            {...a11y}
-            className={inputClass}
-          >
-            <option value="">{t("levelNone")}</option>
-            {COGNITIVE_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {level.toUpperCase()}
-              </option>
-            ))}
-          </select>
+          <Controller
+            control={control}
+            name="level"
+            render={({ field }) => (
+              <Select
+                id={ids.level}
+                name={field.name}
+                value={field.value}
+                onValueChange={field.onChange}
+                onBlur={field.onBlur}
+                options={[
+                  { value: "", label: t("levelNone") },
+                  ...COGNITIVE_LEVELS.map((level) => ({
+                    value: level,
+                    label: level.toUpperCase(),
+                  })),
+                ]}
+                {...a11y}
+              />
+            )}
+          />
         )}
       </Field>
 
