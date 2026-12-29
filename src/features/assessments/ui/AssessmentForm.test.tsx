@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
+import { chooseOption, optionsOf } from "@/test/select";
 import { parseAssessmentForm, type AssessmentFormState } from "../schema/assessment";
 
 const mocks = vi.hoisted(() => ({
@@ -29,20 +30,24 @@ const TEMPLATES = [
 ];
 
 describe("AssessmentForm (create)", () => {
-  it("has only the fields of a new assessment and names the default template", () => {
+  it("has only the fields of a new assessment and names the default template", async () => {
     renderWithIntl(<AssessmentForm templates={TEMPLATES} />);
     expect(screen.getByLabelText("Judul")).toBeTruthy();
     expect(screen.getByLabelText("Jenis")).toBeTruthy();
     expect(screen.getByLabelText("Kelas")).toBeTruthy();
     expect(screen.queryByLabelText("Durasi (menit)")).toBeNull();
-    expect(screen.getByRole("option", { name: "Kop utama (default)" })).toBeTruthy();
+    expect(await optionsOf(screen.getByLabelText("Templat dokumen"))).toEqual([
+      "Kop utama (default)",
+      "Kop SMP 1",
+      "Kop utama",
+    ]);
   });
 
   it("posts the chosen fields", async () => {
     renderWithIntl(<AssessmentForm templates={TEMPLATES} />);
     await userEvent.type(screen.getByLabelText("Judul"), "Ulangan SPLDV");
-    await userEvent.selectOptions(screen.getByLabelText("Jenis"), "sts");
-    await userEvent.selectOptions(screen.getByLabelText("Templat dokumen"), T1);
+    await chooseOption(screen.getByLabelText("Jenis"), "STS");
+    await chooseOption(screen.getByLabelText("Templat dokumen"), "Kop SMP 1");
     await userEvent.click(screen.getByRole("button", { name: "Buat asesmen" }));
     await waitFor(() => {
       expect(mocks.create).toHaveBeenCalledTimes(1);
@@ -113,7 +118,7 @@ describe("AssessmentForm (edit)", () => {
     );
     expect(screen.getByLabelText<HTMLInputElement>("Durasi (menit)").value).toBe("60");
     expect(screen.getByLabelText<HTMLInputElement>("Tanggal").value).toBe("01/12/2026");
-    expect(screen.getByLabelText<HTMLSelectElement>("Templat dokumen").value).toBe(T1);
+    expect(screen.getByLabelText("Templat dokumen").textContent).toBe("Kop SMP 1");
     await userEvent.click(screen.getByRole("button", { name: "Simpan detail" }));
     const data = mocks.update.mock.calls[0][1];
     expect(data.get("assessmentId")).toBe("a1");
@@ -218,7 +223,7 @@ describe("AssessmentForm (edit)", () => {
         rowVersion={4}
       />,
     );
-    expect(screen.getByLabelText<HTMLSelectElement>("Templat dokumen").value).toBe("");
+    expect(screen.getByLabelText("Templat dokumen").textContent).toBe("Tanpa templat");
     await userEvent.click(screen.getByRole("button", { name: "Simpan detail" }));
     await waitFor(() => {
       expect(mocks.update).toHaveBeenCalledTimes(1);

@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState, type SubmitEvent } from "react";
 import { Plus } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
+import { Select } from "@/components/ui/select";
 import { addItemsAction } from "../actions/edit-items";
 import { control, primaryButton } from "./styles";
 import type { RunEditorAction } from "./use-editor-run";
@@ -140,21 +141,17 @@ export function PickList({
             >
               {t("picker.targetLabel")}
             </label>
-            <select
+            <Select
               id={`${id}-target`}
               value={target}
               disabled={off}
-              onChange={(event) => {
-                setTarget(event.target.value);
-              }}
+              onValueChange={setTarget}
+              options={sections.map((section) => ({
+                value: section.id,
+                label: section.title,
+              }))}
               className={control}
-            >
-              {sections.map((section) => (
-                <option key={section.id} value={section.id}>
-                  {section.title}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         )}
         <button

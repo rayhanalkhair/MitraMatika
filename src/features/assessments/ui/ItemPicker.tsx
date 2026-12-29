@@ -2,6 +2,8 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useId, useRef } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { SearchableSelect } from "@/components/ui/combobox";
+import { Select } from "@/components/ui/select";
 import type { BankList, BankQuery } from "@/features/bank";
 import { bankParams } from "@/features/bank/ui/bank-href";
 import { cn } from "@/lib/utils";
@@ -61,6 +63,7 @@ export function ItemPicker({
   const id = useId();
   const section = sections.find((s) => s.id === pickSectionId);
   const bankEmpty = list.facets.grades.length === 0;
+  const any = { value: "", label: tf("all") };
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -128,49 +131,49 @@ export function ItemPicker({
               />
             </div>
             <Filter label={tf("grade")} id={`${id}-grade`}>
-              <select
+              <Select
                 id={`${id}-grade`}
                 name="grade"
-                defaultValue={query.grade ?? ""}
+                defaultValue={String(query.grade ?? "")}
+                options={[
+                  any,
+                  ...list.facets.grades.map((grade) => ({
+                    value: String(grade),
+                    label: tf("gradeOption", { grade }),
+                  })),
+                ]}
                 className={control}
-              >
-                <option value="">{tf("all")}</option>
-                {list.facets.grades.map((grade) => (
-                  <option key={grade} value={grade}>
-                    {tf("gradeOption", { grade })}
-                  </option>
-                ))}
-              </select>
+              />
             </Filter>
             <Filter label={tf("topic")} id={`${id}-topic`}>
-              <select
+              <SearchableSelect
                 id={`${id}-topic`}
                 name="topicId"
                 defaultValue={query.topicId ?? ""}
+                options={[
+                  any,
+                  ...list.facets.topics.map((topic) => ({
+                    value: topic.id,
+                    label: topic.title,
+                  })),
+                ]}
                 className={control}
-              >
-                <option value="">{tf("all")}</option>
-                {list.facets.topics.map((topic) => (
-                  <option key={topic.id} value={topic.id}>
-                    {topic.title}
-                  </option>
-                ))}
-              </select>
+              />
             </Filter>
             <Filter label={tf("difficulty")} id={`${id}-difficulty`}>
-              <select
+              <Select
                 id={`${id}-difficulty`}
                 name="difficulty"
                 defaultValue={query.difficulty ?? ""}
+                options={[
+                  any,
+                  ...(["mudah", "sedang", "sulit"] as const).map((value) => ({
+                    value,
+                    label: tr(`difficulty.${value}`),
+                  })),
+                ]}
                 className={control}
-              >
-                <option value="">{tf("all")}</option>
-                {(["mudah", "sedang", "sulit"] as const).map((value) => (
-                  <option key={value} value={value}>
-                    {tr(`difficulty.${value}`)}
-                  </option>
-                ))}
-              </select>
+              />
             </Filter>
             <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
               <button type="submit" className={primaryButton}>

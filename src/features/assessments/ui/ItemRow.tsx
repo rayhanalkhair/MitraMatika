@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { AlertTriangle, ArrowDown, ArrowUp, RefreshCw, Trash2 } from "lucide-react";
 import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
+import { Select } from "@/components/ui/select";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
   moveItemAction,
@@ -249,13 +250,12 @@ export function ItemRow({
           <ArrowDown aria-hidden="true" className="size-5" />
         </button>
         {sections.length > 1 && (
-          <select
+          <Select
             id={id("move")}
             aria-label={t("item.moveTo", { n: number })}
             value={item.sectionId}
             disabled={off}
-            onChange={(event) => {
-              const toSectionId = event.target.value;
+            onValueChange={(toSectionId) => {
               if (toSectionId === item.sectionId) return;
               run(
                 () =>
@@ -271,14 +271,12 @@ export function ItemRow({
                 },
               );
             }}
+            options={sections.map((section) => ({
+              value: section.id,
+              label: section.title,
+            }))}
             className={`${control} w-auto max-w-56`}
-          >
-            {sections.map((section) => (
-              <option key={section.id} value={section.id}>
-                {section.title}
-              </option>
-            ))}
-          </select>
+          />
         )}
         {item.canUpdate && (
           <button
