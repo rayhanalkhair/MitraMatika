@@ -139,6 +139,18 @@ describe("ReviewList", () => {
         "Gambar tidak tersedia saat ini.",
       ],
     ],
+    [
+      { noScene: true },
+      [
+        "Gambar tidak dibuat untuk sebagian soal: ceritanya tidak menyebut tempat atau benda yang bisa digambar.",
+      ],
+    ],
+    [
+      { decided: true },
+      [
+        "Gambar tidak dibuat untuk sebagian soal: sudah Anda setujui sebelum gambarnya dibuat.",
+      ],
+    ],
     [undefined, []],
   ])("says which pictures were skipped (%j)", (pictureSkips, lines) => {
     hooks.useJobStatus.mockReturnValue(job("succeeded"));

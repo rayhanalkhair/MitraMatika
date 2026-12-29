@@ -66,6 +66,10 @@ const skipsSchema = z.object({
   appFull: z.literal(true).optional(),
   // No token, a refused one, or a provider that failed.
   unavailable: z.literal(true).optional(),
+  // A story that names no place or thing a picture could show.
+  noScene: z.literal(true).optional(),
+  // The teacher approved a question before its picture was drawn.
+  decided: z.literal(true).optional(),
 });
 
 export type PictureSkips = z.infer<typeof skipsSchema>;

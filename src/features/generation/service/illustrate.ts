@@ -308,8 +308,9 @@ export async function enqueueRequestPictures(
   return db.transaction(async (rawTx) => {
     const tx = rawTx as unknown as AnyDb;
     await lockOwner(tx, ownerId);
-    const drafts = await tx
+    const candidates = await tx
       .select({
+        status: questions.status,
         questionId: questions.id,
         versionId: questionVersions.id,
         stemMd: questionVersions.stemMd,
@@ -327,7 +328,8 @@ export async function enqueueRequestPictures(
         and(
           eq(questions.ownerId, ownerId),
           eq(questions.generationRequestId, requestId),
-          eq(questions.status, "draft"),
+          // A rejected question needs no picture and no note.
+          inArray(questions.status, ["draft", "approved"]),
           isNull(questions.deletedAt),
           // A question with a drawn figure, or in a set, has its picture already.
           isNull(questionVersions.figure),
@@ -345,15 +347,23 @@ export async function enqueueRequestPictures(
     const allowed = await questionsFromCurriculum(
       tx,
       ownerId,
-      drafts.map((draft) => draft.questionId),
+      candidates.map((candidate) => candidate.questionId),
     );
+    const open = candidates.filter(
+      (candidate) =>
+        !pending.some((job) => job.questionId === candidate.questionId) &&
+        allowed.has(candidate.questionId),
+    );
+    const drawable = open.filter((candidate) => sceneWordsFor(candidate).length > 0);
     // The drafts that would get a picture, were nothing in the way.
-    const wanted = drafts.filter(
-      (draft) =>
-        !pending.some((job) => job.questionId === draft.questionId) &&
-        sceneWordsFor(draft).length > 0 &&
-        allowed.has(draft.questionId),
-    );
+    const wanted = drawable.filter((candidate) => candidate.status === "draft");
+    const passedOver: PictureSkips = {
+      ...(drawable.length < open.length ? { noScene: true as const } : {}),
+      ...(wanted.length < drawable.length ? { decided: true as const } : {}),
+    };
+    if (Object.keys(passedOver).length > 0) {
+      await noteSkip(tx, ownerId, requestId, passedOver);
+    }
     if (wanted.length === 0) return 0;
     if (!available) {
       await noteSkip(tx, ownerId, requestId, { unavailable: true });
@@ -541,7 +551,13 @@ export function createIllustrateHandler(deps: IllustrateDeps): JobHandler {
       if (target?.question.deletedAt !== null) return null;
       if (target.version.id !== versionId) return null;
       // Asked for with the request: never changes what the teacher already decided on.
-      if (origin === "request" && target.question.status !== "draft") return null;
+      if (origin === "request" && target.question.status !== "draft") {
+        if (target.question.status === "approved") {
+          const requestId = target.question.generationRequestId;
+          if (requestId) await noteSkip(tx, ownerId, requestId, { decided: true });
+        }
+        return null;
+      }
       // Saved to the bank since it was asked: a saved question's picture is not replaced.
       if (replace && savedToBank(target.question, versionId)) return null;
       if (!(await mayDraw(tx, ownerId, questionId))) return null;

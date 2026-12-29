@@ -275,6 +275,16 @@ export function ReviewList({
               {t("picture.skipped.unavailable")}
             </p>
           )}
+          {review.pictureSkips?.noScene && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.noScene")}
+            </p>
+          )}
+          {review.pictureSkips?.decided && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.decided")}
+            </p>
+          )}
           {query.isError && (
             <p className="text-sm text-muted-foreground">{tStatus("reconnecting")}</p>
           )}

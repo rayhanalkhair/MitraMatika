@@ -910,6 +910,8 @@
       "addedReapprove": "Gambar ditambahkan. Soal perlu disetujui lagi.",
       "removed": "Gambar dihapus.",
       "skipped": {
+        "noScene": "Gambar tidak dibuat untuk sebagian soal: ceritanya tidak menyebut tempat atau benda yang bisa digambar.",
+        "decided": "Gambar tidak dibuat untuk sebagian soal: sudah Anda setujui sebelum gambarnya dibuat.",
         "appFull": "Gambar tidak tersedia hari ini. Coba lagi besok.",
         "limit": "Gambar tidak dibuat: batas harian ({limit}) sudah tercapai. Coba lagi besok.",
         "unavailable": "Gambar tidak tersedia saat ini."
