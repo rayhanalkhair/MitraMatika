@@ -60,10 +60,7 @@ export function McOptions({
               <span className="font-heading font-semibold text-primary">
                 {option.label}.
               </span>
-              <MathText
-                text={option.textMd}
-                className="min-w-0 overflow-x-auto break-words"
-              />
+              <MathText text={option.textMd} className="min-w-0 break-words" />
             </div>
             {isKey && (
               <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-success-foreground">

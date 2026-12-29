@@ -245,7 +245,7 @@ function Preview({ children }: { children: ReactNode }) {
   return (
     <div className="min-w-0 rounded-lg border border-dashed bg-background p-3">
       <p className="mb-1 text-xs font-medium text-muted-foreground">{t("preview")}</p>
-      <div className="min-w-0 overflow-x-auto break-words">{children}</div>
+      <div className="min-w-0 break-words">{children}</div>
     </div>
   );
 }

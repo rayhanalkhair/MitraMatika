@@ -119,7 +119,7 @@ export function PickList({
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <MathText
                   text={item.stemExcerptMd}
-                  className="block min-w-0 overflow-x-auto text-sm break-words"
+                  className="block min-w-0 text-sm break-words"
                 />
                 <span className="text-sm text-muted-foreground">
                   {item.meta}

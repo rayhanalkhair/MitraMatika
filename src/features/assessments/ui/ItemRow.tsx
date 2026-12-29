@@ -109,10 +109,7 @@ export function ItemRow({
         )}
       </div>
 
-      <MathText
-        text={item.stemMd}
-        className="block min-w-0 overflow-x-auto text-sm break-words"
-      />
+      <MathText text={item.stemMd} className="block min-w-0 text-sm break-words" />
       {item.figure && <FigureView figure={item.figure} />}
       {item.shortAnswerMd !== null && (
         <p className="min-w-0 text-sm break-words text-muted-foreground">

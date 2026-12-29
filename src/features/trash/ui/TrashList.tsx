@@ -121,7 +121,7 @@ export function TrashList({
         </span>
         <MathText
           text={item.stemExcerptMd}
-          className="block min-w-0 overflow-x-auto text-sm break-words"
+          className="block min-w-0 text-sm break-words"
         />
       </>
     ),

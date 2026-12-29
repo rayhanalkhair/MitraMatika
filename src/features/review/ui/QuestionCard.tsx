@@ -162,10 +162,7 @@ export function QuestionCard({
               figure={question.stimulus.figure}
             />
           )}
-          <MathText
-            text={question.stemMd}
-            className="block min-w-0 overflow-x-auto break-words"
-          />
+          <MathText text={question.stemMd} className="block min-w-0 break-words" />
           {question.illustration && (
             // The app's own owner-checked route: the image optimiser cannot sign in to it.
             // eslint-disable-next-line @next/next/no-img-element

@@ -61,10 +61,7 @@ export function ComplexStatements({
                   <span className="font-semibold text-primary">
                     {statementLabel(variant, index)}.
                   </span>
-                  <MathText
-                    text={statement.textMd}
-                    className="min-w-0 overflow-x-auto break-words"
-                  />
+                  <MathText text={statement.textMd} className="min-w-0 break-words" />
                 </span>
               </th>
               {columns.map((column) => {

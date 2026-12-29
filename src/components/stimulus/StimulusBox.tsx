@@ -17,7 +17,7 @@ export function StimulusBody({
     <div className="flex min-w-0 flex-col gap-3">
       <MathText
         text={shown.bodyMd}
-        className="block min-w-0 overflow-x-auto break-words whitespace-pre-line"
+        className="block min-w-0 break-words whitespace-pre-line"
       />
       {shown.figure && <FigureView figure={shown.figure} />}
     </div>

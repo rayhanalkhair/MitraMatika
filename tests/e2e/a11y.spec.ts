@@ -103,6 +103,20 @@ test.describe("accessibility with real data", () => {
         clientWidth: document.documentElement.clientWidth,
       }));
       expect(scrollWidth, `width=${String(width)}`).toBeLessThanOrEqual(clientWidth + 1);
+      // No box around a formula is cut or scrolls up and down.
+      const tall = await narrow.locator("main .katex").evaluateAll((formulas) =>
+        formulas.flatMap((formula) => {
+          const found: string[] = [];
+          for (let el = formula.parentElement; el; el = el.parentElement) {
+            if (el.tagName === "MAIN") break;
+            const scrolls = getComputedStyle(el).overflowY !== "visible";
+            if (scrolls && el.scrollHeight > el.clientHeight + 1)
+              found.push(el.className);
+          }
+          return found;
+        }),
+      );
+      expect(tall, `width=${String(width)}`).toEqual([]);
       await context.close();
     }
   });

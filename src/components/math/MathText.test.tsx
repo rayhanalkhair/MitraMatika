@@ -39,6 +39,28 @@ describe("MathText", () => {
     expect(container.querySelector(".mfrac")).not.toBeNull();
   });
 
+  // A text box that scrolls sideways also scrolls up and down, and a root or a fraction is a few
+  // pixels taller than its line. So each formula is its own box, and only that may scroll.
+  it.each(["Nilai $\\sqrt{89}$ ya", "$$\\frac{1}{2}$$"])(
+    "lets each formula scroll on its own, sideways only: %s",
+    (text) => {
+      const { container } = render(<MathText text={text} />);
+      const box = container
+        .querySelector(".katex")
+        ?.closest("[class]:not(.katex):not(.katex-display)");
+      expect(box?.className.split(" ")).toEqual(
+        expect.arrayContaining([
+          "max-w-full",
+          "overflow-x-auto",
+          "overflow-y-hidden",
+          "py-2",
+          "-my-2",
+        ]),
+      );
+      expect((container.firstElementChild as HTMLElement).className).toBe("");
+    },
+  );
+
   // `maxSize` makes KaTeX clamp an oversized box to 10em (it does not throw), so no huge box exists.
   it("bounds an oversized box instead of rendering it", () => {
     const { container } = render(<MathText text={"$\\rule{100000em}{100000em}$"} />);

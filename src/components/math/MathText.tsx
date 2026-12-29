@@ -41,6 +41,12 @@ function withSuperscripts(value: string): React.ReactNode {
   return parts;
 }
 
+// Only a formula wider than its line scrolls, on its own and sideways: a box that scrolls one way
+// scrolls the other too, so a root a few pixels taller than its line would show a scrollbar. The
+// padding holds what reaches past the line, and the margin takes it back. A grid, unlike an inline
+// block, keeps the formula on the text's baseline when it can scroll.
+const SCROLLS = "max-w-full overflow-x-auto overflow-y-hidden -my-2 py-2 pr-0.5";
+
 export function MathText({ text, className }: { text: string; className?: string }) {
   return (
     <span
@@ -59,11 +65,15 @@ export function MathText({ text, className }: { text: string; className?: string
         return segment.kind === "block" ? (
           <span
             key={index}
-            className="block max-w-full overflow-x-auto"
+            className={`block ${SCROLLS}`}
             dangerouslySetInnerHTML={{ __html: html }}
           />
         ) : (
-          <span key={index} dangerouslySetInnerHTML={{ __html: html }} />
+          <span
+            key={index}
+            className={`inline-grid ${SCROLLS}`}
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
         );
       })}
     </span>
