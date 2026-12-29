@@ -4,7 +4,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { IntlWrapper, renderWithIntl } from "@/test/intl";
-import { chooseOption } from "../../../tests/helpers/select";
+import { chooseOption } from "@/test/select";
 import { SearchableSelect } from "./combobox";
 
 afterEach(cleanup);

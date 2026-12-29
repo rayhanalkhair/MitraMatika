@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { Layers, Minus, Plus, X } from "lucide-react";
-import { inputClass } from "@/components/forms/field-styles";
 import {
   compositionKindOf,
   COMPOSITION_KINDS,
@@ -11,6 +10,7 @@ import {
   type CompositionKind,
 } from "@/lib/question-types";
 import { destructiveTextClass } from "@/components/ui/destructive";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 /** The most questions one request holds (D-050). */
@@ -185,23 +185,21 @@ export function CompositionRows({
                         </button>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <select
+                        <Select
                           aria-label={t("sets.kind", { number })}
                           value={set.kind}
-                          onChange={(event) => {
+                          onValueChange={(value) => {
                             const kind = COMPOSITION_KINDS.find(
-                              (candidate) => candidate === event.target.value,
+                              (candidate) => candidate === value,
                             );
                             if (kind) changeSet(set.id, { kind });
                           }}
-                          className={`${inputClass} w-auto min-w-0 flex-1`}
-                        >
-                          {COMPOSITION_KINDS.map((kind) => (
-                            <option key={kind} value={kind}>
-                              {t(`types.${kind}`)}
-                            </option>
-                          ))}
-                        </select>
+                          options={COMPOSITION_KINDS.map((kind) => ({
+                            value: kind,
+                            label: t(`types.${kind}`),
+                          }))}
+                          className="w-auto min-w-0 flex-1"
+                        />
                         <Stepper
                           label={label}
                           count={set.count}

@@ -9,6 +9,7 @@ import {
   generationFormDefaults,
   type GenerationFormValues,
 } from "@/features/generation/schema/request-input";
+import { chooseOption } from "@/test/select";
 import { SourcePicker } from "./SourcePicker";
 
 afterEach(cleanup);
@@ -90,7 +91,11 @@ describe("SourcePicker", () => {
     const user = userEvent.setup();
     const { container } = renderPicker();
     await user.click(screen.getByRole("radio", { name: "Dari materi" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Materi" }), "m1");
+    await chooseOption(
+      screen.getByRole("combobox", { name: "Materi" }),
+      "Buku SPLDV",
+      user,
+    );
     expect(submitted(container)).toEqual([
       ["source", "material"],
       ["materialId", "m1"],
@@ -128,7 +133,11 @@ describe("SourcePicker", () => {
     const user = userEvent.setup();
     const { container } = renderPicker();
     await user.click(screen.getByRole("radio", { name: "Dari materi" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Materi" }), "m1");
+    await chooseOption(
+      screen.getByRole("combobox", { name: "Materi" }),
+      "Buku SPLDV",
+      user,
+    );
     await user.click(screen.getByRole("radio", { name: "Bab" }));
     await user.click(screen.getByRole("checkbox", { name: /Bab 1 Persamaan/ }));
     await user.click(screen.getByRole("radio", { name: "Halaman" }));
@@ -141,7 +150,11 @@ describe("SourcePicker", () => {
     const user = userEvent.setup();
     renderPicker();
     await user.click(screen.getByRole("radio", { name: "Dari materi" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Materi" }), "m2");
+    await chooseOption(
+      screen.getByRole("combobox", { name: "Materi" }),
+      "Lembar kerja",
+      user,
+    );
     await user.click(screen.getByRole("radio", { name: "Bab" }));
     expect(screen.getByText(/belum punya bab/)).toBeTruthy();
   });
@@ -160,7 +173,11 @@ describe("SourcePicker", () => {
     const user = userEvent.setup();
     renderPicker(MATERIALS, "Pilih minimal satu bab.");
     await user.click(screen.getByRole("radio", { name: "Dari materi" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Materi" }), "m1");
+    await chooseOption(
+      screen.getByRole("combobox", { name: "Materi" }),
+      "Buku SPLDV",
+      user,
+    );
     await user.click(screen.getByRole("radio", { name: "Bab" }));
     for (const box of screen.getAllByRole("checkbox")) {
       expect(box.getAttribute("aria-invalid")).toBe("true");

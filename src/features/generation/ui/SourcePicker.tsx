@@ -1,9 +1,10 @@
 "use client";
 
 import { useId } from "react";
-import { useFormContext, useWatch } from "react-hook-form";
+import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import { SearchableSelect } from "@/components/ui/combobox";
 import type { GenerationMaterial } from "@/features/generation/service/material-selection";
 import type { MaterialScope } from "@/features/generation/schema/material-selection";
 import type { GenerationFormValues } from "@/features/generation/schema/request-input";
@@ -88,25 +89,33 @@ export function SourcePicker({
             <label htmlFor={`${id}-material`} className={labelClass}>
               {t("pick")}
             </label>
-            <select
-              id={`${id}-material`}
-              {...register("materialId", {
-                // Chapters belong to one material: a new material starts with none chosen.
-                onChange: () => {
-                  setValue("sectionIds", []);
-                },
-              })}
-              aria-invalid={invalid || undefined}
-              aria-describedby={errorId}
-              className={fieldClass}
-            >
-              <option value="">{t("pickPlaceholder")}</option>
-              {materials.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.title}
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={control}
+              name="materialId"
+              render={({ field }) => (
+                <SearchableSelect
+                  id={`${id}-material`}
+                  name={field.name}
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  onValueChange={(value) => {
+                    field.onChange(value);
+                    // Chapters belong to one material: a new material starts with none chosen.
+                    setValue("sectionIds", []);
+                  }}
+                  options={[
+                    { value: "", label: t("pickPlaceholder") },
+                    ...materials.map((option) => ({
+                      value: option.id,
+                      label: option.title,
+                    })),
+                  ]}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={errorId}
+                  className="min-h-11"
+                />
+              )}
+            />
             {truncated && (
               <p className="text-sm text-muted-foreground">{t("truncated")}</p>
             )}

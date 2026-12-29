@@ -31,6 +31,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { TopicPicker } from "@/features/curriculum/ui/TopicPicker";
+import { chooseOption } from "@/test/select";
 import { GenerationForm } from "./GenerationForm";
 import { GradeSelector } from "@/features/curriculum/ui/GradeSelector";
 import { TopicErrorContext } from "./topic-error-context";
@@ -568,10 +569,7 @@ describe("GenerationForm with the real topic picker", () => {
   const chooseTopic = () => userEvent.click(screen.getByRole("radio", { name: /SPLDV/ }));
   const pickMaterial = async () => {
     await userEvent.click(screen.getByRole("radio", { name: "Dari materi" }));
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Materi" }),
-      MATERIAL,
-    );
+    await chooseOption(screen.getByRole("combobox", { name: "Materi" }), "Buku SPLDV");
   };
 
   it("shows figures as off and locked while the source is a material", async () => {
@@ -746,10 +744,7 @@ describe("GenerationForm with the real topic picker", () => {
     await pickMaterial();
     await userEvent.click(screen.getByRole("radio", { name: "Bab" }));
     await userEvent.click(screen.getByRole("checkbox", { name: /Bab 1 Persamaan/ }));
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Materi" }),
-      OTHER,
-    );
+    await chooseOption(screen.getByRole("combobox", { name: "Materi" }), "Lembar kerja");
     await submit();
     expect(await screen.findByText("Pilih minimal satu bab.")).toBeTruthy();
     expect(actionMock.fn).not.toHaveBeenCalled();

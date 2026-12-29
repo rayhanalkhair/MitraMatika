@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
+import { chooseOption } from "@/test/select";
 import { CompositionRows, MAX_REQUEST_TOTAL } from "./CompositionRows";
 
 afterEach(cleanup);
@@ -138,9 +139,9 @@ describe("stimulus sets", () => {
   it("brings the count down when the set changes to a smaller type", async () => {
     const onSetsChange = vi.fn();
     setup({ sets: [{ id: 2, kind: "multiple_choice", count: 5 }], onSetsChange });
-    await userEvent.selectOptions(
+    await chooseOption(
       screen.getByRole("combobox", { name: "Jenis soal berstimulus 1" }),
-      "essay",
+      "Uraian",
     );
     expect(onSetsChange).toHaveBeenCalledWith([{ id: 2, kind: "essay", count: 3 }]);
   });

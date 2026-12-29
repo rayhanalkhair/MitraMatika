@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { chooseOption, optionsOf } from "../../../tests/helpers/select";
+import { chooseOption, optionsOf } from "@/test/select";
 import { Select } from "./select";
 
 afterEach(cleanup);
