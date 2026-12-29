@@ -137,7 +137,9 @@
       "remainder": "Left today: {remaining, number} of {limit, number} questions",
       "overRemainder": "You only have {remaining, number} questions left today. Lower the number.",
       "noneLeft": "Today's limit is used up. Try again tomorrow.",
-      "hitunganHint": "Calculation: students show their working."
+      "hitunganHint": "Calculation: students show their working.",
+      "addType": "Add question type",
+      "remove": "Remove {type}"
     },
     "submit": "Create questions",
     "submitting": "Creating…",
@@ -223,11 +225,11 @@
       "truncated": "Only the newest 100 materials are listed."
     },
     "sets": {
-      "add": "Add a stimulus set",
       "name": "Stimulus set {number}",
       "kind": "Question type of stimulus set {number}",
       "remove": "Remove stimulus set {number}",
-      "hint": "One text, table or figure for 3 or more questions."
+      "hint": "One text, table or figure for 3 or more questions.",
+      "item": "Stimulus set"
     },
     "stepper": {
       "label": "Steps",

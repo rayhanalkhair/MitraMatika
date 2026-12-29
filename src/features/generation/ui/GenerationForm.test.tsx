@@ -65,6 +65,10 @@ const toQuestions = async () => {
   await topicSettled();
   await press("Lanjut ke Soal");
 };
+async function addKind(name: string) {
+  await press("Tambah jenis soal");
+  await userEvent.click(await screen.findByRole("menuitem", { name }));
+}
 const toSummary = () => press("Lanjut ke Ringkasan");
 // From step 1: through the steps to the summary, then the request.
 async function send() {
@@ -120,7 +124,7 @@ describe("GenerationForm", () => {
     await toQuestions();
     await userEvent.click(screen.getByRole("button", { name: "Tambah Isian singkat" }));
     await userEvent.click(screen.getByRole("button", { name: "Tambah Isian singkat" }));
-    await userEvent.click(screen.getByRole("button", { name: "Tambah Hitungan" }));
+    await addKind("Hitungan");
     expect(screen.getByText("Total 8 soal")).toBeTruthy();
     await send();
     const data = actionMock.fn.mock.calls[0][1];
@@ -740,19 +744,19 @@ describe("GenerationForm with the real topic picker", () => {
 
     async function chooseQuestions() {
       await toQuestions();
+      await click("Tambah Isian singkat");
+      await click("Tambah Uraian");
       for (const type of [
-        "Isian singkat",
         "Hitungan",
         "PG kompleks: pilih semua",
         "PG kompleks: Benar/Salah",
         "PG kompleks: Sesuai/Tidak sesuai",
-        "Uraian",
         "Menjodohkan",
         "Pilihan ganda beralasan",
+        "Soal berstimulus",
       ]) {
-        await click(`Tambah ${type}`);
+        await addKind(type);
       }
-      await click("Tambah soal berstimulus");
       await radio("Sulit");
       await radio("HOTS");
       await userEvent.click(screen.getByText("Opsi lain"));

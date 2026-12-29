@@ -137,7 +137,9 @@
       "remainder": "Sisa hari ini: {remaining, number} dari {limit, number} soal",
       "overRemainder": "Sisa Anda hari ini hanya {remaining, number} soal. Kurangi jumlahnya.",
       "noneLeft": "Batas harian sudah terpakai. Coba lagi besok.",
-      "hitunganHint": "Hitungan: siswa menuliskan cara pengerjaannya."
+      "hitunganHint": "Hitungan: siswa menuliskan cara pengerjaannya.",
+      "addType": "Tambah jenis soal",
+      "remove": "Hapus {type}"
     },
     "submit": "Buat soal",
     "submitting": "Membuat…",
@@ -223,11 +225,11 @@
       "truncated": "Hanya 100 materi terbaru yang ditampilkan."
     },
     "sets": {
-      "add": "Tambah soal berstimulus",
       "name": "Soal berstimulus {number}",
       "kind": "Jenis soal berstimulus {number}",
       "remove": "Hapus Soal berstimulus {number}",
-      "hint": "Satu bacaan, tabel, atau gambar untuk 3 soal atau lebih."
+      "hint": "Satu bacaan, tabel, atau gambar untuk 3 soal atau lebih.",
+      "item": "Soal berstimulus"
     },
     "stepper": {
       "label": "Langkah",

@@ -77,7 +77,6 @@ export function QuestionsStep({
             onChange={onCountChange}
             quota={quota}
           />
-          <p className="text-sm text-muted-foreground">{t("composition.hitunganHint")}</p>
           {countError && (
             <p id="error-count" role="alert" className="text-sm text-destructive">
               {countError}
