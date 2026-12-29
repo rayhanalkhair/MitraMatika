@@ -705,7 +705,9 @@ describe("GenerationForm steps", () => {
     const aside = () =>
       screen.queryByRole("complementary", { name: "Ringkasan pilihan" });
     expect(aside()?.className).toContain("hidden");
-    expect(aside()?.className).toContain("lg:block");
+    expect(aside()?.className).toContain("xl:block");
+    // Below 1280 px, beside the full sidebar, a panel would leave the steps too narrow.
+    expect(aside()?.className).not.toContain("lg:");
     expect(within(aside()!).queryByRole("button")).toBeNull();
     await toQuestions();
     expect(aside()!.textContent).toContain("Jumlah soal5 soal");

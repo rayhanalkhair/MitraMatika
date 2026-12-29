@@ -281,7 +281,7 @@ export function GenerationForm({
           className={
             step === "summary"
               ? undefined
-              : "lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6"
+              : "xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-6"
           }
         >
           <div className="min-w-0">
@@ -379,7 +379,7 @@ export function GenerationForm({
           {step !== "summary" && (
             <aside
               aria-label={t("summary.panel")}
-              className="hidden rounded-lg border border-border bg-card p-4 shadow-card lg:sticky lg:top-4 lg:block"
+              className="hidden rounded-lg border border-border bg-card p-4 shadow-card xl:sticky xl:top-4 xl:block"
             >
               <RequestSummary
                 topics={topics}
