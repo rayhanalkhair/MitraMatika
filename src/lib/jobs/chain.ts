@@ -18,7 +18,8 @@ import { jobs } from "@/lib/db/schema";
 import { logger } from "@/lib/logger";
 import { MIN_SECRET_LENGTH } from "./auth";
 
-export const MAX_HOPS = 8;
+// Room for the most batches one request can have (30 questions, one per batch) and their retries.
+export const MAX_HOPS = 40;
 /** A batch due within this long is waited for; a later one is left to the poll and the daily run. */
 export const CHAIN_WINDOW_MS = 90_000;
 /** Job types the follow-up run is for. */
@@ -92,7 +93,9 @@ export async function chainNextRun(input: ChainInput): Promise<ChainResult> {
     const counted = await db
       .update(jobs)
       .set({
-        progress: sql`coalesce(${jobs.progress}, '{}'::jsonb) || ${JSON.stringify({ hops })}::jsonb`,
+        // As text first: postgres.js would JSON-encode the string again if it were bound as jsonb.
+        // Progress that is not an object cannot hold the count, so it starts over.
+        progress: sql`case when jsonb_typeof(${jobs.progress}) = 'object' then ${jobs.progress} else '{}'::jsonb end || ${JSON.stringify({ hops })}::text::jsonb`,
       })
       .where(
         and(

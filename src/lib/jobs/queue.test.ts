@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { jobRuns, jobs } from "@/lib/db/schema";
 import {
   createTestDatabase,
@@ -337,6 +337,17 @@ describe("status guard", () => {
 });
 
 describe("reclaimStale", () => {
+  // postgres.js JSON-encodes a string bound straight to jsonb; PGlite does not.
+  it("binds the lease error as text before making it jsonb", async () => {
+    const statements = vi.spyOn(database.client, "query");
+    await queue().reclaimStale(10 * MINUTE);
+    const update = statements.mock.calls
+      .map(([statement]) => statement)
+      .find((statement) => statement.startsWith('update "jobs"'));
+    statements.mockRestore();
+    expect(update).toMatch(/"error" = \$\d+::text::jsonb/);
+  });
+
   it("never closes an attempt that started after the reclaim (concurrent runner)", async () => {
     const job = await enqueue();
     const claim = claimOf((await queue().claimNext())!);

@@ -104,7 +104,7 @@ describe("chainNextRun", () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it("makes the eighth hop and no ninth", async () => {
+  it("makes the last allowed hop and none after it", async () => {
     const job = await enqueue({
       progress: { step: "x", done: 0, total: 5, hops: MAX_HOPS - 1 },
     });
@@ -113,6 +113,29 @@ describe("chainNextRun", () => {
     expect((await rowOf(job.id)).progress).toMatchObject({ hops: MAX_HOPS });
     expect(await chainNextRun(setup().input)).toEqual({ kind: "none" });
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts over from progress that is not an object, and counts on from there", async () => {
+    const job = await enqueue();
+    await database.db
+      .update(jobs)
+      .set({ progress: [{ step: "x" }, '{"hops":1}'] as never })
+      .where(eq(jobs.id, job.id));
+    expect(await chainNextRun(setup().input)).toEqual({ kind: "called", hops: 1 });
+    expect(await chainNextRun(setup().input)).toEqual({ kind: "called", hops: 2 });
+    expect((await rowOf(job.id)).progress).toEqual({ hops: 2 });
+  });
+
+  // postgres.js JSON-encodes a string bound straight to jsonb, so the count could never be read
+  // back. PGlite does not, so the binding itself is checked.
+  it("binds the count as text before making it jsonb", async () => {
+    await enqueue({ progress: { step: "deferred", done: 5, total: 20 } });
+    const statements = vi.spyOn(database.client, "query");
+    await chainNextRun(setup().input);
+    const update = statements.mock.calls
+      .map(([statement]) => statement)
+      .find((statement) => statement.startsWith('update "jobs"'));
+    expect(update).toMatch(/\|\| \$\d+::text::jsonb/);
   });
 
   it("ignores a batch due later than 90 s, other job types and finished jobs", async () => {

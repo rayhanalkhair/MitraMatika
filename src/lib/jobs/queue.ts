@@ -198,7 +198,8 @@ export function createJobQueue<
           attempts: sql`${jobs.attempts} + 1`,
           status: sql`case when ${jobs.attempts} + 1 < ${jobs.maxAttempts} then 'queued' else 'failed' end`,
           runAfter: sql`case when ${jobs.attempts} + 1 < ${jobs.maxAttempts} then ${nowIso}::timestamptz else ${jobs.runAfter} end`,
-          error: sql`${LEASE_EXPIRED_ERROR}::jsonb`,
+          // As text first: postgres.js would JSON-encode the string again if it were bound as jsonb.
+          error: sql`${LEASE_EXPIRED_ERROR}::text::jsonb`,
           ...release,
           updatedAt: now,
         })
