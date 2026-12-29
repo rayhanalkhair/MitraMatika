@@ -516,13 +516,12 @@ describe("ReviewList", () => {
     });
   });
 
-  it("keeps the list and save bar in one readable column with the bar in normal flow", () => {
+  it("keeps the list and save bar in one full-width column with the bar in normal flow", () => {
     hooks.useJobStatus.mockReturnValue(job("succeeded"));
     hooks.useRequestReview.mockReturnValue(review([q(1), q(2)]));
     const { container } = renderWithIntl(<ReviewList requestId="r" jobId="j" />);
     const section = container.querySelector("section[aria-labelledby='review-heading']")!;
-    expect(section.className).toContain("max-w-4xl");
-    expect(section.className).toContain("mx-auto");
+    expect(section.className).not.toContain("max-w-");
     expect(section.className).not.toContain("pb-28");
     const bar = screen
       .getByRole("button", { name: "Simpan ke Bank Soal" })

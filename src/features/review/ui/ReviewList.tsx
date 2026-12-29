@@ -223,7 +223,7 @@ export function ReviewList({
       {hasQuestions && (
         <section
           aria-labelledby="review-heading"
-          className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-4"
+          className="flex w-full min-w-0 flex-col gap-4"
         >
           <h2 id="review-heading" className="font-heading text-xl font-bold">
             {t("heading")}

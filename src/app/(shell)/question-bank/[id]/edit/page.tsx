@@ -45,7 +45,7 @@ export default async function EditQuestionPage({
     editable.banked ? `/question-bank/${id}` : "/generate",
   );
   return (
-    <PageContainer width="narrow" className="flex flex-col">
+    <PageContainer className="flex flex-col">
       <div>
         <Link
           href={returnTo}

@@ -25,11 +25,7 @@ export function StatusScreen({
     </div>
   );
   if (framed) {
-    return (
-      <PageContainer width="narrow" className="py-12 sm:py-20">
-        {card}
-      </PageContainer>
-    );
+    return <PageContainer className="py-12 sm:py-20">{card}</PageContainer>;
   }
   return (
     <main className="flex min-h-dvh w-full flex-col items-center justify-center gap-6 bg-background px-4 py-8">

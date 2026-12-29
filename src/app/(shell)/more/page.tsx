@@ -24,7 +24,7 @@ export default async function LainnyaPage() {
   );
 
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       <PageHeader title={t("nav.lainnya")} />
       <div className="flex flex-col gap-4">
         <ul className="overflow-hidden rounded-lg border border-border bg-card shadow-card">
