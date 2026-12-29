@@ -40,6 +40,8 @@ function findTable(lines: string[]): Found | null {
   return null;
 }
 
+export const hasMarkdownTable = (text: string) => findTable(text.split("\n")) !== null;
+
 /**
  * The stimulus with its first Markdown table as a table figure. Unchanged (the same object) when it
  * already has a figure, holds no table, or the table does not fit a table figure.

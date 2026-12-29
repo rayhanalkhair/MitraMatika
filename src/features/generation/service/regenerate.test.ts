@@ -236,6 +236,30 @@ describe("regenerate one question", () => {
     DB_TEST_TIMEOUT,
   );
 
+  it.each([
+    ["stands alone", undefined, 1],
+    ["belongs to a set", { bodyMd: "Denah taman." }, 2],
+  ])(
+    "takes a replacement that points at a picture only when the question %s",
+    async (_, stimulus, versions) => {
+      const { questionId } = await seed(USER_A, stimulus);
+      const queued = await request(questionId);
+      if (!queued.ok) throw new Error("regeneration refused");
+      const blind = JSON.stringify({
+        questions: [
+          { ...questionJson(7), stem_md: "Perhatikan gambar. Hitung $7 + 7$." },
+        ],
+      });
+
+      const run = runJob(queued.data.jobId, [blind, solverPicking("B", "14")]);
+
+      if (stimulus) await run;
+      else await expect(run).rejects.toMatchObject({ code: "structural_failed" });
+      expect(await versionsOf(questionId)).toHaveLength(versions);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
   it(
     "regenerate creates version n+1 and keeps n",
     async () => {

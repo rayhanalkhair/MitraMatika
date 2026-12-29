@@ -5,6 +5,7 @@ import { checkFigure } from "@/features/figures/checks";
 import { normalizeFigure } from "@/features/figures/normalize";
 import { figureSchema, parseFigure, type FigureSpec } from "@/features/figures/spec";
 import type { StructuralFinding } from "./mc-checks";
+import { hasMarkdownTable } from "./stimulus-table";
 
 // `paths` are the schema fields that could not be read, for the usage events: never a value.
 export type AiFigure = { spec: FigureSpec } | { error: string; paths: string[] };
@@ -113,6 +114,27 @@ const SHAPE_HERE = new RegExp(
 /** Whether a stem cannot do without a figure. */
 export const mentionsFigure = (stem: string) =>
   FIGURE_WORDS.test(stem) || SHAPE_HERE.test(stem);
+
+// Far narrower than mentionsFigure: it refuses a question, so only words that mean a drawing is
+// on the paper.
+const SENDS_TO_PICTURE =
+  /\bperhatikan\s+gambar|\bgambar\s+(?:berikut|di\s+(?:bawah|atas|samping))/i;
+// "Pada gambar denah 7 cm, skala 1:100" is a scale problem, which needs no picture.
+const ON_THE_PICTURE = /\bpada\s+gambar\b/i;
+const SCALE = /\bskala\b/i;
+
+/** A stem that sends the reader to a picture the question does not have. */
+export function missingFigureFindings(question: {
+  stem_md: string;
+  figure?: AiFigure;
+}): StructuralFinding[] {
+  const { stem_md: stem, figure } = question;
+  const sent =
+    SENDS_TO_PICTURE.test(stem) || (ON_THE_PICTURE.test(stem) && !SCALE.test(stem));
+  return !figure && sent && !hasMarkdownTable(stem)
+    ? [{ code: "figure_missing", message: "Soal merujuk gambar yang tidak ada." }]
+    : [];
+}
 
 export function figureFindings(question: { figure?: AiFigure }): StructuralFinding[] {
   return findingsOf(question.figure, () => sourceTexts(question));

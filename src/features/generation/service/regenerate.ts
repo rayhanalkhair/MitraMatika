@@ -921,7 +921,10 @@ async function generateVersion(
 
       // The first returned question that passes the structural checks.
       const candidate = result.value.questions.find(
-        (item) => typeDef(previous.type).structuralChecks(item).length === 0,
+        (item) =>
+          typeDef(previous.type).structuralChecks(item, {
+            inSet: Boolean(pack.stimulus),
+          }).length === 0,
       );
       if (!candidate) {
         await record("error", "structural_failed", result.provider, result.model);

@@ -274,6 +274,22 @@ describe("generate_batch handler", () => {
     expect(await requestStatus(requestId)).toBe("succeeded");
   });
 
+  it("keeps a set question that points at a picture, which its stimulus may hold", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedSet(c);
+    const items = [1, 2, 3].map((n) => ({
+      ...questionJson(n),
+      stem_md: `Perhatikan gambar. Hitung $${String(n)} + ${String(n)}$.`,
+    }));
+    const { handler } = setup([
+      JSON.stringify({ stimulus: { body_md: "Denah taman." }, questions: items }),
+    ]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    expect(await requestStatus(requestId)).toBe("succeeded");
+  });
+
   it("stores a Markdown table in the stimulus text as a table figure", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedSet(c);

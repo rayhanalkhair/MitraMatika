@@ -794,7 +794,8 @@ describe("verifying a stimulus set", () => {
         solver("B", "2"),
         solver("B", "4"),
         solver("B", "6"),
-        batchOf([questionJson(9)]),
+        // A set's replacement may point at a picture: the stimulus may hold it.
+        batchOf([{ ...questionJson(9), stem_md: "Perhatikan gambar. Hitung $9 + 9$." }]),
         solver("B", "18"),
       ]);
 

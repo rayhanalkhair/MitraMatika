@@ -782,7 +782,12 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         const checked = result.value.questions.map((question, slot) => ({
           question,
           target: pack.levels?.[slot],
-          findings: [...typeDef(batch.type).structuralChecks(question), ...setFindings],
+          findings: [
+            ...typeDef(batch.type).structuralChecks(question, {
+              inSet: batch.stimulusSet,
+            }),
+            ...setFindings,
+          ],
         }));
         const rejectedChecks = checked.filter((item) => item.findings.length > 0);
         const findingCounts = countOf(

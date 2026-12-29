@@ -277,6 +277,24 @@ describe("the top-up of a short batch", () => {
     expect(provider.calls).toHaveLength(0);
   });
 
+  it("replaces a question that points at a picture it does not have", async () => {
+    const { requestId, jobId } = await seed(3);
+    const blind = { ...questionJson(3), stem_md: "Perhatikan gambar. Hitung $3 + 3$." };
+    const { handler } = setup([
+      batchOf(questionJson(1), questionJson(2), blind),
+      batchJson(1),
+    ]);
+
+    await drive(handler, jobId);
+
+    expect(await rows(requestId)).toHaveLength(3);
+    const [event] = await completions();
+    expect(event.metadata).toMatchObject({
+      rejected: 1,
+      findings: { figure_missing: 1 },
+    });
+  });
+
   it("never saves more than was asked for", async () => {
     const { requestId, jobId } = await seed(3);
     const { handler } = setup([twoOfThree, batchJson(4)]);

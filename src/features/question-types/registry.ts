@@ -1,6 +1,11 @@
 import { complexChoiceType, type ComplexChoiceBody } from "./complex-choice";
 import { essayType, type EssayBody } from "./essay";
-import { figureFindings, figureOf, type AiFigure } from "./figure-field";
+import {
+  figureFindings,
+  figureOf,
+  missingFigureFindings,
+  type AiFigure,
+} from "./figure-field";
 import type { QuestionType } from "@/lib/question-types";
 import type { EssayQuestion } from "./essay-schema";
 import type { ComplexChoiceQuestion } from "./complex-choice-schema";
@@ -18,13 +23,18 @@ import type { QuestionTypeDef, StoredVersion } from "./types";
 // A figure is not part of a type: every type may carry one, checked and stored the same way.
 function withFigure<
   Id extends QuestionType,
-  Ai extends { figure?: AiFigure },
+  Ai extends { stem_md: string; figure?: AiFigure },
   Body extends { type: Id },
   Finding,
 >(def: QuestionTypeDef<Id, Ai, Body, Finding>) {
   return {
     ...def,
-    structuralChecks: (ai: Ai) => [...def.structuralChecks(ai), ...figureFindings(ai)],
+    structuralChecks: (ai: Ai, { inSet }: { inSet?: boolean } = {}) => [
+      ...def.structuralChecks(ai),
+      ...figureFindings(ai),
+      // A set's stimulus may hold the picture its question points at.
+      ...(inSet ? [] : missingFigureFindings(ai)),
+    ],
     toVersion: (ai: Ai) => ({ ...def.toVersion(ai), figure: figureOf(ai) }),
   };
 }
