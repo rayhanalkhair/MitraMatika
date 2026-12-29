@@ -143,6 +143,11 @@ export default async function BuatSoalPage({
           materialsTruncated={materials.truncated}
           quota={quota}
           pictures={picturesAvailable()}
+          topics={catalogue.topics.map(({ stableKey, title, element }) => ({
+            stableKey,
+            title,
+            element,
+          }))}
         >
           <TopicPicker
             topics={catalogue.topics}

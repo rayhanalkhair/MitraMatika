@@ -85,7 +85,7 @@ type ParsedMaterial =
   { ok: true; value: MaterialSelection } | { ok: false; error: MaterialErrorKey };
 
 // The "Dari materi" fields: a material, then the whole document, chapters or a page list.
-function materialSelectionOf(fields: MaterialFields): ParsedMaterial {
+export function materialSelectionOf(fields: MaterialFields): ParsedMaterial {
   const materialId = fields.materialId.trim();
   const scope = fields.materialScope;
   let candidate: unknown;

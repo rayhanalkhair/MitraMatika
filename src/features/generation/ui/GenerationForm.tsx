@@ -18,6 +18,7 @@ import { StepNav, type StepName } from "./StepNav";
 import { primaryStepClass, secondaryStepClass, StepPanel } from "./StepPanel";
 import { RequestNotices } from "./SummaryStep";
 import { TopicStep } from "./TopicStep";
+import { useMaterialTopic } from "./use-material-topic";
 import type { GenerationMaterial } from "@/features/generation/service/material-selection";
 import {
   initialGenerationState,
@@ -59,6 +60,12 @@ function stepOfErrors(
   return STEP_FIELDS.questions.some((field) => errors[field]) ? "questions" : null;
 }
 
+export interface TopicName {
+  stableKey: string;
+  title: string;
+  element: { name: string };
+}
+
 // A change to any "Dari materi" field (or the source itself) re-checks the one material error,
 // once the form was submitted; going back to the topic drops it.
 const MATERIAL_ERROR = ["material"] as const;
@@ -86,7 +93,10 @@ export function GenerationForm({
   materialsTruncated = false,
   quota = null,
   pictures = false,
+  topics = [],
 }: {
+  // The catalogue's topics, to name the chosen one.
+  topics?: readonly TopicName[];
   // Whether decorative pictures are offered at all.
   pictures?: boolean;
   children: ReactNode;
@@ -209,15 +219,42 @@ export function GenerationForm({
     openErrorStep();
   }, [errors]);
 
+  const material = useMaterialTopic(form.control);
+  const materialTopicTitle =
+    material.topicKey === null
+      ? undefined
+      : (topics.find((topic) => topic.stableKey === material.topicKey)?.title ??
+        material.found?.title);
+
+  // "Lanjut ke Soal" pressed while the topic of the material is still being looked up.
+  const waiting = useRef(false);
   const next = async () => {
     if (step === "summary") return;
-    const valid = await form.trigger(STEP_FIELDS[step] as unknown as "topic"[]);
+    if (step === "topic" && material.pending) {
+      waiting.current = true;
+      return;
+    }
+    // An incomplete material selection has no topic yet: only the material is at fault.
+    const fields =
+      step === "topic" && material.fromMaterial && !material.complete
+        ? ["material"]
+        : STEP_FIELDS[step];
+    // `material` is the path of a cross-field issue, not a field name.
+    const valid = await form.trigger(fields as unknown as "topic"[]);
     if (!valid || (step === "questions" && overRemainder)) {
       setFocus({ to: step, invalid: true });
       return;
     }
     open(step === "topic" ? "questions" : "summary");
   };
+  const continueWaiting = useEffectEvent(() => {
+    if (!waiting.current || material.pending) return;
+    waiting.current = false;
+    void next();
+  });
+  useEffect(() => {
+    continueWaiting();
+  }, [material.pending]);
 
   const panel = (name: StepName) => ({
     title: tStep(name),
@@ -253,6 +290,8 @@ export function GenerationForm({
             materialsTruncated={materialsTruncated}
             materialError={materialError}
             topicError={topicError}
+            material={material}
+            materialTopicTitle={materialTopicTitle}
           >
             {children}
           </TopicStep>

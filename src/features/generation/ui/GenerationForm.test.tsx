@@ -5,6 +5,7 @@ import axe from "axe-core";
 import { renderWithIntl } from "@/test/intl";
 import { useContext, useState } from "react";
 import userEvent from "@testing-library/user-event";
+import type { MaterialTopicResult } from "@/features/generation/actions/find-material-topic";
 import type { GenerationFormState } from "@/features/generation/schema/form-state";
 import type { GenerationMaterial } from "@/features/generation/service/material-selection";
 
@@ -15,6 +16,13 @@ const actionMock = vi.hoisted(() => ({
 }));
 vi.mock("@/features/generation/actions/create-request", () => ({
   createGenerationRequestAction: actionMock.fn,
+}));
+
+const lookupMock = vi.hoisted(() => ({
+  fn: vi.fn<(selection: unknown) => Promise<MaterialTopicResult>>(),
+}));
+vi.mock("@/features/generation/actions/find-material-topic", () => ({
+  findMaterialTopicAction: lookupMock.fn,
 }));
 
 const routerMock = vi.hoisted(() => ({
@@ -38,12 +46,25 @@ import { TopicErrorContext } from "./topic-error-context";
 
 beforeEach(() => {
   actionMock.fn.mockClear();
+  lookupMock.fn.mockReset();
+  lookupMock.fn.mockResolvedValue({
+    ok: true,
+    topic: { stableKey: "spldv", title: "SPLDV", element: "Aljabar" },
+  });
   routerMock.replaced = false;
 });
 afterEach(cleanup);
 
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
-const toQuestions = () => press("Lanjut ke Soal");
+// The topic lookup of "Dari materi" has answered.
+const topicSettled = () =>
+  waitFor(() => {
+    expect(screen.queryByText("Mencari topik…")).toBeNull();
+  });
+const toQuestions = async () => {
+  await topicSettled();
+  await press("Lanjut ke Soal");
+};
 const toSummary = () => press("Lanjut ke Ringkasan");
 // From step 1: through the steps to the summary, then the request.
 async function send() {
@@ -643,6 +664,17 @@ describe("GenerationForm with the real topic picker", () => {
       element: { code: "aljabar", name: "Aljabar" },
       objectives: [],
     },
+    {
+      id: "pythagoras",
+      stableKey: "pythagoras",
+      grade: 8 as const,
+      title: "Teorema Pythagoras",
+      scopeNotes: "Segitiga",
+      sortOrder: 2,
+      sourceRef: "ref",
+      element: { code: "geometri", name: "Geometri" },
+      objectives: [],
+    },
   ];
 
   // The page re-renders from the URL after the picker's router.replace: the new URL has no returnTo.
@@ -669,6 +701,7 @@ describe("GenerationForm with the real topic picker", () => {
         selectedTopic={params.topic}
         returnTo={params.returnTo}
         materials={materials}
+        topics={topics}
       >
         <TopicPicker topics={topics} version={version} selectedKey={params.topic} />
       </GenerationForm>
@@ -832,8 +865,10 @@ describe("GenerationForm with the real topic picker", () => {
     await pickMaterial();
     await userEvent.click(screen.getByRole("radio", { name: "Halaman" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Halaman" }), "2-3");
+    await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
     await chooseTopic();
     expect(routerMock.replaced).toBe(true);
+    await userEvent.click(screen.getByRole("radio", { name: "Dari materi" }));
     await submit();
     expect(actionMock.fn).toHaveBeenCalledTimes(1);
     const data = actionMock.fn.mock.calls[0][1];
@@ -1008,6 +1043,164 @@ describe("GenerationForm with the real topic picker", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Halaman" }), "{Backspace}");
     await waitFor(() => {
       expect(screen.queryByText(/Ada halaman yang tidak ada/)).toBeNull();
+    });
+  });
+
+  describe("the topic of a material", () => {
+    const foundLine = () => screen.findByText("Topik: SPLDV");
+    const searchBox = () => screen.queryByRole("searchbox", { name: "Cari topik" });
+    const change = () => screen.getByRole("button", { name: "Ubah topik" });
+    const pagesBox = () => screen.getByRole("textbox", { name: "Halaman" });
+    const choosePythagoras = async () => {
+      await userEvent.click(screen.getByRole("button", { name: /^Geometri/ }));
+      await userEvent.click(screen.getByRole("radio", { name: /Pythagoras/ }));
+    };
+    const posted = () => actionMock.fn.mock.calls[0][1];
+    const next = () =>
+      userEvent.click(screen.getByRole("button", { name: "Lanjut ke Soal" }));
+    const heading = () => screen.queryByRole("heading", { level: 2, name: "Soal" });
+    const type = async (pages: string) => {
+      await userEvent.click(screen.getByRole("radio", { name: "Halaman" }));
+      await userEvent.type(pagesBox(), pages);
+    };
+
+    it("finds the topic instead of showing the cascade, and posts it", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await userEvent.click(screen.getByRole("radio", { name: "Dari materi" }));
+      expect(searchBox()).toBeNull();
+      expect(
+        screen.getByText("Topik dicari otomatis setelah materi dipilih."),
+      ).toBeTruthy();
+      await chooseOption(screen.getByRole("combobox", { name: "Materi" }), "Buku SPLDV");
+      expect(screen.getByText("Mencari topik…")).toBeTruthy();
+      await foundLine();
+      expect(searchBox()).toBeNull();
+      expect(lookupMock.fn).toHaveBeenCalledWith({ materialId: MATERIAL, scope: "all" });
+      await send();
+      expect(posted().get("topic")).toBe("spldv");
+      expect(routerMock.replaced).toBe(false);
+    });
+
+    it("lets the teacher change it, keeps that choice until the material selection changes", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await foundLine();
+      await userEvent.click(change());
+      expect(document.activeElement).toBe(searchBox());
+      await choosePythagoras();
+      expect(screen.getByText("Topik: Teorema Pythagoras")).toBeTruthy();
+      expect(routerMock.replaced).toBe(false);
+
+      await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Dari materi" }));
+      expect(screen.getByText("Topik: Teorema Pythagoras")).toBeTruthy();
+
+      await type("2-3");
+      await foundLine();
+      expect(searchBox()).toBeNull();
+      await send();
+      expect(posted().get("topic")).toBe("spldv");
+    });
+
+    it("posts the topic the teacher chose instead", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await foundLine();
+      await userEvent.click(change());
+      await choosePythagoras();
+      await send();
+      expect(posted().get("topic")).toBe("pythagoras");
+    });
+
+    it("restores the curriculum topic when the teacher goes back to it", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await choosePythagoras();
+      await pickMaterial();
+      await foundLine();
+      await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
+      await send();
+      expect(posted().get("topic")).toBe("pythagoras");
+    });
+
+    it.each([
+      ["finds none", () => Promise.resolve({ ok: false, reason: "none" } as const)],
+      ["cannot ask", () => Promise.reject(new Error("offline"))],
+    ])("shows the cascade when it %s", async (_case, answer) => {
+      lookupMock.fn.mockImplementation(answer);
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      expect(
+        await screen.findByText(
+          "Topik tidak ditemukan dari materi ini. Pilih topiknya di bawah.",
+        ),
+      ).toBeTruthy();
+      expect(searchBox()).not.toBeNull();
+      await choosePythagoras();
+      await send();
+      expect(posted().get("topic")).toBe("pythagoras");
+    });
+
+    it("asks once after the typing stops", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await foundLine();
+      lookupMock.fn.mockClear();
+      await type("1-3");
+      await foundLine();
+      expect(lookupMock.fn.mock.calls).toEqual([
+        [{ materialId: MATERIAL, scope: "pages", pages: [1, 2, 3] }],
+      ]);
+    });
+
+    it("ignores an answer for a selection that has changed", async () => {
+      let answerFirst: (result: MaterialTopicResult) => void = () => undefined;
+      lookupMock.fn.mockImplementationOnce(
+        () => new Promise((resolve) => (answerFirst = resolve)),
+      );
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await waitFor(() => {
+        expect(lookupMock.fn).toHaveBeenCalledTimes(1);
+      });
+      await type("2");
+      await foundLine();
+      await act(async () => {
+        answerFirst({
+          ok: true,
+          topic: { stableKey: "pythagoras", title: "Teorema Pythagoras", element: "G" },
+        });
+        await Promise.resolve();
+      });
+      expect(screen.getByText("Topik: SPLDV")).toBeTruthy();
+    });
+
+    it("waits for the topic when Lanjut is pressed early, then continues", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await next();
+      expect(heading()).toBeNull();
+      await waitFor(() => {
+        expect(heading()).not.toBeNull();
+      });
+      expect(screen.queryByText("Pilih satu topik terlebih dahulu.")).toBeNull();
+    });
+
+    it("shows the topic error when the awaited lookup finds none", async () => {
+      lookupMock.fn.mockResolvedValue({ ok: false, reason: "none" });
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await next();
+      expect(await screen.findByText("Pilih satu topik terlebih dahulu.")).toBeTruthy();
+      expect(heading()).toBeNull();
+    });
+
+    it("asks only for the material while the selection is incomplete", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await userEvent.click(screen.getByRole("radio", { name: "Dari materi" }));
+      await next();
+      expect(await screen.findByText("Pilih materi terlebih dahulu.")).toBeTruthy();
+      expect(screen.queryByText("Pilih satu topik terlebih dahulu.")).toBeNull();
+      expect(lookupMock.fn).not.toHaveBeenCalled();
     });
   });
 

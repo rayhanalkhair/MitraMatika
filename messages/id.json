@@ -205,7 +205,7 @@
       "legend": "Sumber soal",
       "topic": "Topik kurikulum",
       "material": "Dari materi",
-      "materialHint": "Soal dibuat dari halaman materi yang Anda pilih dan mencantumkan halaman sumbernya. Topik tetap dipilih di langkah berikutnya: dipakai untuk memilih halaman yang paling relevan.",
+      "materialHint": "Soal dibuat dari halaman materi yang Anda pilih dan mencantumkan halaman sumbernya. Topik dicari otomatis dari halaman itu; Anda bisa mengubahnya.",
       "pick": "Materi",
       "pickPlaceholder": "Pilih materi",
       "scopeLegend": "Bagian yang dipakai",
@@ -238,6 +238,14 @@
       "toSummary": "Lanjut ke Ringkasan",
       "backToTopic": "Kembali ke Topik",
       "backToQuestions": "Kembali ke Soal"
+    },
+    "materialTopic": {
+      "waiting": "Topik dicari otomatis setelah materi dipilih.",
+      "searching": "Mencari topik…",
+      "found": "Topik: {title}",
+      "none": "Topik tidak ditemukan dari materi ini. Pilih topiknya di bawah.",
+      "change": "Ubah",
+      "changeLabel": "Ubah topik"
     }
   },
   "bank": {

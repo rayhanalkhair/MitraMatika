@@ -1,11 +1,14 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { GenerationMaterial } from "@/features/generation/service/material-selection";
+import { MaterialTopicContext } from "./material-topic-context";
 import { SourcePicker } from "./SourcePicker";
 import { StepCard } from "./StepCard";
 import { TopicErrorContext } from "./topic-error-context";
+import type { MaterialTopicState } from "./use-material-topic";
 
 /** Step 1: the grade, where the questions come from and the topic. */
 export function TopicStep({
@@ -14,6 +17,8 @@ export function TopicStep({
   materialsTruncated,
   materialError,
   topicError,
+  material,
+  materialTopicTitle,
   children,
 }: {
   gradeSlot: ReactNode;
@@ -21,9 +26,27 @@ export function TopicStep({
   materialsTruncated: boolean;
   materialError: string | undefined;
   topicError: string | undefined;
+  material: MaterialTopicState;
+  // The topic a material request is set to, if any.
+  materialTopicTitle: string | undefined;
   children: ReactNode;
 }) {
   const t = useTranslations("generate");
+  const cascade = useRef<HTMLDivElement>(null);
+  const showCascade = !material.fromMaterial || material.cascadeOpen;
+  // A material request without a complete selection has no topic to complain about yet.
+  const error =
+    !material.fromMaterial || (material.complete && !material.pending)
+      ? topicError
+      : undefined;
+
+  // "Ubah" hands the focus to the search box of the cascade it opens.
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    if (changes === 0) return;
+    cascade.current?.querySelector<HTMLElement>("input[type='search']")?.focus();
+  }, [changes]);
+
   return (
     <>
       <StepCard title={t("steps.grade")}>{gradeSlot}</StepCard>
@@ -44,12 +67,55 @@ export function TopicStep({
       )}
 
       <StepCard title={t("steps.topic")}>
-        <TopicErrorContext.Provider value={topicError ? "error-topic" : undefined}>
-          {children}
-        </TopicErrorContext.Provider>
-        {topicError && (
+        {material.fromMaterial && (
+          <div
+            data-invalid={error && !showCascade ? "true" : undefined}
+            className="flex flex-col gap-2"
+          >
+            <p role="status" className="flex items-center gap-2 font-medium break-words">
+              {!material.complete ? (
+                <span className="text-sm text-muted-foreground">
+                  {t("materialTopic.waiting")}
+                </span>
+              ) : material.pending ? (
+                <>
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                  {t("materialTopic.searching")}
+                </>
+              ) : materialTopicTitle !== undefined ? (
+                t("materialTopic.found", { title: materialTopicTitle })
+              ) : (
+                t("materialTopic.none")
+              )}
+            </p>
+            {material.found && !material.cascadeOpen && (
+              <button
+                type="button"
+                aria-label={t("materialTopic.changeLabel")}
+                onClick={() => {
+                  material.open();
+                  setChanges((count) => count + 1);
+                }}
+                className="min-h-11 self-start rounded-lg border border-input bg-card px-4 text-sm font-semibold transition-colors duration-150 hover:bg-secondary"
+              >
+                {t("materialTopic.change")}
+              </button>
+            )}
+          </div>
+        )}
+        {/* Hidden, not removed: the picker posts the topic and keeps the curriculum choice. */}
+        <div ref={cascade} hidden={!showCascade}>
+          <MaterialTopicContext.Provider value={material.fromMaterial ? material : null}>
+            <TopicErrorContext.Provider
+              value={error && showCascade ? "error-topic" : undefined}
+            >
+              {children}
+            </TopicErrorContext.Provider>
+          </MaterialTopicContext.Provider>
+        </div>
+        {error && (
           <p id="error-topic" role="alert" className="text-sm text-destructive">
-            {topicError}
+            {error}
           </p>
         )}
       </StepCard>

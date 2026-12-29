@@ -205,7 +205,7 @@
       "legend": "Question source",
       "topic": "Curriculum topic",
       "material": "From material",
-      "materialHint": "Questions are written from the material pages you choose and name their source page. You still choose a topic in the next step: it is used to pick the most relevant pages.",
+      "materialHint": "Questions are written from the material pages you choose and cite their source page. The topic is found from those pages; you can change it.",
       "pick": "Material",
       "pickPlaceholder": "Choose a material",
       "scopeLegend": "Part to use",
@@ -238,6 +238,14 @@
       "toSummary": "Continue to Summary",
       "backToTopic": "Back to Topic",
       "backToQuestions": "Back to Questions"
+    },
+    "materialTopic": {
+      "waiting": "The topic is found once you choose a material.",
+      "searching": "Finding the topic…",
+      "found": "Topic: {title}",
+      "none": "No topic was found in this material. Choose one below.",
+      "change": "Change",
+      "changeLabel": "Change topic"
     }
   },
   "bank": {

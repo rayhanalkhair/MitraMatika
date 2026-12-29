@@ -13,6 +13,7 @@ import {
   useTransition,
 } from "react";
 import { useFormContext, type UseFormReturn } from "react-hook-form";
+import { MaterialTopicContext } from "@/features/generation/ui/material-topic-context";
 import { TopicErrorContext } from "@/features/generation/ui/topic-error-context";
 import {
   filterTopics,
@@ -60,7 +61,13 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
   if (seenKey !== selectedKey) {
     setSeenKey(selectedKey);
     setSelected(selectedKey);
-    setElement((current) => elementOf(selectedKey) ?? current);
+  }
+  const material = useContext(MaterialTopicContext);
+  const shown = material ? material.topicKey : selected;
+  const [seenShown, setSeenShown] = useState(shown);
+  if (seenShown !== shown) {
+    setSeenShown(shown);
+    setElement((current) => elementOf(shown) ?? current);
   }
   const errorId = useContext(TopicErrorContext);
   // Inside the generation form (React Hook Form) the choice is also the form's `topic` value, so
@@ -71,18 +78,19 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
   function setFormTopic(key: string | null) {
     form?.setValue("topic", key ?? "", { shouldValidate: form.formState.isSubmitted });
   }
-  // The URL changed while mounted (nav link, back/forward, the page catching up with a choice).
+  // The shown topic changed while mounted: the URL (nav link, back/forward, the page catching up
+  // with a choice) or the material.
   const syncFormTopic = useEffectEvent(setFormTopic);
   useEffect(() => {
-    syncFormTopic(selectedKey);
-  }, [selectedKey]);
+    syncFormTopic(shown);
+  }, [shown]);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLFieldSetElement>(null);
   const chosenCardRef = useRef<HTMLButtonElement>(null);
 
   const visible = useMemo(() => filterTopics(topics, query), [topics, query]);
   const elements = useMemo(() => groupByElement(topics), [topics]);
-  const selectedTopic = topics.find((t) => t.stableKey === selected) ?? null;
+  const selectedTopic = topics.find((t) => t.stableKey === shown) ?? null;
   const trimmed = query.trim();
   const searching = trimmed !== "";
   // A search looks across every Elemen; without one, only the chosen Elemen's topics show.
@@ -108,8 +116,13 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
   }
 
   function select(key: string | null) {
-    setSelected(key);
     setElement((current) => elementOf(key) ?? current);
+    if (material) {
+      material.choose(key);
+      setFormTopic(key);
+      return;
+    }
+    setSelected(key);
     setFormTopic(key);
     startTransition(() => {
       router.replace(pickerHref(8, key), { scroll: false });
@@ -159,7 +172,7 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
       </div>
 
       {/* Visible radios come and go with the search filter, so the choice is posted from state. */}
-      <input type="hidden" name="topic" value={selected ?? ""} />
+      <input type="hidden" name="topic" value={shown ?? ""} />
       <fieldset
         ref={listRef}
         aria-describedby={errorId}
@@ -230,7 +243,7 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                     <li
                       key={topic.stableKey}
                       className={`rounded-lg border p-3 transition-colors duration-150 ${
-                        selected === topic.stableKey
+                        shown === topic.stableKey
                           ? "border-primary bg-accent ring-2 ring-primary"
                           : "border-border bg-card hover:border-primary/40"
                       }`}
@@ -241,7 +254,7 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                           name="topic-choice"
                           id={inputId}
                           value={topic.stableKey}
-                          checked={selected === topic.stableKey}
+                          checked={shown === topic.stableKey}
                           onChange={() => {
                             select(topic.stableKey);
                           }}
