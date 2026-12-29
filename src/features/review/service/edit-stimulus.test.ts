@@ -249,3 +249,54 @@ describe("pictures of a set", () => {
     expect((await versionsOf(set.ids[0])).at(-1)?.illustration).toBeNull();
   });
 });
+
+describe("editStimulus, the hourly limit", () => {
+  const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+  type Set = Awaited<ReturnType<typeof seed>>;
+
+  // One edit a minute, each of the stimulus the one before produced.
+  async function editTimes(set: Set, times: number): Promise<Set> {
+    let current = set;
+    for (let n = 1; n <= times; n += 1) {
+      const result = await edit(current, { bodyMd: `Tarif ${String(n)}.`, now: at(n) });
+      if (!result.ok) throw new Error(`edit ${String(n)}: ${result.error.code}`);
+      current = { ...current, stimulusId: result.data.stimulusId };
+    }
+    return current;
+  }
+  const counts = async () => [
+    (await database.db.select().from(stimuli)).length,
+    (await database.db.select().from(questionVersions)).length,
+  ];
+
+  it("refuses the 31st edit within an hour and changes nothing", async () => {
+    const set = await editTimes(await seed(), 30);
+    const before = await counts();
+    const members = await rows(set.ids);
+
+    expect(await edit(set, { bodyMd: "Satu lagi.", now: at(31) })).toEqual({
+      ok: false,
+      error: { code: "hourlyLimit" },
+    });
+    expect(await counts()).toEqual(before);
+    expect(await rows(set.ids)).toEqual(members);
+    // Saving the text as it stands is no edit, so it is not refused.
+    expect(await edit(set, { bodyMd: "Tarif 30.", now: at(31) })).toMatchObject({
+      ok: true,
+    });
+    // The first edit has left the window.
+    expect(await edit(set, { bodyMd: "Satu lagi.", now: at(61) })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("counts edits, not the sets that were generated", async () => {
+    const set = await seed();
+    for (let n = 0; n < 30; n += 1) {
+      await database.db
+        .insert(stimuli)
+        .values({ ownerId: USER_A, kind: "text", bodyMd: "Lain.", createdAt: NOW });
+    }
+    expect(await edit(set, { now: at(1) })).toMatchObject({ ok: true });
+  });
+});

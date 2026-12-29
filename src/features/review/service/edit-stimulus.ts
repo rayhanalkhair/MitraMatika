@@ -2,7 +2,7 @@
 // new one and a new version of every question of the set pointing at it: an assessment that pins an
 // old version keeps the old stimulus. What the machine checked was checked against the old
 // stimulus, so the claims and the second solve are dropped.
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, gt, sql } from "drizzle-orm";
 import { questions, questionVersions, stimuli } from "@/lib/db/schema";
 import {
   findInvalidMathSpans,
@@ -27,8 +27,10 @@ import {
   requestStillRunning,
 } from "./version-support";
 
+export const STIMULUS_EDITS_PER_HOUR = 30;
+
 export interface StimulusEditFailure {
-  code: "notFound" | "stale" | "notReady" | "regenerating" | "invalid";
+  code: "notFound" | "stale" | "notReady" | "regenerating" | "invalid" | "hourlyLimit";
 }
 
 export interface StimulusEditInput {
@@ -48,6 +50,36 @@ class Refused extends Error {
   }
 }
 
+// Each edit leaves one new stimulus, made together with the teacher's new versions of its set, so
+// every server instance counts the same rows. A generated stimulus has no such version.
+async function editsInLastHour(tx: AnyDb, ownerId: string, now: Date): Promise<number> {
+  const edited = tx
+    .select({ id: questionVersions.id })
+    .from(questionVersions)
+    .where(
+      and(
+        eq(questionVersions.stimulusId, stimuli.id),
+        eq(questionVersions.ownerId, stimuli.ownerId),
+        eq(questionVersions.createdAt, stimuli.createdAt),
+        eq(questionVersions.author, "teacher"),
+        eq(questionVersions.changeKind, "edited"),
+      ),
+    );
+  const row = (
+    await tx
+      .select({ n: count() })
+      .from(stimuli)
+      .where(
+        and(
+          eq(stimuli.ownerId, ownerId),
+          gt(stimuli.createdAt, new Date(now.getTime() - 3_600_000)),
+          exists(edited),
+        ),
+      )
+  ).at(0);
+  return row?.n ?? 0;
+}
+
 export async function editStimulus(
   db: AnyDb,
   input: StimulusEditInput,
@@ -64,6 +96,10 @@ export async function editStimulus(
   try {
     return await db.transaction(async (rawTx) => {
       const tx = rawTx as unknown as AnyDb;
+      // One edit of this teacher at a time, so two cannot both count themselves under the limit.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`stimulus_edit:${ownerId}`}, 0))`,
+      );
       const stored = (
         await tx
           .select({ bodyMd: stimuli.bodyMd, figure: stimuli.figure })
@@ -116,6 +152,9 @@ export async function editStimulus(
       const figure = input.figure === undefined ? kept : input.figure;
       if (bodyMd === stored.bodyMd && JSON.stringify(figure) === JSON.stringify(kept)) {
         return ok({ stimulusId });
+      }
+      if ((await editsInLastHour(tx, ownerId, now)) >= STIMULUS_EDITS_PER_HOUR) {
+        throw new Refused("hourlyLimit");
       }
 
       const findings = figure
