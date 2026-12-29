@@ -419,7 +419,9 @@ describe("GenerationForm", () => {
       "Jumlah soal",
       "Tingkat kesulitan",
       "Tingkat berpikir",
-      // The sections of the summary.
+      // The sections of the summary: on the last step and in the panel beside the others.
+      "Topik",
+      "Soal",
       "Topik",
       "Soal",
     ]);
@@ -641,6 +643,21 @@ describe("GenerationForm steps", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "Kurangi Pilihan ganda" }),
     );
+  });
+
+  it("keeps a live summary beside the steps, but not beside the summary step", async () => {
+    renderWithIntl(form());
+    const aside = () =>
+      screen.queryByRole("complementary", { name: "Ringkasan pilihan" });
+    expect(aside()?.className).toContain("hidden");
+    expect(aside()?.className).toContain("lg:block");
+    expect(within(aside()!).queryByRole("button")).toBeNull();
+    await toQuestions();
+    expect(aside()!.textContent).toContain("Jumlah soal5 soal");
+    await press("Tambah Pilihan ganda");
+    expect(aside()!.textContent).toContain("Jumlah soal6 soal");
+    await toSummary();
+    expect(aside()).toBeNull();
   });
 
   it("takes Enter on an earlier step as that step's Lanjut, not as the request", async () => {

@@ -282,96 +282,119 @@ export function GenerationForm({
         {back ? <input type="hidden" name="returnTo" value={back} /> : null}
         <StepNav step={step} onOpen={open} />
 
-        <StepPanel {...panel("topic")}>
-          <TopicStep
-            gradeSlot={gradeSlot}
-            materials={materials}
-            materialsTruncated={materialsTruncated}
-            materialError={materialError}
-            topicError={topicError}
-            material={material}
-            materialTopicTitle={materialTopicTitle}
-          >
-            {children}
-          </TopicStep>
-          <div className="flex flex-col sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              className={primaryStepClass}
-              onClick={() => void next()}
-            >
-              {tStep("toQuestions")}
-            </button>
-          </div>
-        </StepPanel>
+        <div
+          className={
+            step === "summary"
+              ? undefined
+              : "lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6"
+          }
+        >
+          <div className="min-w-0">
+            <StepPanel {...panel("topic")}>
+              <TopicStep
+                gradeSlot={gradeSlot}
+                materials={materials}
+                materialsTruncated={materialsTruncated}
+                materialError={materialError}
+                topicError={topicError}
+                material={material}
+                materialTopicTitle={materialTopicTitle}
+              >
+                {children}
+              </TopicStep>
+              <div className="flex flex-col sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  className={primaryStepClass}
+                  onClick={() => void next()}
+                >
+                  {tStep("toQuestions")}
+                </button>
+              </div>
+            </StepPanel>
 
-        <StepPanel {...panel("questions")}>
-          <QuestionsStep
-            rows={COMPOSITION_ROWS}
-            counts={counts}
-            onCountChange={changeCount}
-            sets={sets}
-            onSetsChange={changeSets}
-            total={total}
-            quota={quota}
-            pictures={pictures}
-            countError={countError}
-            difficultyError={difficultyError}
-          />
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-            <button
-              type="button"
-              className={secondaryStepClass}
-              onClick={() => {
-                open("topic");
-              }}
-            >
-              {tStep("backToTopic")}
-            </button>
-            <button
-              type="button"
-              className={primaryStepClass}
-              disabled={noneLeft}
-              onClick={() => void next()}
-            >
-              {tStep("toSummary")}
-            </button>
-          </div>
-        </StepPanel>
+            <StepPanel {...panel("questions")}>
+              <QuestionsStep
+                rows={COMPOSITION_ROWS}
+                counts={counts}
+                onCountChange={changeCount}
+                sets={sets}
+                onSetsChange={changeSets}
+                total={total}
+                quota={quota}
+                pictures={pictures}
+                countError={countError}
+                difficultyError={difficultyError}
+              />
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+                <button
+                  type="button"
+                  className={secondaryStepClass}
+                  onClick={() => {
+                    open("topic");
+                  }}
+                >
+                  {tStep("backToTopic")}
+                </button>
+                <button
+                  type="button"
+                  className={primaryStepClass}
+                  disabled={noneLeft}
+                  onClick={() => void next()}
+                >
+                  {tStep("toSummary")}
+                </button>
+              </div>
+            </StepPanel>
 
-        <StepPanel {...panel("summary")}>
-          <div className="rounded-lg border border-border bg-card p-4 shadow-card sm:p-6">
-            <RequestSummary
-              topics={topics}
-              materials={materials}
-              quota={quota}
-              pictures={pictures}
-              onEdit={(to) => {
-                open(to, "first");
-              }}
-            />
+            <StepPanel {...panel("summary")}>
+              <div className="rounded-lg border border-border bg-card p-4 shadow-card sm:p-6">
+                <RequestSummary
+                  topics={topics}
+                  materials={materials}
+                  quota={quota}
+                  pictures={pictures}
+                  onEdit={(to) => {
+                    open(to, "first");
+                  }}
+                />
+              </div>
+              <RequestNotices state={state} />
+              <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+                <button
+                  type="button"
+                  className={secondaryStepClass}
+                  onClick={() => {
+                    open("questions");
+                  }}
+                >
+                  {tStep("backToQuestions")}
+                </button>
+                <SubmitButton
+                  pending={pending}
+                  disabled={total < 1 || overRemainder || noneLeft}
+                  label={t("submit")}
+                  pendingLabel={t("submitting")}
+                  className={primaryStepClass}
+                  spinner
+                />
+              </div>
+            </StepPanel>
           </div>
-          <RequestNotices state={state} />
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-            <button
-              type="button"
-              className={secondaryStepClass}
-              onClick={() => {
-                open("questions");
-              }}
+          {step !== "summary" && (
+            <aside
+              aria-label={t("summary.panel")}
+              className="hidden rounded-lg border border-border bg-card p-4 shadow-card lg:sticky lg:top-4 lg:block"
             >
-              {tStep("backToQuestions")}
-            </button>
-            <SubmitButton
-              pending={pending}
-              disabled={total < 1 || overRemainder || noneLeft}
-              label={t("submit")}
-              pendingLabel={t("submitting")}
-              className={primaryStepClass}
-              spinner
-            />
-          </div>
-        </StepPanel>
+              <RequestSummary
+                topics={topics}
+                materials={materials}
+                quota={quota}
+                pictures={pictures}
+              />
+            </aside>
+          )}
+        </div>
       </form>
     </FormProvider>
   );
