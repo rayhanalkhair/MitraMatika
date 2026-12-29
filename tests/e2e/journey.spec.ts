@@ -241,14 +241,19 @@ test.describe("every built type in one request", () => {
     await expect(pair).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await expectNoAxeViolations(page, "the menjodohkan editor");
     await expectNoHorizontalScroll(page, "the menjodohkan editor");
-    const keyed = await pair.inputValue();
-    await pair.focus();
-    const [away, back] =
-      keyed === "A" ? ["ArrowDown", "ArrowUp"] : ["ArrowUp", "ArrowDown"];
-    await pair.press(away);
-    await expect(pair).not.toHaveValue(keyed);
-    await pair.press(back);
-    await expect(pair).toHaveValue(keyed);
+    const keyed = (await pair.textContent()) ?? "";
+    const [away, back] = keyed.startsWith("A.")
+      ? ["ArrowDown", "ArrowUp"]
+      : ["ArrowUp", "ArrowDown"];
+    const chosen = page.getByRole("option", { selected: true });
+    for (const arrow of [away, back]) {
+      await pair.press("Enter");
+      await expect(chosen).toBeFocused();
+      await page.keyboard.press(arrow);
+      await page.keyboard.press("Enter");
+      await expect(pair).toBeFocused();
+    }
+    await expect(pair).toHaveText(keyed);
     const why = page.getByRole("textbox", { name: "Pembahasan" });
     await why.fill(`${await why.inputValue()} Cocokkan satu per satu.`);
     await page.getByRole("button", { name: "Simpan versi baru" }).click();

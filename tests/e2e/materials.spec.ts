@@ -6,6 +6,7 @@ import {
   NAVIGATION_TIMEOUT,
   PHONE,
   T,
+  chooseOption,
   expectNoAxeViolations,
   expectNoHorizontalScroll,
   pickTopic,
@@ -138,9 +139,7 @@ async function generateFromPages(page: Page) {
   // Picking the topic first also waits for hydration (the source choice is client state).
   await pickTopic(page);
   await chooseRadio(page, "Dari materi");
-  await page
-    .getByRole("combobox", { name: "Materi", exact: true })
-    .selectOption({ label: TITLE });
+  await chooseOption(page, "Materi", TITLE);
   await chooseRadio(page, "Halaman");
   await page.getByRole("textbox", { name: "Halaman", exact: true }).fill("2-3");
   await page.getByRole("button", { name: T.submit, exact: true }).click();
@@ -242,9 +241,7 @@ test.describe("learning materials, OCR and cited generation", () => {
 
     // The material moves into it from its detail page.
     await openMaterial(page, materialPath, TITLE);
-    await page
-      .getByLabel("Pindahkan ke folder", { exact: true })
-      .selectOption({ label: FOLDER });
+    await chooseOption(page, "Pindahkan ke folder", FOLDER);
     await page.getByRole("button", { name: "Pindahkan", exact: true }).click();
     await expect(status(page, "Materi dipindahkan.")).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
@@ -260,6 +257,24 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(page).toHaveURL(/folder=/, { timeout: NAVIGATION_TIMEOUT });
     await expect(materialCard(page, TITLE)).toBeVisible();
     await expect(folderLink).toHaveAttribute("aria-current", "page");
+  });
+
+  test("the status filter applies the chosen value", async ({ page }) => {
+    await openLibrary(page);
+    await chooseOption(page, "Status", "Gagal dibaca");
+    await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+    await expect(page).toHaveURL(/status=failed/, { timeout: NAVIGATION_TIMEOUT });
+    await expect(
+      page.getByText("Tidak ada materi yang cocok.", { exact: true }),
+    ).toBeVisible();
+
+    await chooseOption(page, "Status", "Siap dipakai");
+    await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+    await expect(page).toHaveURL(/status=ready/, { timeout: NAVIGATION_TIMEOUT });
+    await expect(materialCard(page, TITLE)).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveText(
+      "Siap dipakai",
+    );
   });
 
   test("trash a material, see it in /trash (axe at 1280 and 390 px), restore it", async ({

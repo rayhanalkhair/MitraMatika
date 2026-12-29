@@ -225,6 +225,22 @@ export async function pickTopic(page: Page, topicQuery: string = T.topicQuery) {
   await expect(page.getByRole("heading", { name: T.topicTitle, level: 4 })).toBeVisible();
 }
 
+// Opens the dropdown with that label and picks the option with that text; a searchable one is
+// filtered by the text first. A click before React hydrates opens nothing, so it is repeated.
+export async function chooseOption(page: Page, label: string, option: string) {
+  const control = page.getByRole("combobox", { name: label, exact: true });
+  const list = page.getByRole("listbox");
+  await expect(async () => {
+    await control.click();
+    await expect(list).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: NAVIGATION_TIMEOUT });
+  const search = page.getByRole("combobox", { name: "Cari pilihan", exact: true });
+  if (await search.isVisible()) await search.fill(option);
+  await list.getByRole("option", { name: option, exact: true }).click();
+  await expect(list).toBeHidden();
+  await expect(control).toHaveText(option);
+}
+
 export function questionCards(page: Page): Locator {
   return page.getByRole("article");
 }

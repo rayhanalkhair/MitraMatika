@@ -4,6 +4,7 @@ import {
   GENERATION_WAIT,
   NAVIGATION_TIMEOUT,
   PHONE,
+  chooseOption,
   createRequest,
   expectNoAxeViolations,
   expectNoHorizontalScroll,
@@ -42,15 +43,9 @@ async function applyFilters(
   filters: { grade?: string; difficulty?: string },
 ) {
   await openFilters(page);
-  if (filters.grade) {
-    await page
-      .getByLabel("Kelas", { exact: true })
-      .selectOption({ label: filters.grade });
-  }
+  if (filters.grade) await chooseOption(page, "Kelas", filters.grade);
   if (filters.difficulty) {
-    await page
-      .getByLabel("Tingkat kesulitan", { exact: true })
-      .selectOption({ label: filters.difficulty });
+    await chooseOption(page, "Tingkat kesulitan", filters.difficulty);
   }
   await page.getByRole("button", { name: "Terapkan", exact: true }).click();
 }
@@ -127,7 +122,11 @@ test.describe("question bank, editing and trash", () => {
     await applyFilters(page, { grade: "Kelas 8", difficulty: "Sedang" });
     await expect(page).toHaveURL(/grade=8/);
     await expect(page).toHaveURL(/difficulty=sedang/);
+    // The dropdowns that were left alone are not in the address.
+    expect(page.url()).not.toMatch(/[?&](topicId|elementId|type|level|status)=/);
     await expect(bankLink(page)).toBeVisible();
+    // On a phone the form is closed again, so the control is read while hidden.
+    await expect(page.locator("#bank-grade")).toHaveText("Kelas 8");
 
     // Another difficulty: nothing matches, with a way back.
     await applyFilters(page, { difficulty: "Sulit" });
@@ -150,6 +149,36 @@ test.describe("question bank, editing and trash", () => {
       timeout: NAVIGATION_TIMEOUT,
     });
     await expect(page.getByText(TOKEN)).toBeVisible();
+  });
+
+  test("on a phone and a desktop the dropdowns open in view and filter", async ({
+    browser,
+  }) => {
+    for (const viewport of [PHONE, DESKTOP]) {
+      await withViewport(browser, { viewport }, async (page) => {
+        await page.goto("/question-bank");
+        await openFilters(page);
+        const list = page.getByRole("listbox");
+
+        for (const label of ["Jenis soal", "Topik"]) {
+          await page.getByRole("combobox", { name: label, exact: true }).click();
+          await expect(list).toBeVisible();
+          await expect(list).toBeInViewport({ ratio: 1 });
+          await expectNoHorizontalScroll(
+            page,
+            `${label} open at ${String(viewport.width)}`,
+          );
+          await expectNoAxeViolations(page, `${label} open at ${String(viewport.width)}`);
+          await page.keyboard.press("Escape");
+          await expect(list).toBeHidden();
+        }
+
+        await chooseOption(page, "Jenis soal", "Pilihan ganda");
+        await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+        await expect(page).toHaveURL(/type=multiple_choice/);
+        await expect(bankLink(page)).toBeVisible();
+      });
+    }
   });
 
   test("restore version 1 from the history", async ({ page }) => {
