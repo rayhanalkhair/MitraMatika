@@ -66,7 +66,10 @@ export function TopicStep({
         </StepCard>
       )}
 
-      <StepCard title={t("steps.topic")}>
+      <StepCard
+        title={showCascade ? t("steps.topic") : t("stepper.topic")}
+        named={showCascade}
+      >
         {material.fromMaterial && (
           <div
             data-invalid={error && !showCascade ? "true" : undefined}

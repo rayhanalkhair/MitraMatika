@@ -1132,6 +1132,20 @@ describe("GenerationForm with the real topic picker", () => {
       expect(routerMock.replaced).toBe(false);
     });
 
+    it("titles the card Topik while the topic is found for the teacher", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      const cardTitle = (name: string) =>
+        screen.queryAllByRole("heading", { level: 3, name });
+      expect(cardTitle("Pilih topik")).toHaveLength(1);
+      await userEvent.click(screen.getByRole("radio", { name: "Dari materi" }));
+      expect(cardTitle("Pilih topik")).toHaveLength(0);
+      await chooseOption(screen.getByRole("combobox", { name: "Materi" }), "Buku SPLDV");
+      await foundLine();
+      expect(cardTitle("Pilih topik")).toHaveLength(0);
+      await userEvent.click(change());
+      expect(cardTitle("Pilih topik")).toHaveLength(1);
+    });
+
     it("lets the teacher change it, keeps that choice until the material selection changes", async () => {
       renderWithIntl(<Page materials={MATERIALS} />);
       await pickMaterial();
