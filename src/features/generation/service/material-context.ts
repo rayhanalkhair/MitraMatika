@@ -61,7 +61,7 @@ export function cleanPassageText(text: string): string {
 }
 
 // What the pages are ranked against: the topic's title, scope notes and learning objectives.
-async function topicQuery(
+export async function topicQuery(
   db: AnyDb,
   topicId: string,
 ): Promise<{ text: string; title: string }> {
@@ -85,6 +85,57 @@ async function topicQuery(
       .slice(0, 2_000),
   };
 }
+
+export interface RankedPage {
+  id: string;
+  // ts_rank of any query word, and word similarity to the topic title.
+  rank: number;
+  similarity: number;
+}
+
+/** How well each of the owner's listed pages matches a topic (`topicQuery`). */
+export async function rankPages(
+  db: AnyDb,
+  input: {
+    ownerId: string;
+    materialId: string;
+    pageIds: string[];
+    query: { text: string; title: string };
+  },
+): Promise<RankedPage[]> {
+  const { query } = input;
+  // Any word of the topic counts (plainto_tsquery would require all of them).
+  const tsQuery = sql`to_tsquery('indonesian', replace(plainto_tsquery('indonesian', ${query.text})::text, ' & ', ' | '))`;
+  const ranked = await db
+    .select({
+      id: materialPages.id,
+      // Drivers differ on float8 (number or string): read as either.
+      rank: sql<number | string>`ts_rank(${materialPages.tsv}, ${tsQuery})::float8`,
+      similarity: sql<
+        number | string
+      >`word_similarity(${query.title}, ${materialPages.textMd})::float8`,
+    })
+    .from(materialPages)
+    .where(
+      and(
+        eq(materialPages.ownerId, input.ownerId),
+        eq(materialPages.materialId, input.materialId),
+        inArray(materialPages.id, input.pageIds),
+      ),
+    );
+  return ranked.map((row) => ({
+    id: row.id,
+    rank: Number(row.rank),
+    similarity: Number(row.similarity),
+  }));
+}
+
+/** The relevance floor: below it the generator refuses the pages for the topic. */
+export const isRelevant = (page: RankedPage) =>
+  page.rank > 0 || page.similarity >= MIN_TITLE_SIMILARITY;
+
+export const relevanceOf = (page: RankedPage) =>
+  page.rank + TRIGRAM_WEIGHT * page.similarity;
 
 /**
  * The passages a material-mode prompt carries: only pages the selection allows (re-checked for
@@ -116,39 +167,17 @@ export async function buildMaterialContext(
   );
 
   const query = await topicQuery(db, input.topicId);
-  // Any word of the topic counts (plainto_tsquery would require all of them).
-  const tsQuery = sql`to_tsquery('indonesian', replace(plainto_tsquery('indonesian', ${query.text})::text, ' & ', ' | '))`;
-  const ranked = await db
-    .select({
-      id: materialPages.id,
-      // Drivers differ on float8 (number or string): read as either.
-      rank: sql<number | string>`ts_rank(${materialPages.tsv}, ${tsQuery})::float8`,
-      similarity: sql<
-        number | string
-      >`word_similarity(${query.title}, ${materialPages.textMd})::float8`,
-    })
-    .from(materialPages)
-    .where(
-      and(
-        eq(materialPages.ownerId, input.ownerId),
-        eq(materialPages.materialId, resolved.data.materialId),
-        inArray(
-          materialPages.id,
-          resolved.data.pages.map((page) => page.id),
-        ),
-      ),
-    );
+  const ranked = await rankPages(db, {
+    ownerId: input.ownerId,
+    materialId: resolved.data.materialId,
+    pageIds: resolved.data.pages.map((page) => page.id),
+    query,
+  });
   // Without topic text there is nothing to judge relevance by: rank only.
-  const matches = ranked.some(
-    (row) => Number(row.rank) > 0 || Number(row.similarity) >= MIN_TITLE_SIMILARITY,
-  );
-  if (query.text.trim().length > 0 && !matches) return { ...empty, unrelated: true };
-  const score = new Map(
-    ranked.map((row) => [
-      row.id,
-      Number(row.rank) + TRIGRAM_WEIGHT * Number(row.similarity),
-    ]),
-  );
+  if (query.text.trim().length > 0 && !ranked.some(isRelevant)) {
+    return { ...empty, unrelated: true };
+  }
+  const score = new Map(ranked.map((row) => [row.id, relevanceOf(row)]));
   const order = [...resolved.data.pages].sort(
     (a, b) => (score.get(b.id) ?? 0) - (score.get(a.id) ?? 0) || a.pageNo - b.pageNo,
   );
