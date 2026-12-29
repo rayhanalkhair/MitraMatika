@@ -66,7 +66,10 @@
     "openSource": "Buka sumber",
     "opensInNewTab": "(tab baru)",
     "unavailableEmpty": "Daftar topik belum tersedia. Kurikulum belum diaktifkan; hubungi pengembang.",
-    "unavailableError": "Daftar topik belum dapat dimuat. Coba muat ulang halaman."
+    "unavailableError": "Daftar topik belum dapat dimuat. Coba muat ulang halaman.",
+    "elementsLegend": "Elemen",
+    "topicCount": "{count, number} topik",
+    "changeElement": "Ganti elemen"
   },
   "generate": {
     "pageDescription": "Pilih kelas dan topik, lalu atur jumlah dan tingkat kesulitan soal.",

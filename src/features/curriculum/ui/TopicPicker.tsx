@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
+import { Check } from "lucide-react";
 import {
   useContext,
   useEffect,
@@ -52,9 +53,14 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
   // The URL is the source of truth: when the prop changes while mounted (nav link, back/forward),
   // resync during render. Local state still shows a click immediately.
   const [seenKey, setSeenKey] = useState<string | null>(selectedKey);
+  const elementOf = (key: string | null) =>
+    topics.find((topic) => topic.stableKey === key)?.element.code ?? null;
+  // The Elemen whose topics are listed: the teacher's choice, moved only when the topic changes.
+  const [element, setElement] = useState(() => elementOf(selectedKey));
   if (seenKey !== selectedKey) {
     setSeenKey(selectedKey);
     setSelected(selectedKey);
+    setElement((current) => elementOf(selectedKey) ?? current);
   }
   const errorId = useContext(TopicErrorContext);
   // Inside the generation form (React Hook Form) the choice is also the form's `topic` value, so
@@ -72,11 +78,21 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
   }, [selectedKey]);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLFieldSetElement>(null);
+  const chosenCardRef = useRef<HTMLButtonElement>(null);
 
   const visible = useMemo(() => filterTopics(topics, query), [topics, query]);
-  const groups = useMemo(() => groupByElement(visible), [visible]);
+  const elements = useMemo(() => groupByElement(topics), [topics]);
   const selectedTopic = topics.find((t) => t.stableKey === selected) ?? null;
   const trimmed = query.trim();
+  const searching = trimmed !== "";
+  // A search looks across every Elemen; without one, only the chosen Elemen's topics show.
+  const groups = searching
+    ? groupByElement(visible)
+    : elements.filter((group) => group.element.code === element);
+  const dotOf = (code: string) =>
+    ELEMENT_DOTS[
+      elements.findIndex((group) => group.element.code === code) % ELEMENT_DOTS.length
+    ];
 
   function clearSelection() {
     select(null);
@@ -93,6 +109,7 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
 
   function select(key: string | null) {
     setSelected(key);
+    setElement((current) => elementOf(key) ?? current);
     setFormTopic(key);
     startTransition(() => {
       router.replace(pickerHref(8, key), { scroll: false });
@@ -133,9 +150,11 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
           )}
         </div>
         <p role="status" className="text-sm break-words text-muted-foreground">
-          {visible.length === 0
-            ? t("noMatch", { query: trimmed })
-            : t("resultCount", { count: visible.length })}
+          {!searching
+            ? ""
+            : visible.length === 0
+              ? t("noMatch", { query: trimmed })
+              : t("resultCount", { count: visible.length })}
         </p>
       </div>
 
@@ -149,19 +168,62 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
         className="flex flex-col gap-6"
       >
         <legend className="sr-only">{t("topicsLegend")}</legend>
-        <div className="grid gap-6 lg:grid-cols-2">
-          {groups.map((group, groupIndex) => (
+        {!searching && (
+          <div
+            role="group"
+            aria-label={t("elementsLegend")}
+            className="grid grid-cols-2 gap-2 lg:grid-cols-3"
+          >
+            {elements.map((group) => {
+              const chosen = group.element.code === element;
+              return (
+                <button
+                  key={group.element.code}
+                  ref={chosen ? chosenCardRef : undefined}
+                  type="button"
+                  aria-pressed={chosen}
+                  onClick={() => {
+                    setElement(group.element.code);
+                  }}
+                  className={`flex min-h-16 flex-col items-start justify-center gap-1 rounded-lg border p-3 text-left transition-colors duration-150 ${
+                    chosen
+                      ? "border-primary bg-accent ring-2 ring-primary"
+                      : "border-border bg-card hover:border-primary/40"
+                  }`}
+                >
+                  <span className="flex w-full items-center gap-2 font-heading font-semibold">
+                    <span
+                      aria-hidden="true"
+                      className={`size-2.5 shrink-0 rounded-full ${dotOf(group.element.code)}`}
+                    />
+                    <span className="min-w-0 flex-1 break-words">
+                      {group.element.name}
+                    </span>
+                    {chosen && <Check aria-hidden="true" className="size-4 shrink-0" />}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {t("topicCount", { count: group.topics.length })}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className={searching ? "grid gap-6 lg:grid-cols-2" : "flex flex-col"}>
+          {groups.map((group) => (
             <div key={group.element.code}>
-              <h3 className="mb-2 flex items-center gap-2 font-heading text-base font-bold">
+              <h4 className="mb-2 flex items-center gap-2 font-heading text-base font-bold">
                 <span
                   aria-hidden="true"
-                  className={`size-2.5 shrink-0 rounded-full ${
-                    ELEMENT_DOTS[groupIndex % ELEMENT_DOTS.length]
-                  }`}
+                  className={`size-2.5 shrink-0 rounded-full ${dotOf(group.element.code)}`}
                 />
                 {group.element.name}
-              </h3>
-              <ul className="flex flex-col gap-3">
+              </h4>
+              <ul
+                className={
+                  searching ? "flex flex-col gap-3" : "grid gap-3 lg:grid-cols-2"
+                }
+              >
                 {group.topics.map((topic) => {
                   const inputId = `topic-${topic.stableKey}`;
                   return (
@@ -201,6 +263,17 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                   );
                 })}
               </ul>
+              {!searching && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    chosenCardRef.current?.focus();
+                  }}
+                  className="mt-2 min-h-11 rounded-lg px-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  {t("changeElement")}
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -211,12 +284,12 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
         aria-live="polite"
         className="flex flex-col gap-2 rounded-lg border border-accent bg-accent/50 p-5"
       >
-        <h3 id="selected-topic" className="font-heading text-base font-bold">
+        <h4 id="selected-topic" className="font-heading text-base font-bold">
           {t("selectedHeading")}
-        </h3>
+        </h4>
         {selectedTopic ? (
           <div className="flex flex-col gap-2">
-            <h4 className="font-heading font-semibold">{selectedTopic.title}</h4>
+            <h5 className="font-heading font-semibold">{selectedTopic.title}</h5>
             <p className="text-sm text-muted-foreground">
               {t("selectedElement")}: {selectedTopic.element.name}
             </p>

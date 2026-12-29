@@ -676,7 +676,10 @@ describe("GenerationForm with the real topic picker", () => {
   }
 
   const submit = send;
-  const chooseTopic = () => userEvent.click(screen.getByRole("radio", { name: /SPLDV/ }));
+  const chooseTopic = async () => {
+    await userEvent.click(screen.getByRole("button", { name: /^Aljabar/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /SPLDV/ }));
+  };
   const pickMaterial = async () => {
     await userEvent.click(screen.getByRole("radio", { name: "Dari materi" }));
     await chooseOption(screen.getByRole("combobox", { name: "Materi" }), "Buku SPLDV");
@@ -860,9 +863,9 @@ describe("GenerationForm with the real topic picker", () => {
     expect(actionMock.fn).not.toHaveBeenCalled();
     const list = screen.getByRole("group", { name: "Pilih topik" });
     expect(list.getAttribute("aria-describedby")).toBe(error.id);
-    const radio = screen.getByRole("radio", { name: /SPLDV/ });
     expect(list.getAttribute("data-invalid")).toBe("true");
-    expect(document.activeElement).toBe(radio);
+    // No Elemen is chosen yet: its card is the first thing to do.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Aljabar/ }));
   });
 
   it("choosing a topic in the picker clears the topic error after a failed submit", async () => {
