@@ -113,8 +113,9 @@ function cornerNamed(value: string, points: readonly string[]): string {
   return value;
 }
 
+// `true` names no corner: left as written, so the strict reader refuses the figure.
 function rightAngle(value: unknown, points: readonly string[]): unknown {
-  if (typeof value === "boolean") return undefined;
+  if (value === false) return undefined;
   if (typeof value === "number") return points[value] ?? value;
   return typeof value === "string" ? cornerNamed(value, points) : value;
 }
@@ -209,7 +210,13 @@ function plane(figure: Fields): Fields {
   };
 }
 
-const TRIANGLE_WORDS = ["right_triangle", "segitiga"];
+// A right triangle is only known when its right angle names one of its corners.
+function namesCorner(figure: Fields): boolean {
+  const points = Array.isArray(figure.points) ? figure.points.map(pointName) : [];
+  const corners = points.filter((point) => typeof point === "string");
+  const at = rightAngle(figure.rightAngleAt, corners);
+  return typeof at === "string" && corners.includes(at);
+}
 
 function kindOf(figure: Fields): Fields {
   const given = figure.kind ?? figure.type;
@@ -218,7 +225,9 @@ function kindOf(figure: Fields): Fields {
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, "_");
-  if (TRIANGLE_WORDS.includes(word)) return { ...figure, kind: "triangle" };
+  if (word === "segitiga" || (word === "right_triangle" && namesCorner(figure))) {
+    return { ...figure, kind: "triangle" };
+  }
   return (QUADRILATERALS as readonly string[]).includes(word)
     ? { ...figure, kind: "quadrilateral", shape: word }
     : { ...figure, kind: given };

@@ -65,6 +65,11 @@ describe("a figure on a generated question", () => {
     ]);
   });
 
+  it("fails the question when the right angle is at a corner the figure lacks", () => {
+    const figure = { kind: "triangle", points: ["A", "B", "C"], rightAngleAt: "D" };
+    expect(checked(figure).codes).toEqual(["figure_inconsistent"]);
+  });
+
   it("does not take its numbers from the wrong options", () => {
     expect(checked({ kind: "circle", radius: { label: "154 cm" } }).codes).toEqual([
       "figure_inconsistent",

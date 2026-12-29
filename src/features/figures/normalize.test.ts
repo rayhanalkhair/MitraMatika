@@ -140,8 +140,39 @@ describe("normalizeFigure", () => {
         rightAngleAt: point,
       });
     }
-    for (const given of [true, false]) {
-      expect(read(triangle({ rightAngleAt: given }))).not.toHaveProperty("rightAngleAt");
+    expect(read(triangle({ rightAngleAt: false }))).not.toHaveProperty("rightAngleAt");
+  });
+
+  it("does not draw a right angle whose corner was not named", () => {
+    expect(parseFigure(normalizeFigure(triangle({ rightAngleAt: true }))).ok).toBe(false);
+  });
+
+  it("reads a right triangle only when its right angle names a corner", () => {
+    const right = (extra: object) => ({
+      ...triangle(extra),
+      kind: "right_triangle",
+    });
+    for (const [given, point] of [
+      ["B", "B"],
+      [2, "C"],
+      ["sudut A", "A"],
+    ] as const) {
+      expect(read(right({ rightAngleAt: given }))).toMatchObject({
+        kind: "triangle",
+        rightAngleAt: point,
+      });
+    }
+    for (const extra of [
+      {},
+      { rightAngleAt: true },
+      { rightAngleAt: false },
+      { rightAngleAt: null },
+      { rightAngleAt: "D" },
+      { rightAngleAt: 7 },
+    ]) {
+      expect(parseFigure(normalizeFigure(right(extra))).ok, JSON.stringify(extra)).toBe(
+        false,
+      );
     }
   });
 
@@ -162,7 +193,7 @@ describe("normalizeFigure", () => {
     const points = ["A", "B", "C"];
     for (const figure of [
       { type: "triangle", points },
-      { kind: "right_triangle", points },
+      { kind: "right_triangle", points, rightAngleAt: "B" },
       { kind: "segitiga", points },
     ]) {
       expect(read(figure).kind).toBe("triangle");
