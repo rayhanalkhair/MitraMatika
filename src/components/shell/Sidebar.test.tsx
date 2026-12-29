@@ -111,6 +111,7 @@ describe("Sidebar states", () => {
     expect(within(nav).getByText("Menu utama").className).toContain("sr-only");
     expect(within(nav).getByRole("img", { name: "Akun Siti Rahma" })).toBeTruthy();
     expect(within(nav).queryByText("siti@example.test")).toBeNull();
+    expect(within(nav).getByRole("button", { name: "Keluar" })).toBeTruthy();
     expect(button("Lebarkan menu")).toBeTruthy();
     expect(button("Sembunyikan menu")).toBeTruthy();
   });

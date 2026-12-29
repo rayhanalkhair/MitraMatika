@@ -9,13 +9,13 @@ export function UserCard({
 }: {
   name: string | null;
   email: string;
-  /** The icon rail: only the avatar. */
+  /** The icon rail: the avatar and the sign-out icon. */
   compact?: boolean;
 }) {
   const t = useTranslations("shell");
   if (compact) {
     return (
-      <div className="flex justify-center border-t border-sidebar-border pt-3">
+      <div className="flex flex-col items-center gap-1 border-t border-sidebar-border pt-3">
         <span
           role="img"
           aria-label={t("accountAvatar", { name: displayNameOf(name, email) })}
@@ -23,6 +23,7 @@ export function UserCard({
         >
           {initialsOf(name, email)}
         </span>
+        <SignOutButton iconOnly />
       </div>
     );
   }

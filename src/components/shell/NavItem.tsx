@@ -1,11 +1,11 @@
 "use client";
 
-import { Tooltip } from "@base-ui/react/tooltip";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { isNavItemActive, type NavConfigItem } from "./nav-config";
+import { RailTooltip } from "./RailTooltip";
 
 export function NavItem({
   item,
@@ -58,19 +58,5 @@ export function NavItem({
     </Link>
   );
   if (!iconOnly) return link;
-  return (
-    <Tooltip.Root>
-      <Tooltip.Trigger delay={200} render={link} />
-      <Tooltip.Portal>
-        <Tooltip.Positioner side="right" sideOffset={8} className="z-50">
-          <Tooltip.Popup
-            data-testid="nav-tooltip"
-            className="rounded-md border border-border bg-card px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-foreground shadow-sm"
-          >
-            {name}
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
-  );
+  return <RailTooltip name={name}>{link}</RailTooltip>;
 }
