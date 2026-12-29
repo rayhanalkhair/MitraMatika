@@ -1,11 +1,13 @@
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { Search } from "lucide-react";
+import { Select } from "@/components/ui/select";
 import { MATERIAL_STATUSES, type MaterialQuery } from "../schema/library";
 import { MATERIALS_PATH } from "./materials-href";
 import { control, primaryButton } from "./styles";
 
-// No "use client": a plain GET form, so search and filters work without JavaScript and every
-// result has a link of its own. The folder being viewed is kept in a hidden field.
+// No "use client": a plain GET form, so every result has a link of its own. The search works
+// without JavaScript; the dropdowns need it. The folder being viewed is kept in a hidden field.
 /** Search over titles and page text, and the grade, academic year and status filters. */
 export function MaterialFilters({
   query,
@@ -17,6 +19,7 @@ export function MaterialFilters({
   const t = useTranslations("materials.library");
   const yearOptions =
     query.year && !years.includes(query.year) ? [query.year, ...years] : years;
+  const any = { value: "", label: t("filters.any") };
   return (
     <form
       method="get"
@@ -42,43 +45,68 @@ export function MaterialFilters({
         />
       </div>
       <div className="grid min-w-0 gap-3 sm:grid-cols-3">
-        <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-          {t("filters.grade")}
-          <select name="grade" defaultValue={query.grade ?? ""} className={control}>
-            <option value="">{t("filters.any")}</option>
-            {[7, 8, 9].map((grade) => (
-              <option key={grade} value={grade}>
-                {t("grade", { grade })}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-          {t("filters.year")}
-          <select name="year" defaultValue={query.year ?? ""} className={control}>
-            <option value="">{t("filters.any")}</option>
-            {yearOptions.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-          {t("filters.status")}
-          <select name="status" defaultValue={query.status ?? ""} className={control}>
-            <option value="">{t("filters.any")}</option>
-            {MATERIAL_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {t(`status.${status}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Filter id="materials-grade" label={t("filters.grade")}>
+          <Select
+            id="materials-grade"
+            name="grade"
+            defaultValue={String(query.grade ?? "")}
+            options={[
+              any,
+              ...[7, 8, 9].map((grade) => ({
+                value: String(grade),
+                label: t("grade", { grade }),
+              })),
+            ]}
+            className={control}
+          />
+        </Filter>
+        <Filter id="materials-year" label={t("filters.year")}>
+          <Select
+            id="materials-year"
+            name="year"
+            defaultValue={query.year ?? ""}
+            options={[any, ...yearOptions.map((year) => ({ value: year, label: year }))]}
+            className={control}
+          />
+        </Filter>
+        <Filter id="materials-status" label={t("filters.status")}>
+          <Select
+            id="materials-status"
+            name="status"
+            defaultValue={query.status ?? ""}
+            options={[
+              any,
+              ...MATERIAL_STATUSES.map((status) => ({
+                value: status,
+                label: t(`status.${status}`),
+              })),
+            ]}
+            className={control}
+          />
+        </Filter>
       </div>
       <button type="submit" className={`${primaryButton} self-start`}>
         {t("filters.apply")}
       </button>
     </form>
+  );
+}
+
+function Filter({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      {children}
+    </div>
   );
 }

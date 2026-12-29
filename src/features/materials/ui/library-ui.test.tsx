@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
+import { chooseOption } from "@/test/select";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -33,6 +34,7 @@ import type { MaterialQuery } from "../schema/library";
 import type { FolderItem, MaterialListItem } from "../service/library";
 import { FolderTree } from "./FolderTree";
 import { MaterialDetail } from "./MaterialDetail";
+import { MaterialFilters } from "./MaterialFilters";
 import { MaterialList } from "./MaterialList";
 import { StorageMeter } from "./StorageMeter";
 
@@ -153,7 +155,7 @@ describe("FolderTree", () => {
     mocks.createFolder.mockResolvedValue({ ok: true, id: "x" });
     renderWithIntl(<FolderTree folders={FOLDERS} query={{ page: 1 }} />);
     await userEvent.type(screen.getByLabelText("Nama folder"), "Semester 2");
-    await userEvent.selectOptions(screen.getByLabelText("Letak folder"), PARENT);
+    await chooseOption(screen.getByLabelText("Letak folder"), "Di dalam Kelas 8");
     await userEvent.click(screen.getByRole("button", { name: "Buat folder" }));
     expect(mocks.createFolder).toHaveBeenCalledWith({
       name: "Semester 2",
@@ -161,6 +163,8 @@ describe("FolderTree", () => {
     });
     expect(screen.getByRole("status").textContent).toBe("Folder dibuat.");
     expect(mocks.refresh).toHaveBeenCalled();
+    // The emptied form is back on the top level too.
+    expect(screen.getByLabelText("Letak folder").textContent).toBe("Paling atas");
 
     mocks.createFolder.mockResolvedValue({ ok: false, error: "nesting" });
     await userEvent.type(screen.getByLabelText("Nama folder"), "Lagi");
@@ -180,7 +184,7 @@ describe("FolderTree", () => {
       folderId: CHILD,
       name: "Bab Satu",
     });
-    await userEvent.selectOptions(screen.getByLabelText("Pindahkan ke"), "");
+    await chooseOption(screen.getByLabelText("Pindahkan ke"), "Paling atas");
     await userEvent.click(screen.getByRole("button", { name: "Pindahkan folder" }));
     expect(mocks.moveFolder).toHaveBeenCalledWith({ folderId: CHILD, parentId: null });
     expect(screen.getByRole("alert").textContent).toMatch(/Coba lagi/);
@@ -321,9 +325,26 @@ describe("MaterialDetail", () => {
     expect(
       screen.getByText("Alasan: Halaman ini hanya berisi sedikit teks"),
     ).toBeTruthy();
-    await userEvent.selectOptions(screen.getByLabelText("Pindahkan ke folder"), CHILD);
+    await chooseOption(screen.getByLabelText("Pindahkan ke folder"), "Kelas 8 / Bab 1");
     await userEvent.click(screen.getByRole("button", { name: "Pindahkan" }));
     expect(mocks.moveMaterial).toHaveBeenCalledWith({ materialId: ID, folderId: CHILD });
     expect(screen.getByRole("status").textContent).toBe("Materi dipindahkan.");
+  });
+});
+
+describe("MaterialFilters", () => {
+  const posted = () =>
+    Object.fromEntries(new FormData(screen.getByRole<HTMLFormElement>("search")));
+
+  it("posts the filters of the address, then what the teacher chooses", async () => {
+    renderWithIntl(
+      <MaterialFilters query={{ page: 1, grade: 8 }} years={["2026/2027"]} />,
+    );
+    expect(posted()).toEqual({ q: "", grade: "8", year: "", status: "" });
+
+    await chooseOption(screen.getByLabelText("Tahun ajaran"), "2026/2027");
+    await chooseOption(screen.getByLabelText("Status"), "Siap dipakai");
+
+    expect(posted()).toEqual({ q: "", grade: "8", year: "2026/2027", status: "ready" });
   });
 });
