@@ -52,7 +52,29 @@ describe("normalizeFigure", () => {
       { length: "1.200 m" },
     ];
     expect(read(triangle({ sides }))).toMatchObject({
-      sides: [{ length: 6 }, { length: 7.5, label: "a" }, { length: 1200 }],
+      sides: [
+        { length: 6 },
+        { length: 7.5, label: "a" },
+        { length: 1200, label: "1.200 m" },
+      ],
+    });
+  });
+
+  it("writes a size given with its unit on the part that has no label", () => {
+    const sides = [{ length: "6 cm" }, { length: "8 cm", label: "" }, { length: "10" }];
+    expect(read(triangle({ sides }))).toMatchObject({
+      sides: [{ length: 6, label: "6 cm" }, { length: 8, label: "8 cm" }, { length: 10 }],
+    });
+    expect(
+      (read(triangle({ sides })) as { sides: object[] }).sides[2],
+    ).not.toHaveProperty("label");
+    const angles = [{ degrees: "90°" }, { degrees: "30 derajat" }, { degrees: "60" }];
+    expect(read(triangle({ angles }))).toMatchObject({
+      angles: [
+        { degrees: 90, label: "90°" },
+        { degrees: 30, label: "30 derajat" },
+        { degrees: 60 },
+      ],
     });
   });
 

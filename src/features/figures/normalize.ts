@@ -48,6 +48,9 @@ function part(value: unknown, key: "length" | "degrees"): unknown {
     const size = numberIn(given, pattern);
     if (size !== undefined) {
       mark[key] = size > 0 ? size : undefined;
+      // A unit or degree sign is how the question writes the size: it is drawn that way too.
+      const bare = /^[\d.,\s]*$/.test(plainText(given));
+      if (size > 0 && !bare && (mark.label ?? "") === "") mark.label = given;
     } else if (given.length <= LABEL_MAX) {
       // "x" or "?": what is asked, not a size.
       mark[key] = undefined;
