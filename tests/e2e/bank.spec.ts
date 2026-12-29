@@ -164,11 +164,17 @@ test.describe("question bank, editing and trash", () => {
           await page.getByRole("combobox", { name: label, exact: true }).click();
           await expect(list).toBeVisible();
           await expect(list).toBeInViewport({ ratio: 1 });
+          // A short list shows whole: no option is cut off by the list's own scrolling.
+          await expect(list.getByRole("option").last()).toBeInViewport({ ratio: 1 });
           await expectNoHorizontalScroll(
             page,
             `${label} open at ${String(viewport.width)}`,
           );
-          await expectNoAxeViolations(page, `${label} open at ${String(viewport.width)}`);
+          await expectNoAxeViolations(
+            page,
+            `${label} open at ${String(viewport.width)}`,
+            "[role=listbox], [aria-label='Cari pilihan']",
+          );
           await page.keyboard.press("Escape");
           await expect(list).toBeHidden();
         }

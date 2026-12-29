@@ -68,11 +68,11 @@ function reportViolations(violations: AxeViolation[], label?: string) {
 // of the page scan and its document, the srcdoc, is scanned on a page of its own instead.
 const SANDBOXED_FRAME = "iframe[sandbox]";
 
-export async function expectNoAxeViolations(page: Page, label?: string) {
-  const results = await new AxeBuilder({ page })
-    .exclude(SANDBOXED_FRAME)
-    .withTags(WCAG_TAGS)
-    .analyze();
+// `only` scans just what matches it: behind an open popup, axe counts covered targets as too small.
+export async function expectNoAxeViolations(page: Page, label?: string, only?: string) {
+  const builder = new AxeBuilder({ page }).exclude(SANDBOXED_FRAME).withTags(WCAG_TAGS);
+  if (only) builder.include(only);
+  const results = await builder.analyze();
   reportViolations(results.violations, label);
   expect(results.violations, label).toEqual([]);
 

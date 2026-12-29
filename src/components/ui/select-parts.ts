@@ -38,7 +38,7 @@ export const popupClass =
   "w-[var(--anchor-width)] max-w-[var(--available-width)] min-w-[min(12rem,var(--available-width))] rounded-lg border border-border bg-popover text-popover-foreground shadow-lg";
 
 export const listClass =
-  "max-h-[min(18rem,var(--available-height))] overflow-y-auto overscroll-contain p-1";
+  "max-h-[min(23rem,var(--available-height))] overflow-y-auto overscroll-contain p-1";
 
 export const itemClass =
   "grid min-h-11 cursor-pointer grid-cols-[1rem_1fr] items-center gap-2 rounded-md px-2 py-2 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-selected:font-semibold";
