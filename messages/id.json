@@ -38,7 +38,9 @@
   },
   "common": {
     "comingSoon": "Segera hadir",
-    "soonBadge": "Segera"
+    "soonBadge": "Segera",
+    "selectSearch": "Cari pilihan",
+    "selectEmpty": "Tidak ada yang cocok"
   },
   "buatSoal": {
     "gradeLegend": "Kelas",

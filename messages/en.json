@@ -38,7 +38,9 @@
   },
   "common": {
     "comingSoon": "Coming soon",
-    "soonBadge": "Soon"
+    "soonBadge": "Soon",
+    "selectSearch": "Search options",
+    "selectEmpty": "Nothing matches"
   },
   "buatSoal": {
     "gradeLegend": "Grade",
