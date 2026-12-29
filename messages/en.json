@@ -13,6 +13,10 @@
   "shell": {
     "skipToContent": "Skip to main content",
     "sidebarNavLabel": "Main menu",
+    "collapseMenu": "Collapse menu",
+    "expandMenu": "Expand menu",
+    "hideMenu": "Hide menu",
+    "showMenu": "Show menu",
     "bottomNavLabel": "Bottom menu",
     "groupMain": "Main menu",
     "groupSoon": "Coming soon",
