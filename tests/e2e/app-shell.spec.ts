@@ -2,6 +2,7 @@ import { expect, test, type Locator } from "@playwright/test";
 import { signedInState } from "./auth";
 import {
   DESKTOP,
+  NAVIGATION_TIMEOUT,
   PHONE,
   expectNoAxeViolations,
   expectNoHorizontalScroll,
@@ -250,4 +251,85 @@ test.describe("App shell", () => {
       });
     });
   }
+
+  // A click before React hydrates does nothing, so it is repeated until the switch shows.
+  async function press(button: Locator, result: Locator) {
+    await expect(async () => {
+      if (await button.isVisible()) await button.click();
+      await expect(result).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: NAVIGATION_TIMEOUT });
+  }
+
+  const widthOf = async (locator: Locator) =>
+    Math.round((await locator.boundingBox())?.width ?? 0);
+
+  test("the sidebar collapses, hides and comes back, and a reload keeps it", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    await withViewport(browser, { viewport: DESKTOP }, async (page) => {
+      await page.goto("/home");
+      const sidebar = page.getByRole("navigation", { name: "Menu utama" });
+      const collapse = page.getByRole("button", { name: "Ciutkan menu" });
+      const expand = page.getByRole("button", { name: "Lebarkan menu" });
+      const hide = page.getByRole("button", { name: "Sembunyikan menu" });
+      const show = page.getByRole("button", { name: "Tampilkan menu" });
+
+      await press(collapse, expand);
+      await expect(expand).toBeFocused();
+      await expect.poll(() => widthOf(sidebar)).toBe(64);
+
+      await page.reload();
+      await expect(expand).toBeVisible();
+      expect(await widthOf(sidebar)).toBe(64);
+      await expect(async () => {
+        await page.mouse.move(600, 600);
+        await sidebar.getByRole("link", { name: "Bank Soal" }).hover();
+        await expect(page.getByTestId("nav-tooltip")).toHaveText("Bank Soal", {
+          timeout: 2_000,
+        });
+      }).toPass({ timeout: NAVIGATION_TIMEOUT });
+
+      await press(hide, show);
+      await expect(show).toBeFocused();
+      await expect(sidebar).toHaveCount(0);
+
+      // Painted hidden by the server: no flash of the sidebar before the script runs.
+      const html = await (await page.request.get("/home")).text();
+      expect(html).toContain('aria-label="Tampilkan menu"');
+      expect(html).not.toContain('aria-label="Menu utama"');
+      await page.reload();
+      await expect(show).toBeVisible();
+      await expect(sidebar).toHaveCount(0);
+
+      await press(show, collapse);
+      await expect(collapse).toBeFocused();
+      await expect.poll(() => widthOf(sidebar)).toBe(288);
+    });
+  });
+
+  test("pages fill a 1920 px window", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const viewport = { width: 1920, height: 1080 };
+    await withViewport(browser, { viewport }, async (page) => {
+      for (const route of ["/home", "/generate", "/question-bank", "/settings"]) {
+        await page.goto(route);
+        await expect(page.locator("h1")).toBeVisible();
+        const content = page.locator("main > div").first();
+        expect(await widthOf(content), route).toBe(await widthOf(page.locator("main")));
+        await expectNoHorizontalScroll(page, route);
+      }
+    });
+  });
+
+  test("no section scrolls sideways at 390 px", async ({ browser }) => {
+    test.setTimeout(120_000);
+    await withViewport(browser, { viewport: PHONE }, async (page) => {
+      for (const route of ALL_ROUTES) {
+        await page.goto(route);
+        await expect(page.locator("h1")).toBeVisible();
+        await expectNoHorizontalScroll(page, route);
+      }
+    });
+  });
 });

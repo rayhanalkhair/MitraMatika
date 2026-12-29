@@ -58,6 +58,23 @@ test.describe("accessibility after a failed submit", () => {
   });
 });
 
+test.describe("accessibility of the sidebar states", () => {
+  for (const state of ["full", "icons", "hidden"]) {
+    test(`axe is clean with the sidebar ${state}`, async ({ browser }) => {
+      await withViewport(browser, { viewport: DESKTOP }, async (page) => {
+        await page
+          .context()
+          .addCookies([
+            { name: "mm_sidebar", value: state, url: "http://localhost:3000" },
+          ]);
+        await page.goto("/home");
+        await expect(page.locator("h1")).toBeVisible();
+        await expectNoAxeViolations(page, `/home with the sidebar ${state}`);
+      });
+    });
+  }
+});
+
 test.describe("accessibility with real data", () => {
   test.describe.configure({ mode: "serial" });
 
