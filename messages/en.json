@@ -225,6 +225,16 @@
       "kind": "Question type of stimulus set {number}",
       "remove": "Remove stimulus set {number}",
       "hint": "One text, table or figure for 3 or more questions."
+    },
+    "stepper": {
+      "label": "Steps",
+      "topic": "Topic",
+      "questions": "Questions",
+      "summary": "Summary",
+      "toQuestions": "Continue to Questions",
+      "toSummary": "Continue to Summary",
+      "backToTopic": "Back to Topic",
+      "backToQuestions": "Back to Questions"
     }
   },
   "bank": {

@@ -225,6 +225,16 @@
       "kind": "Jenis soal berstimulus {number}",
       "remove": "Hapus Soal berstimulus {number}",
       "hint": "Satu bacaan, tabel, atau gambar untuk 3 soal atau lebih."
+    },
+    "stepper": {
+      "label": "Langkah",
+      "topic": "Topik",
+      "questions": "Soal",
+      "summary": "Ringkasan",
+      "toQuestions": "Lanjut ke Soal",
+      "toSummary": "Lanjut ke Ringkasan",
+      "backToTopic": "Kembali ke Topik",
+      "backToQuestions": "Kembali ke Soal"
     }
   },
   "bank": {
