@@ -114,3 +114,32 @@ export function planBatches(
   }
   return plan;
 }
+
+/**
+ * One extra batch for each batch that came out short, never for a stimulus set. Its index follows
+ * the plan's, so its `batch_no` is its own and says which batch it fills.
+ */
+export function planTopUps(
+  plan: readonly BatchPlan[],
+  drafts: readonly { batchNo: number; level: string | null }[],
+): BatchPlan[] {
+  return plan.flatMap((batch) => {
+    const saved = drafts.filter((draft) => draft.batchNo === batch.index + 1);
+    const count = batch.count - saved.length;
+    if (batch.stimulusSet || count <= 0) return [];
+    const levels = [...batch.levels];
+    for (const { level } of saved) {
+      const at = levels.findIndex((target) => target === level);
+      if (at >= 0) levels.splice(at, 1);
+    }
+    return [
+      {
+        ...batch,
+        index: plan.length + batch.index,
+        start: batch.start + saved.length,
+        count,
+        levels: levels.slice(0, count),
+      },
+    ];
+  });
+}

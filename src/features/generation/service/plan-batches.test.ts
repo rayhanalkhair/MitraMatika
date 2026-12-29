@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENABLED_QUESTION_TYPES, MAX_SET_SIZE, MIN_SET_SIZE } from "@/lib/question-types";
-import { planBatches, MAX_BATCH_SIZE, setCapacity } from "./plan-batches";
+import { planBatches, planTopUps, MAX_BATCH_SIZE, setCapacity } from "./plan-batches";
 import { levelSlots } from "./level-slots";
 
 const MIX = { lots: 20, mots: 40, hots: 40 };
@@ -111,5 +111,42 @@ describe("planBatches", () => {
   it("is deterministic", () => {
     const input = params([{ type: "multiple_choice", count: 17 }]);
     expect(planBatches(input)).toEqual(planBatches(input));
+  });
+});
+
+describe("planTopUps", () => {
+  const plan = planBatches({
+    composition: [
+      { type: "multiple_choice", count: 5 },
+      { type: "multiple_choice", count: 5, stimulusSet: true },
+      { type: "multiple_choice", count: 2 },
+    ],
+    levels: MIX,
+    quantity: 12,
+  });
+  const saved = (batchNo: number, levels: readonly (string | null)[]) =>
+    levels.map((level) => ({ batchNo, level }));
+
+  it("asks for the missing questions of each short batch, at the levels still owed", () => {
+    const first = plan[0].levels;
+    const topUps = planTopUps(plan, [
+      ...saved(1, first.slice(1, 4)),
+      ...saved(2, plan[1].levels.slice(1)),
+      ...saved(3, plan[2].levels),
+    ]);
+    expect(topUps).toEqual([
+      {
+        ...plan[0],
+        index: 3,
+        start: 3,
+        count: 2,
+        levels: [first[0], first[4]],
+      },
+    ]);
+  });
+
+  it("asks for as many as are missing when the model named other levels", () => {
+    const [topUp] = planTopUps(plan.slice(2), saved(3, [null]));
+    expect(topUp.levels).toEqual(plan[2].levels.slice(0, 1));
   });
 });

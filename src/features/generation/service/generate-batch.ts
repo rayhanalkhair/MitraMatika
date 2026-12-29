@@ -25,14 +25,19 @@ import { AUDIT_DRAFTS_GENERATED } from "./audit";
 import { buildContextPack } from "./context-pack";
 import { generateBatchOf, generationPromptVersion } from "./generate-by-type";
 import {
+  claimTopUp,
   countDrafts,
   countProviderDeferrals,
   countRepairDeferrals,
   finishedBatchNumbers,
   insertAiCall,
+  listDraftLevels,
   loadRequest,
   persistDrafts,
+  releaseTopUp,
   setRequestStatus,
+  topUpTried,
+  topUpVersion,
   type AnyDb,
 } from "./persist";
 import { enqueueRequestPictures } from "./illustrate";
@@ -74,7 +79,7 @@ import {
   stimulusFindings,
   typeDef,
 } from "@/features/question-types";
-import { planBatches, type BatchPlan } from "./plan-batches";
+import { planBatches, planTopUps, type BatchPlan } from "./plan-batches";
 import { requestStatusCounts, verifyRequest, type StatusCounts } from "./verify-batch";
 import { logger } from "@/lib/logger";
 
@@ -132,6 +137,9 @@ const pathMetadata = (figurePaths: Record<string, number>) =>
 
 // A batch may have one contradicted question regenerated; its price is part of the batch's estimate.
 const MAX_REGENERATIONS_PER_BATCH = 1;
+
+// The longest provider limit a top-up waits out: one question is not worth a longer wait.
+const TOP_UP_MAX_WAIT_MS = 5 * 60_000;
 
 // What the batches of a request have found so far. It travels in the job's progress from step to
 // step, so the one completion event at the end is about the whole request.
@@ -256,6 +264,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
     // The request is written in batches of at most 5, one batch per step. The plan is worked out
     // from the stored params alone, so a resumed job rebuilds the same one.
     const plan = planBatches(params);
+    // A top-up is numbered after the planned batches: it has no place in "batch 2 of 4".
+    const isTopUp = (batch: BatchPlan) => batch.index >= plan.length;
     const carried = readCarry(ctx.progress);
     // Material mode (plan decision 8): the selection is checked again for this owner every time
     // the material is read, so a material trashed or changed since the request gives nothing.
@@ -327,26 +337,32 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       step: string,
       done: number,
       extra: { batch?: BatchPlan; tally?: Tally; messageKey?: string } = {},
-    ): Progress => ({
-      step,
-      done,
-      total: params.quantity,
-      ...(plan.length > 1
-        ? {
-            batches: plan.length,
-            ...(extra.batch
-              ? {
-                  batch: extra.batch.index + 1,
-                  from: extra.batch.start + 1,
-                  to: extra.batch.start + extra.batch.count,
-                }
-              : {}),
-            acc: extra.tally ?? carried.tally,
-          }
-        : {}),
-      ...(carried.hops !== undefined ? { hops: carried.hops } : {}),
-      ...(extra.messageKey ? { messageKey: extra.messageKey } : {}),
-    });
+    ): Progress => {
+      const tally = extra.tally ?? carried.tally;
+      return {
+        step,
+        done,
+        total: params.quantity,
+        ...(plan.length > 1
+          ? {
+              batches: plan.length,
+              ...(extra.batch && !isTopUp(extra.batch)
+                ? {
+                    batch: extra.batch.index + 1,
+                    from: extra.batch.start + 1,
+                    to: extra.batch.start + extra.batch.count,
+                  }
+                : {}),
+              acc: tally,
+            }
+          : // A single batch that refused a question may still have a top-up to come.
+            step !== "saved" && tally.rejected > 0
+            ? { acc: tally }
+            : {}),
+        ...(carried.hops !== undefined ? { hops: carried.hops } : {}),
+        ...(extra.messageKey ? { messageKey: extra.messageKey } : {}),
+      };
+    };
 
     if (request.status === "cancelled") {
       return { kind: "done", progress: progress("cancelled", 0) };
@@ -355,6 +371,23 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
     const savedAtStart = await countDrafts(deps.db, { requestId, ownerId });
     const written = new Set(await finishedBatchNumbers(deps.db, { requestId, ownerId }));
     const next = plan.find((batch) => !written.has(batch.index + 1));
+    const completed = request.status === "succeeded" || request.status === "partial";
+
+    const topUps = async () =>
+      planTopUps(plan, await listDraftLevels(deps.db, { requestId, ownerId }));
+    // The next short batch still owed its one extra call.
+    const pendingTopUp = async (): Promise<BatchPlan | undefined> => {
+      if (completed) return undefined;
+      const saved = await finishedBatchNumbers(deps.db, { requestId, ownerId });
+      for (const topUp of await topUps()) {
+        const batchNo = topUp.index + 1;
+        if (saved.includes(batchNo)) continue;
+        if (!(await topUpTried(deps.db, { ownerId, jobId: job.id, batchNo }))) {
+          return topUp;
+        }
+      }
+      return undefined;
+    };
 
     // Not enough runner time left (or the model lock is busy): hand the job back to run when the
     // runner budget ends. "continue" would be claimed again at once and spin.
@@ -383,9 +416,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         status,
         now: now(),
       });
-      const alreadyCompleted =
-        request.status === "succeeded" || request.status === "partial";
-      if (!alreadyCompleted) {
+      if (!completed) {
         await recordUsage(deps.db, {
           ownerId,
           event: "generation_completed",
@@ -406,6 +437,16 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         });
       }
       return { kind: "done", progress: progress("saved", saved, { tally }) };
+    };
+
+    const finish = async (tally: Tally): Promise<HandlerResult> => {
+      const saved = await countDrafts(deps.db, { requestId, ownerId });
+      if (!verifyEnabled) return complete(saved, tally);
+      return complete(
+        saved,
+        tally,
+        await requestStatusCounts(deps.db, { requestId, ownerId }),
+      );
     };
 
     // Verifies the drafts of one batch (and regenerates a contradicted one, at most once per
@@ -454,6 +495,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         },
       );
       if (outcome.kind !== "defer") return null;
+      // Nobody waits until tomorrow for a top-up: it stays unchecked for the teacher to review.
+      if (isTopUp(batch) && outcome.reason === "quota_daily") return null;
       const deferred = outcome.reason !== "time";
       if (deferred) {
         await setRequestStatus(deps.db, {
@@ -485,22 +528,16 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
     // Batches written by an earlier step are verified first: a step that died after writing a
     // batch, or deferred its verification, finishes that before anything new is written.
     if (verifyEnabled) {
-      for (const batch of plan.filter((candidate) => written.has(candidate.index + 1))) {
+      const all = [...plan, ...(await topUps())];
+      for (const batch of all.filter((candidate) => written.has(candidate.index + 1))) {
         const stop = await verifyBatch(batch, carried.tally);
         if (stop) return stop;
       }
     }
 
-    if (!next) {
-      const saved = await countDrafts(deps.db, { requestId, ownerId });
-      if (!verifyEnabled) return complete(saved, carried.tally);
-      return complete(
-        saved,
-        carried.tally,
-        await requestStatusCounts(deps.db, { requestId, ownerId }),
-      );
-    }
-    const batch = next;
+    const batch = next ?? (await pendingTopUp());
+    if (!batch) return finish(carried.tally);
+    const topUp = isTopUp(batch);
 
     if (ctx.deadline - now().getTime() < MIN_REMAINING_MS) {
       return waiting(batch);
@@ -520,6 +557,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       params.curriculumVersionId,
     );
     if (!topic) {
+      // What the planned batches saved stands: a top-up is not worth failing the job.
+      if (topUp) return finish(carried.tally);
       throw new PermanentJobError(
         "topic_not_found",
         "Topik untuk permintaan ini tidak ditemukan.",
@@ -528,6 +567,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
     const loaded = await loadMaterial(topic.id, batch.count, batch.type, batch);
     const material = loaded.pack;
     if (selection && !material) {
+      if (topUp) return finish(carried.tally);
       throw loaded.unrelated
         ? new PermanentJobError(
             "material_unrelated",
@@ -551,6 +591,23 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       (verifyEnabled ? figureTokens(1, figures) : 0) +
       loaded.tokens;
 
+    const batchNo = batch.index + 1;
+    // The version of a row that uses up the top-up; a call refused for now keeps the plain one.
+    const callVersion = topUp ? topUpVersion(promptVersion, batchNo) : promptVersion;
+    const claim = topUp
+      ? {
+          ownerId,
+          id: await claimTopUp(deps.db, {
+            ownerId,
+            jobId: job.id,
+            provider: PRIMARY_ROUTE.provider,
+            model: PRIMARY_ROUTE.model,
+            promptVersion: callVersion,
+            createdAt: now(),
+          }),
+        }
+      : null;
+
     const waitMs = lockWaitMs(ctx.deadline, now().getTime());
     let outcome: CallOutcome;
     try {
@@ -565,10 +622,12 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           sql`select pg_advisory_xact_lock(hashtextextended(${`ai:${GENERATE_QUOTA.model}`}, 0))`,
         );
         await tx.execute(sql.raw("set local lock_timeout = 0"));
+        // Undone with the transaction if the call dies, so the mark stays.
+        if (claim) await releaseTopUp(tx, claim);
 
         // Another run (or a run whose lease expired) may have saved this batch while this one waited.
         const savedBatches = await finishedBatchNumbers(tx, { requestId, ownerId });
-        if (savedBatches.includes(batch.index + 1)) {
+        if (savedBatches.includes(batchNo)) {
           return {
             kind: "already_saved",
             count: await countDrafts(tx, { requestId, ownerId }),
@@ -628,7 +687,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
               jobId: job.id,
               provider: PRIMARY_ROUTE.provider,
               model: PRIMARY_ROUTE.model,
-              promptVersion,
+              promptVersion: capped ? callVersion : promptVersion,
               usage: spent,
               latencyMs: now().getTime() - startedAt,
               outcome: "error",
@@ -646,8 +705,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           let failure = error;
           let errorCode = errorCodeOf(error);
           if (error instanceof AiQuotaError && paid) {
-            const earlier = await countRepairDeferrals(tx, { ownerId, jobId: job.id });
-            if (earlier > 0) {
+            // A top-up is never paid for twice.
+            if (topUp || (await countRepairDeferrals(tx, { ownerId, jobId: job.id }))) {
               failure = new AiOutputError("Keluaran AI tidak valid setelah perbaikan.");
               errorCode = errorCodeOf(failure);
             } else {
@@ -661,7 +720,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             jobId: job.id,
             provider: PRIMARY_ROUTE.provider,
             model: PRIMARY_ROUTE.model,
-            promptVersion,
+            promptVersion:
+              failure instanceof AiQuotaError && !paid ? promptVersion : callVersion,
             usage: spent,
             latencyMs: now().getTime() - startedAt,
             outcome: "error",
@@ -739,7 +799,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             jobId: job.id,
             provider: result.provider,
             model: result.model,
-            promptVersion,
+            promptVersion: callVersion,
             usage: spent,
             latencyMs,
             outcome: "error",
@@ -796,7 +856,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
                     }),
                   }
                 : {}),
-              batchNo: batch.index + 1,
+              batchNo,
               ...(materialSources ? { materialSources } : {}),
               now: now(),
             });
@@ -807,7 +867,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             jobId: job.id,
             provider: result.provider,
             model: result.model,
-            promptVersion,
+            promptVersion: callVersion,
             usage: spent,
             latencyMs,
             outcome: "error",
@@ -821,7 +881,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           jobId: job.id,
           provider: result.provider,
           model: result.model,
-          promptVersion,
+          promptVersion: callVersion,
           usage: spent,
           latencyMs,
           outcome: "ok",
@@ -838,15 +898,25 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         };
       });
     } catch (error) {
-      if (pgCodeOf(error) !== "55P03") throw error;
-      outcome = { kind: "wait" };
+      if (pgCodeOf(error) === "55P03") {
+        if (claim) await releaseTopUp(deps.db, claim);
+        outcome = { kind: "wait" };
+      } else if (topUp) {
+        logger.error(
+          { module: "generation", code: pgCodeOf(error) },
+          "generate_batch: the top-up failed",
+        );
+        outcome = { kind: "failed", error };
+      } else {
+        throw error;
+      }
     }
 
     // What follows a written batch: the rest of the request is written by the next step (due at
     // once; the model's per-minute budget decides when it really starts), or the request is complete.
     const afterBatch = async (tally: Tally): Promise<HandlerResult> => {
       const saved = await countDrafts(deps.db, { requestId, ownerId });
-      const following = plan.at(batch.index + 1);
+      const following = plan.at(batch.index + 1) ?? (await pendingTopUp());
       if (following) {
         return {
           kind: "defer",
@@ -857,12 +927,43 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           progress: progress("batch_saved", saved, { batch: following, tally }),
         };
       }
-      if (!verifyEnabled) return complete(saved, tally);
-      return complete(
-        saved,
-        tally,
-        await requestStatusCounts(deps.db, { requestId, ownerId }),
-      );
+      return finish(tally);
+    };
+
+    // A top-up is given up, not waited for, when the wait is long.
+    if (
+      topUp &&
+      (outcome.kind === "deferred" ||
+        (outcome.kind === "quota" && outcome.messageKey === "quota_daily") ||
+        (outcome.kind === "provider_limited" &&
+          outcome.resumeAt.getTime() - now().getTime() > TOP_UP_MAX_WAIT_MS))
+    ) {
+      return finish(carried.tally);
+    }
+
+    const refusedTopUp = async (error: unknown): Promise<Tally> => {
+      if (!(error instanceof StructuralFailedError)) return carried.tally;
+      if (verifyEnabled) {
+        await recordUsage(deps.db, {
+          ownerId,
+          event: "generation_drafts_saved",
+          entityType: "generation_request",
+          entityId: requestId,
+          metadata: {
+            requested: batch.count,
+            returned: 0,
+            rejected: error.rejected,
+            findings: error.findings,
+            ...pathMetadata(error.figurePaths),
+          },
+        });
+      }
+      return addTally(carried.tally, {
+        rejected: error.rejected,
+        findings: error.findings,
+        levelMismatches: 0,
+        durationMs: 0,
+      });
     };
 
     switch (outcome.kind) {
@@ -935,6 +1036,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         return afterBatch(tally);
       }
       case "failed": {
+        // The request ends with what it has: a top-up never fails the job.
+        if (topUp) return afterBatch(await refusedTopUp(outcome.error));
         if (outcome.error instanceof StructuralFailedError) throw outcome.error;
         if (outcome.error instanceof AiPolicyError) {
           throw new PermanentJobError(outcome.error.code, outcome.error.message);

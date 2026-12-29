@@ -149,6 +149,16 @@ const wrongKey = (n: number) => ({ ...questionJson(n), correctLabel: "A" });
 
 const batchOf = (items: unknown[]) => JSON.stringify({ questions: items });
 
+// A batch that comes out short is followed by one top-up call; here it gets nothing usable.
+const NO_TOP_UP = new Error("no answer");
+
+async function withTopUp(handler: ReturnType<typeof setup>["handler"], jobId: string) {
+  const first = await handler(await buildContext(database.db, jobId, { now: NOW }));
+  expect(first.kind).toBe("defer");
+  const context = await buildContext(database.db, jobId, { now: NOW });
+  return handler({ ...context, progress: first.progress ?? null });
+}
+
 const setOf = (count: number, stimulus: unknown) =>
   JSON.stringify({
     stimulus,
@@ -430,9 +440,9 @@ describe("generate_batch handler", () => {
       quantity: 5,
       ...c,
     });
-    const { handler } = setup([batchJson(3)]);
+    const { handler } = setup([batchJson(3), NO_TOP_UP]);
 
-    const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    const result = await withTopUp(handler, jobId);
 
     expect(result).toEqual({
       kind: "done",
@@ -462,9 +472,10 @@ describe("generate_batch handler", () => {
         questionJson(4),
         questionJson(5),
       ]),
+      NO_TOP_UP,
     ]);
 
-    const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    const result = await withTopUp(handler, jobId);
 
     expect(result).toEqual({
       kind: "done",
@@ -515,9 +526,9 @@ describe("generate_batch handler", () => {
       quantity: 2,
       ...c,
     });
-    const { handler } = setup([batchOf([questionJson(1), wrongKey(2)])]);
+    const { handler } = setup([batchOf([questionJson(1), wrongKey(2)]), NO_TOP_UP]);
 
-    await handler(await buildContext(database.db, jobId, { now: NOW }));
+    await withTopUp(handler, jobId);
 
     const versions = await database.db.select().from(questionVersions);
     expect(versions.map((v) => v.stemMd)).toEqual(["Hitung $1 + 1$."]);

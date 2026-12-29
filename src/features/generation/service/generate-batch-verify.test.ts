@@ -462,8 +462,16 @@ describe("generate_batch with verification", () => {
       quantity: 3,
       ...c,
     });
-    const { handler } = setup([batchJson(2), solver("B", "2"), solver("B", "4")]);
+    // The third call is the top-up, which gets nothing.
+    const { handler } = setup([
+      batchJson(2),
+      solver("B", "2"),
+      solver("B", "4"),
+      new Error("no answer"),
+    ]);
 
+    const first = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    expect(first).toMatchObject({ kind: "defer", progress: { done: 2, total: 3 } });
     const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
 
     expect(result).toEqual({
