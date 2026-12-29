@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
+import { chooseOption, optionsOf } from "@/test/select";
 import { bankQuerySchema } from "../schema/bank-query";
 import { ActiveFilters, BankFilters, type BankFacets } from "./BankFilters";
 
@@ -31,39 +33,31 @@ const facets: BankFacets = {
 };
 
 describe("BankFilters", () => {
-  it("filters render the facets and write the URL query", () => {
+  it("filters render the facets and write the URL query", async () => {
     const query = bankQuerySchema.parse({ grade: "8", q: "luas", sort: "oldest" });
     renderWithIntl(<BankFilters query={query} facets={facets} />);
-    const grade = screen.getByLabelText<HTMLSelectElement>("Kelas");
-    expect([...grade.options].map((o) => o.textContent)).toEqual([
-      "Semua",
-      "Kelas 7",
-      "Kelas 8",
-    ]);
-    expect(grade.value).toBe("8");
+    const grade = screen.getByLabelText("Kelas");
+    expect(await optionsOf(grade)).toEqual(["Semua", "Kelas 7", "Kelas 8"]);
+    expect(grade.textContent).toBe("Kelas 8");
     expect(screen.getByLabelText("Elemen")).toBeTruthy();
     expect(screen.getByLabelText("Topik")).toBeTruthy();
     expect(screen.getByLabelText("Tingkat kesulitan")).toBeTruthy();
     expect(screen.getByLabelText("Status verifikasi")).toBeTruthy();
-    expect(screen.getByLabelText<HTMLSelectElement>("Urutkan").value).toBe("oldest");
-    const options = (label: string) =>
-      [...screen.getByLabelText<HTMLSelectElement>(label).options].map(
-        (o) => `${o.value}:${o.textContent}`,
-      );
-    expect(options("Jenis soal")).toEqual([
-      ":Semua",
-      "multiple_choice:Pilihan ganda",
-      "short_answer:Isian singkat",
-      "complex_choice:PG kompleks",
-      "essay:Uraian",
-      "matching:Menjodohkan",
-      "two_tier:Pilihan ganda beralasan",
+    expect(screen.getByLabelText("Urutkan").textContent).toBe("Terlama");
+    expect(await optionsOf(screen.getByLabelText("Jenis soal"))).toEqual([
+      "Semua",
+      "Pilihan ganda",
+      "Isian singkat",
+      "PG kompleks",
+      "Uraian",
+      "Menjodohkan",
+      "Pilihan ganda beralasan",
     ]);
-    expect(options("Tingkat berpikir")).toEqual([
-      ":Semua",
-      "lots:LOTS",
-      "mots:MOTS",
-      "hots:HOTS",
+    expect(await optionsOf(screen.getByLabelText("Tingkat berpikir"))).toEqual([
+      "Semua",
+      "LOTS",
+      "MOTS",
+      "HOTS",
     ]);
 
     const form = grade.closest("form")!;
@@ -74,6 +68,42 @@ describe("BankFilters", () => {
     const data = new FormData(form);
     expect([...data.keys()].sort()).toEqual(["grade", "q", "sort"]);
     expect(data.get("q")).toBe("luas");
+  });
+
+  it("posts what the teacher chooses under the query's names", async () => {
+    renderWithIntl(<BankFilters query={bankQuerySchema.parse({})} facets={facets} />);
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Filter" });
+    await chooseOption(screen.getByLabelText("Topik"), "Teorema Pythagoras");
+    await chooseOption(screen.getByLabelText("Jenis soal"), "Uraian");
+    await chooseOption(screen.getByLabelText("Elemen"), "Geometri");
+
+    fireEvent.submit(form);
+
+    const data = Object.fromEntries(new FormData(form));
+    expect(data).toEqual({
+      topicId: TOPIC,
+      type: "essay",
+      elementId: ELEMENT,
+      sort: "newest",
+    });
+  });
+
+  it("closes an open dropdown on Escape before the sheet", async () => {
+    renderWithIntl(<BankFilters query={bankQuerySchema.parse({})} facets={facets} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    const grade = screen.getByLabelText("Kelas");
+
+    await user.click(grade);
+    await screen.findByRole("listbox");
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("listbox")).toBeNull();
+    });
+    expect(screen.queryByRole("dialog", { name: "Filter" })).not.toBeNull();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull();
   });
 
   it("mobile shows a Filter button that opens a sheet", () => {
@@ -123,7 +153,7 @@ describe("BankFilters sheet", () => {
       q: "luas",
     });
     renderWithIntl(<BankFilters query={query} facets={facets} />);
-    const form = screen.getByLabelText<HTMLSelectElement>("Kelas").closest("form")!;
+    const form = screen.getByLabelText("Kelas").closest("form")!;
     fireEvent.submit(form);
     const data = new FormData(form);
     expect(data.get("origin")).toBe("manual");
