@@ -10,7 +10,7 @@ import {
   type CompositionKind,
 } from "@/lib/question-types";
 import { destructiveTextClass } from "@/components/ui/destructive";
-import { Select } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 
 /** The most questions one request holds (D-050). */
@@ -185,7 +185,7 @@ export function CompositionRows({
                         </button>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Select
+                        <SearchableSelect
                           aria-label={t("sets.kind", { number })}
                           value={set.kind}
                           onValueChange={(value) => {

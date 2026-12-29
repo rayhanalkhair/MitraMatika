@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { AlertTriangle, ArrowDown, ArrowUp, RefreshCw, Trash2 } from "lucide-react";
 import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
-import { Select } from "@/components/ui/select";
+import { ListSelect } from "@/components/ui/combobox";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
   moveItemAction,
@@ -250,7 +250,7 @@ export function ItemRow({
           <ArrowDown aria-hidden="true" className="size-5" />
         </button>
         {sections.length > 1 && (
-          <Select
+          <ListSelect
             id={id("move")}
             aria-label={t("item.moveTo", { n: number })}
             value={item.sectionId}

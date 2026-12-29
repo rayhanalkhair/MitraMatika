@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState, type SubmitEvent } from "react";
 import { Plus } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
-import { Select } from "@/components/ui/select";
+import { ListSelect } from "@/components/ui/combobox";
 import { addItemsAction } from "../actions/edit-items";
 import { control, primaryButton } from "./styles";
 import type { RunEditorAction } from "./use-editor-run";
@@ -141,7 +141,7 @@ export function PickList({
             >
               {t("picker.targetLabel")}
             </label>
-            <Select
+            <ListSelect
               id={`${id}-target`}
               value={target}
               disabled={off}

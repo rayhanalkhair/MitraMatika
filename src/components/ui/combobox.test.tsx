@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { IntlWrapper, renderWithIntl } from "@/test/intl";
 import { chooseOption } from "@/test/select";
-import { SearchableSelect } from "./combobox";
+import { ListSelect, SearchableSelect } from "./combobox";
 
 afterEach(cleanup);
 
@@ -143,5 +143,29 @@ describe("SearchableSelect", () => {
     expect(control().getAttribute("aria-describedby")).toBe("topic-error");
     expect((control() as HTMLButtonElement).disabled).toBe(true);
     expect(posted(form)).toBeNull();
+  });
+});
+
+describe("ListSelect", () => {
+  const listOf = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      value: String(index),
+      label: `Bagian ${String(index + 1)}`,
+    }));
+
+  it.each([
+    [8, false],
+    [9, true],
+  ])("with %i options offers a search box: %s", async (count, searchable) => {
+    renderWithIntl(
+      <ListSelect aria-label="Topik" options={listOf(count)} defaultValue="0" />,
+    );
+
+    await userEvent.click(control());
+    await screen.findByRole("listbox");
+
+    expect(screen.queryByRole("combobox", { name: "Cari pilihan" }) !== null).toBe(
+      searchable,
+    );
   });
 });

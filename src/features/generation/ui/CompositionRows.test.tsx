@@ -146,6 +146,19 @@ describe("stimulus sets", () => {
     expect(onSetsChange).toHaveBeenCalledWith([{ id: 2, kind: "essay", count: 3 }]);
   });
 
+  it("finds a set's kind by typing, the list being long", async () => {
+    setup({
+      sets: [{ id: 1, kind: "multiple_choice", count: 3 }],
+      onSetsChange: vi.fn(),
+    });
+
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Jenis soal berstimulus 1" }),
+    );
+
+    expect(await screen.findByRole("combobox", { name: "Cari pilihan" })).toBeTruthy();
+  });
+
   it("offers no new set that would pass the total or the remainder", () => {
     setup({ counts: { multiple_choice: 18 }, sets: [], onSetsChange: vi.fn() });
     expect(add().disabled).toBe(true);

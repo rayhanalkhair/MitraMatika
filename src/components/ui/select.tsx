@@ -2,7 +2,6 @@
 
 import { Select as Base } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
-import type { Ref } from "react";
 import {
   groupLabelClass,
   groupsOf,
@@ -40,9 +39,8 @@ export function Select({
   onValueChange,
   disabled,
   className,
-  ref,
   ...trigger
-}: SelectProps & { ref?: Ref<HTMLButtonElement> }) {
+}: SelectProps) {
   return (
     <Base.Root
       // Base UI reads a default once; a new one (another URL, say) starts it again.
@@ -56,7 +54,7 @@ export function Select({
       }}
       disabled={disabled}
     >
-      <Base.Trigger ref={ref} {...trigger} className={triggerClass(className)}>
+      <Base.Trigger {...trigger} className={triggerClass(className)}>
         <Base.Value className="min-w-0 flex-1 truncate" />
         <Base.Icon className="shrink-0 text-muted-foreground">
           <ChevronDown aria-hidden="true" className="size-4" />

@@ -3,7 +3,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check, ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { Ref } from "react";
 import {
   groupLabelClass,
   groupsOf,
@@ -15,6 +14,7 @@ import {
   type SelectOption,
   type SelectProps,
 } from "./select-parts";
+import { Select } from "./select";
 
 const Item = (option: SelectOption) => (
   <Combobox.Item key={option.value} value={option} className={itemClass}>
@@ -37,9 +37,8 @@ export function SearchableSelect({
   onValueChange,
   disabled,
   className,
-  ref,
   ...trigger
-}: SelectProps & { ref?: Ref<HTMLButtonElement> }) {
+}: SelectProps) {
   const t = useTranslations("common");
   const grouped = options.some((option) => option.group !== undefined);
   const groups = groupsOf(options).map((group) => ({
@@ -65,7 +64,7 @@ export function SearchableSelect({
       disabled={disabled}
       autoHighlight
     >
-      <Combobox.Trigger ref={ref} {...trigger} className={triggerClass(className)}>
+      <Combobox.Trigger {...trigger} className={triggerClass(className)}>
         <span className="min-w-0 flex-1 truncate">
           <Combobox.Value />
         </span>
@@ -108,4 +107,10 @@ export function SearchableSelect({
       </Combobox.Portal>
     </Combobox.Root>
   );
+}
+
+/** For a list whose length is the teacher's data: searchable once it passes 8 options. */
+export function ListSelect(props: SelectProps) {
+  const List = props.options.length > 8 ? SearchableSelect : Select;
+  return <List {...props} />;
 }

@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
+import { ListSelect } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
 import { MATERIAL_STATUSES, type MaterialQuery } from "../schema/library";
 import { MATERIALS_PATH } from "./materials-href";
@@ -46,7 +47,7 @@ export function MaterialFilters({
       </div>
       <div className="grid min-w-0 gap-3 sm:grid-cols-3">
         <Filter id="materials-grade" label={t("filters.grade")}>
-          <Select
+          <ListSelect
             id="materials-grade"
             name="grade"
             defaultValue={String(query.grade ?? "")}
