@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, like, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, like, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import type { AiUsage } from "@/lib/ai";
@@ -108,6 +108,35 @@ export async function listDraftLevels(
         eq(questions.ownerId, input.ownerId),
       ),
     );
+}
+
+/**
+ * The stems of the request's saved questions of one type, as the model last wrote them (a
+ * teacher's edit is not sent back to it). Those of batch `first` come before the others.
+ */
+export async function listDraftStems(
+  db: AnyDb,
+  input: { requestId: string; ownerId: string; type: string; first: number },
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinctOn([questions.id], {
+      stemMd: questionVersions.stemMd,
+      batchNo: sql<number>`coalesce(${questions.batchNo}, 1)`,
+    })
+    .from(questions)
+    .innerJoin(questionVersions, eq(questionVersions.questionId, questions.id))
+    .where(
+      and(
+        eq(questions.generationRequestId, input.requestId),
+        eq(questions.ownerId, input.ownerId),
+        eq(questions.type, input.type),
+        eq(questionVersions.ownerId, input.ownerId),
+        eq(questionVersions.author, "ai"),
+      ),
+    )
+    .orderBy(questions.id, desc(questionVersions.versionNo));
+  const rank = (row: { batchNo: number }) => (row.batchNo === input.first ? 0 : 1);
+  return rows.sort((a, b) => rank(a) - rank(b)).map((row) => row.stemMd);
 }
 
 // A top-up is written at most once. What remembers that is its ai_calls row, told apart by the end

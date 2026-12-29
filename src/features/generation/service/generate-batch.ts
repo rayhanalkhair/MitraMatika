@@ -32,6 +32,7 @@ import {
   finishedBatchNumbers,
   insertAiCall,
   listDraftLevels,
+  listDraftStems,
   loadRequest,
   persistDrafts,
   releaseTopUp,
@@ -41,13 +42,17 @@ import {
   type AnyDb,
 } from "./persist";
 import { enqueueRequestPictures } from "./illustrate";
-import { materialContextBudget, type GenerateMcParams } from "./prompts/generate-mc.id";
+import {
+  avoidStemsBlock,
+  materialContextBudget,
+  type GenerateMcParams,
+} from "./prompts/generate-mc.id";
 import {
   materialSelectionSchema,
   type MaterialSelection,
 } from "../schema/material-selection";
 import { validateCitations } from "./citations";
-import { buildMaterialContext } from "./material-context";
+import { buildMaterialContext, estimateTokens } from "./material-context";
 import { citationSources, type MaterialPack } from "./material-sources";
 import type { TopicDetail } from "@/features/curriculum";
 import {
@@ -287,6 +292,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       count: number,
       type: BatchPlan["type"],
       set?: BatchPlan,
+      reserved = 0,
     ): Promise<{ pack: MaterialPack | null; unrelated: boolean; tokens: number }> => {
       if (!selection) return { pack: null, unrelated: false, tokens: 0 };
       const context = await buildMaterialContext(deps.db, {
@@ -294,12 +300,13 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         materialId: selection.materialId,
         selection,
         topicId,
-        maxTokens: materialContextBudget(
-          count,
-          type,
-          params.figures === "auto" && set?.figures !== false,
-          set?.stimulusSet === true,
-        ),
+        maxTokens:
+          materialContextBudget(
+            count,
+            type,
+            params.figures === "auto" && set?.figures !== false,
+            set?.stimulusSet === true,
+          ) - reserved,
       });
       return {
         pack:
@@ -564,7 +571,23 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         "Topik untuk permintaan ini tidak ditemukan.",
       );
     }
-    const loaded = await loadMaterial(topic.id, batch.count, batch.type, batch);
+    // The extra call repeats the batch's prompt, so it is told what is already written.
+    const avoidStems = topUp
+      ? await listDraftStems(deps.db, {
+          requestId,
+          ownerId,
+          type: batch.type,
+          first: batch.index - plan.length + 1,
+        })
+      : [];
+    const stemTokens = estimateTokens(avoidStemsBlock(avoidStems));
+    const loaded = await loadMaterial(
+      topic.id,
+      batch.count,
+      batch.type,
+      batch,
+      stemTokens,
+    );
     const material = loaded.pack;
     if (selection && !material) {
       if (topUp) return finish(carried.tally);
@@ -578,7 +601,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             "Materi sumber tidak dapat dipakai.",
           );
     }
-    const pack = packFor(topic, material, batch);
+    const pack = { ...packFor(topic, material, batch), avoidStems };
     const promptVersion = generationPromptVersion(batch.type, pack);
     // What the batch may cost: its questions, its material, and (when it is verified) the one
     // regeneration it is allowed.
@@ -589,7 +612,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       (batch.stimulusSet ? STIMULUS_OUTPUT_TOKENS : 0) +
       figureTokens(batch.count, figures) +
       (verifyEnabled ? figureTokens(1, figures) : 0) +
-      loaded.tokens;
+      loaded.tokens +
+      stemTokens;
 
     const batchNo = batch.index + 1;
     // The version of a row that uses up the top-up; a call refused for now keeps the plain one.

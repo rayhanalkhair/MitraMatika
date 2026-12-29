@@ -31,7 +31,7 @@ import {
 import type { HandlerResult } from "@/lib/jobs/handler";
 import type { Progress } from "@/lib/jobs/types";
 import { createGenerateBatchHandler } from "./generate-batch";
-import { GENERATE_QUOTA, SOLVE_QUOTA } from "./quota";
+import { estimateBatchTokens, GENERATE_QUOTA, SOLVE_QUOTA } from "./quota";
 import {
   batchJson,
   buildContext,
@@ -40,6 +40,7 @@ import {
   seedGenerationRequest,
   solverPicking,
 } from "./test-support";
+import { shortBatchJson } from "./fixtures";
 
 let database: TestDatabase;
 const NOW = new Date("2026-10-11T10:00:00.000Z");
@@ -218,6 +219,62 @@ describe("the top-up of a short batch", () => {
       rejected: 1,
       findings: { key_not_final_answer: 1 },
     });
+  });
+
+  it("tells the model the stems already saved, only in the extra call", async () => {
+    const { jobId } = await seed(3);
+    const { handler, provider } = setup([twoOfThree, batchJson(1)]);
+
+    await drive(handler, jobId);
+
+    const [first, extra] = provider.calls.map((call) => call.prompt);
+    expect(first).not.toContain("<<<SOAL_LAMA");
+    const listed = extra.split("<<<SOAL_LAMA")[1].split("SOAL_LAMA>>>")[0];
+    expect(listed).toContain("- Hitung $1 + 1$.");
+    expect(listed).toContain("- Hitung $2 + 2$.");
+    expect(listed).not.toContain("Hitung $3 + 3$.");
+  });
+
+  it("lists the stems of its own type only", async () => {
+    const { jobId } = await seed(5, [
+      { type: "short_answer", count: 2 },
+      { type: "multiple_choice", count: 3 },
+    ]);
+    const { handler, provider } = setup([shortBatchJson(2), twoOfThree, batchJson(1)]);
+
+    await drive(handler, jobId);
+
+    const extra = provider.calls[2].prompt;
+    expect(extra).toContain("<<<SOAL_LAMA");
+    expect(extra).not.toContain("Hitung $101 + 101$.");
+  });
+
+  it("counts the listed stems in the quota estimate", async () => {
+    const { jobId } = await seed(3);
+    await step(setup([twoOfThree]).handler, jobId);
+    const spent = await database.db.select().from(aiCalls);
+    const used = spent.reduce(
+      (sum, row) => sum + (row.inputTokens ?? 0) + (row.outputTokens ?? 0),
+      0,
+    );
+    // Room for the question alone, not for the question and the stems it must not repeat.
+    await database.db.insert(aiCalls).values({
+      ownerId: USER_A,
+      task: "generate_questions",
+      provider: "groq",
+      model: GENERATE_QUOTA.model,
+      promptVersion: "seeded@1",
+      inputTokens: GENERATE_QUOTA.perDay - used - estimateBatchTokens(1) - 5,
+      outputTokens: 0,
+      outcome: "ok",
+      createdAt: new Date(NOW.getTime() - 3_600_000),
+    });
+
+    const { handler, provider } = setup([batchJson(1)]);
+    const result = await step(handler, jobId);
+
+    expect(result.kind).toBe("done");
+    expect(provider.calls).toHaveLength(0);
   });
 
   it("never saves more than was asked for", async () => {
