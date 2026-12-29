@@ -7,7 +7,10 @@ import {
   pickTopic,
   questionCards,
   resetScenario,
+  sendRequest,
   setScenario,
+  toQuestions,
+  toSummary,
   waitForReviewReady,
   GENERATION_WAIT,
 } from "./helpers";
@@ -66,6 +69,10 @@ test.describe("Buat Soal topic picker", () => {
     const search = page.getByRole("searchbox", { name: "Cari topik" });
     if (!(await search.isVisible()))
       test.skip(true, "catalogue not available in this environment");
+    // The Elemen first: its topics only show once it is chosen.
+    await expect(page.getByRole("radio", { name: T.topicTitle })).toHaveCount(0);
+    await pickTopic(page);
+    await toQuestions(page);
     await expect(page.getByRole("group", { name: "Jumlah soal" })).toBeVisible();
     await expect(page.getByRole("group", { name: "Tingkat kesulitan" })).toBeVisible();
     await expect(page.getByText("Total 5 soal")).toBeVisible();
@@ -73,7 +80,7 @@ test.describe("Buat Soal topic picker", () => {
     await expect(page.getByRole("radio", { name: "Sedang" })).toBeChecked();
     await expect(page.getByRole("group", { name: "Tingkat berpikir" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Campuran" })).toBeChecked();
-    await expect(page.getByText("1 LOTS, 2 MOTS, 2 HOTS")).toBeVisible();
+    await expect(page.getByText("1 LOTS, 2 MOTS, 2 HOTS", { exact: true })).toBeVisible();
     // The style sits under "Opsi lain"; the opened section is scanned too.
     await page.getByText("Opsi lain").click();
     await expect(page.getByRole("radio", { name: "Kontekstual" })).toBeChecked();
@@ -81,7 +88,9 @@ test.describe("Buat Soal topic picker", () => {
       .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
       .analyze();
     expect(results.violations).toEqual([]);
-    await expect(page.getByRole("button", { name: "Buat soal" })).toBeVisible();
+    await toSummary(page);
+    await expect(page.getByRole("button", { name: T.submit })).toBeVisible();
+    await expectNoAxeViolations(page, "/generate summary step");
   });
 
   test("shows the not-found page for an unknown or malformed request id", async ({
@@ -115,11 +124,12 @@ test.describe("20 questions in one request", () => {
   }) => {
     await page.goto("/generate");
     await pickTopic(page);
+    await toQuestions(page);
     const more = page.getByRole("button", { name: "Tambah Pilihan ganda", exact: true });
     for (let i = 0; i < 15; i += 1) await more.click();
     await expect(page.getByText("Total 20 soal")).toBeVisible();
     await expect(more).toBeDisabled();
-    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await sendRequest(page);
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
 
     await waitForReviewReady(page, 20);

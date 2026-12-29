@@ -12,6 +12,7 @@ import {
   setScenario,
   waitForReviewReady,
   withViewport,
+  sendRequest,
 } from "./helpers";
 
 // One assessment travels through the whole file: a school template is made in Settings, three
@@ -130,7 +131,7 @@ test.describe("assessment builder and export", () => {
     const topic = page.getByRole("radio", { name: T.topicTitle });
     await topic.check();
     await expect(topic).toBeChecked();
-    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await sendRequest(page);
     await page.waitForURL(REQUEST_WITH_RETURN, { timeout: GENERATION_WAIT });
     await waitForReviewReady(page, 5);
 

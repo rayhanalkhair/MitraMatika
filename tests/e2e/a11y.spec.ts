@@ -4,10 +4,12 @@ import {
   DESKTOP,
   NAVIGATION_TIMEOUT,
   PHONE,
-  T,
   createRequest,
   expectNoAxeViolations,
   expectNoHorizontalScroll,
+  pickTopic,
+  toQuestions,
+  toSummary,
   questionCards,
   resetScenario,
   saveButton,
@@ -29,7 +31,7 @@ test.describe("accessibility after a failed submit", () => {
   test("axe is clean on /generate after a submit without a topic", async ({ page }) => {
     await page.goto("/generate");
     const form = page.getByRole("main");
-    await submitUntil(form.getByRole("button", { name: T.submit, exact: true }), () =>
+    await submitUntil(form.getByRole("button", { name: "Lanjut ke Soal" }), () =>
       expect(form.getByText("Pilih satu topik terlebih dahulu.").first()).toBeVisible({
         timeout: 2_000,
       }),
@@ -56,6 +58,33 @@ test.describe("accessibility after a failed submit", () => {
     );
     await expectNoAxeViolations(page, "/settings templates card after a failed submit");
   });
+});
+
+test.describe("accessibility of the Buat Soal steps", () => {
+  for (const viewport of [PHONE, DESKTOP]) {
+    test(`axe is clean on each step at ${String(viewport.width)} px`, async ({
+      browser,
+    }) => {
+      await withViewport(browser, { viewport }, async (page) => {
+        const check = async (label: string) => {
+          await expectNoAxeViolations(page, label);
+          await expectNoHorizontalScroll(page, label);
+        };
+        await page.goto("/generate");
+        await pickTopic(page);
+        await check("the topic step");
+        await toQuestions(page);
+        await check("the questions step");
+        await page.getByRole("button", { name: "Tambah jenis soal" }).click();
+        await expect(page.getByRole("menu")).toBeVisible();
+        await expectNoAxeViolations(page, "the question kinds menu", "[role=menu]");
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+        await toSummary(page);
+        await check("the summary step");
+      });
+    });
+  }
 });
 
 test.describe("accessibility of the sidebar states", () => {

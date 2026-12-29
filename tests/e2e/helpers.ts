@@ -209,7 +209,36 @@ export async function submitRequest(
 ) {
   await page.goto("/generate");
   await pickTopic(page, topicQuery);
+  await sendRequest(page);
+}
+
+const stepHeading = (page: Page, name: "Topik" | "Soal" | "Ringkasan") =>
+  page.getByRole("heading", { level: 2, name, exact: true });
+
+// Step 1 to step 2; a topic (or a material) must be chosen.
+export async function toQuestions(page: Page) {
+  await page.getByRole("button", { name: "Lanjut ke Soal", exact: true }).click();
+  await expect(stepHeading(page, "Soal")).toBeVisible();
+}
+
+export async function toSummary(page: Page) {
+  await page.getByRole("button", { name: "Lanjut ke Ringkasan", exact: true }).click();
+  await expect(stepHeading(page, "Ringkasan")).toBeVisible();
+}
+
+// From whichever step the form is on: through the rest of the steps, then "Buat soal".
+export async function sendRequest(page: Page) {
+  const next = page.getByRole("button", { name: "Lanjut ke Soal", exact: true });
+  if (await next.isVisible()) await toQuestions(page);
+  const last = page.getByRole("button", { name: "Lanjut ke Ringkasan", exact: true });
+  if (await last.isVisible()) await toSummary(page);
   await page.getByRole("button", { name: T.submit, exact: true }).click();
+}
+
+// Adds a question kind (or a stimulus set) that has no row yet, on step 2.
+export async function addKind(page: Page, name: string) {
+  await page.getByRole("button", { name: "Tambah jenis soal", exact: true }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
 }
 
 // On /generate: picks the topic by searching (the form is not submitted).
@@ -221,8 +250,8 @@ export async function pickTopic(page: Page, topicQuery: string = T.topicQuery) {
   const topic = page.getByRole("radio", { name: T.topicTitle });
   await topic.check();
   await expect(topic).toBeChecked();
-  // The selected-topic summary: the title is an h4 under the "Topik dipilih" h3.
-  await expect(page.getByRole("heading", { name: T.topicTitle, level: 4 })).toBeVisible();
+  // The selected-topic summary: the title is an h5 under the "Topik dipilih" h4.
+  await expect(page.getByRole("heading", { name: T.topicTitle, level: 5 })).toBeVisible();
 }
 
 // Opens the dropdown with that label and picks the option with that text; a searchable one is
