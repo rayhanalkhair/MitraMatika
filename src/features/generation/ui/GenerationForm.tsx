@@ -225,12 +225,12 @@ export function GenerationForm({
       : (topics.find((topic) => topic.stableKey === material.topicKey)?.title ??
         material.found?.title);
 
-  // "Lanjut ke Soal" pressed while the topic of the material is still being looked up.
-  const waiting = useRef(false);
+  // The material selection whose topic "Lanjut ke Soal" is waiting for.
+  const waiting = useRef<string | null>(null);
   const next = async () => {
     if (step === "summary") return;
     if (step === "topic" && material.pending) {
-      waiting.current = true;
+      waiting.current = material.key;
       return;
     }
     // An incomplete material selection has no topic yet: only the material is at fault.
@@ -247,13 +247,15 @@ export function GenerationForm({
     open(step === "topic" ? "questions" : "summary");
   };
   const continueWaiting = useEffectEvent(() => {
-    if (!waiting.current || material.pending) return;
-    waiting.current = false;
-    void next();
+    if (waiting.current === null || material.pending) return;
+    // Moving on is only right for the selection the teacher pressed it on.
+    const same = waiting.current === material.key;
+    waiting.current = null;
+    if (same) void next();
   });
   useEffect(() => {
     continueWaiting();
-  }, [material.pending]);
+  }, [material.pending, material.key]);
 
   const panel = (name: StepName) => ({
     title: tStep(name),

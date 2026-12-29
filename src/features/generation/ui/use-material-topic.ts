@@ -63,6 +63,8 @@ export function useMaterialTopic<TOut>(
 
   return {
     fromMaterial,
+    // Names the selection; null while it is incomplete.
+    key,
     complete: key !== null,
     pending: key !== null && answered === null && mine === null,
     found: answered?.topic ?? null,

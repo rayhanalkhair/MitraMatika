@@ -1236,6 +1236,16 @@ describe("GenerationForm with the real topic picker", () => {
       expect(screen.queryByText("Pilih satu topik terlebih dahulu.")).toBeNull();
     });
 
+    it("does not move on by itself once the teacher changed what was waited for", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await choosePythagoras();
+      await pickMaterial();
+      await next();
+      await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
+      await act(() => Promise.resolve());
+      expect(heading()).toBeNull();
+    });
+
     it("shows the topic error when the awaited lookup finds none", async () => {
       lookupMock.fn.mockResolvedValue({ ok: false, reason: "none" });
       renderWithIntl(<Page materials={MATERIALS} />);
