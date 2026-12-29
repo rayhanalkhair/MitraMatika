@@ -4,10 +4,12 @@ import { useLocale, useTimeZone, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useId, useRef, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { Field } from "@/components/forms/Field";
 import { SubmitButton } from "@/components/forms/SubmitButton";
+import { SearchableSelect } from "@/components/ui/combobox";
+import { Select } from "@/components/ui/select";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useFocusFirstInvalid } from "@/lib/forms/focus-first-invalid";
 import { formatBankDate } from "@/lib/format-date";
@@ -271,9 +273,17 @@ export function StructureEditor({
   const fieldError = (name: keyof typeof FIELD_ERROR_KEYS) =>
     errors[name] ? t(FIELD_ERROR_KEYS[name]) : undefined;
 
-  const grades = [7, 8, 9].filter((value) =>
-    topics.some((topic) => topic.grade === value),
-  );
+  // Listed by grade.
+  const topicOptions = [
+    { value: "", label: t("topicNone") },
+    ...[...topics]
+      .sort((a, b) => a.grade - b.grade)
+      .map((topic) => ({
+        value: topic.id,
+        label: topic.title,
+        group: tLibrary("grade", { grade: topic.grade }),
+      })),
+  ];
   const maxPage = pageCount ?? undefined;
   const atLimit = fields.length >= MAX_CHAPTERS;
 
@@ -352,20 +362,28 @@ export function StructureEditor({
           </div>
           <Field id={`${id}-grade`} label={t("grade")} error={fieldError("grade")}>
             {(a11y) => (
-              <select
-                id={`${id}-grade`}
-                {...register("grade")}
-                defaultValue={initial.grade}
-                {...a11y}
-                className={control}
-              >
-                <option value="">{t("gradeNone")}</option>
-                {[7, 8, 9].map((value) => (
-                  <option key={value} value={value}>
-                    {tLibrary("grade", { grade: value })}
-                  </option>
-                ))}
-              </select>
+              <Controller
+                control={form.control}
+                name="grade"
+                render={({ field }) => (
+                  <Select
+                    id={`${id}-grade`}
+                    name={field.name}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    options={[
+                      { value: "", label: t("gradeNone") },
+                      ...[7, 8, 9].map((value) => ({
+                        value: String(value),
+                        label: tLibrary("grade", { grade: value }),
+                      })),
+                    ]}
+                    {...a11y}
+                    className={control}
+                  />
+                )}
+              />
             )}
           </Field>
           <Field
@@ -433,26 +451,22 @@ export function StructureEditor({
                     {...chapterProps(index, "pageEnd", errorId)}
                     className={control}
                   />
-                  <select
-                    aria-label={t("topic", { number })}
-                    {...register(chapterPath(index, "topicId"))}
-                    defaultValue={field.topicId}
-                    {...chapterProps(index, "topicId", errorId)}
-                    className={control}
-                  >
-                    <option value="">{t("topicNone")}</option>
-                    {grades.map((value) => (
-                      <optgroup key={value} label={tLibrary("grade", { grade: value })}>
-                        {topics
-                          .filter((topic) => topic.grade === value)
-                          .map((topic) => (
-                            <option key={topic.id} value={topic.id}>
-                              {topic.title}
-                            </option>
-                          ))}
-                      </optgroup>
-                    ))}
-                  </select>
+                  <Controller
+                    control={form.control}
+                    name={chapterPath(index, "topicId")}
+                    render={({ field: topic }) => (
+                      <SearchableSelect
+                        aria-label={t("topic", { number })}
+                        name={topic.name}
+                        value={topic.value}
+                        onValueChange={topic.onChange}
+                        onBlur={topic.onBlur}
+                        options={topicOptions}
+                        {...chapterProps(index, "topicId", errorId)}
+                        className={control}
+                      />
+                    )}
+                  />
                   <button
                     type="button"
                     aria-label={t("removeChapter", { number })}

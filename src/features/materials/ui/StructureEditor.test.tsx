@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
+import { chooseOption } from "@/test/select";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -74,11 +75,9 @@ describe("StructureEditor", () => {
     renderWithIntl(<StructureEditor {...base} proposal={proposal} />);
     expect(screen.getByText(PROPOSAL_NOTE)).toBeTruthy();
     expect(input("Judul").value).toBe("Matematika Kelas VIII");
-    expect(screen.getByLabelText<HTMLSelectElement>("Kelas").value).toBe("8");
+    expect(screen.getByLabelText("Kelas").textContent).toBe("Kelas 8");
     expect(input("Judul bab 2").value).toBe("SPLDV");
-    expect(screen.getByLabelText<HTMLSelectElement>("Topik kurikulum bab 2").value).toBe(
-      TOPIC,
-    );
+    expect(screen.getByLabelText("Topik kurikulum bab 2").textContent).toBe("SPLDV");
     await userEvent.type(input("Tahun ajaran"), "2026/2027");
     await userEvent.click(save());
     await waitFor(() => {
@@ -97,7 +96,7 @@ describe("StructureEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "Hapus bab 2" }));
     await userEvent.click(screen.getByRole("button", { name: "Tambah bab" }));
     await userEvent.type(input("Judul bab 2"), "Bab baru");
-    await userEvent.selectOptions(screen.getByLabelText("Topik kurikulum bab 2"), TOPIC);
+    await chooseOption(screen.getByLabelText("Topik kurikulum bab 2"), "SPLDV");
     await userEvent.click(save());
     await waitFor(() => {
       expect(mocks.confirmStructure).toHaveBeenCalledTimes(1);
