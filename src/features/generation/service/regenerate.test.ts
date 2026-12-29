@@ -1066,7 +1066,7 @@ describe("regenerate a short answer", () => {
     const prompts = await database.db.select().from(aiCalls);
     expect(prompts.map((call) => call.promptVersion).sort()).toEqual([
       "regenerate-short-answer.id@1",
-      "solve-short-answer.id@1",
+      "solve-short-answer.id@2",
     ]);
   });
 });

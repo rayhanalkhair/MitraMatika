@@ -232,7 +232,7 @@ describe("verifyRequest", () => {
       jobId: seeded.jobId,
       task: "solve_independent",
       model: SOLVE_QUOTA.model,
-      promptVersion: "solve-independent.id@2",
+      promptVersion: "solve-independent.id@3",
       outcome: "ok",
       inputTokens: 100,
       outputTokens: 50,
