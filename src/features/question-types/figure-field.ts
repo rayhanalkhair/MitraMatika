@@ -3,19 +3,53 @@
 import { z } from "zod";
 import { checkFigure } from "@/features/figures/checks";
 import { normalizeFigure } from "@/features/figures/normalize";
-import { parseFigure, type FigureSpec } from "@/features/figures/spec";
+import { figureSchema, parseFigure, type FigureSpec } from "@/features/figures/spec";
 import type { StructuralFinding } from "./mc-checks";
 
-export type AiFigure = { spec: FigureSpec } | { error: string };
+// `paths` are the schema fields that could not be read, for the usage events: never a value.
+export type AiFigure = { spec: FigureSpec } | { error: string; paths: string[] };
+
+const KINDS: readonly string[] = [
+  "triangle",
+  "quadrilateral",
+  "circle",
+  "angle",
+  "solid",
+  "coordinate",
+  "number_line",
+  "table",
+  "bar_chart",
+  "pie_chart",
+  "line_chart",
+] satisfies FigureSpec["kind"][];
+
+// Enough to say what went wrong without letting a long list fill the event.
+const MAX_PATHS = 10;
+
+function unreadablePaths(input: unknown): string[] {
+  const issues = figureSchema.safeParse(input).error?.issues ?? [];
+  const given = (input as { kind?: unknown } | null)?.kind;
+  const kind = typeof given === "string" && KINDS.includes(given) ? given : "unknown";
+  const paths = issues.map((issue) => [kind, ...issue.path.map(String)].join("."));
+  return [...new Set(paths)].slice(0, MAX_PATHS);
+}
+
+// A question is checked and then passed on: an unreadable figure keeps what was found the first
+// time. Held by identity, so an answer cannot pose as one.
+const unread = new WeakSet<object>();
 
 export const figureField = z
   .unknown()
   .transform((value): AiFigure | undefined => {
     if (value === undefined || value === null) return undefined;
+    if (typeof value === "object" && unread.has(value)) return value as AiFigure;
     // Already read once (a question checked and then passed on).
-    const input = isRead(value) ? value.spec : value;
-    const parsed = parseFigure(normalizeFigure(input));
-    return parsed.ok ? { spec: parsed.spec } : { error: parsed.error };
+    const input = normalizeFigure(isRead(value) ? value.spec : value);
+    const parsed = parseFigure(input);
+    if (parsed.ok) return { spec: parsed.spec };
+    const failed = { error: parsed.error, paths: unreadablePaths(input) };
+    unread.add(failed);
+    return failed;
   })
   .optional();
 
@@ -63,6 +97,22 @@ function findingsOf(
     ? []
     : [{ code: "figure_inconsistent", message: problems.join(" ") }];
 }
+
+// Words that send the reader to a drawing. Generous on purpose: a question kept without the figure
+// it talks about cannot be answered, one refused is only written again.
+const FIGURE_WORDS =
+  /gambar|diagram|grafik|tabel|sketsa|denah|ilustrasi|bidang (?:koordinat|kartesius)|garis bilangan|\b(?:tampak|terlihat|ditunjukkan|disajikan|di samping)\b|\bperhatikan\b(?!\s+(?:pernyataan|persamaan))/i;
+const SHAPES =
+  "segitiga|persegi|jajar ?genjang|belah ketupat|trapesium|layang|lingkaran|juring|sudut|kubus|balok|prisma|limas|tabung|kerucut|bola|bangun|bidang|garis|data|peta|pola";
+const HERE = "berikut|di bawah ini|di atas";
+const SHAPE_HERE = new RegExp(
+  `(?:${SHAPES})[^.?!]{0,40}(?:${HERE})|(?:${HERE})[^.?!]{0,20}(?:${SHAPES})`,
+  "i",
+);
+
+/** Whether a stem cannot do without a figure. */
+export const mentionsFigure = (stem: string) =>
+  FIGURE_WORDS.test(stem) || SHAPE_HERE.test(stem);
 
 export function figureFindings(question: { figure?: AiFigure }): StructuralFinding[] {
   return findingsOf(question.figure, () => sourceTexts(question));

@@ -73,7 +73,6 @@ import {
   unmarkExtraInfo,
   stimulusFindings,
   typeDef,
-  type StructuralFinding,
 } from "@/features/question-types";
 import { planBatches, type BatchPlan } from "./plan-batches";
 import { requestStatusCounts, verifyRequest, type StatusCounts } from "./verify-batch";
@@ -107,20 +106,29 @@ class PersistFailedError extends Error {}
 class StructuralFailedError extends RetryableJobError {
   rejected: number;
   findings: Record<string, number>;
-  constructor(rejected: number, findings: Record<string, number>) {
+  figurePaths: Record<string, number>;
+  constructor(
+    rejected: number,
+    findings: Record<string, number>,
+    figurePaths: Record<string, number>,
+  ) {
     super("structural_failed", "Tidak ada soal yang lolos pemeriksaan struktur.");
     this.rejected = rejected;
     this.findings = findings;
+    this.figurePaths = figurePaths;
   }
 }
 
-function countFindings(findings: StructuralFinding[]): Record<string, number> {
+function countOf(keys: readonly string[]): Record<string, number> {
   const counts: Record<string, number> = {};
-  for (const finding of findings) counts[finding.code] = (counts[finding.code] ?? 0) + 1;
+  for (const key of keys) counts[key] = (counts[key] ?? 0) + 1;
   return counts;
 }
 
 const mismatchMetadata = (count = 0) => (count > 0 ? { levelMismatches: count } : {});
+
+const pathMetadata = (figurePaths: Record<string, number>) =>
+  Object.keys(figurePaths).length > 0 ? { figurePaths } : {};
 
 // A batch may have one contradicted question regenerated; its price is part of the batch's estimate.
 const MAX_REGENERATIONS_PER_BATCH = 1;
@@ -189,6 +197,7 @@ type CallOutcome =
       durationMs: number;
       rejected: number;
       findings: Record<string, number>;
+      figurePaths: Record<string, number>;
       // Kept questions whose own level differs from the slot's target (recorded, not refused).
       levelMismatches: number;
     }
@@ -692,9 +701,10 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           findings: [...typeDef(batch.type).structuralChecks(question), ...setFindings],
         }));
         const rejectedChecks = checked.filter((item) => item.findings.length > 0);
-        const findingCounts = countFindings(
-          rejectedChecks.flatMap((item) => item.findings),
+        const findingCounts = countOf(
+          rejectedChecks.flatMap((item) => item.findings.map((finding) => finding.code)),
         );
+        const figurePaths = countOf(result.value.unreadable ?? []);
         const kept = checked
           .filter((item) => item.findings.length === 0)
           .slice(0, batch.count);
@@ -738,7 +748,11 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           });
           return {
             kind: "failed",
-            error: new StructuralFailedError(rejectedChecks.length, findingCounts),
+            error: new StructuralFailedError(
+              rejectedChecks.length,
+              findingCounts,
+              figurePaths,
+            ),
           };
         }
         // Material mode: each kept question's citations, checked against the passages it was given.
@@ -819,6 +833,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           durationMs: latencyMs,
           rejected: rejectedChecks.length,
           findings: findingCounts,
+          figurePaths,
           levelMismatches,
         };
       });
@@ -910,6 +925,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
               returned: outcome.count,
               rejected: outcome.rejected,
               findings: outcome.findings,
+              ...pathMetadata(outcome.figurePaths),
               ...mismatchMetadata(outcome.levelMismatches),
             },
           });
@@ -1003,6 +1019,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
                     code: "structural_failed",
                     rejected: error.rejected,
                     findings: error.findings,
+                    ...pathMetadata(error.figurePaths),
                   }
                 : {
                     code:

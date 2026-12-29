@@ -557,6 +557,48 @@ describe("generate_batch handler", () => {
     });
   });
 
+  it("says which figure fields could not be read when no question passes", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      ...c,
+      params: {
+        grade: 8,
+        topicId: c.topicId,
+        topicStableKey: "spldv",
+        topicTitle: "SPLDV",
+        curriculumVersionId: c.versionId,
+        quantity: 1,
+        difficulty: "sedang",
+        version: 2,
+        style: "kontekstual",
+        figures: "auto",
+        levels: { lots: 20, mots: 40, hots: 40 },
+        composition: [{ type: "multiple_choice", count: 1 }],
+      },
+    });
+    const { handler } = setup([
+      batchOf([
+        {
+          ...questionJson(1),
+          stem_md: "Perhatikan gambar berikut. Hitung $1 + 1$.",
+          figure: { kind: "circle", radius: { length: ["rahasia"] } },
+        },
+      ]),
+    ]);
+
+    await expect(
+      handler(await buildContext(database.db, jobId, { now: NOW, attempts: 2 })),
+    ).rejects.toMatchObject({ code: "structural_failed" });
+
+    const [event] = await database.db.select().from(usageEvents);
+    expect(event.metadata).toMatchObject({
+      findings: { figure_invalid: 1 },
+      figurePaths: { "circle.radius.length": 1 },
+    });
+    expect(JSON.stringify(event.metadata)).not.toContain("rahasia");
+  });
+
   it("fails the attempt when no question passes, recording the spent tokens", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedGenerationRequest(database.db, {

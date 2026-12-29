@@ -73,7 +73,8 @@ export {
 } from "./registry";
 export type { BuiltQuestionType, GeneratedQuestion, QuestionBody } from "./registry";
 export type { KeyPart, QuestionTypeDef, StoredVersion, VersionColumns } from "./types";
-export { figureFindings, figureOf } from "./figure-field";
+export { figureFindings, figureOf, mentionsFigure } from "./figure-field";
+export type { AiFigure } from "./figure-field";
 export { STIMULUS_BODY_MAX, stimulusKind, stimulusText } from "./stimulus";
 export { liftMarkdownTable } from "./stimulus-table";
 export { unmarkExtraInfo } from "./extra-info";

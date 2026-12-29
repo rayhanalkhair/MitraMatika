@@ -24,7 +24,7 @@ const params = {
 
 const figure = { kind: "circle", radius: { label: "7 cm" } };
 const answer = () => ({
-  questions: [{ ...JSON.parse(JSON.stringify(questionJson(1))), figure }],
+  questions: [{ ...questionJson(1), stem_md: "Jari-jarinya $7$ cm.", figure }],
 });
 
 // A gateway that returns what the model would, through the call's own parser.
@@ -70,6 +70,74 @@ describe("figures in generation", () => {
       } as never).parse(answer()).questions[0].figure;
     expect(regenerated(false)).toBeUndefined();
     expect(regenerated(true)).toEqual({ spec: figure });
+  });
+
+  const answering = (stem_md: string, drawn: unknown) =>
+    ({
+      generate: ({ parse }: { parse: (raw: unknown) => unknown }) =>
+        Promise.resolve({
+          provider: "x",
+          model: "y",
+          value: parse({ questions: [{ ...questionJson(1), stem_md, figure: drawn }] }),
+        }),
+    }) as never;
+
+  const unreadable = {
+    kind: "triangle",
+    points: ["A", "B", "C"],
+    sides: [{ length: [] }],
+  };
+  const wrong = { kind: "circle", radius: { label: "99 cm" } };
+
+  it.each([
+    ["cannot be read", unreadable, ["triangle.sides.0.length"]],
+    ["disagrees with it", wrong, []],
+  ])(
+    "drops a figure that %s from a question that needs none",
+    async (_, drawn, paths) => {
+      const result = await generateBatchOf(
+        "multiple_choice",
+        answering("Hitung $1 + 1$.", drawn),
+        { ...params, figures: true },
+      );
+      expect(result.value.questions[0].figure).toBeUndefined();
+      expect(result.value.unreadable).toEqual(paths);
+
+      const regenerated = regenerationOf("multiple_choice", {
+        previousStemMd: "Soal lama.",
+        pack: { ...params, figures: true },
+      } as never).parse({
+        questions: [{ ...questionJson(1), stem_md: "Hitung $1 + 1$.", figure: drawn }],
+      });
+      expect(regenerated.questions[0].figure).toBeUndefined();
+    },
+  );
+
+  it.each([
+    "Perhatikan gambar berikut. Hitung $1 + 1$.",
+    "Perhatikan segitiga di bawah ini.",
+    "Diagram batang itu menunjukkan hasil panen.",
+    "Berdasarkan tabel tersebut, hitung.",
+    "Sketsanya tampak di samping.",
+    "Titik A pada bidang koordinat.",
+    "Pada bangun berikut ini, hitung luasnya.",
+  ])("keeps the figure of a question whose stem points at it: %s", async (stem) => {
+    const result = await generateBatchOf("multiple_choice", answering(stem, unreadable), {
+      ...params,
+      figures: true,
+    });
+    expect(result.value.questions[0].figure).toMatchObject({
+      paths: ["triangle.sides.0.length"],
+    });
+  });
+
+  it("names a path by its kind only when the kind is one it knows", async () => {
+    const result = await generateBatchOf(
+      "multiple_choice",
+      answering("Hitung $1 + 1$.", { kind: "Rahasia Budi" }),
+      { ...params, figures: true },
+    );
+    expect(result.value.unreadable).toEqual(["unknown.kind"]);
   });
 
   it("gives a reader without the drawing the figure in words", () => {
