@@ -1,8 +1,9 @@
 import { createHmac } from "node:crypto";
-import { and, eq, gt, inArray, lte } from "drizzle-orm";
+import { and, count, eq, gt, inArray, lte } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import { verification } from "@/lib/db/schema";
+import { lockIdentifier } from "@/lib/db/slot-claim";
 import { ipLimitSubject } from "./client-ip";
 
 // Per address: at most 1 account email of each kind per minute (so a reset is not held back by a
@@ -21,9 +22,11 @@ import { ipLimitSubject } from "./client-ip";
 // normalised address (with the IP for a pair budget) keyed by a per-label key derived from the
 // auth secret: the plain address and IP are never stored or logged, a leaked table cannot be used
 // to test guessed addresses, and the rows of two labels cannot be linked. The index on
-// `identifier` serves the lookups. Two simultaneous requests can both pass the check (accepted;
-// no unique index). Pair rows cannot be found again from the address alone, so account deletion
-// leaves them to expire within the hour (they hold no address or user id).
+// `identifier` serves the lookups. A request counts under an advisory lock on its cooldown
+// identifier and writes only when it passes, so two simultaneous requests cannot both pass and a
+// refused one writes nothing. Pair rows cannot be found again from the address alone, so account
+// deletion leaves them to expire within the hour (they hold no address or user id).
+
 export const SEND_COOLDOWN_SECONDS = 60;
 export const SEND_WINDOW_SECONDS = 3600;
 export const SEND_DAY_SECONDS = 24 * 3600;
@@ -147,48 +150,59 @@ export function createSendLimiter<
     identifier: identifierFor(secret, budget.label),
   }));
 
-  const live = (identifier: string, at: Date) =>
-    db
-      .select({ expiresAt: verification.expiresAt })
-      .from(verification)
-      .where(
-        and(eq(verification.identifier, identifier), gt(verification.expiresAt, at)),
-      );
-
   return {
     async allow(email, ip) {
       const address = normalise(email);
       const at = now();
       const cooldown = cooldownIdentifier(address);
-      if ((await live(cooldown, at)).length > 0) return false;
       const keyed = budgets.map((budget) => ({
         ...budget,
         id: budget.identifier(budget.perPair ? pairSubject(address, ip) : address),
       }));
-      for (const budget of keyed) {
-        if ((await live(budget.id, at)).length >= budget.max) return false;
-      }
-      await db.insert(verification).values([
-        {
-          identifier: cooldown,
-          value: "1",
-          expiresAt: new Date(at.getTime() + SEND_COOLDOWN_SECONDS * 1000),
-        },
-        ...keyed.map((budget) => ({
-          identifier: budget.id,
-          value: "1",
-          expiresAt: new Date(at.getTime() + budget.windowSeconds * 1000),
-        })),
-      ]);
-      await db
-        .delete(verification)
-        .where(
-          and(
-            inArray(verification.identifier, [cooldown, ...keyed.map((b) => b.id)]),
-            lte(verification.expiresAt, at),
-          ),
-        );
-      return true;
+      const identifiers = [cooldown, ...keyed.map((b) => b.id)];
+      // Lock, count, then write only on a pass: every row of this (address, kind) is written under
+      // the cooldown identifier's lock, so two simultaneous requests cannot both pass, and a refused
+      // request writes nothing, so it can never crowd out a real one.
+      return db.transaction(async (tx) => {
+        await lockIdentifier(tx, cooldown);
+        await tx
+          .delete(verification)
+          .where(
+            and(
+              inArray(verification.identifier, identifiers),
+              lte(verification.expiresAt, at),
+            ),
+          );
+        const slots = [
+          { identifier: cooldown, max: 1 },
+          ...keyed.map((budget) => ({ identifier: budget.id, max: budget.max })),
+        ];
+        for (const slot of slots) {
+          const [{ live }] = await tx
+            .select({ live: count() })
+            .from(verification)
+            .where(
+              and(
+                eq(verification.identifier, slot.identifier),
+                gt(verification.expiresAt, at),
+              ),
+            );
+          if (live >= slot.max) return false;
+        }
+        await tx.insert(verification).values([
+          {
+            identifier: cooldown,
+            value: "1",
+            expiresAt: new Date(at.getTime() + SEND_COOLDOWN_SECONDS * 1000),
+          },
+          ...keyed.map((budget) => ({
+            identifier: budget.id,
+            value: "1",
+            expiresAt: new Date(at.getTime() + budget.windowSeconds * 1000),
+          })),
+        ]);
+        return true;
+      });
     },
   };
 }

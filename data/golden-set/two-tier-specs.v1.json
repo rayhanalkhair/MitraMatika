@@ -1,0 +1,65 @@
+{
+  "version": "1",
+  "items": [
+    {
+      "id": "bilangan-berpangkat-beralasan-1",
+      "grade": 8,
+      "topicStableKey": "bilangan-berpangkat-dan-bentuk-akar",
+      "topicTitle": "Bilangan Berpangkat, Bentuk Akar, dan Notasi Ilmiah",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "two_tier",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik bilangan-berpangkat-dan-bentuk-akar"
+    },
+    {
+      "id": "spldv-beralasan-1",
+      "grade": 8,
+      "topicStableKey": "sistem-persamaan-linear-dua-variabel",
+      "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "two_tier",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik sistem-persamaan-linear-dua-variabel"
+    },
+    {
+      "id": "relasi-fungsi-garis-lurus-beralasan-1",
+      "grade": 8,
+      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
+      "topicTitle": "Relasi, Fungsi, dan Persamaan Garis Lurus",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "two_tier",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik relasi-fungsi-dan-persamaan-garis-lurus"
+    },
+    {
+      "id": "bilangan-berpangkat-beralasan-2",
+      "grade": 8,
+      "topicStableKey": "bilangan-berpangkat-dan-bentuk-akar",
+      "topicTitle": "Bilangan Berpangkat, Bentuk Akar, dan Notasi Ilmiah",
+      "difficulty": "sulit",
+      "count": 1,
+      "type": "two_tier",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik bilangan-berpangkat-dan-bentuk-akar"
+    },
+    {
+      "id": "spldv-beralasan-2",
+      "grade": 8,
+      "topicStableKey": "sistem-persamaan-linear-dua-variabel",
+      "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
+      "difficulty": "sulit",
+      "count": 1,
+      "type": "two_tier",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik sistem-persamaan-linear-dua-variabel"
+    },
+    {
+      "id": "relasi-fungsi-garis-lurus-beralasan-2",
+      "grade": 8,
+      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
+      "topicTitle": "Relasi, Fungsi, dan Persamaan Garis Lurus",
+      "difficulty": "sulit",
+      "count": 1,
+      "type": "two_tier",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik relasi-fungsi-dan-persamaan-garis-lurus"
+    }
+  ]
+}

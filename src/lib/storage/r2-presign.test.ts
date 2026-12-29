@@ -24,6 +24,35 @@ describe("createR2Store with the real presigner", () => {
     expect(url.host.endsWith("acct123.r2.cloudflarestorage.com")).toBe(true);
   });
 
+  it("signs an inline GET with the stored type and an inline disposition, for a viewer", async () => {
+    for (const contentType of ["application/pdf", "image/png", "image/jpeg"]) {
+      const url = new URL(
+        await store.signedGetUrl("materials/u1/a", 60, { inline: { contentType } }),
+      );
+      expect(url.searchParams.get("response-content-type")).toBe(contentType);
+      expect(url.searchParams.get("response-content-disposition")).toBe("inline");
+    }
+  });
+
+  it("refuses an inline type that is not a PDF or an image, and refusing to mix inline with a download name", async () => {
+    for (const contentType of [
+      "text/html",
+      "image/svg+xml",
+      "application/javascript",
+      "",
+    ]) {
+      await expect(
+        store.signedGetUrl("materials/u1/a", 60, { inline: { contentType } }),
+      ).rejects.toThrow();
+    }
+    await expect(
+      store.signedGetUrl("materials/u1/a", 60, {
+        downloadName: "soal.pdf",
+        inline: { contentType: "application/pdf" },
+      }),
+    ).rejects.toThrow();
+  });
+
   it("signs a GET URL without any checksum parameter (also no checksum mode)", async () => {
     for (const options of [undefined, { downloadName: "soal.pdf" }]) {
       const url = new URL(await store.signedGetUrl("logos/u1/a.png", 60, options));

@@ -3,22 +3,101 @@
 // the same rows. The caller applies runAsUser (Ruling R1); every statement also names the owner.
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
 import { err, ok, type Result } from "@/lib/result";
 import {
   loadSnapshot,
   type ApprovalSnapshot,
   type AssessmentDb,
 } from "@/features/assessments";
-import { questionVersions } from "@/lib/db/schema";
+import { figureProp, readFigure } from "@/features/figures/spec";
+import {
+  isReviewableMatchingBody,
+  readStoredBody,
+  type QuestionBody,
+} from "@/features/question-types";
+import { questions, questionVersions, stimuli } from "@/lib/db/schema";
+import { readPicture } from "@/lib/illustration";
+import { matchType } from "@/lib/match-type";
 import type { ExportSnapshot, ExportVersion } from "./document-model";
 
-const label = z.enum(["A", "B", "C", "D"]);
-const contentSchema = z.object({
-  options: z.array(z.object({ label, text_md: z.string() })).catch([]),
-  answer: z.object({ correctLabel: label }).nullable().catch(null),
-  steps: z.array(z.string()).catch([]),
-});
+function toExportVersion(body: QuestionBody): ExportVersion | null {
+  return matchType<QuestionBody, ExportVersion | null>(body, {
+    multiple_choice: (mc) => ({
+      type: mc.type,
+      stemMd: mc.stemMd,
+      options: mc.options ?? [],
+      correctLabel: mc.correctLabel,
+      steps: mc.steps ?? [],
+      explanationMd: mc.explanationMd,
+    }),
+    two_tier: (tiers) =>
+      tiers.options === null || tiers.reason === null
+        ? null
+        : {
+            type: tiers.type,
+            stemMd: tiers.stemMd,
+            options: tiers.options,
+            correctLabel: tiers.correctLabel,
+            reason: tiers.reason,
+            steps: tiers.steps ?? [],
+            explanationMd: tiers.explanationMd,
+          },
+    essay: (essay) =>
+      essay.answerDisplayMd === null || essay.keyPoints === null
+        ? null
+        : {
+            type: essay.type,
+            stemMd: essay.stemMd,
+            answerDisplayMd: essay.answerDisplayMd,
+            keyPoints: essay.keyPoints,
+            steps: essay.steps ?? [],
+            explanationMd: essay.explanationMd,
+          },
+    short_answer: (short) =>
+      short.answerDisplayMd === null
+        ? null
+        : {
+            type: short.type,
+            stemMd: short.stemMd,
+            hitungan: short.hitungan,
+            answerDisplayMd: short.answerDisplayMd,
+            unit: short.unit,
+            accepted: short.accepted,
+            steps: short.steps ?? [],
+            explanationMd: short.explanationMd,
+          },
+    matching: (matching) =>
+      isReviewableMatchingBody(matching)
+        ? {
+            type: matching.type,
+            stemMd: matching.stemMd,
+            premises: matching.premises,
+            responses: matching.responses,
+            steps: matching.steps,
+            explanationMd: matching.explanationMd,
+          }
+        : null,
+    complex_choice: (complex) =>
+      complex.variant === null || complex.statements === null
+        ? null
+        : {
+            type: complex.type,
+            stemMd: complex.stemMd,
+            variant: complex.variant,
+            statements: complex.statements.map(({ textMd, correct }) => ({
+              textMd,
+              correct,
+            })),
+            steps: complex.steps ?? [],
+            explanationMd: complex.explanationMd,
+          },
+  });
+}
+
+function pictureOf(stored: unknown) {
+  const picture = readPicture(stored);
+  return picture ? { picture } : {};
+}
 
 /**
  * The owner's assessment with the content of every pinned version, draft or approved. `notFound`
@@ -55,13 +134,34 @@ export async function loadVersions(
       : await db
           .select({
             id: questionVersions.id,
+            type: questions.type,
             stemMd: questionVersions.stemMd,
             options: questionVersions.options,
             answer: questionVersions.answer,
             steps: questionVersions.steps,
             explanationMd: questionVersions.explanationMd,
+            parts: questionVersions.parts,
+            figure: questionVersions.figure,
+            illustration: questionVersions.illustration,
+            stimulusId: stimuli.id,
+            stimulusBodyMd: stimuli.bodyMd,
+            stimulusFigure: stimuli.figure,
           })
           .from(questionVersions)
+          .innerJoin(
+            questions,
+            and(
+              eq(questions.id, questionVersions.questionId),
+              eq(questions.ownerId, questionVersions.ownerId),
+            ),
+          )
+          .leftJoin(
+            stimuli,
+            and(
+              eq(stimuli.id, questionVersions.stimulusId),
+              eq(stimuli.ownerId, questionVersions.ownerId),
+            ),
+          )
           .where(
             and(
               eq(questionVersions.ownerId, input.ownerId),
@@ -70,20 +170,24 @@ export async function loadVersions(
           );
   const versions = new Map<string, ExportVersion>();
   for (const row of rows) {
-    const parsed = contentSchema.parse({
-      options: row.options,
-      answer: row.answer,
-      steps: row.steps,
-    });
+    // A type that is not built stays out, so the count below refuses the whole paper.
+    const body = readStoredBody(row.type, row);
+    const version = body ? toExportVersion(body) : null;
+    // A figure that can no longer be read prints as none, as the screens show it.
+    if (!version) continue;
+    const stimulus =
+      row.stimulusId === null
+        ? undefined
+        : {
+            id: row.stimulusId,
+            bodyMd: row.stimulusBodyMd ?? "",
+            figure: readFigure(row.stimulusFigure),
+          };
     versions.set(row.id, {
-      stemMd: row.stemMd,
-      options: parsed.options.map((option) => ({
-        label: option.label,
-        textMd: option.text_md,
-      })),
-      correctLabel: parsed.answer?.correctLabel ?? null,
-      steps: parsed.steps,
-      explanationMd: row.explanationMd,
+      ...version,
+      ...figureProp(row.figure),
+      ...pictureOf(row.illustration),
+      ...(stimulus ? { stimulus } : {}),
     });
   }
   if (versions.size !== versionIds.length) return err("missingVersion");

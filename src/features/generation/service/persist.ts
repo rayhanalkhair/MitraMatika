@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import type { AiUsage } from "@/lib/ai";
@@ -12,8 +12,14 @@ import {
   questionVersions,
 } from "@/lib/db/schema";
 import { buildSearchText } from "@/lib/search/search-text";
-import type { MultipleChoiceQuestion } from "../schema/schemas";
+import {
+  typeDef,
+  type BuiltQuestionType,
+  type GeneratedQuestion,
+  type StimulusContent,
+} from "@/features/question-types";
 import { insertMaterialSources, type MaterialSourceRow } from "./material-sources";
+import { insertStimulus } from "./stimuli";
 
 export type AnyDb = PgAsyncDatabase<PgQueryResultHKT, AnyRelations>;
 
@@ -64,6 +70,25 @@ export async function countDrafts(
       )
   ).at(0);
   return row?.n ?? 0;
+}
+
+// The batches (1-based, as stored in questions.batch_no) that already have drafts. A draft with no
+// batch number was written before batching and is batch 1.
+export async function finishedBatchNumbers(
+  db: AnyDb,
+  input: { requestId: string; ownerId: string },
+): Promise<number[]> {
+  const batchOf = sql<number>`coalesce(${questions.batchNo}, 1)`;
+  const rows = await db
+    .selectDistinct({ batchNo: batchOf })
+    .from(questions)
+    .where(
+      and(
+        eq(questions.generationRequestId, input.requestId),
+        eq(questions.ownerId, input.ownerId),
+      ),
+    );
+  return rows.map((row) => row.batchNo).sort((a, b) => a - b);
 }
 
 // Earlier attempts of this job whose repair was refused by the per-minute budget after tokens had
@@ -192,7 +217,13 @@ export interface PersistDraftsInput {
     usage: AiUsage;
     latencyMs: number;
   };
-  questions: MultipleChoiceQuestion[];
+  // The type of every question in `questions`; multiple choice when not given.
+  type?: BuiltQuestionType;
+  questions: GeneratedQuestion[];
+  // The questions are one stimulus set, in this order.
+  stimulus?: StimulusContent;
+  // The batch these drafts belong to, from 1 (questions.batch_no).
+  batchNo?: number;
   // Material mode: per question (same index), its material citations, or null when its citations
   // were rejected: stored without any, so verification records the citation failure next to its
   // claim and cross-check results, and regenerates the question once.
@@ -229,6 +260,14 @@ export async function persistDrafts(
     .returning({ id: generationRuns.id });
 
   const objectiveCodes = await loadObjectiveCodes(db, input.topicId);
+  const type = typeDef(input.type ?? "multiple_choice");
+  const stimulusId = input.stimulus
+    ? await insertStimulus(db, {
+        ...input.stimulus,
+        ownerId: input.ownerId,
+        now: input.now,
+      })
+    : null;
   const questionIds: string[] = [];
   for (const [index, draft] of input.questions.entries()) {
     const [question] = await db
@@ -238,15 +277,19 @@ export async function persistDrafts(
         status: "draft",
         origin: "generated",
         grade: input.grade,
-        type: "multiple_choice",
+        type: type.id,
         difficulty: input.difficulty,
+        cognitiveLevel: draft.metadata.level ?? null,
         topicId: input.topicId,
         generationRequestId: input.requestId,
+        ...(input.batchNo === undefined ? {} : { batchNo: input.batchNo }),
+        ...(stimulusId === null ? {} : { setPosition: index + 1 }),
         createdAt: input.now,
         updatedAt: input.now,
       })
       .returning({ id: questions.id });
 
+    const content = type.toVersion(draft);
     const [version] = await db
       .insert(questionVersions)
       .values({
@@ -256,13 +299,10 @@ export async function persistDrafts(
         author: "ai",
         changeKind: "generated",
         difficulty: input.difficulty,
-        stemMd: draft.stem_md,
-        options: draft.options,
-        answer: { ...draft.answer, correctLabel: draft.correctLabel },
-        explanationMd: draft.explanation_md,
-        steps: draft.steps,
+        ...content,
+        sceneWords: draft.scene_words ?? null,
+        stimulusId,
         answerRules: null,
-        verificationClaims: draft.verification_claims,
         verificationStatus: "belum_dapat_diverifikasi",
         generationRunId: run.id,
         createdAt: input.now,
@@ -290,9 +330,7 @@ export async function persistDrafts(
       .set({
         currentVersionId: version.id,
         searchText: buildSearchText({
-          stemMd: draft.stem_md,
-          options: draft.options,
-          explanationMd: draft.explanation_md,
+          texts: type.searchText(content),
           objectiveCodes,
         }),
       })

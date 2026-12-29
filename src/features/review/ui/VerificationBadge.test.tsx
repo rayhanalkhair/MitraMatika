@@ -21,6 +21,29 @@ describe("VerificationBadge", () => {
     expect(container.querySelector(`[data-status="${status}"]`)).not.toBeNull();
   });
 
+  it.each(["terverifikasi", "dicek_silang"] as const)(
+    "shows no card badge on a passed question (%s)",
+    (status) => {
+      const { container } = renderWithIntl(
+        <VerificationBadge status={status} variant="card" />,
+      );
+      expect(container.textContent).toBe("");
+    },
+  );
+
+  it.each([
+    ["belum_dapat_diverifikasi", "Perlu ditinjau"],
+    ["ketidaksesuaian", "Bertentangan"],
+    ["checking", "Sedang diperiksa"],
+    ["waiting", "Menunggu pemeriksaan"],
+  ] as const)("names the exception %s on the card as '%s'", (status, text) => {
+    const { container } = renderWithIntl(
+      <VerificationBadge status={status} variant="card" />,
+    );
+    expect(container.textContent).toBe(text);
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
   it("cross-checked uses the ai tone class", () => {
     const { container } = renderWithIntl(<VerificationBadge status="dicek_silang" />);
     const badge = container.querySelector('[data-status="dicek_silang"]')!;

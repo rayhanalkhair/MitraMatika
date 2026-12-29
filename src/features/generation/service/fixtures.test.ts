@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { multipleChoiceBatchSchema, questionTypes } from "@/features/question-types";
 import { batchJson, questionJson, solverJson } from "./fixtures";
 import * as support from "./test-support";
 
@@ -10,6 +11,14 @@ describe("fixtures", () => {
     expect(parsed.questions).toHaveLength(3);
     expect(parsed.questions[0].metadata.difficulty).toBe("sulit");
     expect(parsed.questions[1].answer.machine).toBe("4");
+  });
+
+  // The e2e fake provider answers with these: they must pass what a real v3 answer must pass.
+  it("builds questions that pass the checks of a generated question", () => {
+    const { questions } = multipleChoiceBatchSchema.parse(JSON.parse(batchJson(5)));
+    for (const question of questions) {
+      expect(questionTypes.multiple_choice.structuralChecks(question)).toEqual([]);
+    }
   });
 
   it("builds a solver answer", () => {

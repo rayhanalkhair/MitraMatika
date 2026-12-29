@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runAsUser } from "@/lib/db/client";
-import { assessments, questionVersions } from "@/lib/db/schema";
+import { assessments, questions, questionVersions } from "@/lib/db/schema";
 import {
   createTestDatabase,
   DB_TEST_TIMEOUT,
@@ -24,18 +24,20 @@ import {
 import { buildDocumentModel, keyRows } from "./document-model";
 import { loadExportSnapshot } from "./load-snapshot";
 import { renderHtml } from "./render-html";
+import type { McItem } from "./layouts/mc";
 
 let database: TestDatabase;
 const db = () => database.db as unknown as AssessmentDb;
 const asUser = <T>(userId: string, fn: (tx: AssessmentDb) => Promise<T>) =>
   runAsUser(db(), userId, (tx) => fn(tx as unknown as AssessmentDb));
 
-async function seed() {
+async function seed(figure?: () => unknown) {
   const curriculum = await seedCurriculum(database.db);
   const questionIds = await seedBankedQuestions(database, {
     ownerId: USER_A,
     count: 4,
     curriculum,
+    figure,
   });
   const created = await asUser(USER_A, async (tx) => {
     const result = await createAssessment(tx, {
@@ -67,6 +69,28 @@ beforeEach(async () => {
 });
 
 describe("loadExportSnapshot", () => {
+  it(
+    "carries the pinned version's figure into the printed item",
+    async () => {
+      const { assessmentId } = await seed(() => ({
+        kind: "solid",
+        shape: "cube",
+        side: { label: "5 cm" },
+      }));
+      const loaded = await asUser(USER_A, (tx) =>
+        loadExportSnapshot(tx, { ownerId: USER_A, assessmentId }),
+      );
+      if (!loaded.ok) throw new Error(loaded.error);
+      const items = buildDocumentModel(loaded.data, null).sections.flatMap(
+        (s) => s.items,
+      );
+      expect(items.map((item) => item.figure?.alt)).toEqual(
+        Array.from({ length: 4 }, () => "Kubus, sisi 5 cm."),
+      );
+    },
+    DB_TEST_TIMEOUT,
+  );
+
   it(
     "reads the pinned versions' content and builds a paper whose key matches it (shuffle on)",
     async () => {
@@ -100,7 +124,7 @@ describe("loadExportSnapshot", () => {
             )
         )[0];
         expect(item.stemMd).toBe(row.stemMd);
-        expect(item.options).toHaveLength(4);
+        expect((item as McItem).options).toHaveLength(4);
         expect(item.answerMd).toMatch(/^[A-D]$/);
         expect(item.steps.length).toBeGreaterThan(0);
       }
@@ -129,6 +153,19 @@ describe("loadExportSnapshot", () => {
         loadExportSnapshot(tx, { ownerId: USER_A, assessmentId: "nope" }),
       );
       expect(bad).toEqual({ ok: false, error: "notFound" });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "prints nothing when a pinned question has a type that is not built",
+    async () => {
+      const { assessmentId } = await seed();
+      await database.db.update(questions).set({ type: "matching" });
+      const result = await asUser(USER_A, (tx) =>
+        loadExportSnapshot(tx, { ownerId: USER_A, assessmentId }),
+      );
+      expect(result).toEqual({ ok: false, error: "missingVersion" });
     },
     DB_TEST_TIMEOUT,
   );

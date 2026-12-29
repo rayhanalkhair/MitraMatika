@@ -235,6 +235,80 @@ describe("DecisionBar", () => {
       });
     });
 
+    // The server refuses. "error-first" is the real hook's order (the error renders, then the
+    // cache rollback a tick later); "rollback-first" the other way; "no-patch" refuses before the
+    // optimistic patch lands, so the card never leaves draft.
+    function RefusingHarness({
+      order,
+    }: {
+      order: "error-first" | "rollback-first" | "no-patch";
+    }) {
+      const [decision, setDecision] = useState<"draft" | "approved">("draft");
+      const [error, setError] = useState<string | null>(null);
+      const refuse = () => {
+        setError("Keputusan gagal disimpan.");
+      };
+      const rollback = () => {
+        setDecision("draft");
+      };
+      return (
+        <>
+          <DecisionBar
+            question={make({ decision })}
+            displayStatus="terverifikasi"
+            jobState="finished"
+            onDecide={() => {
+              if (order === "no-patch") {
+                setTimeout(refuse, 0);
+                return;
+              }
+              setDecision("approved");
+              const [a, b] =
+                order === "error-first" ? [refuse, rollback] : [rollback, refuse];
+              setTimeout(a, 10);
+              setTimeout(b, 30);
+            }}
+            error={error}
+            pending={false}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setDecision("approved");
+            }}
+          >
+            batch
+          </button>
+        </>
+      );
+    }
+
+    it.each(["error-first", "rollback-first"] as const)(
+      "returns focus to Setujui when a refused decision rolls back (%s)",
+      async (order) => {
+        renderWithIntl(<RefusingHarness order={order} />);
+        fireEvent.click(screen.getByRole("button", { name: "Setujui" }));
+        await screen.findByText("Keputusan gagal disimpan.");
+        await screen.findByRole("button", { name: "Setujui" });
+        await waitFor(() => {
+          expect(document.activeElement).toBe(
+            screen.getByRole("button", { name: "Setujui" }),
+          );
+        });
+      },
+    );
+
+    it("arms no focus move after a refusal, so a later batch does not pull focus here", async () => {
+      renderWithIntl(<RefusingHarness order="no-patch" />);
+      fireEvent.click(screen.getByRole("button", { name: "Setujui" }));
+      await screen.findByText("Keputusan gagal disimpan.");
+      const batch = screen.getByRole("button", { name: "batch" });
+      batch.focus();
+      fireEvent.click(batch);
+      await screen.findByRole("button", { name: "Batalkan keputusan" });
+      expect(document.activeElement).toBe(batch);
+    });
+
     it("moves focus to Batalkan keputusan after reject", async () => {
       renderWithIntl(<Harness start="draft" />);
       fireEvent.click(screen.getByRole("button", { name: "Tolak" }));

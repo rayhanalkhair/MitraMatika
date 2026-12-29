@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -58,6 +59,10 @@ export const schoolTemplates = pgTable.withRLS(
     // approval hash covers it (Ruling R26): a same-format replacement keeps the key. Null for a
     // template without a logo, and for a logo uploaded before the column existed.
     logoSha256: text("logo_sha256"),
+    // Bytes of the stored logo (at most 1 MB), written with logo_key by the upload path only; the
+    // app-wide storage total sums it (ADR-0022). Null for a template without a logo and for a logo
+    // stored before the column existed (counted as 0).
+    logoBytes: integer("logo_bytes"),
     subject: text("subject").notNull().default("Matematika"),
     studentFields: jsonb("student_fields")
       .notNull()
@@ -65,6 +70,8 @@ export const schoolTemplates = pgTable.withRLS(
     defaultInstructionsMd: text("default_instructions_md"),
     paperSize: text("paper_size").notNull().default("A4"),
     font: text("font").notNull().default("times"),
+    // Ruled lines printed under an uraian question.
+    answerLines: smallint("answer_lines").notNull().default(6),
     isDefault: boolean("is_default").notNull().default(false),
     rowVersion: integer("row_version").notNull().default(1),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -74,6 +81,7 @@ export const schoolTemplates = pgTable.withRLS(
   },
   (t) => [
     check("school_templates_paper_size_check", sql`${t.paperSize} in ('A4', 'F4')`),
+    check("school_templates_answer_lines_check", sql`${t.answerLines} between 2 and 20`),
     check("school_templates_font_check", sql`${t.font} in ('times', 'arial')`),
     unique("school_templates_id_owner_unique").on(t.id, t.ownerId),
     // At most one default template per teacher; a trashed one does not count.
@@ -88,7 +96,7 @@ export const schoolTemplates = pgTable.withRLS(
     pgPolicy("school_templates_owner_insert", {
       for: "insert",
       to: authenticatedRole,
-      withCheck: sql`${t.ownerId} = auth.uid() and ${t.logoKey} is null and ${t.logoSha256} is null and ${t.deletedAt} is null and ${t.purgeAfter} is null`,
+      withCheck: sql`${t.ownerId} = auth.uid() and ${t.logoKey} is null and ${t.logoSha256} is null and ${t.logoBytes} is null and ${t.deletedAt} is null and ${t.purgeAfter} is null`,
     }),
     ownerUpdatePolicy("school_templates", t),
     ownerDeletePolicy("school_templates", t),
@@ -259,6 +267,9 @@ export const exports = pgTable.withRLS(
     document: text("document").notNull(),
     format: text("format").notNull(),
     objectKey: text("object_key").notNull(),
+    // Real byte length of the stored file, written by the export job (ADR-0022: the app-wide
+    // storage total sums it). 0 for a row stored before the column existed.
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull().default(0),
     snapshotHash: text("snapshot_hash").notNull(),
     // Formulas the DOCX renderer had to fall back to plain text for, and the like.
     warnings: jsonb("warnings")

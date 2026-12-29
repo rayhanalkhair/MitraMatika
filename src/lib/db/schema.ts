@@ -3,6 +3,7 @@ export * from "./tables/identity";
 export * from "./tables/curriculum";
 export * from "./tables/platform";
 export * from "./tables/generation";
+export * from "./tables/stimuli";
 export * from "./tables/questions";
 export * from "./tables/roles";
 export * from "./tables/assessments";

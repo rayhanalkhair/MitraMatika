@@ -1,0 +1,26 @@
+{
+  "version": "1",
+  "items": [
+    {
+      "id": "spldv-berstimulus-1",
+      "grade": 8,
+      "topicStableKey": "sistem-persamaan-linear-dua-variabel",
+      "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
+      "difficulty": "sedang",
+      "count": 3,
+      "stimulusSet": true,
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik sistem-persamaan-linear-dua-variabel"
+    },
+    {
+      "id": "bilangan-berpangkat-berstimulus-1",
+      "grade": 8,
+      "topicStableKey": "bilangan-berpangkat-dan-bentuk-akar",
+      "topicTitle": "Bilangan Berpangkat, Bentuk Akar, dan Notasi Ilmiah",
+      "difficulty": "sedang",
+      "count": 3,
+      "type": "short_answer",
+      "stimulusSet": true,
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik bilangan-berpangkat-dan-bentuk-akar"
+    }
+  ]
+}

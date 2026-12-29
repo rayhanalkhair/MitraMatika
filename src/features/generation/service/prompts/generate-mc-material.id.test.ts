@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { estimateTokens } from "../material-context";
-import { OUTPUT_TOKENS_PER_QUESTION } from "../step-support";
-import { GENERATE_QUOTA } from "../quota";
+import { GENERATE_QUOTA, outputReservation } from "../quota";
 import {
   buildGenerateMcPrompt,
   GENERATE_MC_MATERIAL_PROMPT_VERSION,
@@ -27,11 +26,11 @@ const INJECTION =
 
 describe("material variant of generate-mc", () => {
   it("is a new prompt version; the topic prompt keeps its own", () => {
-    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@2");
-    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@3");
-    expect(promptVersionOf(base)).toBe("generate-mc.id@2");
+    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@6");
+    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@7");
+    expect(promptVersionOf(base)).toBe("generate-mc.id@6");
     expect(promptVersionOf({ ...base, passages: [{ id: "P1", text: "x" }] })).toBe(
-      "generate-mc.id@3",
+      "generate-mc.id@7",
     );
   });
 
@@ -69,16 +68,20 @@ describe("material variant of generate-mc", () => {
   });
 
   it("budgets the context so a five-question call and its prompt fit one minute of the model", () => {
-    expect(materialContextBudget(1)).toBe(3_500);
-    const budget = materialContextBudget(5);
+    expect(materialContextBudget(1, "multiple_choice")).toBe(3_500);
+    const budget = materialContextBudget(5, "multiple_choice");
     expect(budget).toBeLessThan(3_500);
     // The largest context that budget allows, as one passage.
     const text = "a".repeat(Math.floor(budget * 3.5));
     const { system, prompt } = buildGenerateMcPrompt({
       ...base,
+      count: 5,
+      style: "kontekstual",
+      levels: ["lots", "mots", "mots", "hots", "hots"],
       passages: [{ id: "P1", text }],
     });
-    const cost = estimateTokens(system + prompt) + 5 * OUTPUT_TOKENS_PER_QUESTION;
+    const cost =
+      estimateTokens(system + prompt) + outputReservation("multiple_choice", 5);
     expect(cost).toBeLessThanOrEqual(GENERATE_QUOTA.perMinute);
   });
 });

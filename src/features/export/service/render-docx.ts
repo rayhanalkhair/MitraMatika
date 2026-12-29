@@ -6,7 +6,7 @@
 // Safety: `docx` escapes text for XML, but it does not drop the characters XML 1.0 forbids (NUL,
 // backspace, lone surrogates...), which would make Word refuse the file. Every string from the
 // model goes through xmlSafe before it reaches a run. The package has no macros and no external
-// relationship: the only media is the logo, embedded from its bytes.
+// relationship: the only media are the logo, embedded from its bytes, and the figures drawn here.
 import "server-only";
 import {
   AlignmentType,
@@ -37,16 +37,48 @@ import { SaxesParser } from "saxes";
 import { withDecimalComma } from "@/components/math/decimal-comma";
 import { splitMath } from "@/components/math/split-math";
 import type { PaperSize, TemplateFont } from "@/features/templates";
-import { keyRows, type ExportDocument, type ExportItem } from "./document-model";
-import { imageSize } from "./image-size";
+import { safeErrorSummary } from "@/lib/db/error-summary";
+import { logger } from "@/lib/logger";
+import { matchType } from "@/lib/match-type";
+import {
+  solutionAnswer,
+  solutionExtras,
+  essayKeys,
+  keyRows,
+  type KeyRow,
+  type ExportDocument,
+  type ExportFigure,
+  type ExportItem,
+} from "./document-model";
+import {
+  CHOOSE_ALL,
+  STATEMENT_HEADING,
+  type ComplexChoiceItem,
+} from "./layouts/complex-choice";
+import { ESSAY_KEY_HEADING, keyPointLines, type EssayItem } from "./layouts/essay";
+import {
+  MATCH_HEADINGS,
+  MATCH_INSTRUCTION,
+  matchingRows,
+  type MatchingItem,
+} from "./layouts/matching";
+import { REASON_LABEL, type TwoTierItem } from "./layouts/two-tier";
+import type { McItem } from "./layouts/mc";
+import {
+  WORKING_LABEL,
+  WORKING_LINES,
+  type ShortAnswerItem,
+} from "./layouts/short-answer";
+import { figurePng } from "./figure-png";
+import { imageSize } from "@/lib/image-size";
 import { latexToOmml, LatexToOmmlError } from "./latex-to-omml";
 import { formatPoints, type DocumentKind, type RenderOptions } from "./render-html";
 import { cutText, xmlSafe } from "./xml";
-import type { LogoOmittedWarning } from "./warnings";
+import type { FigureOmittedWarning, LogoOmittedWarning } from "./warnings";
 import { UNIT_EXPONENT, type RenderWarning, type WarningWhere } from "./rich-text";
 
-/** A math failure (same shape as the HTML renderer's) or a logo Word cannot show. */
-export type DocxWarning = RenderWarning | LogoOmittedWarning;
+/** A math failure (same shape as the HTML renderer's), or a logo or figure left out. */
+export type DocxWarning = RenderWarning | LogoOmittedWarning | FigureOmittedWarning;
 export type { LogoOmittedWarning };
 
 /** Page sizes in twips (1/1440 inch): A4 210 x 297 mm, F4 215 x 330 mm (D-014). */
@@ -83,6 +115,8 @@ interface Ctx {
   contentWidth: number;
   warnings: DocxWarning[];
   where: WarningWhere;
+  /** The picture of each drawn figure by item id, made before the document is built. */
+  pictures: ReadonlyMap<string, Uint8Array>;
 }
 
 interface RunStyle {
@@ -602,7 +636,7 @@ function stemParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
 }
 
 /** Options in 4, 2 or 1 columns: a borderless table for 4 and 2, paragraphs for 1. */
-function optionsBlock(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
+function optionsBlock(ctx: Ctx, item: McItem): (Paragraph | Table)[] {
   const options = item.options ?? [];
   if (options.length === 0) return [];
   const label = 425;
@@ -666,17 +700,150 @@ function optionsBlock(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
   ];
 }
 
-function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
-  const correct = item.options?.find((option) => option.label === item.answerMd);
-  const answer: ParagraphChild[] = [
-    run(ctx, `Jawaban: ${item.answerMd}`, { bold: true }),
+// The width of a tick column: 54 pt.
+const TICK_TWIPS = 1080;
+
+/** The PG kompleks body: lettered options to choose from, or a table of statements to tick. */
+function complexChoiceBlock(ctx: Ctx, item: ComplexChoiceItem): (Paragraph | Table)[] {
+  ctx.where = { part: "stem", number: item.number };
+  const label = 425;
+  if (item.tickColumns.length === 0) {
+    return [
+      new Paragraph({
+        ...KEEP,
+        indent: { left: INDENT },
+        spacing: { before: 0, after: 0 },
+        children: [run(ctx, CHOOSE_ALL, { italics: true })],
+      }),
+      ...item.statements.map(
+        (statement) =>
+          new Paragraph({
+            ...KEEP,
+            indent: { left: INDENT + label, hanging: label },
+            tabStops: [{ type: TabStopType.LEFT, position: INDENT + label }],
+            spacing: { before: 0, after: 0 },
+            children: [
+              run(ctx, `${statement.label}.`),
+              tabRun(ctx),
+              ...inlineChildren(ctx, statement.textMd),
+            ],
+          }),
+      ),
+    ];
+  }
+  const width = ctx.contentWidth - INDENT;
+  const textWidth = width - TICK_TWIPS * item.tickColumns.length;
+  const cell = (size: number, children: ParagraphChild[], centred = false) =>
+    new TableCell({
+      width: { size, type: WidthType.DXA },
+      children: [
+        new Paragraph({
+          ...KEEP,
+          ...(centred ? { alignment: AlignmentType.CENTER } : {}),
+          spacing: TIGHT,
+          children,
+        }),
+      ],
+    });
+  const header = new TableRow({
+    cantSplit: true,
+    tableHeader: true,
+    children: [
+      cell(textWidth, [run(ctx, STATEMENT_HEADING, { bold: true })]),
+      ...item.tickColumns.map((column) =>
+        cell(TICK_TWIPS, [run(ctx, column, { bold: true })], true),
+      ),
+    ],
+  });
+  const rows = item.statements.map(
+    (statement) =>
+      new TableRow({
+        cantSplit: true,
+        children: [
+          cell(textWidth, [
+            run(ctx, `${statement.label}. `),
+            ...inlineChildren(ctx, statement.textMd),
+          ]),
+          ...item.tickColumns.map(() => cell(TICK_TWIPS, [])),
+        ],
+      }),
+  );
+  return [
+    new Table({
+      width: { size: width, type: WidthType.DXA },
+      columnWidths: [textWidth, ...item.tickColumns.map(() => TICK_TWIPS)],
+      indent: { size: INDENT, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: ALL_BORDERS,
+      margins: { left: 100, right: 100, top: 40, bottom: 40 },
+      rows: [header, ...rows],
+    }),
   ];
-  if (correct) {
-    ctx.where = { part: "option", number: item.number, label: correct.label };
-    answer.push(
-      run(ctx, ". ", { bold: true }),
-      ...inlineChildren(ctx, correct.textMd, { bold: true }),
-    );
+}
+
+// The width of the column the letter is written in: 54 pt, so its heading stays on one line.
+const PICK_TWIPS = TICK_TWIPS;
+
+/** The menjodohkan body: premises with a blank to write in, beside the responses. */
+function matchingBlock(ctx: Ctx, item: MatchingItem): (Paragraph | Table)[] {
+  ctx.where = { part: "stem", number: item.number };
+  const width = ctx.contentWidth - INDENT;
+  const side = Math.floor((width - PICK_TWIPS) / 2);
+  const widths = [side, PICK_TWIPS, side];
+  const cell = (size: number, children: ParagraphChild[]) =>
+    new TableCell({
+      width: { size, type: WidthType.DXA },
+      children: [new Paragraph({ ...KEEP, spacing: TIGHT, children })],
+    });
+  const entry = (value: { label: string; textMd: string } | undefined) =>
+    value ? [run(ctx, `${value.label}. `), ...inlineChildren(ctx, value.textMd)] : [];
+  const header = new TableRow({
+    cantSplit: true,
+    tableHeader: true,
+    children: MATCH_HEADINGS.map((heading, i) =>
+      cell(widths[i], [run(ctx, heading, { bold: true })]),
+    ),
+  });
+  const rows = matchingRows(item).map(
+    ({ premise, response }) =>
+      new TableRow({
+        cantSplit: true,
+        children: [
+          cell(side, entry(premise)),
+          cell(PICK_TWIPS, []),
+          cell(side, entry(response)),
+        ],
+      }),
+  );
+  return [
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 0, after: 0 },
+      children: [run(ctx, MATCH_INSTRUCTION, { italics: true })],
+    }),
+    new Table({
+      width: { size: width, type: WidthType.DXA },
+      columnWidths: widths,
+      indent: { size: INDENT, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
+      borders: ALL_BORDERS,
+      margins: { left: 100, right: 100, top: 40, bottom: 40 },
+      rows: [header, ...rows],
+    }),
+  ];
+}
+
+function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
+  const value = solutionAnswer(item);
+  const answer: ParagraphChild[] = [run(ctx, `Jawaban: ${value.lead}`, { bold: true })];
+  if (value.markdown !== undefined) {
+    ctx.where =
+      value.label === undefined
+        ? { part: "answer", number: item.number }
+        : { part: "option", number: item.number, label: value.label };
+    if (value.separator) answer.push(run(ctx, value.separator, { bold: true }));
+    answer.push(...inlineChildren(ctx, value.markdown, { bold: true }));
   }
   const stepIndent = 360;
   return [
@@ -686,6 +853,7 @@ function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
       spacing: { before: 40, after: 40 },
       children: answer,
     }),
+    ...extraParagraphs(ctx, solutionExtras(item), item.number),
     ...item.steps.map((step, index) => {
       ctx.where = { part: "step", number: item.number, step: index + 1 };
       return new Paragraph({
@@ -699,22 +867,306 @@ function solutionParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
   ];
 }
 
+/** The isian singkat body: space for the working on hitungan, then the line to fill in. */
+function shortAnswerBlock(ctx: Ctx, item: ShortAnswerItem): Paragraph[] {
+  ctx.where = { part: "answer", number: item.number };
+  const line = (children: ParagraphChild[]) =>
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 40, after: 40 },
+      children,
+    });
+  const working = item.hitungan
+    ? [
+        line([run(ctx, WORKING_LABEL)]),
+        ...Array.from({ length: WORKING_LINES }, () => line([])),
+      ]
+    : [];
+  return [...working, line(inlineChildren(ctx, item.answerLineMd))];
+}
+
+/** The two-tier body: the options, then the reasons under their label. */
+function twoTierBlock(ctx: Ctx, item: TwoTierItem): (Paragraph | Table)[] {
+  const tier = (layout: TwoTierItem["answerTier"]) =>
+    optionsBlock(ctx, { ...layout, number: item.number });
+  return [
+    ...tier(item.answerTier),
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 40, after: 0 },
+      children: [run(ctx, REASON_LABEL, { bold: true })],
+    }),
+    ...tier(item.reasonTier),
+  ];
+}
+
+/** The uraian body: ruled lines to write on. */
+function essayBlock(ctx: Ctx, item: EssayItem): Paragraph[] {
+  const rule = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
+  return Array.from(
+    { length: item.lines },
+    () =>
+      new Paragraph({
+        ...KEEP,
+        indent: { left: INDENT },
+        spacing: { before: 0, after: 0, line: 400 },
+        // Word joins the borders of neighbouring paragraphs: "between" draws the inner lines.
+        border: { bottom: rule, between: rule },
+        children: [run(ctx, "")],
+      }),
+  );
+}
+
+/** Lines of Markdown under an answer, one paragraph each. */
+function extraParagraphs(ctx: Ctx, lines: string[], number: number): Paragraph[] {
+  return lines.map((line) => {
+    ctx.where = { part: "answer", number };
+    return new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 0, after: 40 },
+      children: inlineChildren(ctx, line),
+    });
+  });
+}
+
+/** The model answer and key points of each uraian, under the key table. */
+function essayKeyBlock(ctx: Ctx, doc: ExportDocument): Paragraph[] {
+  const keys = essayKeys(doc);
+  if (keys.length === 0) return [];
+  return [
+    new Paragraph({
+      spacing: { before: 280, after: 60 },
+      keepNext: true,
+      children: [run(ctx, ESSAY_KEY_HEADING, { bold: true })],
+    }),
+    ...keys.flatMap((key) => [
+      new Paragraph({
+        ...KEEP,
+        spacing: { before: 60, after: 0 },
+        children: [run(ctx, `${String(key.number)}.`, { bold: true })],
+      }),
+      ...extraParagraphs(ctx, [key.answerMd, ...keyPointLines(key)], key.number),
+    ]),
+  ];
+}
+
+// A drawing is in CSS pixels, like an image's size in Word; this is its widest printed size.
+const FIGURE_PX = 320;
+const FIGURE_UNAVAILABLE = "Gambar tersedia di PDF.";
+
+/** The key of a set's picture beside its first question's own. */
+const stimulusPicture = (itemId: string) => `stimulus:${itemId}`;
+
+/** A figure: a table, or its picture, or where to find it. */
+function figureBlocks(
+  ctx: Ctx,
+  figure: ExportFigure | undefined,
+  key: string,
+  name: string,
+): (Paragraph | Table)[] {
+  if (!figure) return [];
+  const paragraph = (child: ParagraphChild) =>
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 40, after: 80 },
+      children: [child],
+    });
+  if (figure.type === "table") {
+    const { headers, rows } = figure.table;
+    const width = ctx.contentWidth - INDENT;
+    const column = Math.floor(width / headers.length);
+    const row = (cells: string[], header: boolean) =>
+      new TableRow({
+        cantSplit: true,
+        tableHeader: header,
+        children: cells.map(
+          (text) =>
+            new TableCell({
+              width: { size: column, type: WidthType.DXA },
+              children: [
+                new Paragraph({
+                  ...KEEP,
+                  spacing: TIGHT,
+                  children: [run(ctx, text, { bold: header })],
+                }),
+              ],
+            }),
+        ),
+      });
+    return [
+      new Table({
+        width: { size: width, type: WidthType.DXA },
+        columnWidths: headers.map(() => column),
+        indent: { size: INDENT, type: WidthType.DXA },
+        layout: TableLayoutType.FIXED,
+        borders: ALL_BORDERS,
+        margins: { left: 100, right: 100, top: 40, bottom: 40 },
+        rows: [row(headers, true), ...rows.map((cells) => row(cells, false))],
+      }),
+      // Word merges tables that touch, and the options or ticks may be the next one.
+      new Paragraph({ keepNext: true, spacing: TIGHT }),
+    ];
+  }
+  const picture = ctx.pictures.get(key);
+  if (!picture) {
+    return [paragraph(run(ctx, FIGURE_UNAVAILABLE, { italics: true }))];
+  }
+  const width = Math.min(FIGURE_PX, figure.scene.width);
+  return [
+    paragraph(
+      new ImageRun({
+        type: "png",
+        data: picture,
+        transformation: {
+          width,
+          height: Math.round((width * figure.scene.height) / figure.scene.width),
+        },
+        altText: {
+          name,
+          title: "Gambar",
+          description: xmlSafe(figure.alt),
+        },
+      }),
+    ),
+  ];
+}
+
+/**
+ * The pictures of the drawn figures. One that cannot be made is left out and reported: the rest of
+ * the file is still worth having, and the PDF has the figure.
+ */
+async function drawFigures(
+  doc: ExportDocument,
+  kind: DocumentKind,
+  font: TemplateFont,
+  warnings: DocxWarning[],
+): Promise<Map<string, Uint8Array>> {
+  const pictures = new Map<string, Uint8Array>();
+  if (kind === "key") return pictures;
+  const figures = doc.sections
+    .flatMap((section) => section.items)
+    .flatMap((item) => [
+      { key: item.itemId, figure: item.figure, number: item.number },
+      {
+        key: stimulusPicture(item.itemId),
+        figure: item.stimulus?.figure,
+        number: item.number,
+      },
+    ]);
+  for (const { key, figure, number } of figures) {
+    if (figure?.type !== "scene") continue;
+    try {
+      pictures.set(key, await figurePng(figure.scene, font));
+    } catch (error) {
+      logger.error(
+        { module: "export", err: safeErrorSummary(error) },
+        "export: a figure could not be drawn for Word",
+      );
+      warnings.push({
+        code: "figureOmitted",
+        where: { part: "stem", number },
+      });
+    }
+  }
+  return pictures;
+}
+
+/** The width of a decorative picture in Word, in pixels (about 53 mm). */
+const PICTURE_PX = 200;
+
+function pictureBlocks(item: ExportItem): Paragraph[] {
+  const picture = item.picture;
+  if (!picture) return [];
+  const image = new ImageRun({
+    type: picture.contentType === "image/png" ? "png" : "jpg",
+    data: picture.bytes,
+    transformation: {
+      width: PICTURE_PX,
+      height: Math.round((PICTURE_PX * picture.height) / picture.width),
+    },
+    altText: {
+      name: `Ilustrasi soal ${String(item.number)}`,
+      title: "Ilustrasi",
+      description: xmlSafe(picture.alt),
+    },
+  });
+  return [
+    new Paragraph({
+      ...KEEP,
+      indent: { left: INDENT },
+      spacing: { before: 40, after: 80 },
+      children: [image],
+    }),
+  ];
+}
+
+/** What a set shares, above its first question and kept with it. */
+function stimulusBlocks(ctx: Ctx, item: ExportItem): (Paragraph | Table)[] {
+  const stimulus = item.stimulus;
+  if (!stimulus) return [];
+  ctx.where = { part: "stem", number: item.number };
+  return [
+    new Paragraph({
+      ...KEEP,
+      spacing: { before: 60, after: 60 },
+      children: [run(ctx, stimulus.heading, { bold: true })],
+    }),
+    ...richParagraphs(ctx, stimulus.bodyMd, () => ({
+      ...KEEP,
+      spacing: { before: 0, after: 60 },
+    })),
+    ...figureBlocks(
+      ctx,
+      stimulus.figure,
+      stimulusPicture(item.itemId),
+      `Gambar stimulus soal ${String(item.number)}`,
+    ),
+  ];
+}
+
 /**
  * One question kept on one page: every paragraph of it (stem, options, also inside the option
  * table, answer, steps) has keepLines and keepNext, and the question ends with an empty spacer
  * paragraph that has neither. Word then moves the whole question to the next page instead of
- * splitting it.
+ * splitting it. Within a stimulus set the spacer keeps with the next question too, so the set
+ * moves as one when a page can hold it (Word breaks a chain longer than a page anyway).
  */
 function itemBlocks(
   ctx: Ctx,
   item: ExportItem,
   kind: DocumentKind,
+  joinsNext = false,
 ): (Paragraph | Table)[] {
+  const stem = [
+    ...stimulusBlocks(ctx, item),
+    ...stemParagraphs(ctx, item),
+    ...pictureBlocks(item),
+    ...figureBlocks(ctx, item.figure, item.itemId, `Gambar soal ${String(item.number)}`),
+  ];
   const blocks =
     kind === "paper"
-      ? [...stemParagraphs(ctx, item), ...optionsBlock(ctx, item)]
-      : [...stemParagraphs(ctx, item), ...solutionParagraphs(ctx, item)];
-  blocks.push(new Paragraph({ spacing: { before: 0, after: ITEM_GAP - 60 } }));
+      ? [
+          ...stem,
+          ...matchType<ExportItem, (Paragraph | Table)[]>(item, {
+            multiple_choice: (mc) => optionsBlock(ctx, mc),
+            short_answer: (short) => shortAnswerBlock(ctx, short),
+            complex_choice: (complex) => complexChoiceBlock(ctx, complex),
+            essay: (essay) => essayBlock(ctx, essay),
+            matching: (matching) => matchingBlock(ctx, matching),
+            two_tier: (tiers) => twoTierBlock(ctx, tiers),
+          }),
+        ]
+      : [...stem, ...solutionParagraphs(ctx, item)];
+  blocks.push(
+    new Paragraph({
+      ...(joinsNext ? { keepNext: true } : {}),
+      spacing: { before: 0, after: ITEM_GAP - 60 },
+    }),
+  );
   return blocks;
 }
 
@@ -734,6 +1186,29 @@ function keyTable(ctx: Ctx, doc: ExportDocument): Table {
         }),
       ],
     });
+  // A value with math is typeset; an option letter stays plain text.
+  const answerCell = (row: KeyRow, width: number) => {
+    ctx.where = { part: "answer", number: row.number };
+    return new TableCell({
+      width: { size: width, type: WidthType.DXA },
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: TIGHT,
+          children: inlineChildren(ctx, row.answer),
+        }),
+        ...(row.note
+          ? [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: TIGHT,
+                children: [run(ctx, row.note, { size: 18 })],
+              }),
+            ]
+          : []),
+      ],
+    });
+  };
   return new Table({
     alignment: AlignmentType.CENTER,
     width: { size: widths.reduce((a, b) => a + b, 0), type: WidthType.DXA },
@@ -756,7 +1231,9 @@ function keyTable(ctx: Ctx, doc: ExportDocument): Table {
             cantSplit: true,
             children: [
               cell(String(row.number), widths[0]),
-              cell(row.answer, widths[1]),
+              row.rich || row.note
+                ? answerCell(row, widths[1])
+                : cell(row.answer, widths[1]),
               cell(formatPoints(row.points), widths[2]),
             ],
           }),
@@ -778,7 +1255,7 @@ function body(ctx: Ctx, doc: ExportDocument, kind: DocumentKind): (Paragraph | T
   if (head) out.push(head);
   out.push(...titleBlock(ctx, doc, kind));
   if (kind === "key") {
-    out.push(keyTable(ctx, doc));
+    out.push(keyTable(ctx, doc), ...essayKeyBlock(ctx, doc));
     return out;
   }
   if (kind === "paper") {
@@ -805,7 +1282,12 @@ function body(ctx: Ctx, doc: ExportDocument, kind: DocumentKind): (Paragraph | T
         ),
       );
     }
-    for (const item of section.items) out.push(...itemBlocks(ctx, item, kind));
+    // How many questions after this one still belong to the set it is in.
+    let inSet = 0;
+    for (const item of section.items) {
+      inSet = item.stimulus ? item.stimulus.questions - 1 : Math.max(0, inSet - 1);
+      out.push(...itemBlocks(ctx, item, kind, inSet > 0));
+    }
   }
   return out;
 }
@@ -817,11 +1299,13 @@ export async function renderDocxDocument(
   options: RenderOptions,
 ): Promise<{ bytes: Uint8Array; warnings: DocxWarning[] }> {
   const page = PAGE_TWIPS[options.paper];
+  const warnings: DocxWarning[] = [];
   const ctx: Ctx = {
     font: FONT_NAMES[options.font],
     contentWidth: page.width - MARGIN.left - MARGIN.right,
-    warnings: [],
+    warnings,
     where: { part: "instructions" },
+    pictures: await drawFigures(doc, kind, options.font, warnings),
   };
   let file: Document;
   try {

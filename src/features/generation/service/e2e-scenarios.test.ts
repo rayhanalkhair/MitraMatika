@@ -28,6 +28,7 @@ import {
   learningObjectives,
   questions,
   questionVersions,
+  stimuli,
   topics,
   usageEvents,
   verificationRuns,
@@ -60,6 +61,7 @@ beforeEach(async () => {
   const d = database.db;
   await d.delete(verificationRuns);
   await d.delete(questions);
+  await d.delete(stimuli);
   await d.delete(generationRuns);
   await d.delete(aiCalls);
   await d.delete(usageEvents);
@@ -162,13 +164,59 @@ describe("e2e scenarios against the real generate_batch pipeline", () => {
       kind: "done",
       progress: { step: "saved", done: 5, total: 5 },
     });
-    expect(await database.db.select().from(questions)).toHaveLength(5);
+    const saved = await database.db.select().from(questions);
+    expect(saved).toHaveLength(5);
+    // What the review page shows: a level on each question, a note on each wrong option.
+    expect(saved.map((q) => q.cognitiveLevel).sort()).toEqual([
+      "hots",
+      "hots",
+      "lots",
+      "mots",
+      "mots",
+    ]);
+    for (const version of await database.db.select().from(questionVersions)) {
+      const options = version.options as { mistake_md?: string }[];
+      expect(options.filter((option) => option.mistake_md)).toHaveLength(3);
+    }
     expect((await currentStatuses()).map((s) => s.status)).toEqual(
       Array(5).fill("terverifikasi"),
     );
     expect(await requestStatus(requestId)).toBe("succeeded");
     // One generate call, five solver calls, nothing regenerated.
     expect(getE2eAiState().calls).toEqual({ generate: 1, regenerate: 0, solver: 5 });
+  });
+
+  it("valid: a stimulus set is written and verified with its stimulus", async () => {
+    setScenario("valid");
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      ...c,
+      params: {
+        grade: 8,
+        topicId: c.topicId,
+        topicStableKey: "spldv",
+        topicTitle: "SPLDV",
+        curriculumVersionId: c.versionId,
+        quantity: 3,
+        difficulty: "sedang",
+        version: 2,
+        style: "kontekstual",
+        figures: "off",
+        levels: { lots: 20, mots: 40, hots: 40 },
+        composition: [{ type: "multiple_choice", count: 3, stimulusSet: true }],
+      },
+    });
+
+    await handlerWithRuntimeGateway()(
+      await buildContext(database.db, jobId, { now: NOW }),
+    );
+
+    expect((await currentStatuses()).map((s) => s.status)).toEqual(
+      Array(3).fill("terverifikasi"),
+    );
+    expect(await database.db.select().from(stimuli)).toHaveLength(1);
+    expect(await requestStatus(requestId)).toBe("succeeded");
   });
 
   it("malformed_repairable: the repair call yields five drafts", async () => {
@@ -267,4 +315,202 @@ describe("e2e scenarios against the real generate_batch pipeline", () => {
     expect(await database.db.select().from(questions)).toHaveLength(5);
     expect(await requestStatus(requestId)).toBe("succeeded");
   });
+});
+
+describe("a mixed request through the pipeline", () => {
+  it("writes multiple choice, isian singkat and hitungan, all checked", async () => {
+    const { requestId, jobId, handler } = await start("valid", 4);
+    const [request] = await database.db
+      .select({ params: generationRequests.params })
+      .from(generationRequests)
+      .where(eq(generationRequests.id, requestId));
+    await database.db
+      .update(generationRequests)
+      .set({
+        params: {
+          ...(request.params as Record<string, unknown>),
+          version: 2,
+          style: "kontekstual",
+          figures: "off",
+          type: undefined,
+          levels: { lots: 20, mots: 40, hots: 40 },
+          composition: [
+            { type: "multiple_choice", count: 2 },
+            { type: "short_answer", count: 1 },
+            { type: "short_answer", variant: "hitungan", count: 1 },
+          ],
+        },
+      })
+      .where(eq(generationRequests.id, requestId));
+
+    // One batch a step: each defers to the next until the request is complete.
+    let result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    for (let step = 0; step < 4 && result.kind === "defer"; step += 1) {
+      result = await handler({
+        ...(await buildContext(database.db, jobId, { now: NOW })),
+        progress: result.progress ?? null,
+      });
+    }
+
+    expect(result.kind).toBe("done");
+    expect(await requestStatus(requestId)).toBe("succeeded");
+    const rows = await database.db.select().from(questions);
+    expect(rows.map((row) => row.type).sort()).toEqual([
+      "multiple_choice",
+      "multiple_choice",
+      "short_answer",
+      "short_answer",
+    ]);
+    const parts = (await database.db.select().from(questionVersions))
+      .map((version) => version.parts as { hitungan?: boolean } | null)
+      .filter((value) => value !== null);
+    expect(parts.map((value) => value.hitungan).sort()).toEqual([false, true]);
+    expect((await currentStatuses()).map((s) => s.status)).toEqual(
+      Array(4).fill("terverifikasi"),
+    );
+  });
+});
+
+describe("a request with PG kompleks through the pipeline", () => {
+  it.each(["valid", "wrong_key_persistent"] as const)(
+    "writes the three variants and checks them (%s)",
+    async (scenario) => {
+      const { requestId, jobId, handler } = await start(scenario, 4);
+      const [request] = await database.db
+        .select({ params: generationRequests.params })
+        .from(generationRequests)
+        .where(eq(generationRequests.id, requestId));
+      await database.db
+        .update(generationRequests)
+        .set({
+          params: {
+            ...(request.params as Record<string, unknown>),
+            version: 2,
+            style: "kontekstual",
+            figures: "off",
+            type: undefined,
+            levels: { lots: 20, mots: 40, hots: 40 },
+            composition: [
+              { type: "multiple_choice", count: 1 },
+              { type: "complex_choice", variant: "multi_select", count: 1 },
+              { type: "complex_choice", variant: "true_false", count: 1 },
+              { type: "complex_choice", variant: "agree", count: 1 },
+            ],
+          },
+        })
+        .where(eq(generationRequests.id, requestId));
+
+      let result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+      for (let step = 0; step < 4 && result.kind === "defer"; step += 1) {
+        result = await handler({
+          ...(await buildContext(database.db, jobId, { now: NOW })),
+          progress: result.progress ?? null,
+        });
+      }
+
+      expect(result.kind).toBe("done");
+      const variants = (await database.db.select().from(questionVersions))
+        .map((version) => version.parts as { variant?: string } | null)
+        .flatMap((parts) => (parts?.variant ? [parts.variant] : []));
+      expect(new Set(variants)).toEqual(new Set(["multi_select", "true_false", "agree"]));
+      const statuses = (await currentStatuses()).map((s) => s.status);
+      expect(statuses).toHaveLength(4);
+      if (scenario === "valid") {
+        expect(statuses).toEqual(Array(4).fill("terverifikasi"));
+      } else {
+        expect(statuses).toContain("ketidaksesuaian");
+      }
+    },
+  );
+});
+
+describe("a request with uraian and two-tier questions through the pipeline", () => {
+  it.each(["valid", "wrong_key_persistent"] as const)(
+    "writes both and never passes the open part (%s)",
+    async (scenario) => {
+      const { requestId, jobId, handler } = await start(scenario, 2);
+      const [request] = await database.db
+        .select({ params: generationRequests.params })
+        .from(generationRequests)
+        .where(eq(generationRequests.id, requestId));
+      await database.db
+        .update(generationRequests)
+        .set({
+          params: {
+            ...(request.params as Record<string, unknown>),
+            version: 2,
+            style: "kontekstual",
+            figures: "off",
+            type: undefined,
+            levels: { lots: 20, mots: 40, hots: 40 },
+            composition: [
+              { type: "essay", count: 1 },
+              { type: "two_tier", count: 1 },
+            ],
+          },
+        })
+        .where(eq(generationRequests.id, requestId));
+
+      let result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+      for (let step = 0; step < 4 && result.kind === "defer"; step += 1) {
+        result = await handler({
+          ...(await buildContext(database.db, jobId, { now: NOW })),
+          progress: result.progress ?? null,
+        });
+      }
+
+      expect(result.kind).toBe("done");
+      const statuses = (await currentStatuses()).map((s) => s.status);
+      expect(statuses).toHaveLength(2);
+      if (scenario === "valid") {
+        expect(statuses).toEqual(Array(2).fill("belum_dapat_diverifikasi"));
+      } else {
+        expect(statuses).toContain("ketidaksesuaian");
+      }
+    },
+  );
+});
+
+describe("a request with menjodohkan questions through the pipeline", () => {
+  it.each(["valid", "wrong_key_persistent"] as const)(
+    "writes and checks every pair (%s)",
+    async (scenario) => {
+      const { requestId, jobId, handler } = await start(scenario, 2);
+      const [request] = await database.db
+        .select({ params: generationRequests.params })
+        .from(generationRequests)
+        .where(eq(generationRequests.id, requestId));
+      await database.db
+        .update(generationRequests)
+        .set({
+          params: {
+            ...(request.params as Record<string, unknown>),
+            version: 2,
+            style: "kontekstual",
+            figures: "off",
+            type: undefined,
+            levels: { lots: 20, mots: 40, hots: 40 },
+            composition: [{ type: "matching", count: 2 }],
+          },
+        })
+        .where(eq(generationRequests.id, requestId));
+
+      let result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+      for (let step = 0; step < 4 && result.kind === "defer"; step += 1) {
+        result = await handler({
+          ...(await buildContext(database.db, jobId, { now: NOW })),
+          progress: result.progress ?? null,
+        });
+      }
+
+      expect(result.kind).toBe("done");
+      const statuses = (await currentStatuses()).map((s) => s.status);
+      expect(statuses).toHaveLength(2);
+      if (scenario === "valid") {
+        expect(statuses).toEqual(Array(2).fill("terverifikasi"));
+      } else {
+        expect(statuses).toContain("ketidaksesuaian");
+      }
+    },
+  );
 });

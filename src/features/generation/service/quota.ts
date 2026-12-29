@@ -1,3 +1,4 @@
+import { questionTypes, type BuiltQuestionType } from "@/features/question-types";
 import { and, count, eq, gt, gte, inArray, like, or, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
@@ -11,7 +12,7 @@ const DAY_MS = 86_400_000;
 
 // A 5-question batch costs about 8 000 tokens (2K prompt + 3.5K output + 2.5K cross-check,
 // implementation plan §5.12), so 1 600 per question.
-export const TOKENS_PER_QUESTION = 1_600;
+export const TOKENS_PER_QUESTION = questionTypes.multiple_choice.tokensPerQuestion;
 
 // The Groq free-tier limits per model (docs/research/free-tier-dependencies.md); the per-minute value
 // is the one the Phase 0 smoke and eval runners already use.
@@ -33,6 +34,49 @@ export const SOLVE_QUOTA = {
 // gateway's own per-minute check uses the real prompt plus CROSS_CHECK_MAX_OUTPUT_TOKENS.
 export const CROSS_CHECK_ESTIMATE_TOKENS = 2_500;
 export const CROSS_CHECK_MAX_OUTPUT_TOKENS = 1_200;
+
+// The generation prompt's own text (rules, schema example, topic, passage headers) is about 1,850
+// tokens; this leaves room for it and a repair note.
+export const PROMPT_RESERVE_TOKENS = 2_200;
+// A full batch always leaves at least this much of the minute for the teacher's material.
+export const MATERIAL_FLOOR_TOKENS = 800;
+
+// What figures add: the drawing's data in each answer (not measured), and the rules in the
+// prompt (their length, as the budget counts it).
+export const FIGURE_OUTPUT_TOKENS = 150;
+export const FIGURE_PROMPT_TOKENS = 700;
+
+// The shared text and figure of a stimulus set, in one call's answer (not measured).
+export const STIMULUS_OUTPUT_TOKENS = 450;
+
+/** The output reserved for a call writing `count` questions of one type. */
+export function outputReservation(
+  type: BuiltQuestionType,
+  count: number,
+  figures = false,
+): number {
+  const perQuestion =
+    questionTypes[type].outputTokensPerQuestion + (figures ? FIGURE_OUTPUT_TOKENS : 0);
+  return count * perQuestion;
+}
+
+/**
+ * The output reserved for a generation call: its questions, or a whole stimulus set (whose
+ * questions draw no figure; the stimulus may).
+ */
+export function batchReservation(
+  batch: { type: BuiltQuestionType; count: number; stimulusSet?: boolean },
+  figures = false,
+): number {
+  return batch.stimulusSet
+    ? outputReservation(batch.type, batch.count) + STIMULUS_OUTPUT_TOKENS
+    : outputReservation(batch.type, batch.count, figures);
+}
+
+/** What figures add to the estimate of one call: nothing when they are off. */
+export function figureTokens(count: number, figures: boolean): number {
+  return figures ? FIGURE_PROMPT_TOKENS + count * FIGURE_OUTPUT_TOKENS : 0;
+}
 
 // How many questions one user may request per Asia/Jakarta calendar day, whatever the global Groq
 // budget allows. The compensating control for open sign-up (plan decision 8).
@@ -89,6 +133,26 @@ export async function questionsRequestedToday<
   return Number(row.total) + regenerations.total;
 }
 
+/**
+ * What the owner may still request today (D-050: 30 a day): the limit, and the remainder after the
+ * questions already requested. For display; the creation transaction counts again under its lock.
+ */
+export async function dailyQuestionRemainder<
+  TQueryResult extends PgQueryResultHKT,
+  TRelations extends AnyRelations,
+>(
+  db: PgAsyncDatabase<TQueryResult, TRelations>,
+  ownerId: string,
+  now: Date,
+): Promise<{ limit: number; used: number; remaining: number }> {
+  const used = await questionsRequestedToday(db, ownerId, now);
+  return {
+    limit: USER_DAILY_QUESTION_LIMIT,
+    used,
+    remaining: Math.max(0, USER_DAILY_QUESTION_LIMIT - used),
+  };
+}
+
 export interface Spend {
   at: Date;
   tokens: number;
@@ -96,8 +160,29 @@ export interface Spend {
 
 export type QuotaPlan = Result<void, { resumeAt: Date }>;
 
-export function estimateBatchTokens(quantity: number): number {
-  return quantity * TOKENS_PER_QUESTION;
+/** The model tokens one question of a type costs (the registry's `tokensPerQuestion`). */
+export function tokensPerQuestionOf(type: BuiltQuestionType): number {
+  return questionTypes[type].tokensPerQuestion;
+}
+
+/** The estimate of one batch: `quantity` questions of one type (multiple choice by default). */
+export function estimateBatchTokens(
+  quantity: number,
+  type: BuiltQuestionType = "multiple_choice",
+  tokensFor: (type: BuiltQuestionType) => number = tokensPerQuestionOf,
+): number {
+  return quantity * tokensFor(type);
+}
+
+/** The estimate of a whole request: the sum of its composition rows. */
+export function estimateRequestTokens(
+  composition: readonly { type: BuiltQuestionType; count: number }[],
+  tokensFor: (type: BuiltQuestionType) => number = tokensPerQuestionOf,
+): number {
+  return composition.reduce(
+    (sum, row) => sum + estimateBatchTokens(row.count, row.type, tokensFor),
+    0,
+  );
 }
 
 /**

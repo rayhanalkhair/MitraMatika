@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, isNotNull } from "drizzle-orm";
 import { learningObjectives, questions, questionVersions } from "@/lib/db/schema";
 import type { AnyDb } from "@/features/generation";
+import { versionSearchTexts } from "@/features/question-types";
 import { buildSearchText } from "@/lib/search/search-text";
 
 export const BACKFILL_BATCH_SIZE = 200;
@@ -40,8 +41,12 @@ export async function backfillSearchText(
       .select({
         id: questions.id,
         topicId: questions.topicId,
+        type: questions.type,
         stemMd: questionVersions.stemMd,
         options: questionVersions.options,
+        answer: questionVersions.answer,
+        steps: questionVersions.steps,
+        parts: questionVersions.parts,
         explanationMd: questionVersions.explanationMd,
       })
       .from(questions)
@@ -73,9 +78,7 @@ export async function backfillSearchText(
 
     for (const row of rows) {
       const text = buildSearchText({
-        stemMd: row.stemMd,
-        options: row.options,
-        explanationMd: row.explanationMd,
+        texts: versionSearchTexts(row.type, row),
         objectiveCodes: objectives
           .filter((o) => o.topicId === row.topicId)
           .map((o) => o.code),

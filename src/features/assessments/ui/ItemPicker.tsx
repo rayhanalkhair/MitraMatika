@@ -69,7 +69,12 @@ export function ItemPicker({
   const items = list.items.map((item) => ({
     questionId: item.questionId,
     stemExcerptMd: item.stemExcerptMd,
-    meta: [item.topicTitle, tr(`difficulty.${item.difficulty}`)]
+    meta: [
+      item.topicTitle,
+      tr(`difficulty.${item.difficulty}`),
+      // Adding it brings the rest of its set.
+      item.stimulus ? t("picker.set") : "",
+    ]
       .filter((part) => part !== "")
       .join(" · "),
     added: added.includes(item.questionId),

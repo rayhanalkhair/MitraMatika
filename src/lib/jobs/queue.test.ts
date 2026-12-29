@@ -241,6 +241,26 @@ describe("transitions", () => {
     expect(row.runAfter.getTime()).toBe(resume.getTime());
   });
 
+  it("defer keeps the attempts, unless the step asks to start them again", async () => {
+    await enqueue();
+    const claim = claimOf((await queue().claimNext())!);
+    await queue().fail(claim, { code: "x", message: "y" }, new Date(T0));
+    nowMs = T0 + MINUTE;
+    const again = claimOf((await queue().claimNext())!);
+    expect(await queue().defer(again, new Date(T0 + 2 * MINUTE), progress("a", 1))).toBe(
+      true,
+    );
+    expect((await rowOf(again.id)).attempts).toBe(1);
+    nowMs = T0 + 3 * MINUTE;
+    const third = claimOf((await queue().claimNext())!);
+    expect(
+      await queue().defer(third, new Date(nowMs), progress("b", 2), {
+        resetAttempts: true,
+      }),
+    ).toBe(true);
+    expect((await rowOf(third.id)).attempts).toBe(0);
+  });
+
   it("fail with a retry time re-queues, counts the attempt and stores the error", async () => {
     await enqueue();
     const claim = claimOf((await queue().claimNext())!);

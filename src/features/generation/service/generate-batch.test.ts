@@ -18,6 +18,7 @@ import {
   questions,
   questionSources,
   questionVersions,
+  stimuli,
   topics,
   usageEvents,
   verificationRuns,
@@ -31,8 +32,8 @@ import {
 } from "@/lib/db/test-harness";
 import { PermanentJobError, RetryableJobError } from "@/lib/jobs/handler";
 import { createGenerateBatchHandler } from "./generate-batch";
-import { hashSeed } from "./seeded-shuffle";
-import { shuffleQuestionOptions } from "./shuffle-options";
+import { hashSeed } from "@/lib/seeded-shuffle";
+import { shuffleQuestionOptions } from "@/features/question-types";
 import { GENERATE_QUOTA } from "./quota";
 import {
   batchJson,
@@ -75,6 +76,7 @@ beforeEach(async () => {
   const d = database.db;
   await d.delete(verificationRuns);
   await d.delete(questions);
+  await d.delete(stimuli);
   await d.delete(generationRuns);
   await d.delete(aiCalls);
   await d.delete(usageEvents);
@@ -147,7 +149,170 @@ const wrongKey = (n: number) => ({ ...questionJson(n), correctLabel: "A" });
 
 const batchOf = (items: unknown[]) => JSON.stringify({ questions: items });
 
+const setOf = (count: number, stimulus: unknown) =>
+  JSON.stringify({
+    stimulus,
+    questions: (JSON.parse(batchJson(count)) as { questions: unknown[] }).questions,
+  });
+
 describe("generate_batch handler", () => {
+  async function seedSet(c: Awaited<ReturnType<typeof seedCurriculum>>) {
+    return seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      ...c,
+      params: {
+        grade: 8,
+        topicId: c.topicId,
+        topicStableKey: "spldv",
+        topicTitle: "SPLDV",
+        curriculumVersionId: c.versionId,
+        quantity: 3,
+        difficulty: "sedang",
+        version: 2,
+        style: "kontekstual",
+        figures: "off",
+        levels: { lots: 20, mots: 40, hots: 40 },
+        composition: [{ type: "multiple_choice", count: 3, stimulusSet: true }],
+      },
+    });
+  }
+
+  it.each([
+    [true, 2],
+    [false, 0],
+  ])(
+    "queues pictures for a finished request only when it asked for them (%s)",
+    async (pictures, expected) => {
+      const c = await seedCurriculum(database.db);
+      const { requestId, jobId } = await seedGenerationRequest(database.db, {
+        ownerId: USER_A,
+        ...c,
+        params: {
+          grade: 8,
+          topicId: c.topicId,
+          topicStableKey: "spldv",
+          topicTitle: "SPLDV",
+          curriculumVersionId: c.versionId,
+          quantity: 2,
+          difficulty: "sedang",
+          version: 2,
+          style: "kontekstual",
+          figures: "off",
+          levels: { lots: 20, mots: 40, hots: 40 },
+          composition: [{ type: "multiple_choice", count: 2 }],
+          ...(pictures ? { pictures: true } : {}),
+        },
+      });
+      const story = (n: number) => ({
+        ...questionJson(n),
+        stem_md: `Sebuah kebun bunga ada di belakang rumah. Hitung $${String(n)} + ${String(n)}$`,
+        // The second word is not on the list and is dropped.
+        scene_words: ["kebun", "Pak Budi"],
+      });
+      const provider = createFakeProvider("groq", [batchOf([story(1), story(2)])]);
+      const handler = createGenerateBatchHandler({
+        db: database.db,
+        createGateway: (budget) =>
+          createGateway({ routing: primaryOnly, providers: { groq: provider }, budget }),
+        now: () => NOW,
+        verify: false,
+        picturesAvailable: () => true,
+      });
+
+      await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+      expect(await requestStatus(requestId)).toBe("succeeded");
+      const queued = await database.db
+        .select()
+        .from(jobs)
+        .where(eq(jobs.type, "illustrate_question"));
+      expect(queued).toHaveLength(expected);
+      // The words are asked for only with pictures; only listed ones are stored.
+      expect(provider.calls[0].prompt.includes('"scene_words"')).toBe(pictures);
+      const [version] = await database.db
+        .select({ sceneWords: questionVersions.sceneWords })
+        .from(questionVersions)
+        .innerJoin(questions, eq(questions.currentVersionId, questionVersions.id))
+        .where(eq(questions.generationRequestId, requestId))
+        .limit(1);
+      expect(version.sceneWords).toEqual(["kebun"]);
+      const [call] = await database.db
+        .select()
+        .from(aiCalls)
+        .where(eq(aiCalls.jobId, jobId));
+      expect(call.promptVersion.includes("scene-words.id@2")).toBe(pictures);
+    },
+  );
+
+  it("writes a stimulus set from one call", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedSet(c);
+    const { handler, provider } = setup([setOf(3, { body_md: "Tarif parkir." })]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    expect(provider.calls).toHaveLength(1);
+    expect(provider.calls[0].prompt).toContain("Soal berstimulus");
+    const rows = await database.db.select().from(stimuli);
+    expect(rows.map((row) => [row.kind, row.bodyMd])).toEqual([
+      ["text", "Tarif parkir."],
+    ]);
+    const versions = await database.db.select().from(questionVersions);
+    expect(versions.map((v) => v.stimulusId)).toEqual(Array(3).fill(rows[0].id));
+    const [call] = await database.db.select().from(aiCalls);
+    expect(call.promptVersion).toBe("generate-mc.id@6+stimulus-set.id@2");
+    expect(await requestStatus(requestId)).toBe("succeeded");
+  });
+
+  it("stores a Markdown table in the stimulus text as a table figure", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedSet(c);
+    const body =
+      "Tarif parkir per jam:\n\n| Kendaraan | Tarif |\n|---|---|\n| Motor | 2000 |";
+    const { handler } = setup([setOf(3, { body_md: body })]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    const [row] = await database.db.select().from(stimuli);
+    expect(row.kind).toBe("table");
+    expect(row.bodyMd).toBe("Tarif parkir per jam:");
+    expect(row.figure).toEqual({
+      kind: "table",
+      headers: ["Kendaraan", "Tarif"],
+      rows: [["Motor", "2000"]],
+    });
+    expect(await requestStatus(requestId)).toBe("succeeded");
+  });
+
+  it("refuses a set with fewer than three usable questions", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedSet(c);
+    const questions_ = [questionJson(1), duplicateOptions(2), duplicateOptions(3)];
+    const { handler } = setup([
+      JSON.stringify({ stimulus: { body_md: "Tarif." }, questions: questions_ }),
+    ]);
+
+    await expect(
+      handler(await buildContext(database.db, jobId, { now: NOW })),
+    ).rejects.toThrow(RetryableJobError);
+    expect(await database.db.select().from(stimuli)).toEqual([]);
+    expect(await database.db.select().from(questions)).toEqual([]);
+  });
+
+  it("refuses a set whose answer has no stimulus, saving nothing", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedSet(c);
+    const { handler } = setup([batchJson(3), batchJson(3)]);
+
+    // The answer is refused; its repair does not fit this minute, so the job waits.
+    const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    expect(result.kind).toBe("defer");
+    const [call] = await database.db.select().from(aiCalls);
+    expect(call).toMatchObject({ outcome: "error", errorCode: "repair_deferred" });
+    expect(await database.db.select().from(stimuli)).toEqual([]);
+    expect(await database.db.select().from(questions)).toEqual([]);
+  });
+
   it("saves the drafts, records the call and marks the request succeeded", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedGenerationRequest(database.db, {
@@ -185,7 +350,7 @@ describe("generate_batch handler", () => {
       outcome: "ok",
       provider: "groq",
       model: GENERATE_QUOTA.model,
-      promptVersion: "generate-mc.id@2",
+      promptVersion: "generate-mc.id@6",
       inputTokens: 100,
       outputTokens: 50,
     });
@@ -320,6 +485,27 @@ describe("generate_batch handler", () => {
         findings: { options_not_distinct: 1 },
       },
     });
+  });
+
+  it("saves a question without a marker on its extra information", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    const marked = {
+      ...questionJson(1),
+      stem_md: "Ali punya kebun. Hitung $1 + 1$. (Informasi tambahan: Kebun itu luas.)",
+    };
+    const { handler } = setup([batchOf([marked])]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    const versions = await database.db.select().from(questionVersions);
+    expect(versions.map((v) => v.stemMd)).toEqual([
+      "Ali punya kebun. Kebun itu luas. Hitung $1 + 1$.",
+    ]);
   });
 
   it("drops a question whose marked option is not the final answer", async () => {
@@ -1242,15 +1428,83 @@ describe("generate_batch handler", () => {
   });
 });
 
-describe("generate_batch option shuffle", () => {
-  it("saves each draft with its options shuffled and the key on the same option text", async () => {
+describe("generate_batch thinking levels", () => {
+  it("keeps the model's level, fills a missing one from its slot and counts mismatches", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 5,
+      ...c,
+    });
+    // A v1 row: the default mix over 5 is LOTS, MOTS, MOTS, HOTS, HOTS. Question 1 says HOTS.
+    const batch = JSON.stringify({
+      questions: Array.from({ length: 5 }, (_, i) => ({
+        ...questionJson(i + 1),
+        metadata: { difficulty: "sedang", ...(i === 0 ? { level: "HOTS" } : {}) },
+      })),
+    });
+    const { handler, provider } = setup([batch]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    expect(provider.calls[0].prompt).toContain("soal 1: LOTS; soal 2: MOTS");
+    const qs = await database.db.select().from(questions);
+    const levels = qs.map((q) => q.cognitiveLevel).sort();
+    expect(levels).toEqual(["hots", "hots", "hots", "mots", "mots"]);
+    const events = await database.db.select().from(usageEvents);
+    const drafted = events.find((e) => e.event.startsWith("generation_"));
+    expect(drafted?.metadata).toMatchObject({ levelMismatches: 1 });
+  });
+});
+
+describe("generate_batch option order", () => {
+  // Five fixture questions with their option texts rewritten; the key stays on option B's value.
+  const batchWith = (texts: (answer: number) => string[]) =>
+    JSON.stringify({
+      questions: Array.from({ length: 5 }, (_, i) => {
+        const question = questionJson(i + 1);
+        const next = texts(2 * (i + 1));
+        return {
+          ...question,
+          options: question.options.map((o, at) => ({ ...o, text_md: next[at] })),
+        };
+      }),
+    });
+
+  it("saves numeric options smallest first with the key on the same value", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 5,
+      ...c,
+    });
+    const { handler } = setup([
+      batchWith((n) => [String(n + 2), String(n), String(n + 1), String(n - 1)]),
+    ]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    const versions = await database.db.select().from(questionVersions);
+    expect(versions).toHaveLength(5);
+    for (const version of versions) {
+      const options = version.options as { label: string; text_md: string }[];
+      const answer = version.answer as { machine: string; correctLabel: string };
+      const n = Number(answer.machine);
+      expect(options.map((o) => o.text_md)).toEqual([n - 1, n, n + 1, n + 2].map(String));
+      expect(answer.correctLabel).toBe("B");
+    }
+  });
+
+  it("saves other drafts with their options shuffled and the key on the same text", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedGenerationRequest(database.db, {
       ownerId: USER_A,
       quantity: 5,
       ...c,
     });
-    const { handler } = setup([batchJson(5)]);
+    const words = (n: number) => ["satu", String(n), "dua", "tiga"];
+    const batch = batchWith(words);
+    const { handler } = setup([batch]);
 
     await handler(await buildContext(database.db, jobId, { now: NOW }));
 
@@ -1271,16 +1525,16 @@ describe("generate_batch option shuffle", () => {
     // (all five unchanged has a chance of about 1 in 8 million).
     const moved = versions.filter((v) => {
       const texts = (v.options as { text_md: string }[]).map((o) => o.text_md);
-      const original = questionJson(Number(/\$(\d+) \+/.exec(v.stemMd)![1])).options.map(
-        (o) => o.text_md,
-      );
-      return texts.join("|") !== original.join("|");
+      const n = Number(/\$(\d+) \+/.exec(v.stemMd)![1]);
+      return texts.join("|") !== words(2 * n).join("|");
     });
     expect(moved.length).toBeGreaterThan(0);
 
     const byStem = new Map(versions.map((v) => [v.stemMd, v]));
+    const originals = (JSON.parse(batch) as { questions: { stem_md: string }[] })
+      .questions;
     for (let i = 0; i < 5; i += 1) {
-      const original = questionJson(i + 1);
+      const original = originals[i];
       const expected = shuffleQuestionOptions(
         original as never as Parameters<typeof shuffleQuestionOptions>[0],
         hashSeed(`${requestId}:${String(i)}`),

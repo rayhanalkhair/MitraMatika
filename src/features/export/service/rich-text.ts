@@ -18,6 +18,7 @@ import { cutText, xmlSafe } from "./xml";
 export type WarningWhere =
   | { part: "stem" | "instructions"; number?: number }
   | { part: "option"; number: number; label: string }
+  | { part: "answer"; number: number }
   | { part: "step"; number: number; step: number }
   | { part: "sectionInstructions"; section: string };
 

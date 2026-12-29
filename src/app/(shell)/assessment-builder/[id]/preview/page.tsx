@@ -10,6 +10,7 @@ import { requireAllowedUser } from "@/features/auth";
 import {
   buildDocumentModel,
   loadExportSnapshot,
+  loadPictures,
   renderDocument,
   type DocumentKind,
   type WarningWhere,
@@ -44,6 +45,8 @@ function whereLabel(nav: Translate, where: WarningWhere): string {
       return nav("where.stem", { number: where.number ?? 0 });
     case "option":
       return nav("where.option", { number: where.number, label: where.label });
+    case "answer":
+      return nav("where.answer", { number: where.number });
     case "step":
       return nav("where.step", { number: where.number, step: where.step });
     case "sectionInstructions":
@@ -141,7 +144,18 @@ export default async function AssessmentPreviewPage({
     }
   }
 
-  const doc = buildDocumentModel(snapshot, template, { logo });
+  // Decoration only: a preview never fails over a picture.
+  let pictures = new Map<string, Uint8Array>();
+  try {
+    pictures = await loadPictures(getObjectStore(), ownerId, snapshot);
+  } catch (error) {
+    logger.warn(
+      { module: "export", err: safeErrorSummary(error) },
+      "export: could not read the pictures for the preview",
+    );
+  }
+
+  const doc = buildDocumentModel(snapshot, template, { logo, pictures });
   const { html, warnings } = renderDocument(doc, kind, doc.page);
   const failed = warnings.filter((warning) => warning.code === "mathFailed");
   const tooWide = warnings.filter((warning) => warning.code === "mathTooWide");
@@ -232,8 +246,8 @@ export default async function AssessmentPreviewPage({
           srcDoc={html}
           className="h-[80vh] min-h-96 w-full rounded-lg border bg-card"
         />
-        <p className="text-xs text-muted-foreground">{nav("paperInfo")}</p>
-        <p className="text-xs text-muted-foreground">{nav("pdfNote")}</p>
+        <p className="text-sm text-muted-foreground">{nav("paperInfo")}</p>
+        <p className="text-sm text-muted-foreground">{nav("pdfNote")}</p>
       </div>
     </PageContainer>
   );

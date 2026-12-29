@@ -7,15 +7,13 @@ allowBuilds:
 # the browser only. The test suite's own @napi-rs/canvas (devDependency) is unaffected.
 ignoredOptionalDependencies:
   - "@napi-rs/canvas"
-minimumReleaseAgeExclude:
-  - "@better-auth/core@1.7.25"
-  - "@better-auth/drizzle-adapter@1.7.25"
-  - "@better-auth/kysely-adapter@1.7.25"
-  - "@better-auth/memory-adapter@1.7.25"
-  - "@better-auth/mongo-adapter@1.7.25"
-  - "@better-auth/prisma-adapter@1.7.25"
-  - "@better-auth/telemetry@1.7.25"
-  - better-auth@1.7.25
+# Advisories found by `pnpm audit --prod`, both reached only through a transitive dependency:
+# fast-uri < 3.1.9 (three advisories, through ajv) and uuid < 11.1.1 (through resend > svix; the app
+# only sends mail with resend and does not use svix's webhook helpers). Scoped to the parent so
+# nothing else is forced to a new major.
+overrides:
+  "ajv>fast-uri": "^3.1.9"
+  "svix>uuid": "^11.1.1"
 auditConfig:
   ignoreGhsas:
     # picomatch ReDoS, no patched release exists. Reached only through

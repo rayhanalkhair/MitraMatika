@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderWithIntl } from "@/test/intl";
+import { renderToString } from "react-dom/server";
+import { IntlWrapper, renderWithIntl } from "@/test/intl";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -60,6 +61,30 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("QuestionEditor, server render", () => {
+  // React Hook Form gives every step a random key; an id built from it differs between the
+  // server's HTML and the browser's first render, a hydration mismatch React does not repair.
+  it("renders the same ids every time (no random part in a step's id)", () => {
+    const html = () =>
+      renderToString(
+        <IntlWrapper>
+          <QuestionEditor
+            questionId={QUESTION_ID}
+            rowVersion={3}
+            initial={initial}
+            approved={false}
+            banked={false}
+            returnTo="/generate/abc"
+          />
+        </IntlWrapper>,
+      );
+    const first = html();
+    expect(html()).toBe(first);
+    expect(first).toContain("-steps-0");
+    expect(first).toContain("-steps-1");
+  });
+});
+
 describe("QuestionEditor", () => {
   it("shows every field with its current text and a math preview", () => {
     const { container } = renderEditor();
@@ -78,6 +103,28 @@ describe("QuestionEditor", () => {
     );
     // The stem preview renders the $...$ span with KaTeX.
     expect(container.querySelectorAll(".katex").length).toBeGreaterThan(0);
+  });
+
+  it("shows the thinking level and saves a changed one", async () => {
+    const user = userEvent.setup();
+    renderEditor({ initial: { ...initial, level: "mots" } });
+    const level = screen.getByLabelText<HTMLSelectElement>("Tingkat berpikir");
+    expect(level.value).toBe("mots");
+    await user.selectOptions(level, "HOTS");
+    await user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+    await waitFor(() => {
+      expect(mocks.editQuestionAction).toHaveBeenCalled();
+    });
+    expect(mocks.editQuestionAction.mock.calls[0][0]).toMatchObject({
+      content: { level: "hots" },
+    });
+  });
+
+  it("offers no level for a question that has none", () => {
+    renderEditor();
+    const level = screen.getByLabelText<HTMLSelectElement>("Tingkat berpikir");
+    expect(level.value).toBe("");
+    expect(level.selectedOptions[0].textContent).toBe("Belum ditentukan");
   });
 
   it("updates the preview while typing", async () => {
@@ -110,6 +157,7 @@ describe("QuestionEditor", () => {
         steps: initial.steps.map((textMd) => ({ textMd })),
         explanationMd: "Tambahkan.",
         correctLabel: "C",
+        level: "",
       },
     });
     await waitFor(() => {
@@ -346,7 +394,7 @@ describe("QuestionEditor", () => {
       expect(stem.getAttribute("aria-invalid")).toBe("true");
     });
     expect(document.activeElement).toBe(stem);
-    expect(screen.getByText("Kolom ini kosong atau terlalu panjang.")).toBeTruthy();
+    expect(screen.getByText("Isi teks soal.")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("Periksa kolom yang ditandai.");
     expect(mocks.editQuestionAction).not.toHaveBeenCalled();
     // Fixing the field clears its mark and the alert.
@@ -355,6 +403,74 @@ describe("QuestionEditor", () => {
       expect(stem.getAttribute("aria-invalid")).toBeNull();
     });
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says which problem each field has: empty, or too long with the count", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    // Empty: every required field has its own sentence.
+    await user.clear(screen.getByLabelText("Teks pilihan C"));
+    await user.clear(screen.getByLabelText("Jawaban akhir"));
+    await user.clear(screen.getByLabelText("Pembahasan"));
+    await user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Teks pilihan C").getAttribute("aria-invalid")).toBe(
+        "true",
+      );
+    });
+    expect(screen.getByText("Isi teks pilihan C.")).toBeTruthy();
+    expect(screen.getByText("Isi jawaban akhir.")).toBeTruthy();
+    expect(screen.getByText("Isi pembahasan.")).toBeTruthy();
+    expect(screen.queryByText(/kosong atau terlalu panjang/)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText("Teks pilihan C"));
+    expect(screen.getByRole("alert").textContent).toBe("Periksa kolom yang ditandai.");
+
+    // Too long (a pasted text can pass maxLength in some browsers; set the value directly).
+    fireEvent.change(screen.getByLabelText("Teks soal"), {
+      target: { value: "x".repeat(1_300) },
+    });
+    fireEvent.change(screen.getByLabelText("Teks pilihan C"), {
+      target: { value: "y".repeat(301) },
+    });
+    fireEvent.change(screen.getByLabelText("Jawaban akhir"), {
+      target: { value: "z".repeat(310) },
+    });
+    fireEvent.change(screen.getByLabelText("Pembahasan"), {
+      target: { value: "w".repeat(2_001) },
+    });
+    fireEvent.change(screen.getByLabelText("Langkah 2"), {
+      target: { value: "v".repeat(501) },
+    });
+    await user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+    expect(
+      await screen.findByText("Maksimal 1.200 karakter, sekarang 1.300."),
+    ).toBeTruthy();
+    expect(screen.getByText("Maksimal 300 karakter, sekarang 301.")).toBeTruthy();
+    expect(screen.getByText("Maksimal 300 karakter, sekarang 310.")).toBeTruthy();
+    expect(screen.getByText("Maksimal 2.000 karakter, sekarang 2.001.")).toBeTruthy();
+    expect(screen.getByText("Maksimal 500 karakter, sekarang 501.")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText("Teks soal"));
+    expect(mocks.editQuestionAction).not.toHaveBeenCalled();
+  });
+
+  it("explains a server refusal of an empty or long value the same way, and a math refusal as math", async () => {
+    const user = userEvent.setup();
+    mocks.editQuestionAction.mockResolvedValue({
+      ok: false,
+      reason: "invalid",
+      fields: ["options.0.textMd"],
+    });
+    renderEditor();
+    await user.type(screen.getByLabelText("Pembahasan"), "x");
+    // Emptied after the browser check passed: the server answers with the field's path.
+    await user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Teks pilihan A").getAttribute("aria-invalid")).toBe(
+        "true",
+      );
+    });
+    // The value is valid (1 to 300 characters): the fallback sentence, not a wrong claim.
+    expect(screen.getByText("Isian ini tidak valid.")).toBeTruthy();
   });
 
   it("marks the option the server refuses and focuses it", async () => {
@@ -491,5 +607,127 @@ describe("QuestionEditor", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("sedang dibuat ulang");
     expect(alert.textContent).not.toContain("Pembuatan soal masih berjalan");
+  });
+});
+
+describe("QuestionEditor with a figure", () => {
+  const circle = { kind: "circle", radius: { label: "7 cm" } } as const;
+  const save = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+  const sent = () => mocks.editQuestionAction.mock.calls[0][0] as { figure?: unknown };
+
+  it("shows the figure and a field for what is written on it", () => {
+    renderEditor({ figure: circle });
+    expect(screen.getByRole("img", { name: "Lingkaran, jari-jari 7 cm." })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Label jari-jari").value).toBe("7 cm");
+  });
+
+  it("redraws as the teacher types, and sends the new figure", async () => {
+    const user = userEvent.setup();
+    renderEditor({ figure: circle });
+    const field = screen.getByLabelText("Label jari-jari");
+    await user.clear(field);
+    await user.type(field, "10 cm");
+    expect(screen.getByRole("img", { name: "Lingkaran, jari-jari 10 cm." })).toBeTruthy();
+    await save(user);
+    await waitFor(() => {
+      expect(mocks.editQuestionAction).toHaveBeenCalled();
+    });
+    expect(sent().figure).toEqual({ kind: "circle", radius: { label: "10 cm" } });
+  });
+
+  it("sends no figure when only the text changed", async () => {
+    const user = userEvent.setup();
+    renderEditor({ figure: circle });
+    await user.type(screen.getByLabelText("Pembahasan"), "x");
+    await save(user);
+    await waitFor(() => {
+      expect(mocks.editQuestionAction).toHaveBeenCalled();
+    });
+    expect(sent()).not.toHaveProperty("figure");
+  });
+
+  it("removes the figure", async () => {
+    const user = userEvent.setup();
+    renderEditor({ figure: circle });
+    await user.click(screen.getByLabelText("Hapus gambar dari soal ini"));
+    expect(screen.queryByRole("img")).toBeNull();
+    await save(user);
+    await waitFor(() => {
+      expect(mocks.editQuestionAction).toHaveBeenCalled();
+    });
+    expect(sent().figure).toBeNull();
+  });
+
+  it("does not save values that make no figure", async () => {
+    const user = userEvent.setup();
+    renderEditor({
+      figure: { kind: "bar_chart", categories: ["A"], series: [{ values: [3] }] },
+    });
+    const field = screen.getByLabelText("Data 1, A");
+    await user.clear(field);
+    await user.type(field, "banyak");
+    await save(user);
+    expect(screen.getByText(/belum dapat dipakai/)).toBeTruthy();
+    expect(mocks.editQuestionAction).not.toHaveBeenCalled();
+  });
+
+  it("restores a figure value from the draft", async () => {
+    const user = userEvent.setup();
+    const first = renderEditor({ figure: circle });
+    const field = screen.getByLabelText("Label jari-jari");
+    await user.clear(field);
+    await user.type(field, "9 cm");
+    first.unmount();
+    renderEditor({ figure: circle });
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Label jari-jari").value).toBe(
+        "9 cm",
+      );
+    });
+  });
+});
+
+describe("QuestionEditor, a figure and drafts", () => {
+  const circle = { kind: "circle", radius: { label: "7 cm" } } as const;
+  const radius = () => screen.getByLabelText<HTMLInputElement>("Label jari-jari");
+
+  it("never puts an older draft's figure over a newer one", async () => {
+    const user = userEvent.setup();
+    const first = renderEditor({ figure: circle, rowVersion: 2 });
+    await user.clear(radius());
+    await user.type(radius(), "9 cm");
+    await user.type(screen.getByLabelText("Pembahasan"), "x");
+    first.unmount();
+    renderEditor({ figure: { kind: "circle", radius: { label: "11 cm" } } });
+    await user.click(await screen.findByRole("button", { name: "Pakai draf" }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Pembahasan").value).toBe(
+      "Jumlahkan.x",
+    );
+    expect(radius().value).toBe("11 cm");
+  });
+
+  it("marks and focuses the value that makes no figure, until it is changed", async () => {
+    const user = userEvent.setup();
+    renderEditor({
+      figure: { kind: "bar_chart", categories: ["A"], series: [{ values: [3] }] },
+    });
+    const field = screen.getByLabelText<HTMLInputElement>("Data 1, A");
+    await user.clear(field);
+    await user.type(field, "banyak");
+    await user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field);
+    });
+    await user.clear(field);
+    await user.type(field, "4");
+    expect(field.getAttribute("aria-invalid")).not.toBe("true");
+    expect(screen.queryByText(/belum dapat dipakai/)).toBeNull();
+  });
+
+  it("limits a label to what a figure can hold", () => {
+    renderEditor({ figure: circle });
+    expect(radius().maxLength).toBe(24);
   });
 });

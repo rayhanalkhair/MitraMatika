@@ -2,7 +2,16 @@ import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import JSZip from "jszip";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { exports, questionUsages, schoolTemplates } from "@/lib/db/schema";
+import { pngFixture } from "@/lib/ai/picture-fixtures";
+import {
+  assessmentItems,
+  exports,
+  materials,
+  questions,
+  questionUsages,
+  questionVersions,
+  schoolTemplates,
+} from "@/lib/db/schema";
 import {
   createTestDatabase,
   DB_TEST_TIMEOUT,
@@ -10,8 +19,12 @@ import {
   USER_B,
   type TestDatabase,
 } from "@/lib/db/test-harness";
+import { FIGURE_SAMPLES } from "@/features/figures/samples";
 import { PermanentJobError, type JobContext } from "@/lib/jobs/handler";
 import { createJobQueue } from "@/lib/jobs/queue";
+import { logger } from "@/lib/logger";
+import { APP_STORAGE_CAP_BYTES } from "@/lib/storage/app-total";
+import { TEACHER_STORAGE_CAP_BYTES } from "@/lib/storage/limits";
 import type { ClaimedJob } from "@/lib/jobs/types";
 import { reopen, type AssessmentDb } from "@/features/assessments";
 import { clearAll } from "@/features/assessments/test-support";
@@ -23,6 +36,7 @@ import {
 } from "../db-test-support";
 import {
   createRenderExportHandler,
+  EXPORT_BUDGET_MS,
   EXPORT_JOB_TYPE,
   EXPORT_TTL_MS,
   exportRowId,
@@ -112,7 +126,79 @@ beforeEach(async () => {
   await clearAll(database);
 });
 
+// Gives the first pinned question a picture (a new version, as the app writes it) and approves again.
+async function pinPicture(assessmentId: string) {
+  const [item] = await database.db
+    .select()
+    .from(assessmentItems)
+    .where(eq(assessmentItems.assessmentId, assessmentId))
+    .limit(1);
+  const [current] = await database.db
+    .select()
+    .from(questionVersions)
+    .where(eq(questionVersions.id, item.questionVersionId));
+  const key = `illustrations/${USER_A}/${item.questionId}/aa.png`;
+  const [next] = await database.db
+    .insert(questionVersions)
+    .values({
+      ...current,
+      id: undefined,
+      versionNo: current.versionNo + 1,
+      changeKind: "illustrated",
+      illustration: {
+        key,
+        contentType: "image/png",
+        width: 48,
+        height: 32,
+        bytes: 100,
+        alt: "Kebun",
+        promptHash: "x",
+      },
+    })
+    .returning({ id: questionVersions.id });
+  await database.db
+    .update(questions)
+    .set({ currentVersionId: next.id, approvedVersionId: next.id })
+    .where(eq(questions.id, item.questionId));
+  await database.db
+    .update(assessmentItems)
+    .set({ questionVersionId: next.id })
+    .where(eq(assessmentItems.id, item.id));
+  return { key, hash: await reapprove(database, { ownerId: USER_A, assessmentId }) };
+}
+
 describe("render_export", () => {
+  it.each([
+    ["stored", true],
+    ["gone from storage", false],
+  ])(
+    "prints a picture that is %s",
+    async (_name, present) => {
+      const seeded = await seedApprovedAssessment(database, { ownerId: USER_A });
+      const { key, hash } = await pinPicture(seeded.assessmentId);
+      const job = await enqueueAndClaim({
+        assessmentId: seeded.assessmentId,
+        snapshotHash: hash,
+      });
+      const { store, pdfCalls, handler } = setup();
+      if (present) await store.put(key, pngFixture(48, 32), "image/png");
+
+      expect((await handler(context(job))).kind).toBe("done");
+
+      const items = pdfCalls[0].doc.sections.flatMap((section) => section.items);
+      expect(items.filter((item) => item.picture)).toHaveLength(present ? 1 : 0);
+      const missing = (await exportRows(job.id)).flatMap((row) =>
+        (row.warnings as { code: string }[]).some((w) => w.code === "pictureMissing")
+          ? [`${row.document}.${row.format}`]
+          : [],
+      );
+      expect(missing.sort()).toEqual(
+        present ? [] : ["paper.docx", "paper.pdf", "solutions.docx", "solutions.pdf"],
+      );
+    },
+    DB_TEST_TIMEOUT,
+  );
+
   it(
     "stores six documents and a ZIP under the job's prefix, with rows that expire in 7 days",
     async () => {
@@ -151,7 +237,11 @@ describe("render_export", () => {
         expect(row.expiresAt.getTime()).toBe(NOW.getTime() + EXPORT_TTL_MS);
         expect(row.objectKey.startsWith(prefix)).toBe(true);
         expect(row.id).toBe(exportRowId(job.id, row as ExportFile));
-        expect(await store.get(row.objectKey)).not.toBeNull();
+        // The real byte length of every stored file, the ZIP included (ADR-0022).
+        const stored = await store.get(row.objectKey);
+        expect(stored).not.toBeNull();
+        expect(row.sizeBytes).toBe(stored?.byteLength);
+        expect(row.sizeBytes).toBeGreaterThan(0);
       }
       expect(rows.map((row) => `${row.document}.${row.format}`).sort()).toEqual(
         EXPORT_FILES.map((file) => `${file.document}.${file.format}`).sort(),
@@ -248,6 +338,125 @@ describe("render_export", () => {
       expect((await retry(context(job))).kind).toBe("done");
       expect(store.keys()).toHaveLength(7);
       expect(await exportRows(job.id)).toHaveLength(7);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "fails for good as app_storage_full and stores nothing when the app has no room left",
+    async () => {
+      const seeded = await seedApprovedAssessment(database, { ownerId: USER_A });
+      const job = await enqueueAndClaim({
+        assessmentId: seeded.assessmentId,
+        snapshotHash: seeded.hash,
+      });
+      const filler = crypto.randomUUID();
+      await database.db.insert(materials).values({
+        id: filler,
+        ownerId: USER_B,
+        title: "Buku",
+        kind: "pdf",
+        mime: "application/pdf",
+        sizeBytes: APP_STORAGE_CAP_BYTES,
+        sha256: "0".repeat(64),
+        objectKey: `materials/${USER_B}/${filler}/source.pdf`,
+      });
+      vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+      try {
+        const { store, handler } = setup();
+        const error = await rejection(handler(context(job)));
+        expect(error).toMatchObject({
+          name: "PermanentJobError",
+          code: "app_storage_full",
+          message: "Penyimpanan MitraMatika penuh.",
+        });
+        expect(store.keys()).toEqual([]);
+        expect(await exportRows(job.id)).toHaveLength(0);
+      } finally {
+        await database.db.delete(materials).where(eq(materials.id, filler));
+      }
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "fails for good as export_quota, storing nothing, when the teacher's own 300 MB is full",
+    async () => {
+      const seeded = await seedApprovedAssessment(database, { ownerId: USER_A });
+      const job = await enqueueAndClaim({
+        assessmentId: seeded.assessmentId,
+        snapshotHash: seeded.hash,
+      });
+      // Teacher A's stored materials fill her cap (the app as a whole is nowhere near full).
+      const filler = crypto.randomUUID();
+      await database.db.insert(materials).values({
+        id: filler,
+        ownerId: USER_A,
+        title: "Buku",
+        kind: "pdf",
+        mime: "application/pdf",
+        sizeBytes: TEACHER_STORAGE_CAP_BYTES,
+        sha256: "0".repeat(64),
+        objectKey: `materials/${USER_A}/${filler}/source.pdf`,
+      });
+      try {
+        const { store, handler } = setup();
+        const error = await rejection(handler(context(job)));
+        expect(error).toMatchObject({
+          name: "PermanentJobError",
+          code: "export_quota",
+        });
+        expect(store.keys()).toEqual([]);
+        expect(await exportRows(job.id)).toHaveLength(0);
+      } finally {
+        await database.db.delete(materials).where(eq(materials.id, filler));
+      }
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "counts the files already stored by the attempt, so the ZIP cannot push past the cap",
+    async () => {
+      const seeded = await seedApprovedAssessment(database, { ownerId: USER_A });
+      const job = await enqueueAndClaim({
+        assessmentId: seeded.assessmentId,
+        snapshotHash: seeded.hash,
+      });
+      const { store: probe, handler: probeHandler } = setup();
+      await probeHandler(context(job));
+      const probed = await exportRows(job.id);
+      const total = probed.reduce((sum, row) => sum + row.sizeBytes, 0);
+      const bundle = probed.find((row) => row.document === "zip")?.sizeBytes ?? 0;
+      expect(bundle).toBeGreaterThan(1000);
+      await database.db.delete(exports).where(eq(exports.jobId, job.id));
+      expect(probe.keys()).toHaveLength(7);
+
+      // Room for every file but half of the ZIP: robust to small size differences between renders.
+      const second = await enqueueAndClaim({
+        assessmentId: seeded.assessmentId,
+        snapshotHash: seeded.hash,
+      });
+      const filler = crypto.randomUUID();
+      await database.db.insert(materials).values({
+        id: filler,
+        ownerId: USER_B,
+        title: "Buku",
+        kind: "pdf",
+        mime: "application/pdf",
+        sizeBytes: APP_STORAGE_CAP_BYTES - total + Math.floor(bundle / 2),
+        sha256: "0".repeat(64),
+        objectKey: `materials/${USER_B}/${filler}/source.pdf`,
+      });
+      vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+      try {
+        const { store, handler } = setup();
+        const error = await rejection(handler(context(second)));
+        expect(error).toMatchObject({ code: "app_storage_full" });
+        expect(store.keys()).toEqual([]);
+      } finally {
+        await database.db.delete(materials).where(eq(materials.id, filler));
+      }
     },
     DB_TEST_TIMEOUT,
   );
@@ -773,4 +982,70 @@ describe("render_export with React-PDF", () => {
       expect(await exportRows(job.id)).toHaveLength(0);
     }
   }, 180_000);
+});
+
+// The real renderers, nothing faked: what a long ulangan with figures costs.
+describe("render_export with figures", () => {
+  // The kinds with the most to draw, and one table.
+  const figures = [
+    FIGURE_SAMPLES.coordinate,
+    FIGURE_SAMPLES.line_chart,
+    FIGURE_SAMPLES.grouped_bars,
+    FIGURE_SAMPLES.pie_chart,
+    FIGURE_SAMPLES.table,
+    FIGURE_SAMPLES.number_line,
+    FIGURE_SAMPLES.pyramid,
+    FIGURE_SAMPLES.sector,
+    FIGURE_SAMPLES.shaded,
+    FIGURE_SAMPLES.triangle,
+  ];
+
+  it.each(["A4", "F4"] as const)(
+    "40 questions with 10 figures stay inside the page cap and the job budget (%s)",
+    async (paperSize) => {
+      const seeded = await seedApprovedAssessment(database, {
+        ownerId: USER_A,
+        count: 40,
+        paperSize,
+        figure: (i) => (i % 4 === 0 ? figures[i / 4] : undefined),
+      });
+      const job = await enqueueAndClaim({
+        assessmentId: seeded.assessmentId,
+        snapshotHash: seeded.hash,
+      });
+      const store = recordingStore();
+      const handler = createRenderExportHandler({ db: db(), store, now: () => NOW });
+
+      const started = performance.now();
+      const result = await handler(context(job));
+      const elapsed = performance.now() - started;
+
+      expect(result.kind).toBe("done");
+      expect(elapsed).toBeLessThan(EXPORT_BUDGET_MS);
+      const sizes: Record<string, string> = {};
+      for (const key of store.keys()) {
+        const data = await store.get(key);
+        if (!data) throw new Error(key);
+        const name = key.split("/").at(-1) ?? key;
+        sizes[name] = `${String(Math.round(data.byteLength / 1024))} kB`;
+        if (name.endsWith(".pdf")) {
+          const pages = countPdfPages(data);
+          sizes[name] += `, ${String(pages)} pages`;
+          expect(pages).toBeGreaterThan(0);
+          expect(pages).toBeLessThanOrEqual(MAX_PDF_PAGES);
+        }
+        if (name === "paper.docx") {
+          const zip = await JSZip.loadAsync(data);
+          // Nine drawings; the tenth figure is a table.
+          expect(
+            Object.keys(zip.files).filter((file) => file.endsWith(".png")),
+          ).toHaveLength(9);
+        }
+      }
+      const rows = await exportRows(job.id);
+      expect(rows.flatMap((row) => row.warnings as unknown[])).toEqual([]);
+      console.log(paperSize, `${String(Math.round(elapsed))} ms`, sizes);
+    },
+    EXPORT_BUDGET_MS,
+  );
 });

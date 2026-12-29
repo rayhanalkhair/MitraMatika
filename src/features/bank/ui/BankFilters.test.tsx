@@ -46,6 +46,25 @@ describe("BankFilters", () => {
     expect(screen.getByLabelText("Tingkat kesulitan")).toBeTruthy();
     expect(screen.getByLabelText("Status verifikasi")).toBeTruthy();
     expect(screen.getByLabelText<HTMLSelectElement>("Urutkan").value).toBe("oldest");
+    const options = (label: string) =>
+      [...screen.getByLabelText<HTMLSelectElement>(label).options].map(
+        (o) => `${o.value}:${o.textContent}`,
+      );
+    expect(options("Jenis soal")).toEqual([
+      ":Semua",
+      "multiple_choice:Pilihan ganda",
+      "short_answer:Isian singkat",
+      "complex_choice:PG kompleks",
+      "essay:Uraian",
+      "matching:Menjodohkan",
+      "two_tier:Pilihan ganda beralasan",
+    ]);
+    expect(options("Tingkat berpikir")).toEqual([
+      ":Semua",
+      "lots:LOTS",
+      "mots:MOTS",
+      "hots:HOTS",
+    ]);
 
     const form = grade.closest("form")!;
     expect(form.getAttribute("method")).toBe("get");
@@ -99,7 +118,8 @@ describe("BankFilters sheet", () => {
   it("keeps origin and type, and the search, when the filters are applied", () => {
     const query = bankQuerySchema.parse({
       origin: "manual",
-      type: "multiple_choice",
+      type: "essay",
+      level: "hots",
       q: "luas",
     });
     renderWithIntl(<BankFilters query={query} facets={facets} />);
@@ -107,7 +127,8 @@ describe("BankFilters sheet", () => {
     fireEvent.submit(form);
     const data = new FormData(form);
     expect(data.get("origin")).toBe("manual");
-    expect(data.get("type")).toBe("multiple_choice");
+    expect(data.getAll("type")).toEqual(["essay"]);
+    expect(data.getAll("level")).toEqual(["hots"]);
     expect(data.get("q")).toBe("luas");
   });
 });
@@ -135,6 +156,16 @@ describe("ActiveFilters", () => {
     expect(
       within(group).getByRole("link", { name: "Atur ulang" }).getAttribute("href"),
     ).toBe("/question-bank");
+  });
+
+  it("shows the question type and level as pills and counts them on the button", () => {
+    const query = bankQuerySchema.parse({ type: "essay", level: "lots" });
+    renderWithIntl(<ActiveFilters query={query} facets={facets} />);
+    expect(screen.getByRole("link", { name: "Hapus filter: Uraian" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Hapus filter: LOTS" })).toBeTruthy();
+    cleanup();
+    renderWithIntl(<BankFilters query={query} facets={facets} />);
+    expect(screen.getByRole("button", { name: /^Filter/ }).textContent).toBe("Filter2");
   });
 
   it("shows the date pills in the viewer's language", () => {

@@ -1,3 +1,17 @@
+import {
+  essayQuestionSchema,
+  essayType,
+  matchingQuestionSchema,
+  matchingType,
+  twoTierQuestionSchema,
+  twoTierType,
+} from "@/features/question-types";
+import { twoTierQuestionJson } from "@/features/generation";
+import {
+  complexChoiceQuestionSchema,
+  complexChoiceType,
+} from "@/features/question-types";
+import { shortAnswerQuestionSchema, shortAnswerType } from "@/features/question-types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asc, eq } from "drizzle-orm";
 import {
@@ -11,6 +25,7 @@ import {
   questions,
   questionSources,
   questionVersions,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -221,6 +236,337 @@ describe("restoreVersion", () => {
         .from(questionSources)
         .where(eq(questionSources.questionVersionId, restored.id));
       expect(sources).toHaveLength(1);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "restore keeps every content column of the version it copies",
+    async () => {
+      const { questionId, v1 } = await seed();
+      const [stimulus] = await database.db
+        .insert(stimuli)
+        .values({ ownerId: USER_A, kind: "text", bodyMd: "Bacaan" })
+        .returning({ id: stimuli.id });
+      const [first] = await versionsOf(questionId);
+      expect(first.id).toBe(v1);
+      const [source] = await database.db
+        .insert(questionVersions)
+        .values({
+          ...first,
+          id: undefined,
+          versionNo: 3,
+          answerRules: { unit: "cm" },
+          parts: { note: "bagian" },
+          figure: { kind: "gambar" },
+          illustration: { key: "illustrations/a/q/one.png" },
+          stimulusId: stimulus.id,
+        })
+        .returning();
+      // The question is in that set now too.
+      const [current] = await database.db
+        .insert(questionVersions)
+        .values({ ...source, id: undefined, versionNo: 4 })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: current.id })
+        .where(eq(questions.id, questionId));
+
+      const result = await restore(questionId, source.id);
+
+      expect(result.ok).toBe(true);
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      const own = ["id", "versionNo", "author", "changeKind", "createdAt"] as const;
+      const content = (row: typeof source) =>
+        Object.fromEntries(
+          Object.entries(row).filter(
+            ([key]) => !(own as readonly string[]).includes(key),
+          ),
+        );
+      expect(content(restored)).toEqual(content(source));
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "restore keeps a short answer's parts and finds it by its answer",
+    async () => {
+      const { questionId } = await seed();
+      const [first] = await versionsOf(questionId);
+      const stored = shortAnswerType.toVersion(
+        shortAnswerQuestionSchema.parse({
+          stem_md: "Berapa keliling persegi itu?",
+          hitungan: true,
+          answer: { display_md: "24 cm", machine: "24", unit: "cm" },
+          accepted: ["240 mm"],
+          explanation_md: "Kalikan empat.",
+          steps: ["Tulis rumus.", "Hitung."],
+          verification_claims: [
+            { type: "numeric_eval", expression: "4*6", expected: "24" },
+          ],
+          metadata: { difficulty: "sedang" },
+        }),
+      );
+      const [source] = await database.db
+        .insert(questionVersions)
+        .values({ ...first, ...stored, id: undefined, versionNo: 3 })
+        .returning();
+      await database.db
+        .update(questions)
+        .set({ type: "short_answer" })
+        .where(eq(questions.id, questionId));
+
+      const result = await restore(questionId, source.id);
+
+      expect(result.ok).toBe(true);
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      expect(restored).toMatchObject({
+        options: [],
+        answer: source.answer,
+        parts: { hitungan: true, accepted: ["240 mm"], unit: "cm" },
+      });
+      expect((await loadQuestion(questionId)).searchText).toContain("24 cm");
+      expect(
+        await getVersionQuestion(db(), {
+          ownerId: USER_A,
+          questionId,
+          versionId: restored.id,
+        }),
+      ).toMatchObject({ type: "short_answer", hitungan: true, unit: "cm" });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "restore keeps the statements of a PG kompleks and finds it by one of them",
+    async () => {
+      const { questionId } = await seed();
+      const [first] = await versionsOf(questionId);
+      const stored = complexChoiceType.toVersion(
+        complexChoiceQuestionSchema.parse({
+          stem_md: "Perhatikan persegi bersisi 6 cm.",
+          variant: "agree",
+          statements: [
+            { text_md: "Kelilingnya 24 cm.", correct: true },
+            { text_md: "Luasnya 12 cm persegi.", correct: false, mistake_md: "Keliru." },
+            { text_md: "Sisinya sama panjang.", correct: true },
+          ],
+          explanation_md: "Gunakan rumus.",
+          steps: ["Hitung."],
+          metadata: { difficulty: "sedang" },
+        }),
+      );
+      const [source] = await database.db
+        .insert(questionVersions)
+        .values({ ...first, ...stored, id: undefined, versionNo: 3 })
+        .returning();
+      await database.db
+        .update(questions)
+        .set({ type: "complex_choice" })
+        .where(eq(questions.id, questionId));
+
+      const result = await restore(questionId, source.id);
+
+      expect(result.ok).toBe(true);
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      expect(restored).toMatchObject({
+        options: [],
+        answer: source.answer,
+        parts: source.parts,
+      });
+      expect((await loadQuestion(questionId)).searchText).toContain("kelilingnya 24 cm.");
+      expect(
+        await getVersionQuestion(db(), {
+          ownerId: USER_A,
+          questionId,
+          versionId: restored.id,
+        }),
+      ).toMatchObject({ type: "complex_choice", variant: "agree" });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it.each([
+    [
+      "essay",
+      essayType.toVersion(
+        essayQuestionSchema.parse({
+          stem_md: "Hitung diagonalnya.",
+          answer: { display_md: "Sepuluh.", machine: "10" },
+          key_points: ["Menulis rumus Pythagoras.", "Menghitung akarnya."],
+          explanation_md: "Gunakan rumus.",
+          steps: ["Hitung."],
+          verification_claims: [
+            { type: "numeric_eval", expression: "10", expected: "10" },
+          ],
+          metadata: { difficulty: "sedang" },
+        }),
+      ),
+      "menulis rumus pythagoras.",
+    ],
+    [
+      "two_tier",
+      twoTierType.toVersion(
+        twoTierQuestionSchema.parse({
+          ...twoTierQuestionJson(1),
+          metadata: { difficulty: "sedang" },
+        }),
+      ),
+      "karena dijumlahkan.",
+    ],
+    [
+      "matching",
+      matchingType.toVersion(
+        matchingQuestionSchema.parse({
+          stem_md: "Jodohkan bangunnya.",
+          pairs: [
+            { premise_md: "Enam sisi persegi", response_md: "kubus" },
+            { premise_md: "Sisi alas segitiga", response_md: "prisma" },
+            { premise_md: "Alas lingkaran", response_md: "tabung" },
+          ],
+          extras: ["limas"],
+          explanation_md: "Lihat sisinya.",
+          steps: ["Cocokkan."],
+          metadata: { difficulty: "sedang" },
+        }),
+      ),
+      "sisi alas segitiga",
+    ],
+  ])(
+    "restore keeps the parts of a %s question and finds it by them",
+    async (type, stored, found) => {
+      const { questionId } = await seed();
+      const [first] = await versionsOf(questionId);
+      const [source] = await database.db
+        .insert(questionVersions)
+        .values({ ...first, ...stored, id: undefined, versionNo: 3 })
+        .returning();
+      await database.db
+        .update(questions)
+        .set({ type })
+        .where(eq(questions.id, questionId));
+
+      const result = await restore(questionId, source.id);
+
+      expect(result.ok).toBe(true);
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      expect(restored).toMatchObject({
+        options: source.options,
+        answer: source.answer,
+        parts: source.parts,
+      });
+      expect((await loadQuestion(questionId)).searchText).toContain(found);
+      expect(
+        await getVersionQuestion(db(), {
+          ownerId: USER_A,
+          questionId,
+          versionId: restored.id,
+        }),
+      ).toMatchObject({ type });
+    },
+    DB_TEST_TIMEOUT,
+  );
+  it(
+    "a regeneration keeps the stimulus and takes no figure from the old content",
+    async () => {
+      const { questionId } = await seed();
+      const [stimulus] = await database.db
+        .insert(stimuli)
+        .values({ ownerId: USER_A, kind: "text", bodyMd: "Bacaan" })
+        .returning({ id: stimuli.id });
+      const [first] = await versionsOf(questionId);
+      const [inSet] = await database.db
+        .insert(questionVersions)
+        .values({
+          ...first,
+          id: undefined,
+          versionNo: 3,
+          figure: { kind: "gambar" },
+          stimulusId: stimulus.id,
+        })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: inSet.id })
+        .where(eq(questions.id, questionId));
+      const { topicId } = await loadQuestion(questionId);
+
+      await database.db.transaction(async (tx) =>
+        persistRegeneratedVersion(tx as unknown as AnyDb, {
+          difficulty: "sedang",
+          ownerId: USER_A,
+          requestId: null,
+          questionId,
+          topicId,
+          sourceRef: "ref",
+          run: { ...RUN, curriculumVersionId: "unused" },
+          question: multipleChoiceQuestionSchema.parse(questionJson(3)),
+          versionNo: 4,
+          now: LATER,
+        }),
+      );
+
+      expect((await versionsOf(questionId)).at(-1)).toMatchObject({
+        versionNo: 4,
+        stimulusId: stimulus.id,
+        figure: null,
+      });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "restoring keeps the question in the set it is in now, unchecked against it",
+    async () => {
+      const { questionId, v1 } = await seed();
+      const [now] = await database.db
+        .insert(stimuli)
+        .values({ ownerId: USER_A, kind: "text", bodyMd: "Bacaan baru" })
+        .returning({ id: stimuli.id });
+      const last = (await versionsOf(questionId)).at(-1)!;
+      const [inSet] = await database.db
+        .insert(questionVersions)
+        .values({ ...last, id: undefined, versionNo: 3, stimulusId: now.id })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: inSet.id })
+        .where(eq(questions.id, questionId));
+
+      // The history shows the old version as restoring it would write it, and says so.
+      const preview = await getVersionQuestion(db(), {
+        ownerId: USER_A,
+        questionId,
+        versionId: v1,
+      });
+      expect(preview).toMatchObject({
+        stimulus: { id: now.id, bodyMd: "Bacaan baru" },
+        stimulusReplaced: true,
+      });
+      await database.db
+        .update(questions)
+        .set({
+          status: "approved",
+          approvedVersionId: inSet.id,
+          approvedAt: NOW,
+          bankedAt: NOW,
+        })
+        .where(eq(questions.id, questionId));
+
+      expect((await restore(questionId, v1)).ok).toBe(true);
+
+      // Its key was not checked against this stimulus: the teacher decides again.
+      expect(await loadQuestion(questionId)).toMatchObject({
+        status: "draft",
+        bankedAt: null,
+      });
+      const restored = (await versionsOf(questionId)).at(-1)!;
+      expect(restored).toMatchObject({
+        stimulusId: now.id,
+        verificationClaims: [],
+        verificationStatus: "belum_dapat_diverifikasi",
+      });
     },
     DB_TEST_TIMEOUT,
   );

@@ -11,6 +11,7 @@ import {
   questions,
   questionSources,
   questionVersions,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -30,7 +31,10 @@ import {
   setRequestStatus,
   type AnyDb,
 } from "./persist";
-import { multipleChoiceQuestionSchema } from "../schema/schemas";
+import {
+  multipleChoiceQuestionSchema,
+  shortAnswerQuestionSchema,
+} from "@/features/question-types";
 import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
 
 let database: TestDatabase;
@@ -250,6 +254,77 @@ describe("persistDrafts", () => {
     };
   };
 
+  it("stores a question's figure spec on its version, and null without one", async () => {
+    const { args } = await input(2);
+    const figure = { kind: "circle" as const, radius: { label: "7 cm" } };
+    const [first, second] = args.questions;
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ...args,
+        questions: [{ ...first, figure: { spec: figure } }, second],
+      }),
+    );
+    const stored = await database.db
+      .select({ figure: questionVersions.figure })
+      .from(questionVersions);
+    expect(stored.map((row) => row.figure)).toEqual(
+      expect.arrayContaining([figure, null]),
+    );
+  });
+
+  it("saves a stimulus set: one stimulus, linked versions, positions in order", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 3,
+      ...c,
+    });
+    const saved = await persistDrafts(db(), {
+      ownerId: USER_A,
+      requestId,
+      topicId: c.topicId,
+      sourceRef: c.sourceRef,
+      grade: 8,
+      difficulty: "sedang",
+      run: {
+        provider: "groq",
+        model: "m",
+        promptVersion: "p",
+        curriculumVersionId: c.versionId,
+        usage: { inputTokens: 1, outputTokens: 1 },
+        latencyMs: 1,
+      },
+      questions: [1, 2, 3].map((n) =>
+        multipleChoiceQuestionSchema.parse(questionJson(n)),
+      ),
+      stimulus: {
+        bodyMd: "Tarif parkir.",
+        figure: { kind: "table", headers: ["Jam"], rows: [["1"]] },
+      },
+      now: NOW,
+    });
+
+    const [stimulus, ...others] = await database.db.select().from(stimuli);
+    expect(others).toEqual([]);
+    expect(stimulus).toMatchObject({
+      ownerId: USER_A,
+      kind: "table",
+      bodyMd: "Tarif parkir.",
+    });
+    const rows = await database.db
+      .select({
+        id: questions.id,
+        position: questions.setPosition,
+        stimulusId: questionVersions.stimulusId,
+      })
+      .from(questions)
+      .innerJoin(questionVersions, eq(questionVersions.id, questions.currentVersionId));
+    expect(rows.every((row) => row.stimulusId === stimulus.id)).toBe(true);
+    expect(
+      saved.questionIds.map((id) => rows.find((row) => row.id === id)?.position),
+    ).toEqual([1, 2, 3]);
+  });
+
   it("writes the run, the questions, versions and sources, linked and owned", async () => {
     const { args, requestId, c } = await input(2);
     const result = await database.db.transaction(async (tx) =>
@@ -335,6 +410,16 @@ describe("persistDrafts", () => {
     expect(texts[1]).toMatch(/^hitung 2 \+ 2 [.] /);
   });
 
+  it("stores each draft's thinking level, or none", async () => {
+    const { args } = await input(2);
+    args.questions[0].metadata.level = "hots";
+    await database.db.transaction((tx) => persistDrafts(tx as unknown as AnyDb, args));
+    const qs = await database.db.select().from(questions);
+    const byStem = new Map(qs.map((q) => [q.searchText.slice(0, 8), q.cognitiveLevel]));
+    expect(byStem.get("hitung 1")).toBe("hots");
+    expect(byStem.get("hitung 2")).toBeNull();
+  });
+
   it("leaves nothing behind when a write fails", async () => {
     const { args } = await input(2);
     const bad = { ...args, topicId: "99999999-9999-4999-8999-999999999999" };
@@ -344,5 +429,36 @@ describe("persistDrafts", () => {
     expect(await database.db.select().from(questions)).toHaveLength(0);
     expect(await database.db.select().from(questionVersions)).toHaveLength(0);
     expect(await database.db.select().from(generationRuns)).toHaveLength(0);
+  });
+
+  it("saves a short answer without options, with its parts and search text", async () => {
+    const { args } = await input(1);
+    const draft = shortAnswerQuestionSchema.parse({
+      stem_md: "Hitung luas persegi bersisi 4 cm.",
+      hitungan: true,
+      answer: { display_md: "16 cm persegi", machine: "16", unit: "cm" },
+      accepted: ["16,0"],
+      explanation_md: "Kalikan sisinya.",
+      steps: ["Tulis rumusnya.", "Hitung."],
+      verification_claims: [{ type: "numeric_eval", expression: "4*4", expected: "16" }],
+      metadata: { difficulty: "sedang", level: "lots" },
+    });
+    await database.db.transaction((tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ...args,
+        type: "short_answer",
+        questions: [draft],
+      }),
+    );
+    const [question] = await database.db.select().from(questions);
+    expect(question).toMatchObject({ type: "short_answer", cognitiveLevel: "lots" });
+    expect(question.searchText).toContain("16 cm persegi");
+    const [version] = await database.db.select().from(questionVersions);
+    expect(version).toMatchObject({
+      options: [],
+      answer: { display_md: "16 cm persegi", machine: "16" },
+      parts: { hitungan: true, accepted: ["16,0"], unit: "cm" },
+      verificationClaims: draft.verification_claims,
+    });
   });
 });

@@ -8,8 +8,16 @@ import { createGenerationRequestAction } from "@/features/generation/actions/cre
 import { FormError } from "@/components/forms/FormError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { formDataOf } from "@/lib/forms/form-data";
+import { ANSWER_ROWS, type AnswerRowKey, type AnswerRows } from "@/lib/question-types";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { choiceClass } from "./choice-class";
+import {
+  CompositionRows,
+  type CompositionKind,
+  type DailyQuota,
+  type StimulusSetRow,
+} from "./CompositionRows";
+import { LevelPicker } from "./LevelPicker";
 import { SourcePicker } from "./SourcePicker";
 import { StepCard } from "./StepCard";
 import type { GenerationMaterial } from "@/features/generation/service/material-selection";
@@ -25,7 +33,22 @@ import {
   generationFormSchema,
 } from "@/features/generation/schema/request-input";
 
-const QUANTITIES = ["1", "2", "3", "4", "5"] as const;
+// The rows a request may hold: multiple choice, then each other type or variant.
+const COMPOSITION_ROWS: { type: CompositionKind }[] = [
+  { type: "multiple_choice" },
+  ...ANSWER_ROWS.map((row) => ({ type: row.kind })),
+];
+
+// The answer rows cut to a total: what the daily remainder no longer fits is left out.
+function fittedRows(rows: AnswerRows, total: number): Record<AnswerRowKey, number> {
+  let left = total;
+  const fitted = {} as Record<AnswerRowKey, number>;
+  for (const row of ANSWER_ROWS) {
+    fitted[row.key] = Math.min(rows[row.key] ?? 0, left);
+    left -= fitted[row.key];
+  }
+  return fitted;
+}
 
 // A change to any "Dari materi" field (or the source itself) re-checks the one material error,
 // once the form was submitted; going back to the topic drops it.
@@ -50,18 +73,30 @@ export function GenerationForm({
   children,
   gradeSlot,
   selectedTopic,
+  selectedCount = null,
+  selectedRows,
   returnTo,
   materials,
   materialsTruncated = false,
+  quota = null,
+  pictures = false,
 }: {
+  // Whether decorative pictures are offered at all.
+  pictures?: boolean;
   children: ReactNode;
   gradeSlot?: ReactNode;
   // The topic in the URL when the page rendered (the picker keeps the form in step afterwards).
   selectedTopic: string | null;
+  // The count in the URL, from "Buat n soal lagi" on the review page.
+  selectedCount?: number | null;
+  // The isian singkat rows in the URL, from the same links.
+  selectedRows?: AnswerRows;
   // The teacher's materials ready for "Dari materi"; without it the form has no source step.
   materials?: GenerationMaterial[];
   // More materials exist than the picker lists.
   materialsTruncated?: boolean;
+  // What is left of today's limit; null when it could not be read.
+  quota?: DailyQuota | null;
   // The assessment editor this page was opened from (already checked by the page); the action
   // checks it again and keeps it on the status page, so the teacher can go back.
   returnTo?: string;
@@ -74,7 +109,11 @@ export function GenerationForm({
   if (returnTo !== undefined && returnTo !== back) setBack(returnTo);
   const { form, formRef, state, pending, onSubmit } = useActionForm({
     schema: generationFormSchema,
-    defaultValues: generationFormDefaults(selectedTopic),
+    defaultValues: generationFormDefaults(
+      selectedTopic,
+      selectedCount,
+      selectedRows && fittedRows(selectedRows, selectedCount ?? 5),
+    ),
     action: createGenerationRequestAction,
     initialState: initialGenerationState,
     // What the browser would post: the picker's hidden topic, returnTo and the visible branch only.
@@ -84,6 +123,47 @@ export function GenerationForm({
   });
   const { register } = form;
   const { errors, defaultValues: initial } = form.formState;
+
+  // The composition: a count per row. The total is posted as `count`, the other rows as fields of
+  // their own, and the rest is multiple choice. The start value is the form's default,
+  // kept inside what is left today.
+  const [counts, setCounts] = useState<Record<string, number | undefined>>(() => {
+    const wanted = Number(initial?.count) || 5;
+    const start = quota ? Math.min(wanted, Math.max(0, quota.remaining)) : wanted;
+    const asked: AnswerRows = Object.fromEntries(
+      ANSWER_ROWS.map((row) => [row.key, Number(initial?.[row.key]) || 0]),
+    );
+    const rows = fittedRows(asked, start);
+    const taken = ANSWER_ROWS.reduce((sum, row) => sum + rows[row.key], 0);
+    return Object.fromEntries([
+      ["multiple_choice", start - taken],
+      ...ANSWER_ROWS.map((row) => [row.kind, rows[row.key]]),
+    ]) as Record<string, number | undefined>;
+  });
+  const [sets, setSets] = useState<StimulusSetRow[]>([]);
+  const totalOf = (
+    rowCounts: Record<string, number | undefined>,
+    setRows: readonly StimulusSetRow[],
+  ) =>
+    COMPOSITION_ROWS.reduce((sum, row) => sum + (rowCounts[row.type] ?? 0), 0) +
+    setRows.reduce((sum, set) => sum + set.count, 0);
+  const total = totalOf(counts, sets);
+  const posted = (set: StimulusSetRow) => `${set.kind}:${String(set.count)}`;
+  const overRemainder = quota !== null && total > quota.remaining;
+  const changeCount = (type: CompositionKind, count: number) => {
+    const next: Record<string, number | undefined> = { ...counts, [type]: count };
+    setCounts(next);
+    for (const row of ANSWER_ROWS) form.setValue(row.key, String(next[row.kind] ?? 0));
+    setTotal(totalOf(next, sets));
+  };
+  const changeSets = (next: StimulusSetRow[]) => {
+    setSets(next);
+    form.setValue("sets", next.map(posted));
+    setTotal(totalOf(counts, next));
+  };
+  function setTotal(sum: number) {
+    form.setValue("count", String(sum), { shouldValidate: form.formState.isSubmitted });
+  }
 
   // `material` is an error of several fields together, not a field of its own.
   const fieldErrors = errors as Partial<Record<GenerationFieldName, FieldError>>;
@@ -149,23 +229,30 @@ export function GenerationForm({
             className="flex flex-col gap-2"
           >
             <legend className="sr-only">{t("quantityLegend")}</legend>
-            <div className="grid grid-cols-5 gap-2">
-              {QUANTITIES.map((n) => (
-                <div key={n}>
-                  <input
-                    type="radio"
-                    {...register("count")}
-                    id={`count-${n}`}
-                    value={n}
-                    defaultChecked={initial?.count === n}
-                    className="peer sr-only"
-                  />
-                  <label htmlFor={`count-${n}`} className={choiceClass}>
-                    {n}
-                  </label>
-                </div>
-              ))}
-            </div>
+            {/* The total is what the Server Action reads; the rows only change it. */}
+            <input type="hidden" {...register("count")} value={String(total)} />
+            {ANSWER_ROWS.map((row) => (
+              <input
+                key={row.key}
+                type="hidden"
+                {...register(row.key)}
+                value={String(counts[row.kind] ?? 0)}
+              />
+            ))}
+            {sets.map((set) => (
+              <input key={set.id} type="hidden" name="sets" value={posted(set)} />
+            ))}
+            <CompositionRows
+              sets={sets}
+              onSetsChange={changeSets}
+              rows={COMPOSITION_ROWS}
+              counts={counts}
+              onChange={changeCount}
+              quota={quota}
+            />
+            <p className="text-sm text-muted-foreground">
+              {t("composition.hitunganHint")}
+            </p>
             {countError && (
               <p id="error-count" role="alert" className="text-sm text-destructive">
                 {countError}
@@ -204,7 +291,10 @@ export function GenerationForm({
               </p>
             )}
           </fieldset>
-          <p className="text-sm text-muted-foreground">{t("typeNote")}</p>
+        </StepCard>
+
+        <StepCard step={5 + offset} title={t("steps.level")}>
+          <LevelPicker pictures={pictures} />
         </StepCard>
 
         <FormError message={state.error ? t(`formErrors.${state.error}`) : undefined} />
@@ -239,6 +329,9 @@ export function GenerationForm({
 
         <SubmitButton
           pending={pending}
+          disabled={
+            total < 1 || overRemainder || (quota !== null && quota.remaining <= 0)
+          }
           label={t("submit")}
           pendingLabel={t("submitting")}
           className={submitClass}

@@ -33,8 +33,16 @@ describe("getEnv", () => {
     expect(env.GROQ_API_KEY).toBe("gsk_test123");
   });
 
-  it("env schema has no allowlist variable (sign-up is open)", () => {
-    expect(ENV_KEYS.filter((key) => key.includes("ALLOWED"))).toEqual([]);
+  it("declares the approval variables", () => {
+    expect(ENV_KEYS).toContain("ALLOWED_EMAILS");
+    expect(ENV_KEYS).toContain("ADMIN_EMAIL");
+  });
+
+  it("counts a whitespace-only approval list as set, and an empty one as unset", () => {
+    vi.stubEnv("ALLOWED_EMAILS", "  ");
+    vi.stubEnv("ADMIN_EMAIL", "");
+    expect(getEnv().ALLOWED_EMAILS).toBe("  ");
+    expect(getEnv().ADMIN_EMAIL).toBeUndefined();
   });
 });
 
@@ -174,6 +182,21 @@ describe("createAppEnv with validation on", () => {
     expect(set.R2_ACCESS_KEY_ID).toBe("key");
     expect(set.R2_SECRET_ACCESS_KEY).toBe("secret");
     expect(set.R2_APP_BUCKET).toBe("bucket");
+  });
+
+  it("keeps CLOUDFLARE_AI_TOKEN optional, with an empty value counting as unset", () => {
+    const read = (value?: string) =>
+      createAppEnv({
+        skipValidation: false,
+        isServer: true,
+        runtimeEnv: {
+          ...base,
+          ...(value === undefined ? {} : { CLOUDFLARE_AI_TOKEN: value }),
+        },
+      }).CLOUDFLARE_AI_TOKEN;
+    expect(read()).toBeUndefined();
+    expect(read("")).toBeUndefined();
+    expect(read("tok")).toBe("tok");
   });
 
   it("rejects a BETTER_AUTH_SECRET shorter than 32 characters", () => {

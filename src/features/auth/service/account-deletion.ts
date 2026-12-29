@@ -13,6 +13,7 @@ import {
   questions,
   questionVersions,
   session,
+  stimuli,
   user,
   verification,
   verificationRuns,
@@ -20,6 +21,7 @@ import {
 import { logger } from "@/lib/logger";
 import { err, ok, type Result } from "@/lib/result";
 import type { AuthPort } from "./auth-port";
+import { kickIdentifier } from "./kick-claim";
 import { passwordAttemptIdentifier, passwordCheckError } from "./password-change";
 import { sendLimitIdentifiers } from "./send-limit";
 import { signInFailureIdentifier } from "./sign-in-limit";
@@ -32,6 +34,7 @@ export interface AccountDeletionCounts {
   accounts: number;
   questions: number;
   questionVersions: number;
+  stimuli: number;
   verificationRuns: number;
   generationRequests: number;
   generationRuns: number;
@@ -95,6 +98,7 @@ export async function deleteAccountData<
         questionVersions,
         eq(questionVersions.ownerId, userId),
       ),
+      stimuli: await countWhere(stimuli, eq(stimuli.ownerId, userId)),
       verificationRuns: await countWhere(
         verificationRuns,
         eq(verificationRuns.ownerId, userId),
@@ -125,6 +129,8 @@ export async function deleteAccountData<
           ...sendLimitIdentifiers(secret, email),
           passwordAttemptIdentifier(secret, userId),
           signInFailureIdentifier(secret, email),
+          // The teacher's runner-start slot names the internal id (kick-claim.ts).
+          kickIdentifier(userId),
         ]),
         jsonField(sql`${verification.value}::jsonb ->> 'userId'`),
         jsonField(sql`${verification.value}::jsonb -> 'link' ->> 'userId'`),

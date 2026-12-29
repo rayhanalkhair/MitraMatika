@@ -44,24 +44,57 @@ export async function withViewport(
   }
 }
 
+type AxeViolation = Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"][number];
+
+function reportViolations(violations: AxeViolation[], label?: string) {
+  if (violations.length === 0) return;
+  console.log(
+    `axe violations${label ? ` on ${label}` : ""}:`,
+    JSON.stringify(
+      violations.map((v) => ({
+        id: v.id,
+        impact: v.impact,
+        help: v.help,
+        targets: v.nodes.map((n) => n.target),
+      })),
+      null,
+      2,
+    ),
+  );
+}
+
+// axe cannot look inside an iframe whose sandbox forbids scripts (the document preview): it
+// injects its script into every frame and the analysis then never ends. So that frame is left out
+// of the page scan and its document, the srcdoc, is scanned on a page of its own instead.
+const SANDBOXED_FRAME = "iframe[sandbox]";
+
 export async function expectNoAxeViolations(page: Page, label?: string) {
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-  if (results.violations.length > 0) {
-    console.log(
-      `axe violations${label ? ` on ${label}` : ""}:`,
-      JSON.stringify(
-        results.violations.map((v) => ({
-          id: v.id,
-          impact: v.impact,
-          help: v.help,
-          targets: v.nodes.map((n) => n.target),
-        })),
-        null,
-        2,
-      ),
-    );
-  }
+  const results = await new AxeBuilder({ page })
+    .exclude(SANDBOXED_FRAME)
+    .withTags(WCAG_TAGS)
+    .analyze();
+  reportViolations(results.violations, label);
   expect(results.violations, label).toEqual([]);
+
+  const documents = await page
+    .locator(SANDBOXED_FRAME)
+    .evaluateAll((frames) =>
+      frames.map((frame) => frame.getAttribute("srcdoc") ?? "").filter(Boolean),
+    );
+  for (const html of documents) {
+    const standalone = await page.context().newPage();
+    try {
+      await standalone.setContent(html);
+      const inner = await new AxeBuilder({ page: standalone })
+        .withTags(WCAG_TAGS)
+        .analyze();
+      const innerLabel = `${label ?? "page"} (sandboxed document)`;
+      reportViolations(inner.violations, innerLabel);
+      expect(inner.violations, innerLabel).toEqual([]);
+    } finally {
+      await standalone.close();
+    }
+  }
 }
 
 export async function expectNoHorizontalScroll(page: Page, label?: string) {
@@ -78,7 +111,9 @@ export type Scenario =
   | "malformed_twice"
   | "wrong_key_persistent"
   | "rate_limited"
-  | "invented_citation";
+  | "invented_citation"
+  | "figures"
+  | "stories";
 
 // CI runs the Next dev server, which compiles a route on its first request. A navigation to a page
 // the run has not visited yet (the other project may be first) can take longer than the default 5 s
@@ -95,8 +130,10 @@ export const T = {
   submit: "Buat soal",
   finished: "Selesai",
   checking: "Sedang diperiksa",
+  // The solver and the check-details sheet name every status; a review card shows only exceptions.
   verified: "Terverifikasi otomatis",
   mismatch: "Ditemukan ketidaksesuaian",
+  contradicted: "Bertentangan",
 } as const;
 
 export const GENERATION_WAIT = 120_000;
@@ -197,9 +234,10 @@ export async function waitForQuestions(page: Page, n: number) {
   await expect(questionCards(page)).toHaveCount(n, { timeout: GENERATION_WAIT });
 }
 
-// The request status says "Selesai": the job is done and the cards show their final statuses.
+// The request status says "Selesai": the job is done and the cards show their final statuses. Once
+// the list has loaded the word is kept for screen readers only, so it is attached, not visible.
 export async function waitForFinished(page: Page) {
-  await expect(page.getByText(T.finished, { exact: true })).toBeVisible({
+  await expect(page.getByText(T.finished, { exact: true })).toBeAttached({
     timeout: GENERATION_WAIT,
   });
 }
@@ -215,6 +253,20 @@ export async function reloadUntil(
     await page.reload();
     await ready();
   }).toPass({ timeout, intervals: [1_000, 2_000, 3_000] });
+}
+
+// A review card shows a status badge only for an exception or a check still running: none means
+// every question passed its checks.
+export async function expectAllPassed(page: Page) {
+  await expect(questionCards(page).locator("[data-status]")).toHaveCount(0);
+}
+
+// The save button carries the approved count: "1 disetujui · Simpan ke bank" (or "Simpan ke bank (1)" on
+// a phone); with nothing approved it reads "Simpan ke Bank Soal".
+export function saveButton(page: Page): Locator {
+  return page.getByRole("button", {
+    name: /Simpan ke bank$|^Simpan ke bank \(\d+\)$|^Simpan ke Bank Soal$/,
+  });
 }
 
 // Waits for n cards and the finished job: what a populated request page looks like.

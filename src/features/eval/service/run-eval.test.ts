@@ -92,6 +92,7 @@ function spec(): GoldenGenerationSpec {
     topicTitle: "Bilangan Berpangkat",
     difficulty: "mudah",
     count: 1,
+    type: "multiple_choice",
     sourceRef: "test",
   };
 }
@@ -110,6 +111,13 @@ function gatewayWith(responses: string[]) {
 }
 
 describe("scoreGenerationSpec", () => {
+  it("records the structural findings of the generated question", async () => {
+    const gateway = gatewayWith([validBatchJson(), agreeingSolveJson()]);
+    const result = await scoreGenerationSpec(gateway, spec(), topicScopeNotes, []);
+    // The sample has no mistake notes: a v3 answer without them would be refused.
+    expect(result.structuralFindings).toEqual(["mistake_note_missing"]);
+  });
+
   it("scores a fully successful generation: schema-valid, key-accurate, planted error caught, cross-check agrees", async () => {
     const gateway = gatewayWith([validBatchJson(), agreeingSolveJson()]);
     const callLog: AiCallRecord[] = [];
@@ -349,5 +357,75 @@ describe("runEval", () => {
     });
 
     expect(sleeps).toEqual([]);
+  });
+});
+
+describe("scoreGenerationSpec, isian singkat", () => {
+  it("scores a hitungan by its answer: checks, planted error and cross-check", async () => {
+    const batch = JSON.stringify({
+      questions: [
+        {
+          stem_md: "Hitung $4 \\times 4$.",
+          answer: { display_md: "16", machine: "16" },
+          accepted: [],
+          explanation_md: "Kalikan.",
+          steps: ["Tulis soalnya.", "Kalikan."],
+          verification_claims: [
+            { type: "numeric_eval", expression: "4*4", expected: "16" },
+          ],
+          metadata: { difficulty: "mudah" },
+        },
+      ],
+    });
+    const solve = JSON.stringify({
+      answer: { display_md: "16", machine: "16" },
+      steps: ["Kalikan."],
+    });
+    const result = await scoreGenerationSpec(
+      gatewayWith([batch, solve]),
+      { ...spec(), type: "short_answer", variant: "hitungan" },
+      topicScopeNotes,
+      [],
+    );
+    expect(result).toMatchObject({
+      type: "short_answer",
+      structuralFindings: [],
+      keyAccuracyVerified: true,
+      plantedErrorCaught: true,
+      crossCheckAgreed: true,
+    });
+  });
+});
+
+describe("scoring a stimulus set", () => {
+  const spec = {
+    id: "set-1",
+    grade: 8 as const,
+    topicStableKey: "t",
+    topicTitle: "T",
+    difficulty: "sedang" as const,
+    count: 3,
+    type: "multiple_choice" as const,
+    stimulusSet: true,
+    sourceRef: "r",
+  };
+
+  it("asks for a set and gives the solver the stimulus", async () => {
+    const set = JSON.stringify({
+      stimulus: { body_md: "Tarif parkir Rp2.000." },
+      ...(JSON.parse(validBatchJson()) as object),
+    });
+    const fake = createFakeProvider("groq", [set, agreeingSolveJson()]);
+    const gateway = createGateway({
+      routing: defaultRouting,
+      providers: { groq: fake },
+      budget: new TokenBudget({ perMinute: 100000, perDay: 1000000 }),
+    });
+
+    const result = await scoreGenerationSpec(gateway, spec, new Map([["t", "S"]]), []);
+
+    expect(result.schemaValid).toBe(true);
+    expect(fake.calls[0].prompt).toContain("Soal berstimulus");
+    expect(fake.calls[1].prompt).toContain("Tarif parkir Rp2.000.");
   });
 });

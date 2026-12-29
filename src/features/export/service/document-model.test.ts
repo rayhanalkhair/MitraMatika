@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { numberedOrder } from "@/features/assessments";
 import { buildDocumentModel, keyRows } from "./document-model";
 import { snapshot, template, version } from "../test-support";
+import type { McItem } from "./layouts/mc";
 
 type Doc = ReturnType<typeof buildDocumentModel>;
 const numbers = (doc: Doc) =>
@@ -114,7 +115,7 @@ describe("buildDocumentModel content", () => {
   it("works without a template (defaults)", () => {
     const doc = buildDocumentModel(snapshot(), null);
     expect(doc.header.schoolName).toBe("");
-    expect(doc.page).toEqual({ paper: "A4", font: "times" });
+    expect(doc.page).toEqual({ paper: "F4", font: "times" });
     expect(doc.meta.subject).toBe("Matematika");
   });
 
@@ -142,8 +143,8 @@ describe("buildDocumentModel content", () => {
       ),
       template,
     );
-    expect(doc.sections[0].items[0].columns).toBe(4);
-    expect(doc.sections[0].items[0].options).toHaveLength(4);
+    expect((doc.sections[0].items[0] as McItem).columns).toBe(4);
+    expect((doc.sections[0].items[0] as McItem).options).toHaveLength(4);
   });
 
   it("refuses a snapshot whose version content is missing", () => {

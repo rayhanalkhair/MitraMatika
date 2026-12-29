@@ -34,8 +34,33 @@ export interface ObjectStore {
   ): Promise<string>;
 }
 
+/** The only types a viewer may be told to render in the browser. Anything else downloads. */
+export const INLINE_CONTENT_TYPES = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+] as const;
+
 export interface SignedGetOptions {
+  /** Download under this name (`Content-Disposition: attachment`). */
   downloadName?: string;
+  /**
+   * Show the object in the browser (a PDF or image viewer) as this type
+   * (`Content-Disposition: inline` and a response type that overrides whatever the object says).
+   * Cannot be combined with `downloadName`.
+   */
+  inline?: { contentType: string };
+}
+
+/** Throws unless `options` is consistent: a name or inline, not both, and only an allowed type. */
+export function assertSignedGetOptions(options: SignedGetOptions | undefined): void {
+  if (!options?.inline) return;
+  if (options.downloadName !== undefined) {
+    throw new Error("Pilih satu: unduh dengan nama, atau tampilkan di browser.");
+  }
+  if (!(INLINE_CONTENT_TYPES as readonly string[]).includes(options.inline.contentType)) {
+    throw new Error("Tipe isi tidak boleh ditampilkan langsung di browser.");
+  }
 }
 
 // A file name that needs no quoting or encoding in a Content-Disposition header.

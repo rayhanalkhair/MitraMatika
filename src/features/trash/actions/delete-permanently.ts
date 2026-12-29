@@ -6,6 +6,7 @@ import { authorizeAction } from "@/features/auth";
 import { getDb } from "@/lib/db/runtime";
 import { audit } from "@/lib/events";
 import { logger } from "@/lib/logger";
+import { getObjectStore } from "@/lib/storage";
 import { deletePermanently } from "../service/trash";
 import {
   AUDIT_QUESTION_DELETED,
@@ -29,6 +30,7 @@ export async function deletePermanentlyAction(raw: unknown): Promise<TrashAction
       ownerId,
       questionId,
       now: new Date(),
+      store: getObjectStore,
     });
     // A question an assessment pins is refused with the assessments' titles (R2).
     if (!result.ok) return refusal(result.error);

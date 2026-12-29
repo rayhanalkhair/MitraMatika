@@ -2,13 +2,15 @@
 // runs under RLS (Ruling R1); each one names owner_id as well. A trashed template (deleted_at set)
 // is invisible here: not listed, not found, not editable.
 import "server-only";
-import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
+import { MAX_TEMPLATES_PER_TEACHER } from "@/lib/storage/limits";
 import { schoolTemplates } from "@/lib/db/schema";
 import { err, ok, type Result } from "@/lib/result";
 import {
   FONTS,
+  DEFAULT_PAPER_SIZE,
   PAPER_SIZES,
   STUDENT_FIELDS,
   type TemplateInput,
@@ -38,11 +40,13 @@ function toView(row: Row): TemplateView {
     subject: row.subject,
     studentFields: STUDENT_FIELDS.filter((field) => fields.includes(field)),
     defaultInstructions: row.defaultInstructionsMd,
-    paperSize: PAPER_SIZES.find((size) => size === row.paperSize) ?? "A4",
+    paperSize: PAPER_SIZES.find((size) => size === row.paperSize) ?? DEFAULT_PAPER_SIZE,
     font: FONTS.find((font) => font === row.font) ?? "times",
+    answerLines: row.answerLines,
     isDefault: row.isDefault,
     rowVersion: row.rowVersion,
     hasLogo: row.logoKey !== null,
+    logoIsSvg: row.logoKey?.endsWith(".svg") ?? false,
   };
 }
 
@@ -121,9 +125,10 @@ const columns = (input: TemplateInput) => ({
   defaultInstructionsMd: input.defaultInstructions,
   paperSize: input.paperSize,
   font: input.font,
+  answerLines: input.answerLines,
 });
 
-type WriteFailure = "notFound" | "conflict";
+type WriteFailure = "notFound" | "conflict" | "tooMany";
 
 /** Thrown inside a write to roll it back as a whole; mapped to a Result by `atomically`. */
 class TemplateWriteAborted extends Error {
@@ -209,6 +214,13 @@ export async function saveTemplate(
 
   if (templateId === undefined) {
     return atomically(tx, async (sp) => {
+      // A bounded number of rows per teacher (trashed ones count until purged): each may hold a
+      // logo, and the rows themselves must not pile up (security review F1).
+      const [owned] = await sp
+        .select({ n: count() })
+        .from(schoolTemplates)
+        .where(eq(schoolTemplates.ownerId, ownerId));
+      if (owned.n >= MAX_TEMPLATES_PER_TEACHER) throw new TemplateWriteAborted("tooMany");
       const makeDefault = input.input.isDefault || !(await hasDefault(sp, ownerId));
       if (makeDefault) await clearDefault(sp, ownerId);
       const created = (

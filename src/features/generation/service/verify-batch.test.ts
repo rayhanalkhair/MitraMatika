@@ -29,7 +29,14 @@ import {
 } from "@/lib/db/test-harness";
 import { persistDrafts, type AnyDb } from "./persist";
 import { GENERATE_QUOTA, SOLVE_QUOTA } from "./quota";
-import { multipleChoiceQuestionSchema } from "../schema/schemas";
+import {
+  multipleChoiceQuestionSchema,
+  complexChoiceQuestionSchema,
+  matchingQuestionSchema,
+  shortAnswerQuestionSchema,
+  essayQuestionSchema,
+  twoTierQuestionSchema,
+} from "@/features/question-types";
 import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
 import { correctionNoteFrom, verifyRequest, type VerifyInput } from "./verify-batch";
 
@@ -125,6 +132,7 @@ function setup(responses: (string | Error)[], remainingDeadline = DEADLINE) {
       jobId: seeded.jobId,
       requestId: seeded.requestId,
       deadline: remainingDeadline,
+      dataClass: "C0",
       loadContext: () =>
         Promise.resolve({
           topicId: seeded.c.topicId,
@@ -211,7 +219,7 @@ describe("verifyRequest", () => {
     const [run] = await database.db.select().from(verificationRuns);
     expect(run).toMatchObject({
       ownerId: USER_A,
-      verifierVersion: "p1-12.1",
+      verifierVersion: "p1-12.2",
       status: "terverifikasi",
       crossCheck: { provider: "groq", model: SOLVE_QUOTA.model, verdict: "agree" },
     });
@@ -224,7 +232,7 @@ describe("verifyRequest", () => {
       jobId: seeded.jobId,
       task: "solve_independent",
       model: SOLVE_QUOTA.model,
-      promptVersion: "solve-independent.id@1",
+      promptVersion: "solve-independent.id@2",
       outcome: "ok",
       inputTokens: 100,
       outputTokens: 50,
@@ -294,6 +302,8 @@ describe("verifyRequest", () => {
     expect(await database.db.select().from(generationRuns)).toHaveLength(2);
     expect(provider.calls).toHaveLength(3);
     expect(provider.calls[1].prompt).toContain("Catatan perbaikan");
+    // A question with no stored level asks for none (the request's slots are not reused).
+    expect(provider.calls[1].prompt).not.toContain("Target tiap soal");
     expect(provider.calls[1].prompt).toContain("1+1");
     const tasks = (await database.db.select().from(aiCalls)).map((c) => c.task).sort();
     expect(tasks).toEqual([
@@ -378,7 +388,8 @@ describe("verifyRequest", () => {
   it("records a failed regeneration so a re-run does not retry it", async () => {
     const seeded = await seed([failingClaim(1)]);
     // The regeneration call fails (no queued response after the cross-check).
-    const first = setup([solver("B", "2")]);
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]);
     await verifyRequest(first.deps, await first.input(seeded));
 
     const again = setup([batchOf([questionJson(5)])]);
@@ -396,7 +407,7 @@ describe("verifyRequest", () => {
       task: "solve_independent",
       provider: "groq",
       model: SOLVE_QUOTA.model,
-      promptVersion: "solve-independent.id@1",
+      promptVersion: "solve-independent.id@2",
       inputTokens: 7_500,
       outputTokens: 0,
       outcome: "ok",
@@ -436,7 +447,9 @@ describe("verifyRequest", () => {
     // Processing order is by id (random): the failing question may come first or second.
     const seeded = await seed([failingClaim(1), questionJson(2)]);
     await exhaustGenerationBudget();
-    const { deps, input, provider } = setup([solver("B", "2"), solver("B", "2")]);
+    // Processing order is random, so the solver agrees by letter only (a non-numeric value):
+    // a number would contradict whichever question it does not belong to.
+    const { deps, input, provider } = setup([solver("B", "B"), solver("B", "B")]);
 
     const outcome = await verifyRequest(deps, await input(seeded));
 
@@ -462,7 +475,8 @@ describe("verifyRequest", () => {
   it("defers a regeneration on the generation budget and resumes it exactly once", async () => {
     const seeded = await seed([failingClaim(1)]);
     await exhaustGenerationBudget();
-    const first = setup([solver("B", "2")]);
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]);
 
     const outcome = await verifyRequest(first.deps, await first.input(seeded));
 
@@ -542,7 +556,8 @@ describe("verifyRequest", () => {
     const seeded = await seed([questionJson(1), questionJson(2), questionJson(3)]);
     // Deterministic stop: 95 s left passes the 90 s guard for the first version; the clock then
     // moves 10 s after the first model call, so the guard of the next iteration defers.
-    const first = setup([solver("B", "2")]);
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]);
     const firstInput = await first.input(seeded);
     const clocked = {
       ...first.deps,
@@ -563,7 +578,7 @@ describe("verifyRequest", () => {
     expect(runs).toHaveLength(1);
     const verifiedIds = new Set(runs.map((r) => r.questionVersionId));
 
-    const second = setup([solver("B", "2"), solver("B", "4"), solver("B", "6")]);
+    const second = setup([solver("B", "B"), solver("B", "B"), solver("B", "B")]);
     const outcome = await verifyRequest(second.deps, await second.input(seeded));
 
     expect(outcome.kind).toBe("done");
@@ -576,7 +591,8 @@ describe("verifyRequest", () => {
 
   it("makes no model call when everything is already verified", async () => {
     const seeded = await seed([questionJson(1)]);
-    const first = setup([solver("B", "2")]);
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]);
     await verifyRequest(first.deps, await first.input(seeded));
 
     const again = setup([]);
@@ -657,7 +673,8 @@ describe("verifyRequest", () => {
 
   it("emits no regeneration audit when the regeneration was not usable", async () => {
     const seeded = await seed([failingClaim(1)]);
-    const first = setup([solver("B", "2")]); // the regeneration call finds no response
+    // Letter-only agreement: the versions are taken in random order (see above).
+    const first = setup([solver("B", "B")]); // the regeneration call finds no response
     await verifyRequest(first.deps, await first.input(seeded));
     expect(await database.db.select().from(auditLog)).toHaveLength(0);
   });
@@ -701,7 +718,7 @@ describe("verifyRequest", () => {
         task: "solve_independent",
         provider: "groq",
         model: SOLVE_QUOTA.model,
-        promptVersion: "solve-independent.id@1",
+        promptVersion: "solve-independent.id@2",
         inputTokens: 0,
         outputTokens: 0,
         outcome: "error",
@@ -737,7 +754,7 @@ describe("verifyRequest", () => {
       task: "solve_independent",
       provider: "groq",
       model: SOLVE_QUOTA.model,
-      promptVersion: "solve-independent.id@1",
+      promptVersion: "solve-independent.id@2",
       inputTokens: 199_000,
       outputTokens: 0,
       outcome: "ok",
@@ -850,5 +867,483 @@ describe("correctionNoteFrom", () => {
     expect(
       correctionNoteFrom({ checks: [], crossCheck: { verdict: "disagree" } }),
     ).toContain("jawaban berbeda");
+  });
+});
+
+describe("verifyRequest, short answer", () => {
+  const shortQuestion = (patch: Record<string, unknown> = {}) => ({
+    stem_md: "Hitung $4 \\times 4$.",
+    hitungan: true,
+    answer: { display_md: "16", machine: "16" },
+    accepted: [],
+    explanation_md: "Kalikan.",
+    steps: ["Tulis soalnya.", "Hitung."],
+    verification_claims: [{ type: "numeric_eval", expression: "4*4", expected: "16" }],
+    metadata: { difficulty: "sedang" },
+    ...patch,
+  });
+  const solved = (machine: string) =>
+    JSON.stringify({
+      answer: { display_md: machine, machine },
+      steps: ["Selesaikan soalnya."],
+    });
+
+  async function seedShort(question: Record<string, unknown>) {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-short-answer.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "short_answer",
+        questions: [shortAnswerQuestionSchema.parse(question)],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+
+  it("agrees on the value, with no options shown to the second model", async () => {
+    const seeded = await seedShort(shortQuestion());
+    const { provider, deps, input } = setup([solved("16,0")]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("soal isian singkat");
+    expect(prompt).not.toContain("correctLabel");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("terverifikasi");
+  });
+
+  it("does not call a question verified by a claim about something else", async () => {
+    const seeded = await seedShort(
+      shortQuestion({
+        verification_claims: [{ type: "numeric_eval", expression: "2+2", expected: "4" }],
+      }),
+    );
+    const { deps, input } = setup([solved("16")]);
+    await verifyRequest(deps, await input(seeded));
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("dicek_silang");
+  });
+
+  it("catches a contradicted answer and replaces it with the same variant", async () => {
+    const seeded = await seedShort(
+      shortQuestion({
+        answer: { display_md: "18", machine: "18" },
+        verification_claims: [
+          { type: "numeric_eval", expression: "4*4", expected: "18" },
+        ],
+      }),
+    );
+    const { provider, deps, input } = setup([
+      solved("16"),
+      batchOf([shortQuestion({ hitungan: false })]),
+      solved("16"),
+    ]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 1 });
+    expect(JSON.stringify(provider.calls[1])).toContain("soal hitungan");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+    expect(versions[1]).toMatchObject({
+      options: [],
+      answer: { display_md: "16", machine: "16" },
+      parts: { hitungan: true, accepted: [], unit: null },
+    });
+    expect(await effectiveStatus(versions[1].id)).toBe("terverifikasi");
+  });
+});
+
+describe("verifyRequest, PG kompleks", () => {
+  const checked = (text_md: string, correct: boolean, value: string, relation = "=") => ({
+    text_md,
+    correct,
+    ...(correct ? {} : { mistake_md: "Salah hitung." }),
+    check: { expression: "4*4", value, relation },
+  });
+  const complex = (statements: unknown[]) => ({
+    stem_md: "Hitung $4 \\times 4$.",
+    variant: "true_false",
+    statements,
+    explanation_md: "Kalikan.",
+    steps: ["Hitung."],
+    metadata: { difficulty: "sedang" },
+  });
+  const good = complex([
+    checked("Hasilnya 16.", true, "16"),
+    checked("Hasilnya 8.", false, "8"),
+    checked("Hasilnya lebih dari 10.", true, "10", ">"),
+  ]);
+  const judged = (...truths: boolean[]) =>
+    JSON.stringify({ truths, steps: ["Selesaikan soalnya."] });
+
+  async function seedComplex(question: unknown) {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-complex-choice.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "complex_choice",
+        questions: [complexChoiceQuestionSchema.parse(question)],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+  const statusOfFirst = async () => {
+    const { versions } = await versionsOf();
+    return effectiveStatus(versions[0].id);
+  };
+
+  it("shows the second model the statements and no key", async () => {
+    const seeded = await seedComplex(good);
+    const { provider, deps, input } = setup([judged(true, false, true)]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("2. Hasilnya 8.");
+    expect(prompt).not.toContain("correct");
+    expect(prompt).not.toContain("Salah hitung");
+    expect(await statusOfFirst()).toBe("terverifikasi");
+  });
+
+  it("needs every statement checked before the numbers alone count", async () => {
+    const seeded = await seedComplex(
+      complex([
+        checked("Hasilnya 16.", true, "16"),
+        { text_md: "Hasilnya genap.", correct: true },
+        checked("Hasilnya 8.", false, "8"),
+      ]),
+    );
+    const { deps, input } = setup(["bukan json", "bukan json"]);
+    await verifyRequest(deps, await input(seeded));
+    expect(await statusOfFirst()).toBe("belum_dapat_diverifikasi");
+  });
+
+  it("catches a statement keyed the wrong way and replaces the question", async () => {
+    const seeded = await seedComplex(
+      complex([checked("Hasilnya 8.", true, "8"), ...good.statements.slice(1)]),
+    );
+    const { provider, deps, input } = setup([
+      judged(false, false, true),
+      batchOf([{ ...good, variant: "agree" }]),
+      judged(true, false, true),
+    ]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 1 });
+    expect(JSON.stringify(provider.calls[1])).toContain("PG kompleks (benar-salah)");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+    expect(versions[1]).toMatchObject({
+      options: [],
+      answer: { machine: "benar,salah,benar" },
+    });
+    expect(await effectiveStatus(versions[1].id)).toBe("terverifikasi");
+  });
+
+  it("treats a disagreement on any one statement as a contradiction", async () => {
+    const seeded = await seedComplex(good);
+    const { deps, input } = setup([judged(true, true, true), "bukan json", "bukan json"]);
+    await verifyRequest(deps, await input(seeded));
+    expect(await statusOfFirst()).toBe("ketidaksesuaian");
+  });
+});
+
+describe("verifyRequest, uraian", () => {
+  const essay = (patch: Record<string, unknown> = {}) => ({
+    stem_md: "Hitung $4 \\times 4$ dan jelaskan caranya.",
+    answer: { display_md: "$4 \\times 4 = 16$", machine: "16" },
+    key_points: ["Menulis operasi.", "Menghitung hasil."],
+    explanation_md: "Kalikan.",
+    steps: ["Tulis soalnya.", "Hitung."],
+    verification_claims: [{ type: "numeric_eval", expression: "4*4", expected: "16" }],
+    metadata: { difficulty: "sedang" },
+    ...patch,
+  });
+  const solved = (machine: string) =>
+    JSON.stringify({
+      answer: { display_md: machine, machine },
+      steps: ["Selesaikan soalnya."],
+    });
+
+  async function seedEssay(question: Record<string, unknown>) {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-essay.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "essay",
+        questions: [essayQuestionSchema.parse(question)],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+
+  const latestChecks = async (versionId: string) => {
+    const [run] = await database.db
+      .select()
+      .from(verificationRuns)
+      .where(eq(verificationRuns.questionVersionId, versionId));
+    return run.checks;
+  };
+
+  it("checks the final result only, and never passes the key points", async () => {
+    const seeded = await seedEssay(essay());
+    const { provider, deps, input } = setup([solved("16")]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("soal uraian");
+    expect(prompt).not.toContain("Menulis operasi.");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("belum_dapat_diverifikasi");
+    expect(await latestChecks(versions[0].id)).toContainEqual({
+      type: "unchecked_part",
+      status: "unsupported",
+      detail: "Poin penilaian tidak diperiksa mesin. Periksa sendiri.",
+    });
+  });
+
+  it("still reports a final result the second solve disagrees with", async () => {
+    const seeded = await seedEssay(essay());
+    const { deps, input } = setup([solved("18"), "not json", "not json"]);
+    await verifyRequest(deps, await input(seeded));
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+  });
+});
+
+describe("verifyRequest, pilihan ganda beralasan", () => {
+  const reason = {
+    options: [
+      { label: "A", text_md: "Karena dikurangi.", mistake_md: "Salah operasi." },
+      { label: "B", text_md: "Karena dijumlahkan." },
+      { label: "C", text_md: "Karena dikalikan.", mistake_md: "Salah operasi." },
+      { label: "D", text_md: "Karena dibagi.", mistake_md: "Salah operasi." },
+    ],
+    correctLabel: "B",
+  };
+  const solved = (correctLabel: string, reasonLabel: string) =>
+    JSON.stringify({
+      correctLabel,
+      reasonLabel,
+      answer: { display_md: "2", machine: "2" },
+      steps: ["Selesaikan soalnya."],
+    });
+
+  async function seedTwoTier() {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-two-tier.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "two_tier",
+        questions: [twoTierQuestionSchema.parse({ ...questionJson(1), reason })],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+
+  it("shows the second model both tiers and no key, and never passes the reason", async () => {
+    const seeded = await seedTwoTier();
+    const { provider, deps, input } = setup([solved("B", "B")]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("Karena dijumlahkan.");
+    expect(prompt).toContain("reasonLabel");
+    expect(prompt).not.toContain("Salah operasi.");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("belum_dapat_diverifikasi");
+  });
+
+  it("treats a second solve that picks another reason as a contradiction", async () => {
+    const seeded = await seedTwoTier();
+    const { deps, input } = setup([solved("B", "C"), "not json", "not json"]);
+    await verifyRequest(deps, await input(seeded));
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+  });
+});
+
+describe("verifyRequest, menjodohkan", () => {
+  const pair = (premise_md: string, response_md: string, expression: string) => ({
+    premise_md,
+    response_md,
+    check: { expression, value: response_md },
+  });
+  const matching = (pairs: unknown[]) => ({
+    stem_md: "Jodohkan setiap operasi dengan hasilnya.",
+    pairs,
+    extras: ["99"],
+    explanation_md: "Hitung satu per satu.",
+    steps: ["Hitung."],
+    metadata: { difficulty: "sedang" },
+  });
+  const good = matching([
+    pair("$4 \\times 4$", "16", "4*4"),
+    pair("$3 + 3$", "6", "3+3"),
+    pair("$9 - 7$", "2", "9-7"),
+  ]);
+  const picked = (...pairs: string[]) =>
+    JSON.stringify({ pairs, steps: ["Selesaikan soalnya."] });
+
+  async function seedMatching(question: unknown) {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      quantity: 1,
+      ...c,
+    });
+    await database.db.transaction(async (tx) =>
+      persistDrafts(tx as unknown as AnyDb, {
+        ownerId: USER_A,
+        requestId,
+        topicId: c.topicId,
+        sourceRef: c.sourceRef,
+        grade: 8,
+        difficulty: "sedang",
+        run: {
+          provider: "groq",
+          model: "openai/gpt-oss-120b",
+          promptVersion: "generate-matching.id@1",
+          curriculumVersionId: c.versionId,
+          usage: { inputTokens: 100, outputTokens: 50 },
+          latencyMs: 10,
+        },
+        type: "matching",
+        questions: [matchingQuestionSchema.parse(question)],
+        now: NOW,
+      }),
+    );
+    return { c, requestId, jobId };
+  }
+  const statusOfFirst = async () => {
+    const { versions } = await versionsOf();
+    return effectiveStatus(versions[0].id);
+  };
+
+  it("shows the second model both lists and no key", async () => {
+    const seeded = await seedMatching(good);
+    const { provider, deps, input } = setup([picked("A", "B", "C")]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 0 });
+    const prompt = JSON.stringify(provider.calls[0]);
+    expect(prompt).toContain("D. 99");
+    expect(prompt).not.toContain("response_md");
+    expect(await statusOfFirst()).toBe("terverifikasi");
+  });
+
+  it("catches a wrong pair and replaces the question", async () => {
+    const seeded = await seedMatching(
+      matching([
+        pair("$4 \\times 4$", "8", "4*4"),
+        pair("$3 + 3$", "6", "3+3"),
+        pair("$9 - 7$", "2", "9-7"),
+      ]),
+    );
+    const { provider, deps, input } = setup([
+      picked("D", "B", "C"),
+      batchOf([good]),
+      // The replacement comes back with its responses in order: 2, 6, 16, 99.
+      "bukan json",
+      "bukan json",
+    ]);
+    const outcome = await verifyRequest(deps, await input(seeded));
+    expect(outcome).toMatchObject({ kind: "done", regenerated: 1 });
+    expect(JSON.stringify(provider.calls[1])).toContain("menjodohkan");
+    const { versions } = await versionsOf();
+    expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+    expect(versions[1]).toMatchObject({ options: [] });
+  });
+
+  it("treats another pair for any one premise as a contradiction", async () => {
+    const seeded = await seedMatching(good);
+    const { deps, input } = setup([picked("A", "B", "D"), "bukan json", "bukan json"]);
+    await verifyRequest(deps, await input(seeded));
+    expect(await statusOfFirst()).toBe("ketidaksesuaian");
+  });
+
+  it("leaves a pair no computation covers to the second solve", async () => {
+    const seeded = await seedMatching(
+      matching([
+        { premise_md: "Bangun dengan 6 sisi persegi", response_md: "kubus" },
+        { premise_md: "Bangun dengan 6 sisi persegi panjang", response_md: "balok" },
+        { premise_md: "Bangun dengan sisi alas segitiga", response_md: "prisma" },
+      ]),
+    );
+    const { deps, input } = setup(["bukan json", "bukan json"]);
+    await verifyRequest(deps, await input(seeded));
+    expect(await statusOfFirst()).toBe("belum_dapat_diverifikasi");
   });
 });

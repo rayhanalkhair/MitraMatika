@@ -1,0 +1,1 @@
+ALTER TABLE "question_versions" DROP CONSTRAINT "question_versions_change_kind_check", ADD CONSTRAINT "question_versions_change_kind_check" CHECK ("change_kind" in ('generated', 'edited', 'regenerated', 'restored', 'illustrated'));

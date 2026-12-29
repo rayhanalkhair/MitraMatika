@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   cpElements,
@@ -63,6 +63,8 @@ export interface QuestionTrace {
     regenerationFailed: boolean;
   };
   versions: { versionNo: number; changeKind: string; status: string }[];
+  // This version is an edit that left the picture of the one before behind.
+  pictureRemoved: boolean;
 }
 
 const checksSchema = z.array(
@@ -128,6 +130,7 @@ async function build(
       versionNo: questionVersions.versionNo,
       changeKind: questionVersions.changeKind,
       status: questionVersions.verificationStatus,
+      pictured: sql<boolean>`${questionVersions.illustration} is not null`,
     })
     .from(questionVersions)
     .where(
@@ -319,6 +322,7 @@ async function build(
           (row) => row.versionId === version.id && isRegenerationMarker(row.crossCheck),
         ),
       },
+      pictureRemoved: droppedPicture(lineage, version),
       versions: lineage
         .filter((row) => row.questionId === target.questionId)
         .map((row) => ({
@@ -329,6 +333,17 @@ async function build(
     });
   }
   return traces;
+}
+
+function droppedPicture(
+  lineage: { questionId: string; versionNo: number; pictured: boolean }[],
+  version: { id: string; questionId: string; versionNo: number; changeKind: string },
+): boolean {
+  if (version.changeKind !== "edited") return false;
+  const own = lineage.filter((row) => row.questionId === version.questionId);
+  const current = own.find((row) => row.versionNo === version.versionNo);
+  const before = own.filter((row) => row.versionNo < version.versionNo).at(-1);
+  return before?.pictured === true && current?.pictured === false;
 }
 
 // The provenance of one question version: the current one, or `versionNo` when given. Returns null
@@ -383,8 +398,8 @@ export async function getQuestionTrace(
   return trace ?? null;
 }
 
-// The current version of every question of one request that is not in the trash, in a stable order (created_at, then id;
-// a batch shares created_at, so this is not insertion order).
+// The current version of every question of one request that is not in the trash, in a stable order:
+// created_at, then batch and place in a stimulus set (so a set stays together), then id.
 export async function getRequestTraces(
   db: AnyDb,
   input: { ownerId: string; requestId: string },
@@ -403,7 +418,12 @@ export async function getRequestTraces(
         isNull(questions.deletedAt),
       ),
     )
-    .orderBy(asc(questions.createdAt), asc(questions.id));
+    .orderBy(
+      asc(questions.createdAt),
+      asc(questions.batchNo),
+      asc(questions.setPosition),
+      asc(questions.id),
+    );
   return build(
     db,
     input.ownerId,

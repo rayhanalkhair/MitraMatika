@@ -1,31 +1,22 @@
 import { useTranslations } from "next-intl";
-import { CircleCheck, Clock, Loader } from "lucide-react";
+import { Clock, Gauge } from "lucide-react";
 import { StatusPill } from "@/components/ui/status-pill";
-import { cn } from "@/lib/utils";
-import type { AiStatus } from "../service/ai-status";
+import type { AiNotice } from "../service/ai-status";
 
-const ICON = { ready: CircleCheck, working: Loader, waiting: Clock } as const;
-const TONE = { ready: "success", working: "ai", waiting: "warning" } as const;
-
-export function AiStatusLine({ kind, detail }: AiStatus) {
-  const t = useTranslations("beranda");
-  const Icon = ICON[kind];
+export function AiStatusLine({ notice }: { notice: AiNotice }) {
+  const t = useTranslations("beranda.ai");
+  const Icon = notice.kind === "waiting" ? Clock : Gauge;
   return (
     <StatusPill
       role="status"
-      tone={TONE[kind]}
+      tone="warning"
       className="h-auto min-w-0 py-1.5 break-words"
     >
-      <Icon
-        aria-hidden="true"
-        className={cn(
-          "size-4 shrink-0",
-          kind === "working" && "motion-safe:animate-spin",
-        )}
-      />
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0">
-        {t(`ai.${kind}`)}
-        {detail ? ` · ${detail}` : ""}
+        {notice.kind === "waiting"
+          ? t("waiting")
+          : t("low", { remaining: notice.remaining, limit: notice.limit })}
       </span>
     </StatusPill>
   );

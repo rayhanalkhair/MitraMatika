@@ -40,12 +40,17 @@ export const FIXTURE = {
   solverSession: (o: 1 | 2) => fid(o, 36),
   solverSolution: (o: 1 | 2) => fid(o, 37),
   materialUpload: (o: 1 | 2) => fid(o, 38),
+  stimulus: (o: 1 | 2) => fid(o, 39),
 };
 
 const run = (db: TestDatabase["db"], statement: string) => db.execute(sql.raw(statement));
 
 // Seeds through the owner connection (which bypasses RLS) so tests start from a known state.
-export async function seedFixtures(db: TestDatabase["db"]): Promise<void> {
+// `stimuli: false` seeds a schema from before that table existed (the migration tests).
+export async function seedFixtures(
+  db: TestDatabase["db"],
+  { stimuli = true }: { stimuli?: boolean } = {},
+): Promise<void> {
   await run(
     db,
     `insert into curriculum_versions (id, code, title, source_title, source_url, published_on, retrieved_on, status)
@@ -207,6 +212,12 @@ export async function seedFixtures(db: TestDatabase["db"]): Promise<void> {
       `insert into solver_solutions (id, owner_id, session_id, method_label, steps, final_answer, verification_status)
        values ('${FIXTURE.solverSolution(o)}', '${user}', '${FIXTURE.solverSession(o)}', 'Penjumlahan langsung', '[]', '{"value": "5"}', 'terverifikasi')`,
     );
+    if (stimuli) {
+      await run(
+        db,
+        `insert into stimuli (id, owner_id, kind, body_md) values ('${FIXTURE.stimulus(o)}', '${user}', 'text', 'Bacaan')`,
+      );
+    }
     await run(
       db,
       `insert into app_errors (id, owner_id, source, message) values ('${FIXTURE.appError(o)}', '${user}', 'job', 'boom')`,

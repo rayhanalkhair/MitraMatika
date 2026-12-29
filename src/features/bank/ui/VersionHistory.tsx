@@ -14,7 +14,7 @@ import { DEFAULT_TIMEZONE } from "@/lib/timezone-shared";
 import { cn } from "@/lib/utils";
 import type { VersionSummary } from "../service/versions";
 
-const KINDS = ["generated", "regenerated", "edited", "restored"] as const;
+const KINDS = ["generated", "regenerated", "edited", "restored", "illustrated"] as const;
 const AUTHORS = ["ai", "teacher"] as const;
 const REASONS = {
   stale: "stale",
@@ -133,7 +133,12 @@ export function VersionHistory({
         })}
       </ol>
 
-      <div ref={statusRef} role="status" tabIndex={-1} className="text-sm outline-none">
+      <div
+        ref={statusRef}
+        role="status"
+        tabIndex={-1}
+        className="text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {notice && (
           <p className="rounded-lg border bg-card p-3 text-muted-foreground">{notice}</p>
         )}

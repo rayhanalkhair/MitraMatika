@@ -7,6 +7,7 @@ export type {
   ExportSnapshot,
   ExportVersion,
 } from "./service/document-model";
+export { loadPictures } from "./service/load-pictures";
 export { loadExportSnapshot } from "./service/load-snapshot";
 export {
   formatPoints,

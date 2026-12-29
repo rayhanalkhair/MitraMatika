@@ -27,6 +27,7 @@ export const SECRET_ENV_KEYS: readonly string[] = [
   "RESEND_API_KEY",
   "R2_ACCESS_KEY_ID",
   "R2_SECRET_ACCESS_KEY",
+  "CLOUDFLARE_AI_TOKEN",
 ];
 
 // postgres(ql):// anything, and credentials (user:pass@) in any scheme, scheme optional. Every

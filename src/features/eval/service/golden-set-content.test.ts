@@ -1,8 +1,9 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { seedSchema } from "@/features/curriculum";
 import {
+  GENERATION_SPEC_FILES,
   validateGoldenGenerationSet,
   validateGoldenOcrManifest,
   validateGoldenSolverSet,
@@ -19,6 +20,15 @@ async function knownTopicKeys(): Promise<Set<string>> {
   const seed = seedSchema.parse(await readJson(curriculumDir, "grade-8-v1.json"));
   return new Set(seed.topics.map((t) => t.stableKey));
 }
+
+describe("GENERATION_SPEC_FILES", () => {
+  it("lists every generation spec file of the golden set, so the eval runs them all", async () => {
+    const onDisk = (await readdir(goldenSetDir)).filter((name) =>
+      name.endsWith("-specs.v1.json"),
+    );
+    expect([...GENERATION_SPEC_FILES].sort()).toEqual(onDisk.sort());
+  });
+});
 
 describe("generation-specs.v1.json", () => {
   it("is well-formed with unique ids", async () => {
@@ -45,6 +55,23 @@ describe("generation-specs.v1.json", () => {
         `unknown topic: ${item.topicStableKey}`,
       ).toBe(true);
     }
+  });
+});
+
+describe("short-answer-specs.v1.json", () => {
+  it("is well-formed, with isian singkat and hitungan on known topics", async () => {
+    const result = validateGoldenGenerationSet(
+      await readJson(goldenSetDir, "short-answer-specs.v1.json"),
+    );
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const known = await knownTopicKeys();
+    for (const item of result.value.items) {
+      expect(item.type).toBe("short_answer");
+      expect(known.has(item.topicStableKey), item.topicStableKey).toBe(true);
+    }
+    expect(new Set(result.value.items.map((item) => item.variant))).toEqual(
+      new Set([undefined, "hitungan"]),
+    );
   });
 });
 
@@ -114,5 +141,54 @@ describe("ocr-pages-manifest.v1.json", () => {
     expect(kinds.has("text_pdf")).toBe(true);
     expect(kinds.has("scan")).toBe(true);
     expect(kinds.has("phone_photo")).toBe(true);
+  });
+});
+
+describe("complex-choice-specs.v1.json", () => {
+  it("is well-formed, with every variant on known topics", async () => {
+    const result = validateGoldenGenerationSet(
+      await readJson(goldenSetDir, "complex-choice-specs.v1.json"),
+    );
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const known = await knownTopicKeys();
+    for (const item of result.value.items) {
+      expect(item.type).toBe("complex_choice");
+      expect(known.has(item.topicStableKey), item.topicStableKey).toBe(true);
+    }
+    expect(new Set(result.value.items.map((item) => item.variant))).toEqual(
+      new Set(["multi_select", "true_false", "agree"]),
+    );
+  });
+});
+
+describe.each([
+  ["essay-specs.v1.json", "essay"],
+  ["two-tier-specs.v1.json", "two_tier"],
+  ["matching-specs.v1.json", "matching"],
+])("%s", (file, type) => {
+  it("is well-formed, on known topics", async () => {
+    const result = validateGoldenGenerationSet(await readJson(goldenSetDir, file));
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const known = await knownTopicKeys();
+    expect(result.value.items).toHaveLength(6);
+    for (const item of result.value.items) {
+      expect(item.type).toBe(type);
+      expect(known.has(item.topicStableKey), item.topicStableKey).toBe(true);
+    }
+  });
+});
+
+describe("stimulus-set-specs.v1.json", () => {
+  it("is well-formed, with sets of three on known topics", async () => {
+    const result = validateGoldenGenerationSet(
+      await readJson(goldenSetDir, "stimulus-set-specs.v1.json"),
+    );
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const known = await knownTopicKeys();
+    for (const item of result.value.items) {
+      expect(item.stimulusSet).toBe(true);
+      expect(item.count).toBeGreaterThanOrEqual(3);
+      expect(known.has(item.topicStableKey), item.topicStableKey).toBe(true);
+    }
   });
 });

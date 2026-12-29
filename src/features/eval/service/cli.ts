@@ -9,8 +9,10 @@ import type { RoutingConfig } from "@/lib/ai/types";
 import { requireGroqApiKey } from "@/lib/env";
 import { loadGrade8SeedV1 } from "@/features/curriculum";
 import {
+  GENERATION_SPEC_FILES,
   validateGoldenGenerationSet,
   validateGoldenSolverSet,
+  type GoldenGenerationSpec,
 } from "../schema/golden-set-schema";
 import { formatJson, formatMarkdown } from "./report";
 import { InMemoryAiCallLog, runEval } from "./run-eval";
@@ -29,17 +31,17 @@ function fakeBatchJson(): string {
       {
         stem_md: "Soal contoh (penyedia palsu).",
         options: [
-          { label: "A", text_md: "1" },
+          { label: "A", text_md: "1", mistake_md: "Contoh kesalahan." },
           { label: "B", text_md: "2" },
-          { label: "C", text_md: "3" },
-          { label: "D", text_md: "4" },
+          { label: "C", text_md: "3", mistake_md: "Contoh kesalahan." },
+          { label: "D", text_md: "4", mistake_md: "Contoh kesalahan." },
         ],
         correctLabel: "B",
         answer: { display_md: "2", machine: "2" },
         explanation_md: "Contoh penjelasan.",
         steps: ["Langkah contoh pertama.", "Langkah contoh kedua."],
         verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
-        metadata: { difficulty: "mudah" },
+        metadata: { difficulty: "mudah", level: "mots" },
       },
     ],
   });
@@ -53,10 +55,142 @@ function fakeSolveJson(): string {
   });
 }
 
-function buildFakeResponses(generationCount: number, solverCount: number): string[] {
+function fakeShortBatchJson(): string {
+  return JSON.stringify({
+    questions: [
+      {
+        stem_md: "Soal isian contoh (penyedia palsu).",
+        answer: { display_md: "2", machine: "2" },
+        accepted: [],
+        explanation_md: "Contoh penjelasan.",
+        steps: ["Langkah contoh pertama.", "Langkah contoh kedua."],
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "mudah", level: "mots" },
+      },
+    ],
+  });
+}
+
+function fakeComplexBatchJson(): string {
+  const statement = (value: string, correct: boolean) => ({
+    text_md: `Hasil 1 + 1 adalah ${value}.`,
+    correct,
+    ...(correct ? {} : { mistake_md: "Contoh kesalahan." }),
+    check: { expression: "1+1", value },
+  });
+  return JSON.stringify({
+    questions: [
+      {
+        stem_md: "Soal PG kompleks contoh (penyedia palsu).",
+        statements: [
+          statement("2", true),
+          statement("3", false),
+          statement("2,0", true),
+          statement("4", false),
+        ],
+        explanation_md: "Contoh penjelasan.",
+        steps: ["Langkah contoh pertama."],
+        metadata: { difficulty: "mudah", level: "mots" },
+      },
+    ],
+  });
+}
+
+const fakeComplexSolveJson = (): string =>
+  JSON.stringify({ truths: [true, false, true, false], steps: ["Langkah contoh."] });
+
+function fakeMatchingBatchJson(): string {
+  const pair = (expression: string, value: string) => ({
+    premise_md: `$${expression}$`,
+    response_md: value,
+    check: { expression, value },
+  });
+  return JSON.stringify({
+    questions: [
+      {
+        stem_md: "Soal menjodohkan contoh (penyedia palsu).",
+        pairs: [pair("1+1", "2"), pair("2+2", "4"), pair("3+3", "6")],
+        extras: ["8"],
+        explanation_md: "Contoh penjelasan.",
+        steps: ["Langkah contoh pertama."],
+        metadata: { difficulty: "mudah", level: "mots" },
+      },
+    ],
+  });
+}
+
+// The responses of a fake batch are already in order, so the pairs are A, B, C.
+const fakeMatchingSolveJson = (): string =>
+  JSON.stringify({ pairs: ["A", "B", "C"], steps: ["Langkah contoh."] });
+
+function fakeEssayBatchJson(): string {
+  return JSON.stringify({
+    questions: [
+      {
+        stem_md: "Soal uraian contoh (penyedia palsu).",
+        answer: { display_md: "$1 + 1 = 2$", machine: "2" },
+        key_points: ["Poin contoh pertama.", "Poin contoh kedua."],
+        explanation_md: "Contoh penjelasan.",
+        steps: ["Langkah contoh pertama.", "Langkah contoh kedua."],
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "mudah", level: "mots" },
+      },
+    ],
+  });
+}
+
+function fakeTwoTierBatchJson(): string {
+  const { questions } = JSON.parse(fakeBatchJson()) as { questions: object[] };
+  const reason = {
+    options: ["A", "B", "C", "D"].map((label) => ({
+      label,
+      text_md: `Alasan contoh ${label}.`,
+      ...(label === "B" ? {} : { mistake_md: "Contoh kesalahan." }),
+    })),
+    correctLabel: "B",
+  };
+  return JSON.stringify({ questions: [{ ...questions[0], reason }] });
+}
+
+const fakeTwoTierSolveJson = (): string =>
+  JSON.stringify({ ...(JSON.parse(fakeSolveJson()) as object), reasonLabel: "B" });
+
+function buildFakeResponses(
+  specs: GoldenGenerationSpec[],
+  solverCount: number,
+): string[] {
   const responses: string[] = [];
-  for (let i = 0; i < generationCount; i += 1) {
-    responses.push(fakeBatchJson(), fakeSolveJson());
+  for (const spec of specs) {
+    if (spec.stimulusSet) {
+      const batch = spec.type === "short_answer" ? fakeShortBatchJson() : fakeBatchJson();
+      responses.push(
+        JSON.stringify({
+          stimulus: { body_md: "Data untuk ketiga soal." },
+          ...(JSON.parse(batch) as object),
+        }),
+        fakeSolveJson(),
+      );
+      continue;
+    }
+    if (spec.type === "complex_choice") {
+      responses.push(fakeComplexBatchJson(), fakeComplexSolveJson());
+      continue;
+    }
+    if (spec.type === "matching") {
+      responses.push(fakeMatchingBatchJson(), fakeMatchingSolveJson());
+      continue;
+    }
+    if (spec.type === "two_tier") {
+      responses.push(fakeTwoTierBatchJson(), fakeTwoTierSolveJson());
+      continue;
+    }
+    const batch =
+      spec.type === "short_answer"
+        ? fakeShortBatchJson()
+        : spec.type === "essay"
+          ? fakeEssayBatchJson()
+          : fakeBatchJson();
+    responses.push(batch, fakeSolveJson());
   }
   for (let i = 0; i < solverCount; i += 1) {
     responses.push(fakeSolveJson());
@@ -85,17 +219,18 @@ const REAL_MODE_DELAY_MS = 45000;
 async function main() {
   const useReal = process.argv.includes("--real");
 
-  const generationRaw = await loadJson(
-    join(process.cwd(), "data/golden-set/generation-specs.v1.json"),
-  );
-  const generationResult = validateGoldenGenerationSet(generationRaw);
-  if (!generationResult.ok) {
-    console.error(
-      "Golden generation specs tidak valid:",
-      generationResult.errors.join("; "),
+  const specs: GoldenGenerationSpec[] = [];
+  // The multiple-choice set keeps its P0-16 size.
+  for (const file of GENERATION_SPEC_FILES) {
+    const result = validateGoldenGenerationSet(
+      await loadJson(join(process.cwd(), "data/golden-set", file)),
     );
-    process.exitCode = 1;
-    return;
+    if (!result.ok) {
+      console.error(`${file} tidak valid:`, result.errors.join("; "));
+      process.exitCode = 1;
+      return;
+    }
+    specs.push(...result.value.items);
   }
 
   const solverRaw = await loadJson(
@@ -135,10 +270,7 @@ async function main() {
   } else {
     groq = createFakeProvider(
       "groq",
-      buildFakeResponses(
-        generationResult.value.items.length,
-        solverResult.value.items.length,
-      ),
+      buildFakeResponses(specs, solverResult.value.items.length),
     );
   }
 
@@ -149,8 +281,7 @@ async function main() {
   });
 
   if (useReal) {
-    const itemCount =
-      generationResult.value.items.length + solverResult.value.items.length;
+    const itemCount = specs.length + solverResult.value.items.length;
     const estimatedMinutes = Math.ceil((itemCount * REAL_MODE_DELAY_MS) / 60000);
     console.log(
       "Menjalankan eval dengan Groq asli (dengan jeda antar-soal untuk menghormati " +
@@ -161,7 +292,7 @@ async function main() {
   }
   const report = await runEval(
     gateway,
-    generationResult.value.items,
+    specs,
     solverResult.value.items,
     topicScopeNotes,
     callLog.entries,

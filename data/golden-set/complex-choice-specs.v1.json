@@ -1,0 +1,71 @@
+{
+  "version": "1",
+  "items": [
+    {
+      "id": "pgk-pilih-semua-1",
+      "grade": 8,
+      "topicStableKey": "bilangan-berpangkat-dan-bentuk-akar",
+      "topicTitle": "Bilangan Berpangkat, Bentuk Akar, dan Notasi Ilmiah",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "complex_choice",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik bilangan-berpangkat-dan-bentuk-akar",
+      "variant": "multi_select"
+    },
+    {
+      "id": "pgk-pilih-semua-2",
+      "grade": 8,
+      "topicStableKey": "sistem-persamaan-linear-dua-variabel",
+      "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "complex_choice",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik sistem-persamaan-linear-dua-variabel",
+      "variant": "multi_select"
+    },
+    {
+      "id": "pgk-benar-salah-1",
+      "grade": 8,
+      "topicStableKey": "bilangan-berpangkat-dan-bentuk-akar",
+      "topicTitle": "Bilangan Berpangkat, Bentuk Akar, dan Notasi Ilmiah",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "complex_choice",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik bilangan-berpangkat-dan-bentuk-akar",
+      "variant": "true_false"
+    },
+    {
+      "id": "pgk-benar-salah-2",
+      "grade": 8,
+      "topicStableKey": "sistem-persamaan-linear-dua-variabel",
+      "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "complex_choice",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik sistem-persamaan-linear-dua-variabel",
+      "variant": "true_false"
+    },
+    {
+      "id": "pgk-sesuai-1",
+      "grade": 8,
+      "topicStableKey": "bilangan-berpangkat-dan-bentuk-akar",
+      "topicTitle": "Bilangan Berpangkat, Bentuk Akar, dan Notasi Ilmiah",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "complex_choice",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik bilangan-berpangkat-dan-bentuk-akar",
+      "variant": "agree"
+    },
+    {
+      "id": "pgk-sesuai-2",
+      "grade": 8,
+      "topicStableKey": "sistem-persamaan-linear-dua-variabel",
+      "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
+      "difficulty": "sedang",
+      "count": 1,
+      "type": "complex_choice",
+      "sourceRef": "data/curriculum/grade-8-v1.json, topik sistem-persamaan-linear-dua-variabel",
+      "variant": "agree"
+    }
+  ]
+}

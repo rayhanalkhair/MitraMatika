@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { AlertTriangle, ArrowDown, ArrowUp, RefreshCw, Trash2 } from "lucide-react";
+import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
@@ -10,6 +11,8 @@ import {
 import type { EditorItem } from "../service/editor-items";
 import type { RunEditorAction } from "./use-editor-run";
 import { control, iconButton, secondaryButton } from "./styles";
+import { destructiveTextClass } from "@/components/ui/destructive";
+import { cn } from "@/lib/utils";
 
 /** The title input of a section: where focus goes when an item of it is removed. */
 export const sectionTitleId = (sectionId: string) => `section-${sectionId}-title`;
@@ -35,7 +38,12 @@ export function ItemRow({
   locked,
   busy,
   run,
+  canUp = index > 0,
+  canDown = index < size - 1,
 }: {
+  // Whether there is room to move: a question of a set moves with its set.
+  canUp?: boolean;
+  canDown?: boolean;
   item: EditorItem;
   /** 1-based position in the whole paper. */
   number: number;
@@ -49,7 +57,10 @@ export function ItemRow({
 }) {
   const t = useTranslations("assessments");
   const tr = useTranslations("review");
+  const tTypes = useTranslations("generate.types");
   const off = locked || busy;
+  const moved = (n: number) =>
+    item.stimulus ? t("item.setMoved") : t("item.moved", { n });
   const id = (control: "up" | "down" | "move") => itemControlId(item.itemId, control);
 
   return (
@@ -68,6 +79,23 @@ export function ItemRow({
         <span className="text-sm text-muted-foreground">
           {t("item.version", { no: item.versionNo })}
         </span>
+        {item.shortAnswerMd !== null && (
+          <span className="text-sm text-muted-foreground">{tTypes("short_answer")}</span>
+        )}
+        {item.complex && (
+          <span className="text-sm text-muted-foreground">
+            {tTypes("complex_choice")}
+          </span>
+        )}
+        {item.essayAnswerMd !== undefined && (
+          <span className="text-sm text-muted-foreground">{tTypes("essay")}</span>
+        )}
+        {item.matching && (
+          <span className="text-sm text-muted-foreground">{tTypes("matching")}</span>
+        )}
+        {item.reason && (
+          <span className="text-sm text-muted-foreground">{tTypes("two_tier")}</span>
+        )}
         {item.correctLabel && (
           <span className="text-sm text-muted-foreground">
             {t("item.correct", { label: item.correctLabel })}
@@ -85,6 +113,51 @@ export function ItemRow({
         text={item.stemMd}
         className="block min-w-0 overflow-x-auto text-sm break-words"
       />
+      {item.figure && <FigureView figure={item.figure} />}
+      {item.shortAnswerMd !== null && (
+        <p className="min-w-0 text-sm break-words text-muted-foreground">
+          <span className="font-semibold">{tr("answerLabel")}: </span>
+          <MathText text={item.shortAnswerMd} />
+        </p>
+      )}
+      {item.complex && (
+        <>
+          <ul className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
+            {item.complex.statements.map((statement) => (
+              <li key={statement.label} className="min-w-0 break-words">
+                <span className="font-semibold">{statement.label}. </span>
+                <MathText text={statement.textMd} />
+              </li>
+            ))}
+          </ul>
+          <p className="min-w-0 text-sm break-words text-muted-foreground">
+            <span className="font-semibold">{tr("answerLabel")}: </span>
+            <MathText text={item.complex.answerMd} />
+          </p>
+        </>
+      )}
+      {item.matching && (
+        <>
+          {(["premises", "responses"] as const).map((side) => (
+            <ul
+              key={side}
+              aria-label={tr(`matching.${side}`)}
+              className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground"
+            >
+              {item.matching?.[side].map((entry) => (
+                <li key={entry.label} className="min-w-0 break-words">
+                  <span className="font-semibold">{entry.label}. </span>
+                  <MathText text={entry.textMd} />
+                </li>
+              ))}
+            </ul>
+          ))}
+          <p className="min-w-0 text-sm break-words text-muted-foreground">
+            <span className="font-semibold">{tr("answerLabel")}: </span>
+            <MathText text={item.matching.answerMd} />
+          </p>
+        </>
+      )}
       {item.options.length > 0 && (
         <ol className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 text-sm text-muted-foreground sm:grid-cols-2">
           {item.options.map((option) => (
@@ -94,6 +167,28 @@ export function ItemRow({
             </li>
           ))}
         </ol>
+      )}
+
+      {item.essayAnswerMd !== undefined && (
+        <p className="min-w-0 text-sm break-words text-muted-foreground">
+          <span className="font-semibold">{tr("essay.modelAnswer")}: </span>
+          <MathText text={item.essayAnswerMd} />
+        </p>
+      )}
+      {item.reason && (
+        <>
+          <p className="text-sm font-semibold text-muted-foreground">
+            {tr("twoTier.reason")}: {item.reason.correctLabel}
+          </p>
+          <ol className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
+            {item.reason.options.map((option) => (
+              <li key={option.label} className="min-w-0 break-words">
+                <span className="font-semibold">{option.label}. </span>
+                <MathText text={option.textMd} />
+              </li>
+            ))}
+          </ol>
+        </>
       )}
 
       {item.state === "trashed" && (
@@ -120,7 +215,7 @@ export function ItemRow({
           type="button"
           id={id("up")}
           aria-label={t("item.moveUp", { n: number })}
-          disabled={off || index === 0}
+          disabled={off || !canUp}
           onClick={() => {
             run(
               () =>
@@ -129,7 +224,7 @@ export function ItemRow({
                   toSectionId: item.sectionId,
                   toIndex: index - 1,
                 }),
-              { done: t("item.moved", { n: number - 1 }), focus: [id("up"), id("down")] },
+              { done: moved(number - 1), focus: [id("up"), id("down")] },
             );
           }}
           className={iconButton}
@@ -140,7 +235,7 @@ export function ItemRow({
           type="button"
           id={id("down")}
           aria-label={t("item.moveDown", { n: number })}
-          disabled={off || index === size - 1}
+          disabled={off || !canDown}
           onClick={() => {
             run(
               () =>
@@ -149,7 +244,7 @@ export function ItemRow({
                   toSectionId: item.sectionId,
                   toIndex: index + 1,
                 }),
-              { done: t("item.moved", { n: number + 1 }), focus: [id("down"), id("up")] },
+              { done: moved(number + 1), focus: [id("down"), id("up")] },
             );
           }}
           className={iconButton}
@@ -174,7 +269,7 @@ export function ItemRow({
                     toIndex: Number.MAX_SAFE_INTEGER,
                   }),
                 {
-                  done: t("item.moved", { n: number }),
+                  done: moved(number),
                   focus: [id("move"), id("up"), id("down")],
                 },
               );
@@ -219,7 +314,7 @@ export function ItemRow({
               focus: [sectionTitleId(item.sectionId)],
             });
           }}
-          className={`${iconButton} ml-auto text-destructive`}
+          className={cn(iconButton, "ml-auto", destructiveTextClass)}
         >
           <Trash2 aria-hidden="true" className="size-5" />
         </button>

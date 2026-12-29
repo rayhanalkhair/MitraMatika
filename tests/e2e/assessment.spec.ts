@@ -8,6 +8,7 @@ import {
   expectNoAxeViolations,
   expectNoHorizontalScroll,
   resetScenario,
+  saveButton,
   setScenario,
   waitForReviewReady,
   withViewport,
@@ -45,6 +46,13 @@ async function openEditor(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible({
     timeout: NAVIGATION_TIMEOUT,
   });
+}
+
+/** The details form is folded under its heading: open it before typing. */
+async function openDetails(page: Page) {
+  const details = page.getByRole("region", { name: "Detail asesmen" });
+  await details.locator("summary").click();
+  return details;
 }
 
 async function confirmMoveToTrash(page: Page, heading: string) {
@@ -131,7 +139,7 @@ test.describe("assessment builder and export", () => {
       await card.getByRole("button", { name: "Setujui", exact: true }).click();
       await expect(card.getByText("Disetujui", { exact: true })).toBeVisible();
     }
-    await page.getByRole("button", { name: "Simpan ke Bank Soal" }).click();
+    await saveButton(page).click();
     await expect(page.getByText("3 soal tersimpan", { exact: true })).toBeVisible();
 
     // Back in the editor, the three new bank questions are offered, all checked.
@@ -152,9 +160,12 @@ test.describe("assessment builder and export", () => {
     const picker = page.getByRole("region", { name: /^Tambah soal ke / });
     await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
 
-    // The bank lists the most recently banked first: the three just saved.
+    // The bank lists the most recently banked first: the three just saved. Exact names, because
+    // earlier specs in a full run bank more questions and "Pilih soal 1" would also match 10 to 19.
     for (const n of [1, 2, 3]) {
-      await picker.getByRole("checkbox", { name: `Pilih soal ${String(n)}` }).check();
+      await picker
+        .getByRole("checkbox", { name: `Pilih soal ${String(n)}`, exact: true })
+        .check();
     }
     await picker.getByRole("button", { name: "Tambahkan 3 soal" }).click();
     await expect(
@@ -297,7 +308,7 @@ test.describe("assessment builder and export", () => {
     ).toBeVisible();
     await expect(page.getByRole("region", { name: "Ekspor dokumen" })).toHaveCount(0);
 
-    const details = page.getByRole("region", { name: "Detail asesmen" });
+    const details = await openDetails(page);
     await details.getByLabel("Durasi (menit)", { exact: true }).fill("80");
     await details.getByRole("button", { name: "Simpan detail" }).click();
     await expect(status(details, "Detail disimpan.")).toBeVisible({
@@ -349,12 +360,14 @@ test.describe("assessment builder and export", () => {
     page,
   }) => {
     await openEditor(page);
-    const details = page.getByRole("region", { name: "Detail asesmen" });
+    const details = await openDetails(page);
     const title = details.getByLabel("Judul", { exact: true });
     // A click before React hydrates does not run the client validation, so repeat it until the
     // empty title is refused inline.
     await expect(async () => {
       await title.fill("");
+      // A fill that races hydration can leave a cut title, which is a valid save: click on empty.
+      await expect(title).toHaveValue("", { timeout: 1_000 });
       await details.getByRole("button", { name: "Simpan detail" }).click();
       await expect(title).toHaveAttribute("aria-invalid", "true", { timeout: 2_000 });
     }).toPass({ timeout: NAVIGATION_TIMEOUT, intervals: [500, 1_000, 2_000] });

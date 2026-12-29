@@ -1,8 +1,37 @@
+import { figureProp, readFigure, type FigureSpec } from "@/features/figures/spec";
 import { and, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
 import { teacherSourceAnchor } from "@/features/curriculum";
-import { generationRequests, questions, questionVersions } from "@/lib/db/schema";
-import type { AnyDb } from "@/features/generation";
+import {
+  isReviewableComplexChoiceBody,
+  isReviewableEssayBody,
+  isReviewableMcBody,
+  isReviewableShortAnswerBody,
+  isReviewableMatchingBody,
+  isReviewableTwoTierBody,
+  type MatchingPremise,
+  readStoredBody,
+  type ComplexBodyStatement,
+  type ComplexVariant,
+  type McOption,
+  type OptionLabel,
+  type QuestionBody,
+} from "@/features/question-types";
+import { matchType } from "@/lib/match-type";
+import { COGNITIVE_LEVELS, type CognitiveLevel } from "@/lib/question-types";
+import {
+  generationRequests,
+  questions,
+  questionVersions,
+  stimuli,
+} from "@/lib/db/schema";
+import {
+  questionsAwaitingPicture,
+  questionsFromCurriculum,
+  type AnyDb,
+} from "@/features/generation";
+import { picturesAvailable } from "@/lib/ai/illustration";
+import { sceneWordsFor } from "@/lib/scene-words";
+import { readPicture, readPictureSkips, type PictureSkips } from "@/lib/illustration";
 import { generationParamsSchema } from "@/features/generation";
 import { getRequestTraces, type QuestionTrace } from "@/features/generation";
 
@@ -12,12 +41,61 @@ export interface ReviewCheck {
     | "expression_equivalent"
     | "equation_solution"
     | "choice_matches_answer"
+    | "statement_truth"
     | "other";
   status: "pass" | "fail" | "unsupported";
   detail: string;
 }
 
-export interface ReviewQuestion {
+/** The part of a question that depends on its type. */
+export type ReviewTypeContent =
+  | { type: "multiple_choice"; options: McOption[]; correctLabel: OptionLabel }
+  | {
+      type: "short_answer";
+      // The student writes the working.
+      hitungan: boolean;
+      unit: string | null;
+      // Other ways to write the answer that count.
+      accepted: string[];
+    }
+  | {
+      type: "complex_choice";
+      variant: ComplexVariant;
+      // The options of a multi_select, the statements of the other variants.
+      statements: ComplexBodyStatement[];
+    }
+  // The model answer is the question's answer.
+  | { type: "essay"; keyPoints: string[] }
+  // The pairs are the question's answer.
+  | { type: "matching"; premises: MatchingPremise[]; responses: string[] }
+  | {
+      type: "two_tier";
+      options: McOption[];
+      correctLabel: OptionLabel;
+      reason: { options: McOption[]; correctLabel: OptionLabel };
+    };
+
+export interface ReviewStimulus {
+  id: string;
+  bodyMd: string;
+  figure: FigureSpec | null;
+}
+
+export type ReviewQuestion = ReviewCommon & ReviewTypeContent;
+export type ReviewMcQuestion = Extract<ReviewQuestion, { type: "multiple_choice" }>;
+export type ReviewShortAnswerQuestion = Extract<ReviewQuestion, { type: "short_answer" }>;
+export type ReviewComplexChoiceQuestion = Extract<
+  ReviewQuestion,
+  { type: "complex_choice" }
+>;
+
+export type ReviewEssayQuestion = Extract<ReviewQuestion, { type: "essay" }>;
+
+export type ReviewMatchingQuestion = Extract<ReviewQuestion, { type: "matching" }>;
+
+export type ReviewTwoTierQuestion = Extract<ReviewQuestion, { type: "two_tier" }>;
+
+interface ReviewCommon {
   questionId: string;
   versionId: string;
   versionNo: number;
@@ -28,9 +106,22 @@ export interface ReviewQuestion {
   // In the bank: banked_at is set AND the approval still matches the current version.
   banked: boolean;
   difficulty: "mudah" | "sedang" | "sulit";
+  // The thinking level; none on questions written before levels.
+  level?: CognitiveLevel | null;
   stemMd: string;
-  options: { label: "A" | "B" | "C" | "D"; textMd: string }[];
-  correctLabel: "A" | "B" | "C" | "D";
+  // Drawn by code from this spec; absent on a question without one.
+  figure?: FigureSpec | null;
+  // A decorative picture (D-053), read through the app's own route.
+  illustration?: { src: string; alt: string; width: number; height: number };
+  // An edit of the story left the picture behind: the card says so.
+  pictureRemoved?: true;
+  // Only where the teacher may ask for one: whether it can be drawn, the job still drawing it,
+  // and whether today's cap is used up.
+  pictureOptions?: { canDraw: boolean; pendingJobId: string | null; atLimit?: true };
+  // The shared stimulus of its set; absent on a question of its own.
+  stimulus?: ReviewStimulus;
+  // A version of the history written under an earlier stimulus: `stimulus` is the current one.
+  stimulusReplaced?: boolean;
   answerDisplayMd: string;
   explanationMd: string;
   steps: string[];
@@ -60,22 +151,16 @@ export interface RequestReview {
     sourceAnchor: string | null;
   } | null;
   questions: ReviewQuestion[];
+  // What was skipped of the pictures the request asked for.
+  pictureSkips?: PictureSkips;
 }
 
-const label = z.enum(["A", "B", "C", "D"]);
-const contentSchema = z.object({
-  options: z
-    .array(z.object({ label, text_md: z.string() }))
-    .length(4)
-    .refine((options) => new Set(options.map((option) => option.label)).size === 4),
-  answer: z.object({ display_md: z.string(), correctLabel: label }),
-  steps: z.array(z.string()),
-});
 const CHECK_TYPES = [
   "numeric_eval",
   "expression_equivalent",
   "equation_solution",
   "choice_matches_answer",
+  "statement_truth",
 ] as const;
 const STATUSES = [
   "terverifikasi",
@@ -139,12 +224,21 @@ export async function loadVersionContent(
     .select({
       id: questionVersions.id,
       questionId: questionVersions.questionId,
+      type: questions.type,
       stemMd: questionVersions.stemMd,
       options: questionVersions.options,
       answer: questionVersions.answer,
       explanationMd: questionVersions.explanationMd,
       steps: questionVersions.steps,
+      parts: questionVersions.parts,
+      figure: questionVersions.figure,
+      sceneWords: questionVersions.sceneWords,
+      illustration: questionVersions.illustration,
+      stimulusId: stimuli.id,
+      stimulusBodyMd: stimuli.bodyMd,
+      stimulusFigure: stimuli.figure,
       difficulty: questions.difficulty,
+      cognitiveLevel: questions.cognitiveLevel,
       status: questions.status,
       rowVersion: questions.rowVersion,
       approvalOverride: questions.approvalOverride,
@@ -158,6 +252,13 @@ export async function loadVersionContent(
       and(
         eq(questions.id, questionVersions.questionId),
         eq(questions.ownerId, questionVersions.ownerId),
+      ),
+    )
+    .leftJoin(
+      stimuli,
+      and(
+        eq(stimuli.id, questionVersions.stimulusId),
+        eq(stimuli.ownerId, questionVersions.ownerId),
       ),
     )
     .where(
@@ -192,6 +293,92 @@ export function projectCurriculum(
   );
 }
 
+type ProjectedBody = ReviewTypeContent &
+  Pick<ReviewCommon, "answerDisplayMd" | "explanationMd" | "steps">;
+
+// The type-specific part of what the teacher sees (never the machine answer); null when the
+// stored content is not complete enough to review.
+function projectBody(body: QuestionBody): ProjectedBody | null {
+  return matchType<QuestionBody, ProjectedBody | null>(body, {
+    multiple_choice: (mc) =>
+      isReviewableMcBody(mc)
+        ? {
+            type: mc.type,
+            options: mc.options,
+            correctLabel: mc.correctLabel,
+            answerDisplayMd: mc.answerDisplayMd,
+            explanationMd: mc.explanationMd,
+            steps: mc.steps,
+          }
+        : null,
+    two_tier: (tiers) =>
+      isReviewableTwoTierBody(tiers)
+        ? {
+            type: tiers.type,
+            options: tiers.options,
+            correctLabel: tiers.correctLabel,
+            reason: tiers.reason,
+            answerDisplayMd: tiers.answerDisplayMd,
+            explanationMd: tiers.explanationMd,
+            steps: tiers.steps,
+          }
+        : null,
+    essay: (essay) =>
+      isReviewableEssayBody(essay)
+        ? {
+            type: essay.type,
+            keyPoints: essay.keyPoints,
+            answerDisplayMd: essay.answerDisplayMd,
+            explanationMd: essay.explanationMd,
+            steps: essay.steps,
+          }
+        : null,
+    matching: (matching) =>
+      isReviewableMatchingBody(matching)
+        ? {
+            type: matching.type,
+            premises: matching.premises,
+            responses: matching.responses,
+            answerDisplayMd: matching.answerDisplayMd,
+            explanationMd: matching.explanationMd,
+            steps: matching.steps,
+          }
+        : null,
+    short_answer: (short) =>
+      isReviewableShortAnswerBody(short)
+        ? {
+            type: short.type,
+            hitungan: short.hitungan,
+            unit: short.unit,
+            accepted: short.accepted,
+            answerDisplayMd: short.answerDisplayMd,
+            explanationMd: short.explanationMd,
+            steps: short.steps,
+          }
+        : null,
+    complex_choice: (complex) =>
+      isReviewableComplexChoiceBody(complex)
+        ? {
+            type: complex.type,
+            variant: complex.variant,
+            statements: complex.statements,
+            answerDisplayMd: complex.answerDisplayMd,
+            explanationMd: complex.explanationMd,
+            steps: complex.steps,
+          }
+        : null,
+  });
+}
+
+function pictureProp(versionId: string, stored: unknown) {
+  const picture = readPicture(stored);
+  if (!picture) return {};
+  const { alt, width, height } = picture;
+  return {
+    illustration: { src: `/api/illustrations/${versionId}`, alt, width, height },
+  };
+}
+
 /**
  * The one place a stored version becomes what the teacher may see. Nothing about models, providers,
  * tokens, prompts or the machine answer leaves this function. Returns null for malformed stored
@@ -201,8 +388,9 @@ export function projectReviewQuestion(
   trace: QuestionTrace,
   row: VersionContent | undefined,
 ): ReviewQuestion | null {
-  const parsed = row ? contentSchema.safeParse(row) : null;
-  if (!row || !parsed?.success) return null;
+  const body = row ? readStoredBody(row.type, row) : null;
+  const content = body ? projectBody(body) : null;
+  if (!row || !content) return null;
   const status = toReviewStatus(trace.verification.status);
   const verdict = trace.verification.crossCheck?.verdict;
   // An approval counts only for the version that was approved: a regeneration moves the current
@@ -229,15 +417,21 @@ export function projectReviewQuestion(
     difficulty: (DIFFICULTIES as readonly string[]).includes(row.difficulty)
       ? (row.difficulty as ReviewQuestion["difficulty"])
       : "sedang",
+    level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
     stemMd: row.stemMd,
-    options: parsed.data.options.map((option) => ({
-      label: option.label,
-      textMd: option.text_md,
-    })),
-    correctLabel: parsed.data.answer.correctLabel,
-    answerDisplayMd: parsed.data.answer.display_md,
-    explanationMd: row.explanationMd,
-    steps: parsed.data.steps,
+    ...figureProp(row.figure),
+    ...pictureProp(row.id, row.illustration),
+    ...(trace.pictureRemoved ? { pictureRemoved: true as const } : {}),
+    ...(row.stimulusId === null
+      ? {}
+      : {
+          stimulus: {
+            id: row.stimulusId,
+            bodyMd: row.stimulusBodyMd ?? "",
+            figure: readFigure(row.stimulusFigure),
+          },
+        }),
+    ...content,
     sources: projectSources(trace),
     verification: {
       status,
@@ -247,10 +441,54 @@ export function projectReviewQuestion(
         verdict === "agree" || verdict === "disagree" || verdict === "unknown"
           ? verdict
           : null,
-      regenerated: trace.versionNo >= 2,
+      // A picture change is a version of its own, not a rewrite of the question.
+      regenerated:
+        trace.versionNo -
+          trace.versions.filter(
+            (v) => v.changeKind === "illustrated" && v.versionNo <= trace.versionNo,
+          ).length >=
+        2,
       regenerationFailed: trace.verification.regenerationFailed,
     },
   };
+}
+
+/**
+ * Says, on each question, what the teacher may do about its picture. Nothing when pictures are
+ * off. Under RLS or on the service connection: every read names the owner.
+ */
+export async function addPictureOptions(
+  db: AnyDb,
+  input: {
+    ownerId: string;
+    questions: ReviewQuestion[];
+    content: VersionContent[];
+    pictures?: () => boolean;
+    picturesLeft?: number;
+  },
+): Promise<void> {
+  if (!(input.pictures ?? picturesAvailable)()) return;
+  const { ownerId, questions: list } = input;
+  const drawing = await questionsAwaitingPicture(db, ownerId);
+  const fromCurriculum = await questionsFromCurriculum(
+    db,
+    ownerId,
+    list.map((question) => question.questionId),
+  );
+  // Pictures still being drawn are already spoken for.
+  const atLimit =
+    input.picturesLeft !== undefined && input.picturesLeft - drawing.size <= 0;
+  for (const question of list) {
+    const row = input.content.find((candidate) => candidate.id === question.versionId);
+    question.pictureOptions = {
+      canDraw:
+        fromCurriculum.has(question.questionId) &&
+        row !== undefined &&
+        sceneWordsFor(row).length > 0,
+      pendingJobId: drawing.get(question.questionId) ?? null,
+      ...(atLimit ? { atLimit: true as const } : {}),
+    };
+  }
 }
 
 /**
@@ -259,7 +497,14 @@ export function projectReviewQuestion(
  */
 export async function getRequestReview(
   db: AnyDb,
-  input: { ownerId: string; requestId: string },
+  input: {
+    ownerId: string;
+    requestId: string;
+    /** Whether pictures are offered; the configured feature by default. */
+    pictures?: () => boolean;
+    /** How many the teacher may still ask for today (read on the service connection). */
+    picturesLeft?: number;
+  },
 ): Promise<RequestReview | null> {
   const request = (
     await db
@@ -291,6 +536,26 @@ export async function getRequestReview(
     if (projected) reviewQuestions.push(projected);
   }
 
+  await addPictureOptions(db, {
+    ownerId: input.ownerId,
+    questions: reviewQuestions,
+    content,
+    pictures: input.pictures,
+    picturesLeft: input.picturesLeft,
+  });
+
+  // Read after the pending jobs: a job notes its skip before it finishes.
+  const [noted] = await db
+    .select({ pictureSkips: generationRequests.pictureSkips })
+    .from(generationRequests)
+    .where(
+      and(
+        eq(generationRequests.id, input.requestId),
+        eq(generationRequests.ownerId, input.ownerId),
+      ),
+    );
+  const pictureSkips = readPictureSkips(noted.pictureSkips);
+
   const requestParams = generationParamsSchema.safeParse(request.params);
   return {
     requested: requestParams.success
@@ -298,5 +563,6 @@ export async function getRequestReview(
       : reviewQuestions.length,
     curriculum: projectCurriculum(traces[0]),
     questions: reviewQuestions,
+    ...(pictureSkips ? { pictureSkips } : {}),
   };
 }

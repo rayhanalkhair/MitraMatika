@@ -41,6 +41,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+// Presses "Kurangi Pilihan ganda" `times` times.
+async function fewer(times: number) {
+  for (let i = 0; i < times; i += 1) {
+    await userEvent.click(screen.getByRole("button", { name: "Kurangi Pilihan ganda" }));
+  }
+}
+
 describe("GenerationForm", () => {
   it("renders its children, the quantity and difficulty groups and the submit button", () => {
     renderWithIntl(
@@ -56,31 +63,134 @@ describe("GenerationForm", () => {
 
   it("defaults to 5 questions and sedang", () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: "5" }).checked).toBe(true);
+    expect(screen.getByText("Total 5 soal")).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Sedang" }).checked).toBe(
       true,
     );
   });
 
-  it("offers quantities 1 to 5 and the three difficulties", () => {
+  it("offers a stepper per question type and the three difficulties", () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
-    for (const n of ["1", "2", "3", "4", "5"]) {
-      expect(screen.getByRole("radio", { name: n })).toBeTruthy();
-    }
+    expect(screen.getByRole("group", { name: "Pilihan ganda" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tambah Pilihan ganda" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Kurangi Pilihan ganda" })).toBeTruthy();
     for (const label of ["Mudah", "Sedang", "Sulit"]) {
       expect(screen.getByRole("radio", { name: label })).toBeTruthy();
     }
   });
 
+  it("posts the isian singkat and hitungan rows beside the total", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await userEvent.click(screen.getByRole("button", { name: "Tambah Isian singkat" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tambah Isian singkat" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tambah Hitungan" }));
+    expect(screen.getByText("Total 8 soal")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    const data = actionMock.fn.mock.calls[0][1];
+    expect(data.get("count")).toBe("8");
+    expect(data.get("shortAnswer")).toBe("2");
+    expect(data.get("hitungan")).toBe("1");
+  });
+
+  it("starts from the isian singkat rows in the link", async () => {
+    renderWithIntl(
+      <GenerationForm
+        selectedTopic="spldv"
+        selectedCount={4}
+        selectedRows={{ shortAnswer: 1, hitungan: 2 }}
+      >
+        {null}
+      </GenerationForm>,
+    );
+    expect(screen.getByText("Total 4 soal")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    const data = actionMock.fn.mock.calls[0][1];
+    expect(data.get("count")).toBe("4");
+    expect(data.get("shortAnswer")).toBe("1");
+    expect(data.get("hitungan")).toBe("2");
+  });
+
   it("posts the chosen quantity, difficulty and the fixed grade", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
-    await userEvent.click(screen.getByRole("radio", { name: "3" }));
+    await fewer(2);
     await userEvent.click(screen.getByRole("radio", { name: "Sulit" }));
     await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
     const data = actionMock.fn.mock.calls[0][1];
     expect(data.get("count")).toBe("3");
     expect(data.get("difficulty")).toBe("sulit");
     expect(data.get("grade")).toBe("8");
+  });
+
+  it("starts on the mixed levels and the contextual style, and posts both", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    const levels = screen.getByRole("group", { name: "Tingkat berpikir" });
+    expect(
+      within(levels).getByRole<HTMLInputElement>("radio", { name: "Campuran" }).checked,
+    ).toBe(true);
+    expect(screen.getByText("Opsi lain")).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>("radio", { name: "Kontekstual", hidden: true })
+        .checked,
+    ).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    const data = actionMock.fn.mock.calls[0][1];
+    expect(data.get("level")).toBe("mix");
+    expect(data.get("style")).toBe("kontekstual");
+  });
+
+  it("posts one level and the direct style when chosen", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await userEvent.click(screen.getByRole("radio", { name: "HOTS" }));
+    await userEvent.click(screen.getByText("Opsi lain"));
+    await userEvent.click(screen.getByRole("radio", { name: "Langsung" }));
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    const data = actionMock.fn.mock.calls[0][1];
+    expect(data.get("level")).toBe("hots");
+    expect(data.get("style")).toBe("langsung");
+  });
+
+  it("allows figures until the teacher turns them off", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await userEvent.click(screen.getByText("Opsi lain"));
+    const figures = screen.getByRole("group", { name: "Gambar" });
+    expect(
+      within(figures).getByRole<HTMLInputElement>("radio", { name: "Boleh bergambar" })
+        .checked,
+    ).toBe(true);
+    await userEvent.click(within(figures).getByRole("radio", { name: "Tanpa gambar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    expect(actionMock.fn.mock.calls[0][1].get("figures")).toBe("off");
+  });
+
+  it("offers decorative pictures only when the feature is on, off by default", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await userEvent.click(screen.getByText("Opsi lain"));
+    expect(screen.queryByRole("group", { name: "Gambar ilustrasi" })).toBeNull();
+    cleanup();
+
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" pictures>
+        {null}
+      </GenerationForm>,
+    );
+    await userEvent.click(screen.getByText("Opsi lain"));
+    const group = screen.getByRole("group", { name: "Gambar ilustrasi" });
+    const radio = (name: string) =>
+      within(group).getByRole<HTMLInputElement>("radio", { name });
+    expect(radio("Tidak").checked).toBe(true);
+    await userEvent.click(radio("Ya"));
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    expect(actionMock.fn.mock.calls[0][1].get("pictures")).toBe("on");
+  });
+
+  it("announces how the chosen number of questions is split over the levels", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    const plan = screen.getByText("1 LOTS, 2 MOTS, 2 HOTS");
+    expect(plan.getAttribute("aria-live")).toBe("polite");
+    await fewer(3);
+    expect(plan.textContent).toBe("0 LOTS, 1 MOTS, 1 HOTS");
+    await userEvent.click(screen.getByRole("radio", { name: "LOTS" }));
+    expect(plan.textContent).toBe("2 LOTS, 0 MOTS, 0 HOTS");
   });
 
   it("posts the way back to an assessment only when it is given", async () => {
@@ -161,11 +271,11 @@ describe("GenerationForm", () => {
       fieldErrors: { topic: "topik" },
     });
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
-    await userEvent.click(screen.getByRole("radio", { name: "3" }));
+    await fewer(2);
     await userEvent.click(screen.getByRole("radio", { name: "Sulit" }));
     await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
     await screen.findByText("Pilih satu topik terlebih dahulu.");
-    expect(screen.getByRole<HTMLInputElement>("radio", { name: "3" }).checked).toBe(true);
+    expect(screen.getByText("Total 3 soal")).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Sulit" }).checked).toBe(
       true,
     );
@@ -194,16 +304,16 @@ describe("GenerationForm", () => {
     ).toBe(false);
   });
 
-  it("ties a server error on the count to the group and focuses its checked radio", async () => {
+  it("ties a server error on the count to the group and moves focus into it", async () => {
     actionMock.fn.mockResolvedValueOnce({ fieldErrors: { count: "jumlah" } });
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
-    const error = await screen.findByText("Pilih jumlah soal 1 sampai 5.");
+    const error = await screen.findByText("Pilih jumlah soal 1 sampai 20.");
     const group = screen.getByRole("group", { name: "Jumlah soal" });
     expect(group.getAttribute("aria-describedby")).toBe(error.id);
     expect(group.getAttribute("data-invalid")).toBe("true");
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole("radio", { name: "5" }));
+      expect(group.contains(document.activeElement)).toBe(true);
     });
   });
 
@@ -256,32 +366,119 @@ describe("GenerationForm", () => {
     const sections = screen.getAllByRole("region");
     expect(
       sections.map((s) => within(s).getByRole("heading", { level: 2 }).textContent),
-    ).toEqual(["Pilih kelas", "Pilih topik", "Jumlah soal", "Tingkat kesulitan"]);
+    ).toEqual([
+      "Pilih kelas",
+      "Pilih topik",
+      "Jumlah soal",
+      "Tingkat kesulitan",
+      "Tingkat berpikir",
+    ]);
     expect(sections.map((s) => s.querySelector("[data-step]")?.textContent)).toEqual([
       "1",
       "2",
       "3",
       "4",
+      "5",
     ]);
   });
 
   it("marks the selected count and difficulty with a visible selected style", () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
-    for (const name of ["5", "Sedang"]) {
-      const radio = screen.getByRole<HTMLInputElement>("radio", { name });
-      expect(radio.checked).toBe(true);
-      const label = document.querySelector(`label[for="${radio.id}"]`)!;
-      expect(label.className).toContain("peer-checked:bg-primary");
-      expect(label.className).toContain("min-h-13");
-    }
+    const radio = screen.getByRole<HTMLInputElement>("radio", { name: "Sedang" });
+    expect(radio.checked).toBe(true);
+    const label = document.querySelector(`label[for="${radio.id}"]`)!;
+    expect(label.className).toContain("peer-checked:bg-primary");
+    expect(label.className).toContain("min-h-13");
+    expect(screen.getByText("Total 5 soal")).toBeTruthy();
+  });
+
+  it("shows what is left of today's questions beside the total", () => {
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" quota={{ limit: 30, remaining: 12 }}>
+        {null}
+      </GenerationForm>,
+    );
+    expect(screen.getByText("Sisa hari ini: 12 dari 30 soal")).toBeTruthy();
+    expect(screen.getByText("Total 5 soal")).toBeTruthy();
+  });
+
+  it("starts from the count in the link (Buat n soal lagi), still inside the remainder", () => {
+    const { unmount } = renderWithIntl(
+      <GenerationForm selectedTopic="spldv" selectedCount={2}>
+        {null}
+      </GenerationForm>,
+    );
+    expect(screen.getByText("Total 2 soal")).toBeTruthy();
+    unmount();
+    renderWithIntl(
+      <GenerationForm
+        selectedTopic="spldv"
+        selectedCount={8}
+        quota={{ limit: 30, remaining: 4 }}
+      >
+        {null}
+      </GenerationForm>,
+    );
+    expect(screen.getByText("Total 4 soal")).toBeTruthy();
+  });
+
+  it("starts inside the remainder and blocks a count above it", () => {
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" quota={{ limit: 30, remaining: 3 }}>
+        {null}
+      </GenerationForm>,
+    );
+    // The default of 5 is cut to the 3 that are left; no more can be added.
+    expect(screen.getByText("Total 3 soal")).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Tambah Pilihan ganda" })
+        .disabled,
+    ).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Buat soal" }).disabled,
+    ).toBe(false);
+  });
+
+  it("disables the submit and says why when nothing is left today", () => {
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" quota={{ limit: 30, remaining: 0 }}>
+        {null}
+      </GenerationForm>,
+    );
+    expect(
+      screen.getByText("Batas harian sudah terpakai. Coba lagi besok."),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Buat soal" }).disabled,
+    ).toBe(true);
+  });
+
+  it("disables the submit when no question is asked for", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    await fewer(5);
+    expect(screen.getByText("Total 0 soal")).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Buat soal" }).disabled,
+    ).toBe(true);
+  });
+
+  it("posts up to 20 questions and no more", async () => {
+    renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
+    const more = screen.getByRole("button", { name: "Tambah Pilihan ganda" });
+    for (let i = 0; i < 20; i += 1) await userEvent.click(more);
+    expect(screen.getByText("Total 20 soal")).toBeTruthy();
+    expect((more as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Buat soal" }));
+    expect(actionMock.fn.mock.calls[0][1].get("count")).toBe("20");
   });
 
   it("has a single primary submit button", () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
-    const buttons = screen.getAllByRole("button");
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0].getAttribute("type")).toBe("submit");
-    expect(buttons[0].className).toContain("bg-primary");
+    const submits = screen
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("type") === "submit");
+    expect(submits).toHaveLength(1);
+    expect(submits[0].className).toContain("bg-primary");
   });
 
   it("keeps the posted field names grade, topic, count and difficulty", async () => {
@@ -376,6 +573,27 @@ describe("GenerationForm with the real topic picker", () => {
       MATERIAL,
     );
   };
+
+  it("shows figures as off and locked while the source is a material", async () => {
+    renderWithIntl(<Page materials={MATERIALS} />);
+    await userEvent.click(screen.getByText("Opsi lain"));
+    const radio = (name: string) =>
+      within(screen.getByRole("group", { name: "Gambar" })).getByRole<HTMLInputElement>(
+        "radio",
+        { name },
+      );
+    await pickMaterial();
+    expect(radio("Tanpa gambar").checked).toBe(true);
+    expect(radio("Tanpa gambar").disabled).toBe(true);
+    expect(radio("Boleh bergambar").disabled).toBe(true);
+    expect(
+      screen.getByText("Gambar tidak dipakai bila soal dibuat dari materi."),
+    ).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
+    expect(radio("Boleh bergambar").checked).toBe(true);
+    expect(radio("Boleh bergambar").disabled).toBe(false);
+  });
 
   it("still posts returnTo after choosing a topic rewrote the URL", async () => {
     renderWithIntl(<Page />);

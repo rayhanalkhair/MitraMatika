@@ -20,6 +20,7 @@ async function seeded() {
     `materials/${OWNER}/${JOB}/source.pdf`,
     `uploads/${OWNER}/${JOB}/source.pdf`,
     `solver/${OWNER}/${JOB}/photo.jpg`,
+    `illustrations/${OWNER}/${JOB}/a.png`,
     `templates/${OTHER}/${TEMPLATE}/logo.png`,
     `exports/${OTHER}/${JOB}/paper.pdf`,
     `materials/${OTHER}/${JOB}/source.pdf`,
@@ -35,13 +36,14 @@ afterEach(() => {
 });
 
 describe("ownerFilePrefixes", () => {
-  it("names the owner's template, export, material, upload and solver folders, from a uuid only", () => {
+  it("names the owner's template, export, material, upload, solver and picture folders, from a uuid only", () => {
     expect(ownerFilePrefixes(OWNER.toUpperCase())).toEqual([
       `templates/${OWNER}/`,
       `exports/${OWNER}/`,
       `materials/${OWNER}/`,
       `uploads/${OWNER}/`,
       `solver/${OWNER}/`,
+      `illustrations/${OWNER}/`,
     ]);
     for (const bad of ["", "guru@example.test", "../x", `${OWNER}/..`, "x".repeat(36)]) {
       expect(() => ownerFilePrefixes(bad), bad).toThrow();
@@ -53,7 +55,7 @@ describe("deleteOwnerFiles", () => {
   it("deletes the owner's logos, exports, materials, uploads and solver photos and nothing of anyone else, logging counts only", async () => {
     const store = await seeded();
     const info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
-    expect(await deleteOwnerFiles(() => store, OWNER)).toEqual({ deleted: 6, failed: 0 });
+    expect(await deleteOwnerFiles(() => store, OWNER)).toEqual({ deleted: 7, failed: 0 });
     expect(await store.get(`solver/${OWNER}/${JOB}/photo.jpg`)).toBeNull();
     expect(await store.get(`solver/${OTHER}/${JOB}/photo.jpg`)).not.toBeNull();
     expect(await store.get(`templates/${OWNER}/${TEMPLATE}/logo.png`)).toBeNull();
@@ -67,7 +69,7 @@ describe("deleteOwnerFiles", () => {
     expect(info).toHaveBeenCalledTimes(1);
     expect(info.mock.calls[0][0]).toMatchObject({
       module: "settings",
-      deleted: 6,
+      deleted: 7,
       failed: 0,
     });
     expect(JSON.stringify(info.mock.calls)).not.toContain(OWNER);
@@ -85,10 +87,10 @@ describe("deleteOwnerFiles", () => {
     };
     expect(await deleteOwnerFiles(() => failing, OWNER, { timeoutMs: 20 })).toEqual({
       deleted: 0,
-      failed: 5,
+      failed: 6,
     });
     expect(error).toHaveBeenCalledTimes(1);
-    expect(error.mock.calls[0][0]).toMatchObject({ module: "settings", failed: 5 });
+    expect(error.mock.calls[0][0]).toMatchObject({ module: "settings", failed: 6 });
     expect(JSON.stringify(error.mock.calls)).not.toContain(OWNER);
   });
 
@@ -99,13 +101,13 @@ describe("deleteOwnerFiles", () => {
     };
     expect(await deleteOwnerFiles(unconfigured, OWNER)).toEqual({
       deleted: 0,
-      failed: 5,
+      failed: 6,
     });
     const store = await seeded();
     const spy = vi.spyOn(store, "deletePrefix");
     expect(await deleteOwnerFiles(() => store, "not-a-uuid")).toEqual({
       deleted: 0,
-      failed: 5,
+      failed: 6,
     });
     expect(spy).not.toHaveBeenCalled();
   });

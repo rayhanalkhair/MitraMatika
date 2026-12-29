@@ -7,12 +7,12 @@ export {
   claimSchema,
   multipleChoiceBatchSchema,
   multipleChoiceQuestionSchema,
-} from "./schema/schemas";
+} from "@/features/question-types";
 export type {
   Claim,
   MultipleChoiceBatch,
   MultipleChoiceQuestion,
-} from "./schema/schemas";
+} from "@/features/question-types";
 export { solveIndependent } from "./service/solve-independent";
 export type {
   SolveIndependentParams,
@@ -25,14 +25,13 @@ export type { GenerationParams } from "./service/request-params";
 export type { GenerateMcOptions } from "./service/generate-mc";
 export { createGenerateBatchHandler } from "./service/generate-batch";
 export type { GenerateBatchDeps } from "./service/generate-batch";
-export { checkMultipleChoice, LENGTH_LIMITS } from "./service/structural-checks";
-export type {
-  StructuralFinding,
-  StructuralFindingCode,
-} from "./service/structural-checks";
+export { checkMultipleChoice, LENGTH_LIMITS } from "@/features/question-types";
+export type { StructuralFinding, StructuralFindingCode } from "@/features/question-types";
 export { buildTraces, getQuestionTrace, getRequestTraces } from "./service/trace";
 export type { QuestionTrace } from "./service/trace";
 export {
+  AUDIT_PICTURE_REMOVED,
+  AUDIT_PICTURE_REQUESTED,
   AUDIT_QUESTION_APPROVED,
   AUDIT_QUESTION_DECISION_RESET,
   AUDIT_QUESTION_EDITED,
@@ -41,11 +40,39 @@ export {
   AUDIT_QUESTIONS_BANKED,
   AUDIT_REGENERATION_REQUESTED,
 } from "./service/audit";
-export { batchJson, questionJson, solverJson } from "./service/fixtures";
+export {
+  batchJson,
+  complexBatchJson,
+  complexQuestionJson,
+  essayBatchJson,
+  essayQuestionJson,
+  matchingBatchJson,
+  matchingQuestionJson,
+  twoTierBatchJson,
+  twoTierQuestionJson,
+  questionJson,
+  shortBatchJson,
+  shortQuestionJson,
+  solverJson,
+} from "./service/fixtures";
+export { generateBatchOf } from "./service/generate-by-type";
+export {
+  solveComplexChoice,
+  solveShortAnswer,
+  solveMatching,
+  solveTwoTier,
+} from "./service/solve-independent";
 export { loadObjectiveCodes, persistDrafts } from "./service/persist";
+export {
+  deleteUnreferencedStimuli,
+  insertStimulus,
+  lockStimuli,
+} from "./service/stimuli";
+export { decidingClaims } from "./service/cross-check";
 export type { AnyDb } from "./service/persist";
 export { registerGenerationHandlers } from "./service/register";
 export { parseRequestSummary } from "./service/request-summary";
+export { parseCountParam } from "./schema/request-input";
 export { describeJobStatus } from "./service/status-message";
 export type { StatusMessage } from "./service/status-message";
 export {
@@ -64,7 +91,11 @@ export {
   insertVerificationRun,
   persistRegeneratedVersion,
 } from "./service/verify-persist";
-export { questionsRequestedToday, USER_DAILY_QUESTION_LIMIT } from "./service/quota";
+export {
+  dailyQuestionRemainder,
+  questionsRequestedToday,
+  USER_DAILY_QUESTION_LIMIT,
+} from "./service/quota";
 export {
   createRegenerateQuestionHandler,
   findPendingRegeneration,
@@ -112,3 +143,11 @@ export {
   QUOTA_RETRY_MS,
 } from "./service/step-support";
 export type { Gateway } from "./service/step-support";
+export {
+  questionsAwaitingPicture,
+  questionsFromCurriculum,
+  removePicture,
+  requestPicture,
+} from "./service/illustrate";
+export type { PictureRefusal } from "./service/illustrate";
+export { picturesLeftToday, TEACHER_DAILY_PICTURES } from "./service/illustration-quota";

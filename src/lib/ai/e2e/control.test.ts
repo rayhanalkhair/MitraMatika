@@ -54,10 +54,12 @@ describe("e2e AI state", () => {
 
   it("lists every scenario", () => {
     expect([...SCENARIOS].sort()).toEqual([
+      "figures",
       "invented_citation",
       "malformed_repairable",
       "malformed_twice",
       "rate_limited",
+      "stories",
       "valid",
       "wrong_key_persistent",
     ]);

@@ -79,6 +79,19 @@ describe("focusFirstInvalid with a radio group", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("y"));
   });
 
+  it("focuses the first enabled button of an invalid group that has no radio", () => {
+    render(
+      <form data-testid="form">
+        <fieldset data-invalid="true">
+          <button type="button" disabled aria-label="less" />
+          <button type="button" aria-label="more" />
+        </fieldset>
+      </form>,
+    );
+    focusFirstInvalid(screen.getByTestId("form"));
+    expect(document.activeElement).toBe(screen.getByLabelText("more"));
+  });
+
   it("focuses the first radio when none is checked", () => {
     render(<Group />);
     focusFirstInvalid(screen.getByTestId("form"));

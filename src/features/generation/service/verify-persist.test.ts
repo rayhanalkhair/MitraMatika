@@ -22,7 +22,7 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { persistDrafts, type AnyDb } from "./persist";
-import { multipleChoiceQuestionSchema } from "../schema/schemas";
+import { multipleChoiceQuestionSchema } from "@/features/question-types";
 import { questionJson, seedCurriculum, seedGenerationRequest } from "./test-support";
 import {
   insertRegenerationMarker,

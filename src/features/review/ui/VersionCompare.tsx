@@ -1,9 +1,18 @@
 // A client component through its only importer, RegenerateControl.
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import { CircleCheck, Undo2 } from "lucide-react";
+import { Undo2 } from "lucide-react";
+import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
+import { StimulusBox } from "@/components/stimulus/StimulusBox";
+import { matchType } from "@/lib/match-type";
 import type { ReviewQuestion } from "../service/review";
+import { ComplexStatements } from "./bodies/complex-choice";
+import { EssayKeyPoints } from "./bodies/essay";
+import { MatchingColumns } from "./bodies/matching";
+import { McOptions } from "./bodies/mc";
+import { ShortAnswerAccepted } from "./bodies/short-answer";
+import { TwoTierOptions } from "./bodies/two-tier";
 
 const BUTTON =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60";
@@ -30,32 +39,34 @@ export function VersionColumn({
       <p id={labelId} className="text-sm font-semibold text-muted-foreground">
         {label}
       </p>
+      {version.stimulus && (
+        <StimulusBox
+          label={t("stimulus.label")}
+          bodyMd={version.stimulus.bodyMd}
+          figure={version.stimulus.figure}
+        />
+      )}
+      {version.stimulusReplaced && (
+        <p className="text-sm font-medium">{t("stimulus.kept")}</p>
+      )}
       <MathText text={version.stemMd} className="block min-w-0 break-words" />
-      <ol aria-label={t("optionsLabel")} className="flex flex-col gap-1.5 text-sm">
-        {version.options.map((option) => {
-          const isKey = option.label === version.correctLabel;
-          return (
-            <li
-              key={option.label}
-              className={`flex min-w-0 gap-2 rounded-md border px-2 py-1.5 ${
-                isKey ? "border-success bg-success-soft" : "bg-background"
-              }`}
-            >
-              <span className="font-semibold text-primary">{option.label}.</span>
-              <MathText text={option.textMd} className="min-w-0 break-words" />
-              {isKey && (
-                <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-success-foreground">
-                  <CircleCheck aria-hidden="true" className="size-4" />
-                  <span className="sr-only">{t("keyLabel")}</span>
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      {version.figure && <FigureView figure={version.figure} />}
+      {matchType(version, {
+        multiple_choice: (mc) => <McOptions question={mc} compact />,
+        short_answer: (short) => <ShortAnswerAccepted question={short} />,
+        complex_choice: (complex) => <ComplexStatements question={complex} compact />,
+        essay: (essay) => <EssayKeyPoints question={essay} />,
+        matching: (matching) => <MatchingColumns question={matching} compact />,
+        two_tier: (tiers) => <TwoTierOptions question={tiers} compact />,
+      })}
       <p className="text-sm">
-        <span className="font-medium text-muted-foreground">{t("answerLabel")}: </span>
+        <span className="font-medium text-muted-foreground">
+          {version.type === "essay" ? t("essay.modelAnswer") : t("answerLabel")}:{" "}
+        </span>
         <MathText text={version.answerDisplayMd} />
+        {version.type === "short_answer" && version.unit && (
+          <span className="text-muted-foreground"> ({version.unit})</span>
+        )}
       </p>
     </div>
   );

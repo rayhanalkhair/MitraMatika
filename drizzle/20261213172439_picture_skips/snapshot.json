@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "6d6bbf71-6d47-44f8-a9d2-0f075a05c8e2",
+  "prevIds": ["187699cf-9d5d-400d-a7b3-38cf844c57b3"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "generation_requests", "picture_skips"],
+      "writes": [
+        "s|col|public.generation_requests.picture_skips",
+        "n|col|public.generation_requests.picture_skips",
+        "e|col|public.generation_requests.picture_skips"
+      ],
+      "reads": ["n|tbl|public.generation_requests", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "generation_requests",
+        "name": "picture_skips",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

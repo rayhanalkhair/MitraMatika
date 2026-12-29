@@ -7,6 +7,7 @@ import {
   buildTraces,
   findPendingRegeneration,
   fromDbStatus,
+  toDbStatus,
   insertVerificationRun,
   isRegenerationMarker,
   loadObjectiveCodes,
@@ -17,6 +18,7 @@ import {
   projectReviewQuestion,
   type ReviewQuestion,
 } from "@/features/review";
+import { versionSearchTexts } from "@/features/question-types";
 import type { QuestionStatus } from "@/features/verification";
 import {
   questions,
@@ -55,6 +57,7 @@ export async function restoreVersion(
         const question = (
           await tx
             .select({
+              type: questions.type,
               currentVersionId: questions.currentVersionId,
               rowVersion: questions.rowVersion,
               status: questions.status,
@@ -95,6 +98,22 @@ export async function restoreVersion(
             .limit(1)
         ).at(0);
         if (!source) return err<RestoreFailure>("notFound");
+        // A question of a stimulus set stays in the set it is in now. Restored under another
+        // stimulus, what was checked was checked against the old one.
+        const inSet = (
+          await tx
+            .select({ stimulusId: questionVersions.stimulusId })
+            .from(questionVersions)
+            .where(
+              and(
+                eq(questionVersions.id, question.currentVersionId),
+                eq(questionVersions.ownerId, ownerId),
+              ),
+            )
+            .limit(1)
+        ).at(0);
+        const stimulusId = inSet?.stimulusId ?? null;
+        const moved = stimulusId !== source.stimulusId;
 
         const runs = await tx
           .select({
@@ -143,9 +162,16 @@ export async function restoreVersion(
             answer: source.answer,
             explanationMd: source.explanationMd,
             steps: source.steps,
-            answerRules: source.answerRules,
-            verificationClaims: source.verificationClaims,
-            verificationStatus: source.verificationStatus,
+            parts: source.parts,
+            figure: source.figure,
+            illustration: source.illustration,
+            sceneWords: source.sceneWords,
+            stimulusId,
+            answerRules: moved ? null : source.answerRules,
+            verificationClaims: moved ? [] : source.verificationClaims,
+            verificationStatus: moved
+              ? toDbStatus("belum_dapat_diverifikasi")
+              : source.verificationStatus,
             generationRunId: source.generationRunId,
             createdAt: now,
           })
@@ -178,7 +204,7 @@ export async function restoreVersion(
         }
 
         // The copy is the same math: it carries the verification the restored version had.
-        if (latest) {
+        if (latest && !moved) {
           await insertVerificationRun(tx, {
             ownerId,
             versionId: version.id,
@@ -190,10 +216,11 @@ export async function restoreVersion(
           });
         }
 
+        // Under another stimulus nothing about the key was checked: the teacher decides again.
         let approval: Partial<typeof questions.$inferInsert> = {};
         if (question.status === "approved") {
           approval =
-            question.bankedAt !== null && status !== "ketidaksesuaian"
+            question.bankedAt !== null && !moved && status !== "ketidaksesuaian"
               ? { approvedVersionId: version.id, approvedAt: now, approvalOverride: null }
               : {
                   status: "draft",
@@ -212,9 +239,7 @@ export async function restoreVersion(
             difficulty: source.difficulty,
             currentVersionId: version.id,
             searchText: buildSearchText({
-              stemMd: source.stemMd,
-              options: source.options,
-              explanationMd: source.explanationMd,
+              texts: versionSearchTexts(question.type, source),
               objectiveCodes: await loadObjectiveCodes(tx, question.topicId),
             }),
             rowVersion: sql`${questions.rowVersion} + 1`,
@@ -366,7 +391,11 @@ export async function getVersionHistory(
   };
 }
 
-/** One version of the question as the teacher may read it (read-only). Null when not theirs. */
+/**
+ * One version of the question as the teacher may read it (read-only). Null when not theirs. A
+ * version written under an earlier stimulus shows the current one, which is what restoring it
+ * would keep, and says so.
+ */
 export async function getVersionQuestion(
   db: AnyDb,
   input: { ownerId: string; questionId: string; versionId: string },
@@ -374,10 +403,25 @@ export async function getVersionQuestion(
   const { ownerId, questionId, versionId } = input;
   const question = await loadOwnQuestion(db, ownerId, questionId);
   if (!question) return null;
-  const content = (await loadVersionContent(db, ownerId, [versionId])).at(0);
+  const [content, current] = await Promise.all(
+    [versionId, question.currentVersionId ?? versionId].map(async (id) =>
+      (await loadVersionContent(db, ownerId, [id])).at(0),
+    ),
+  );
   if (content?.questionId !== questionId) return null;
+  const replaced = current !== undefined && current.stimulusId !== content.stimulusId;
   const trace = (
     await buildTraces(db, ownerId, [{ questionId, versionId, topicId: question.topicId }])
   ).at(0);
-  return trace ? projectReviewQuestion(trace, content) : null;
+  if (!trace) return null;
+  const shown = replaced
+    ? {
+        ...content,
+        stimulusId: current.stimulusId,
+        stimulusBodyMd: current.stimulusBodyMd,
+        stimulusFigure: current.stimulusFigure,
+      }
+    : content;
+  const projected = projectReviewQuestion(trace, shown);
+  return projected && replaced ? { ...projected, stimulusReplaced: true } : projected;
 }

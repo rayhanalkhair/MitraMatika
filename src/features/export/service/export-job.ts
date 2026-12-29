@@ -38,6 +38,7 @@ import {
 } from "@/lib/jobs/handler";
 import type { Progress } from "@/lib/jobs/types";
 import { logger } from "@/lib/logger";
+import { assertAppStorageRoom, assertOwnerStorageRoom } from "@/lib/storage/app-total";
 import type { ObjectStore } from "@/lib/storage/types";
 import {
   buildDocumentModel,
@@ -52,6 +53,7 @@ import {
   exportPrefix,
   type ExportFile,
 } from "./file-names";
+import { loadPictures } from "./load-pictures";
 import { loadVersions } from "./load-snapshot";
 import { createMathCache, type MathCache } from "./pdf/math-box";
 import { oneAtATime } from "./render-queue";
@@ -64,7 +66,7 @@ import {
   type RenderPdfResult,
 } from "./render-pdf";
 import type { RenderWarning } from "./rich-text";
-import type { LogoOmittedWarning } from "./warnings";
+import type { LogoOmittedWarning, PictureMissingWarning } from "./warnings";
 
 export const EXPORT_JOB_TYPE = "render_export";
 /** How long the files of an export can be downloaded. */
@@ -108,6 +110,8 @@ export type ExportFailureCode =
   | "export_too_large"
   | "export_renderer_unavailable" // old job rows only: nothing emits it any more
   | "export_render_failed"
+  | "app_storage_full"
+  | "export_quota"
   | "export_failed";
 
 const MESSAGES: Record<ExportFailureCode, string> = {
@@ -118,6 +122,8 @@ const MESSAGES: Record<ExportFailureCode, string> = {
   export_too_large: "The export is too large to render.",
   export_renderer_unavailable: "The PDF renderer is not available.",
   export_render_failed: "A document could not be rendered.",
+  app_storage_full: "Penyimpanan MitraMatika penuh.",
+  export_quota: "Penyimpanan Anda penuh.",
   export_failed: "The export could not be completed.",
 };
 
@@ -202,7 +208,11 @@ export interface LogoMissingWarning {
 
 /** What a stored file's row records for the teacher to check. */
 export type ExportWarning =
-  RenderWarning | DocxWarning | LogoOmittedWarning | LogoMissingWarning;
+  | RenderWarning
+  | DocxWarning
+  | LogoOmittedWarning
+  | LogoMissingWarning
+  | PictureMissingWarning;
 
 const LOGO_MISSING: LogoMissingWarning = {
   code: "logoMissing",
@@ -211,6 +221,8 @@ const LOGO_MISSING: LogoMissingWarning = {
 
 interface StoredFile extends ExportFile {
   key: string;
+  /** The real byte length of the stored object (exports.size_bytes, ADR-0022). */
+  sizeBytes: number;
   warnings: ExportWarning[];
 }
 
@@ -288,11 +300,23 @@ export function createRenderExportHandler(deps: ExportJobDeps): JobHandler {
           logo = read.data;
         } else logoMissing = true;
       }
-      const doc = buildDocumentModel(loaded.snapshot, loaded.template, { logo });
+      const pictures = await loadPictures(store, ownerId, loaded.snapshot);
+      const doc = buildDocumentModel(loaded.snapshot, loaded.template, {
+        logo,
+        pictures,
+      });
+      const missingPictures: PictureMissingWarning[] = doc.sections
+        .flatMap((section) => section.items)
+        .filter((item) => item.pictureMissing)
+        .map(({ number }) => ({
+          code: "pictureMissing",
+          where: { part: "stem", number },
+        }));
 
       // One cache for the three PDFs: the paper and the solutions share formulas.
       const math = createMathCache();
       const stored: StoredFile[] = [];
+      let storedBytes = 0;
       const zipEntries: { name: string; bytes: Uint8Array }[] = [];
       const save = async (
         file: ExportFile,
@@ -300,15 +324,35 @@ export function createRenderExportHandler(deps: ExportJobDeps): JobHandler {
         warnings: StoredFile["warnings"],
       ) => {
         if (bytes.byteLength > MAX_FILE_BYTES) throw permanent("export_too_large");
+        // The teacher's own 300 MB, then the app-wide cap (ADR-0022), both without a lock: this attempt's earlier files are not in
+        // the database yet, so they are added to the file at hand. Nothing is stored when full.
+        const own = await assertOwnerStorageRoom(db, {
+          ownerId,
+          extraBytes: storedBytes + bytes.byteLength,
+          now: clock(),
+        });
+        if (!own.ok) throw permanent("export_quota");
+        const room = await assertAppStorageRoom(
+          db,
+          storedBytes + bytes.byteLength,
+          "export",
+        );
+        if (!room.ok) throw permanent("app_storage_full");
         const key = exportObjectKey(ownerId, jobId, file);
         await store.put(key, bytes, CONTENT_TYPES[file.format]);
+        storedBytes += bytes.byteLength;
         stored.push({
           ...file,
           key,
-          warnings:
-            logoMissing && file.document !== "zip"
-              ? [...warnings, LOGO_MISSING]
-              : warnings,
+          sizeBytes: bytes.byteLength,
+          warnings: [
+            ...warnings,
+            ...(logoMissing && file.document !== "zip" ? [LOGO_MISSING] : []),
+            // The key prints no picture, and the ZIP only holds the other files.
+            ...(file.document === "paper" || file.document === "solutions"
+              ? missingPictures
+              : []),
+          ],
         });
         if (file.document !== "zip") {
           zipEntries.push({ name: downloadName(loaded.snapshot.title, file), bytes });
@@ -427,6 +471,7 @@ async function commitExport(
           document: file.document,
           format: file.format,
           objectKey: file.key,
+          sizeBytes: file.sizeBytes,
           snapshotHash: input.snapshotHash,
           warnings: file.warnings,
           expiresAt,

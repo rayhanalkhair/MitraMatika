@@ -21,7 +21,7 @@ import {
   USER_B,
   type TestDatabase,
 } from "@/lib/db/test-harness";
-import { decideQuestion, type DecisionAction } from "./decision";
+import { decideQuestion, decideQuestions, type DecisionAction } from "./decision";
 import { persistDrafts, type AnyDb } from "@/features/generation";
 import { getRequestReview } from "./review";
 import { multipleChoiceQuestionSchema } from "@/features/generation";
@@ -871,6 +871,116 @@ describe("decideQuestion", () => {
       decideQuestion(tx as unknown as AnyDb, { ownerId: USER_A, ...input }),
     );
     expect(own).toMatchObject({ ok: true, data: { decision: "approved" } });
+  });
+});
+
+describe("decideQuestions (Setujui semua yang lolos)", () => {
+  async function seedMany(count: number) {
+    const { requestId, jobId } = await seed(count);
+    await setJob(jobId, "succeeded");
+    const rows = await database.db
+      .select()
+      .from(questions)
+      .where(eq(questions.generationRequestId, requestId))
+      .orderBy(questions.createdAt, questions.id);
+    return rows;
+  }
+  const itemOf = (row: {
+    id: string;
+    currentVersionId: string | null;
+    rowVersion: number;
+  }) => ({
+    questionId: row.id,
+    versionId: row.currentVersionId!,
+    rowVersion: row.rowVersion,
+  });
+
+  it("approves every passed question in one call and reports each", async () => {
+    const rows = await seedMany(3);
+    for (const row of rows) await addRun(row.currentVersionId!, "terverifikasi");
+    const results = await decideQuestions(db(), {
+      ownerId: USER_A,
+      items: rows.map(itemOf),
+      action: "approve",
+      requirePassed: true,
+      now: LATER,
+    });
+    expect(results.map((r) => r.result.ok)).toEqual([true, true, true]);
+    for (const row of rows) expect((await loadQuestion(row.id)).status).toBe("approved");
+  });
+
+  it("refuses a question whose checks did not pass and still approves the others", async () => {
+    const [passed, uncertain] = await seedMany(2);
+    await addRun(passed.currentVersionId!, "terverifikasi");
+    await addRun(uncertain.currentVersionId!, "belum_dapat_diverifikasi");
+    const results = await decideQuestions(db(), {
+      ownerId: USER_A,
+      items: [itemOf(passed), itemOf(uncertain)],
+      action: "approve",
+      requirePassed: true,
+      now: LATER,
+    });
+    expect(results.map((r) => r.questionId)).toEqual([passed.id, uncertain.id]);
+    expect(results[0].result.ok).toBe(true);
+    expect(results[1].result).toEqual({ ok: false, error: "not_passed" });
+    expect((await loadQuestion(uncertain.id)).status).toBe("draft");
+  });
+
+  it("lets a stale item fail without blocking the rest", async () => {
+    const [first, second] = await seedMany(2);
+    for (const row of [first, second])
+      await addRun(row.currentVersionId!, "terverifikasi");
+    const results = await decideQuestions(db(), {
+      ownerId: USER_A,
+      items: [{ ...itemOf(first), rowVersion: first.rowVersion + 5 }, itemOf(second)],
+      action: "approve",
+      requirePassed: true,
+      now: LATER,
+    });
+    expect(results.map((r) => r.result)).toEqual([
+      { ok: false, error: "conflict" },
+      expect.objectContaining({ ok: true }),
+    ]);
+  });
+
+  it("undoes the batch with reset, using the row versions the approval returned", async () => {
+    const rows = await seedMany(2);
+    for (const row of rows) await addRun(row.currentVersionId!, "dicek_silang");
+    const approved = await decideQuestions(db(), {
+      ownerId: USER_A,
+      items: rows.map(itemOf),
+      action: "approve",
+      requirePassed: true,
+      now: LATER,
+    });
+    const undo = await decideQuestions(db(), {
+      ownerId: USER_A,
+      items: approved.map(({ questionId, result }) => ({
+        questionId,
+        versionId: rows.find((row) => row.id === questionId)!.currentVersionId!,
+        rowVersion: result.ok ? result.data.rowVersion : 0,
+      })),
+      action: "reset",
+      now: LATER,
+    });
+    expect(undo.map((r) => r.result.ok)).toEqual([true, true]);
+    for (const row of rows) expect((await loadQuestion(row.id)).status).toBe("draft");
+  });
+
+  it("finds nothing of another teacher's under RLS", async () => {
+    const [row] = await seedMany(1);
+    await addRun(row.currentVersionId!, "terverifikasi");
+    const results = await runAsUser(database.db, USER_B, (tx) =>
+      decideQuestions(tx as unknown as AnyDb, {
+        ownerId: USER_B,
+        items: [itemOf(row)],
+        action: "approve",
+        requirePassed: true,
+        now: LATER,
+      }),
+    );
+    expect(results[0].result).toEqual({ ok: false, error: "not_found" });
+    expect((await loadQuestion(row.id)).status).toBe("draft");
   });
 });
 

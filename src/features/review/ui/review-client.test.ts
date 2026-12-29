@@ -32,6 +32,125 @@ describe("fetchRequestReview", () => {
       review,
     });
   });
+  it("keeps a question's picture and what can be done with it", async () => {
+    const question = {
+      type: "multiple_choice",
+      questionId: "q",
+      versionId: "v",
+      versionNo: 2,
+      rowVersion: 2,
+      decision: "draft",
+      override: false,
+      banked: false,
+      difficulty: "sedang",
+      level: null,
+      stemMd: "Soal",
+      options: [{ label: "A", textMd: "1" }],
+      correctLabel: "A",
+      answerDisplayMd: "1",
+      explanationMd: "Jawab",
+      steps: [],
+      sources: [],
+      illustration: { src: "/api/illustrations/v", alt: "Kebun", width: 4, height: 3 },
+      pictureOptions: { canDraw: true, pendingJobId: "j" },
+      verification: {
+        status: "terverifikasi",
+        checked: true,
+        checks: [],
+        crossCheck: null,
+        regenerated: false,
+        regenerationFailed: false,
+      },
+    };
+    const result = await fetchRequestReview(
+      "r",
+      json(200, { requested: 1, curriculum: null, questions: [question] }),
+    );
+    expect(result.kind === "ok" && result.review.questions[0]).toEqual(question);
+  });
+
+  it("keeps what was skipped of the pictures", async () => {
+    const body = {
+      requested: 1,
+      curriculum: null,
+      questions: [],
+      pictureSkips: { limit: 10, unavailable: true },
+    };
+    expect(await fetchRequestReview("r", json(200, body))).toEqual({
+      kind: "ok",
+      review: body,
+    });
+  });
+
+  it("keeps a question's level and mistake notes", async () => {
+    const question = {
+      type: "multiple_choice",
+      questionId: "q",
+      versionId: "v",
+      versionNo: 1,
+      rowVersion: 1,
+      decision: "draft",
+      override: false,
+      banked: false,
+      difficulty: "sedang",
+      level: "hots",
+      stemMd: "Soal",
+      options: [{ label: "A", textMd: "1", mistakeMd: "Kurang satu." }],
+      correctLabel: "B",
+      answerDisplayMd: "2",
+      explanationMd: "Jawab",
+      steps: [],
+      sources: [],
+      verification: {
+        status: "terverifikasi",
+        checked: true,
+        checks: [],
+        crossCheck: null,
+        regenerated: false,
+        regenerationFailed: false,
+      },
+    };
+    const body = { ...review, questions: [question] };
+    expect(await fetchRequestReview("r", json(200, body))).toEqual({
+      kind: "ok",
+      review: body,
+    });
+  });
+  it("keeps a question's figure and refuses one that is not a figure", async () => {
+    const figure = { kind: "circle", radius: { label: "7 cm" } };
+    const short = {
+      type: "essay",
+      keyPoints: [],
+      questionId: "q",
+      versionId: "v",
+      versionNo: 1,
+      rowVersion: 1,
+      decision: "draft",
+      override: false,
+      banked: false,
+      difficulty: "sedang",
+      stemMd: "Soal",
+      answerDisplayMd: "2",
+      explanationMd: "Jawab",
+      steps: [],
+      sources: [],
+      verification: {
+        status: "terverifikasi",
+        checked: true,
+        checks: [],
+        crossCheck: null,
+        regenerated: false,
+        regenerationFailed: false,
+      },
+    };
+    const body = { ...review, questions: [{ ...short, figure }] };
+    expect(await fetchRequestReview("r", json(200, body))).toEqual({
+      kind: "ok",
+      review: body,
+    });
+    const bad = { ...review, questions: [{ ...short, figure: { kind: "svg" } }] };
+    await expect(fetchRequestReview("r", json(200, bad))).rejects.toThrow();
+  });
   it("maps 401/403 to signed-out and 404 to not-found", async () => {
     expect(await fetchRequestReview("r", json(401, {}))).toEqual({ kind: "signed-out" });
     expect(await fetchRequestReview("r", json(403, {}))).toEqual({ kind: "signed-out" });
@@ -64,6 +183,21 @@ describe("reviewRefetchInterval", () => {
     expect(reviewRefetchInterval({ status: "success", data: ok }, "unreachable")).toBe(
       15_000,
     );
+  });
+  it("keeps asking while a picture is being drawn, whatever the job does", () => {
+    const drawing = {
+      kind: "ok",
+      review: {
+        requested: 1,
+        curriculum: null,
+        questions: [{ pictureOptions: { canDraw: true, pendingJobId: "j" } }],
+      },
+    } as unknown as ReviewResult;
+    for (const jobStatus of ["succeeded", "stopped", "running"] as const) {
+      expect(reviewRefetchInterval({ status: "success", data: drawing }, jobStatus)).toBe(
+        3000,
+      );
+    }
   });
   it("stops for signed-out and not-found answers and for a stopped job", () => {
     expect(
@@ -122,5 +256,49 @@ describe("patchReviewDecision", () => {
 
   it("leaves the review unchanged for an unknown id", () => {
     expect(patchReviewDecision(base, "zzz", "rejected", false)).toEqual(base);
+  });
+});
+
+describe("a question of a stimulus set", () => {
+  it("keeps its stimulus through the list's schema", async () => {
+    const stimulus = { id: "s1", bodyMd: "Tarif parkir.", figure: null };
+    const body = {
+      requested: 1,
+      curriculum: null,
+      questions: [
+        {
+          type: "essay",
+          questionId: "q1",
+          versionId: "v1",
+          versionNo: 1,
+          rowVersion: 1,
+          decision: "draft",
+          override: false,
+          banked: false,
+          difficulty: "sedang",
+          stemMd: "S",
+          stimulus,
+          answerDisplayMd: "A",
+          explanationMd: "E",
+          steps: [],
+          keyPoints: ["a", "b"],
+          sources: [],
+          verification: {
+            status: "belum_dapat_diverifikasi",
+            checked: true,
+            checks: [],
+            crossCheck: null,
+            regenerated: false,
+            regenerationFailed: false,
+          },
+        },
+      ],
+    };
+
+    const result = await fetchRequestReview("r", () =>
+      Promise.resolve(new Response(JSON.stringify(body))),
+    );
+
+    expect(result).toMatchObject({ review: { questions: [{ stimulus }] } });
   });
 });

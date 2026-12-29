@@ -26,6 +26,7 @@ vi.mock("@/lib/storage", () => ({ getObjectStore: () => ({ store: true }) }));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound }));
 vi.mock("@/features/export", async () => ({
   ...(await vi.importActual<object>("@/features/export")),
+  loadPictures: () => Promise.resolve(new Map<string, Uint8Array>()),
   loadExportSnapshot: mocks.loadExportSnapshot,
 }));
 vi.mock("@/features/templates", async () => ({

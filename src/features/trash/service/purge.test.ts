@@ -12,6 +12,7 @@ import {
   learningObjectives,
   questions,
   questionVersions,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -23,6 +24,7 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { logger } from "@/lib/logger";
+import type { ObjectStore } from "@/lib/storage/types";
 import {
   insertVerificationRun,
   multipleChoiceQuestionSchema,
@@ -128,6 +130,34 @@ async function seed(ownerId: string, count: number) {
   return saved.questionIds;
 }
 
+// A set of `count` questions sharing one stimulus, in one saved batch.
+async function seedSet(ownerId: string, count: number) {
+  curriculum ??= await seedCurriculum(database.db);
+  const c = curriculum;
+  const { requestId } = await seedGenerationRequest(database.db, {
+    ownerId,
+    quantity: count,
+    ...c,
+  });
+  const saved = await database.db.transaction(async (tx) =>
+    persistDrafts(tx as unknown as AnyDb, {
+      ownerId,
+      requestId,
+      topicId: c.topicId,
+      sourceRef: c.sourceRef,
+      grade: 8,
+      difficulty: "sedang",
+      run: { ...RUN, curriculumVersionId: c.versionId },
+      questions: Array.from({ length: count }, (_, i) =>
+        multipleChoiceQuestionSchema.parse(questionJson(i + 1)),
+      ),
+      stimulus: { bodyMd: "Tarif parkir." },
+      now: NOW,
+    }),
+  );
+  return saved.questionIds;
+}
+
 // Makes the deletion_log insert of one question fail (a check even the superuser cannot bypass).
 const blockLogOf = (questionId: string) =>
   database.db.execute(
@@ -148,6 +178,103 @@ const versionCount = async (questionId: string) =>
       .from(questionVersions)
       .where(eq(questionVersions.questionId, questionId))
   ).length;
+
+describe("purging a question with pictures", () => {
+  // A picture version of a question: the column is written on insert only (versions are immutable).
+  async function addPicture(ownerId: string, questionId: string) {
+    const prefix = `illustrations/${ownerId}/${questionId}/`;
+    const [current] = await database.db
+      .select()
+      .from(questionVersions)
+      .where(eq(questionVersions.questionId, questionId))
+      .limit(1);
+    await database.db.insert(questionVersions).values({
+      ...current,
+      id: undefined,
+      versionNo: 9,
+      changeKind: "illustrated",
+      illustration: { key: `${prefix}a.png` },
+    });
+    return prefix;
+  }
+
+  it(
+    "deletes the question's picture folder after the rows, and asks for no store otherwise",
+    async () => {
+      const [plain, pictured] = await seed(USER_A, 2);
+      const prefix = await addPicture(USER_A, pictured);
+      await trashAt(USER_A, plain, NOW);
+      await trashAt(USER_A, pictured, NOW);
+      const deleted: string[] = [];
+      let asked = 0;
+      const store = () => {
+        asked += 1;
+        return {
+          deletePrefix: async (value: string) => {
+            expect(await exists(pictured)).toBe(false);
+            deleted.push(value);
+            return 1;
+          },
+        } as unknown as ObjectStore;
+      };
+      await purgeQuestion(db(), { questionId: plain, now: NOW, store });
+      expect(asked).toBe(0);
+      await deletePermanently(db(), {
+        ownerId: USER_A,
+        questionId: pictured,
+        now: NOW,
+        store,
+      });
+      expect(deleted).toEqual([prefix]);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "keeps the rows deleted when the files cannot be removed, and logs it",
+    async () => {
+      const [pictured] = await seed(USER_A, 1);
+      await addPicture(USER_A, pictured);
+      await trashAt(USER_A, pictured, NOW);
+      const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+      const outcome = await purgeExpired(db(), new Date(NOW.getTime() + 40 * DAY_MS), {
+        store: () => {
+          throw new Error("no store");
+        },
+      });
+      expect(outcome).toEqual({ purged: 1, failed: 0 });
+      expect(await exists(pictured)).toBe(false);
+      expect(error).toHaveBeenCalledOnce();
+      error.mockRestore();
+    },
+    DB_TEST_TIMEOUT,
+  );
+});
+
+describe("purging a question of a stimulus set", () => {
+  const stimulusCount = async () => (await database.db.select().from(stimuli)).length;
+
+  it(
+    "keeps the stimulus while another question uses it and takes it with the last one",
+    async () => {
+      const [first, second] = await seedSet(USER_A, 2);
+      const [other] = await seedSet(USER_B, 1);
+      await trashAt(USER_A, first, NOW);
+      await trashAt(USER_A, second, NOW);
+      expect(await stimulusCount()).toBe(2);
+
+      await purgeQuestion(db(), { questionId: first, now: NOW });
+      expect(await stimulusCount()).toBe(2);
+
+      await purgeQuestion(db(), { questionId: second, now: NOW });
+      expect((await database.db.select().from(stimuli)).map((s) => s.ownerId)).toEqual([
+        USER_B,
+      ]);
+      expect(await exists(other)).toBe(true);
+    },
+    DB_TEST_TIMEOUT,
+  );
+});
 
 describe("purgeExpired", () => {
   it(

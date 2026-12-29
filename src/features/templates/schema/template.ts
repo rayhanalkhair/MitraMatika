@@ -15,15 +15,26 @@ export const TEMPLATE_LIMITS = {
   instructions: 2000,
 } as const;
 
+/** Ruled lines under an uraian question: the default and the range a teacher may set. */
+export const ANSWER_LINES = { default: 6, min: 2, max: 20 } as const;
+
+const answerLines = z
+  .number({ message: "invalid" })
+  .int({ message: "invalid" })
+  .min(ANSWER_LINES.min, { message: "invalid" })
+  .max(ANSWER_LINES.max, { message: "invalid" });
+
 /** A logo upload may be at most 1 MiB (decision 7: up to 1 MB). */
 export const MAX_LOGO_BYTES = 1024 * 1024;
 /** The longest side a raster logo may claim in its header, in pixels. */
 export const MAX_LOGO_SIDE = 6000;
-export const LOGO_ACCEPT = "image/png,image/jpeg,image/svg+xml";
+export const LOGO_ACCEPT = "image/png,image/jpeg";
 
 export const STUDENT_FIELDS = ["name", "class", "number", "date"] as const;
 export type StudentField = (typeof STUDENT_FIELDS)[number];
 export const PAPER_SIZES = ["A4", "F4"] as const;
+/** Folio, the paper most schools print on; A4 stays a choice in a template. */
+export const DEFAULT_PAPER_SIZE = "F4" satisfies (typeof PAPER_SIZES)[number];
 export type PaperSize = (typeof PAPER_SIZES)[number];
 export const FONTS = ["times", "arial"] as const;
 export type TemplateFont = (typeof FONTS)[number];
@@ -76,8 +87,9 @@ export const templateSchema = z.object({
     .array(z.enum(STUDENT_FIELDS, { message: "invalid" }))
     .transform((fields) => STUDENT_FIELDS.filter((field) => fields.includes(field))),
   defaultInstructions: instructionsSchema.nullable().default(null),
-  paperSize: z.enum(PAPER_SIZES, { message: "invalid" }).default("A4"),
+  paperSize: z.enum(PAPER_SIZES, { message: "invalid" }).default(DEFAULT_PAPER_SIZE),
   font: z.enum(FONTS, { message: "invalid" }).default("times"),
+  answerLines: answerLines.default(ANSWER_LINES.default),
   isDefault: z.boolean().default(false),
 });
 
@@ -88,6 +100,8 @@ export interface TemplateView extends TemplateInput {
   id: string;
   rowVersion: number;
   hasLogo: boolean;
+  /** The stored logo is an SVG (accepted before 22 Nov): PDF and Word leave it out. */
+  logoIsSvg?: boolean;
 }
 
 export const HEADER_LINE_FIELDS = [
@@ -105,13 +119,14 @@ export type TemplateField =
   | "studentFields"
   | "defaultInstructions"
   | "paperSize"
-  | "font";
+  | "font"
+  | "answerLines";
 
 export type TemplateFieldErrors = Partial<Record<TemplateField, TemplateFieldErrorKey>>;
 
 /** A form-level message (settings.templates.formErrors). */
 export type TemplateFormErrorKey =
-  "generic" | "unauthenticated" | "notFound" | "conflict";
+  "generic" | "unauthenticated" | "notFound" | "conflict" | "tooMany";
 
 export interface TemplateFormState {
   error?: TemplateFormErrorKey;
@@ -126,8 +141,12 @@ export type LogoErrorKey =
   | "empty"
   | "tooLarge"
   | "unsupportedType"
+  | "svgNotAccepted"
   | "invalidImage"
   | "dimensionsTooLarge"
+  | "appFull"
+  | "storageBusy"
+  | "quota"
   | "notFound"
   | "unauthenticated"
   | "generic";
@@ -164,6 +183,7 @@ export interface TemplateFormValues {
   defaultInstructions: string;
   paperSize: string;
   font: string;
+  answerLines: string;
   isDefault: boolean;
 }
 
@@ -206,6 +226,11 @@ export const templateFormSchema: z.ZodType<TemplateInput, TemplateFormValues> = 
     defaultInstructions: instructionsSchema,
     paperSize: z.string().pipe(z.enum(PAPER_SIZES, { message: "invalid" })),
     font: z.string().pipe(z.enum(FONTS, { message: "invalid" })),
+    // A blank field means the default.
+    answerLines: z
+      .string()
+      .transform((value) => (value.trim() === "" ? ANSWER_LINES.default : Number(value)))
+      .pipe(answerLines),
     isDefault: z.boolean(),
   })
   .transform(
@@ -231,6 +256,7 @@ export function templateFormValues(data: FormData): TemplateFormValues {
     defaultInstructions: text(data, "defaultInstructions"),
     paperSize: text(data, "paperSize"),
     font: text(data, "font"),
+    answerLines: text(data, "answerLines"),
     isDefault: data.get("isDefault") === "on",
   };
 }
@@ -244,6 +270,7 @@ const TEMPLATE_FIELDS: readonly string[] = [
   "defaultInstructions",
   "paperSize",
   "font",
+  "answerLines",
 ] satisfies TemplateField[];
 const isTemplateField = (value: unknown): value is TemplateField =>
   typeof value === "string" && TEMPLATE_FIELDS.includes(value);

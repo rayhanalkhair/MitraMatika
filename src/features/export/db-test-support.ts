@@ -42,7 +42,14 @@ export interface SeededAssessment {
  */
 export async function seedApprovedAssessment(
   database: TestDatabase,
-  input: { ownerId: string; count?: number; sections?: number; title?: string },
+  input: {
+    ownerId: string;
+    count?: number;
+    sections?: number;
+    title?: string;
+    paperSize?: "A4" | "F4";
+    figure?: (index: number) => unknown;
+  },
 ): Promise<SeededAssessment> {
   const { ownerId } = input;
   const curriculum = await seedCurriculum(database.db);
@@ -50,6 +57,7 @@ export async function seedApprovedAssessment(
     ownerId,
     count: input.count ?? 3,
     curriculum,
+    figure: input.figure,
   });
   const [template] = await database.db
     .insert(schoolTemplates)
@@ -59,6 +67,7 @@ export async function seedApprovedAssessment(
       schoolName: "SMP Negeri 1 Contoh",
       headerLines: ["PEMERINTAH KOTA CONTOH"],
       studentFields: ["name", "class"],
+      paperSize: input.paperSize ?? "A4",
     })
     .returning({ id: schoolTemplates.id });
   const created = await asUser(database, ownerId, async (tx) => {

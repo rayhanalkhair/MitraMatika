@@ -247,6 +247,7 @@ describe("computeSnapshotHash", () => {
       { defaultInstructionsMd: "Kerjakan sendiri." },
       { paperSize: "F4" },
       { font: "arial" },
+      { answerLines: 12 },
       { logo: { key: "templates/o/t/logo.png", sha256: "a".repeat(64) } },
     ];
     const withPrinted = (change: Partial<TemplatePrint>) =>
@@ -861,6 +862,7 @@ describe("the export gate (isApprovedAndValid)", () => {
         { defaultInstructionsMd: "Kerjakan sendiri." },
         { paperSize: "F4" },
         { font: "arial" },
+        { answerLines: 12 },
         { logoKey: `templates/${USER_A}/${s.templateId}/logo.png` },
         // The same key with a content hash (a replaced logo): computeSnapshotHash tests above.
         {
@@ -884,6 +886,7 @@ describe("the export gate (isApprovedAndValid)", () => {
             defaultInstructionsMd: before.defaultInstructionsMd,
             paperSize: before.paperSize,
             font: before.font,
+            answerLines: before.answerLines,
             logoKey: before.logoKey,
             logoSha256: before.logoSha256,
           })

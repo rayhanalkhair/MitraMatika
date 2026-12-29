@@ -17,9 +17,19 @@ export function displayStatus(
   return jobState === "deferred" ? "waiting" : "checking";
 }
 
+// The checks could not confirm it, or found a contradiction: the card shows a badge (design 2.2).
+export function isException(status: DisplayStatus): boolean {
+  return status === "belum_dapat_diverifikasi" || status === "ketidaksesuaian";
+}
+
+// The checks passed: no badge; the standing line covers it.
+export function isPassed(status: DisplayStatus): boolean {
+  return status === "terverifikasi" || status === "dicek_silang";
+}
+
 export function checkTypeKey(
   type: ReviewCheck["type"],
-): "numeric" | "equivalent" | "equation" | "choice" | "other" {
+): "numeric" | "equivalent" | "equation" | "choice" | "statement" | "other" {
   switch (type) {
     case "numeric_eval":
       return "numeric";
@@ -29,6 +39,8 @@ export function checkTypeKey(
       return "equation";
     case "choice_matches_answer":
       return "choice";
+    case "statement_truth":
+      return "statement";
     default:
       return "other";
   }

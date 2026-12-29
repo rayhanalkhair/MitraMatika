@@ -16,10 +16,16 @@
 import "server-only";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { cloneElement } from "react";
-import type { ExportDocument } from "./document-model";
+import {
+  bodyMarkdown,
+  solutionAnswer,
+  solutionExtras,
+  type ExportDocument,
+} from "./document-model";
 import { createMathCache, type MathCache } from "./pdf/math-box";
 import { ExportPdfDocument } from "./pdf/document";
 import { loadPdfFonts } from "./pdf/fonts";
+import { layOutSets } from "./pdf/set-breaks";
 import type { PdfContext } from "./pdf/context";
 import { parseRich } from "./rich-blocks";
 import type { DocumentKind } from "./render-html";
@@ -133,14 +139,23 @@ export function documentSize(doc: ExportDocument, kind: DocumentKind): DocumentS
     for (const item of section.items) {
       if (over()) return size;
       if (kind === "key") {
-        plainText(item.answerMd);
+        // An uraian's model answer and key points are printed under the table.
+        if (item.type === "short_answer" || item.type === "essay") {
+          markdown(item.answerMd);
+        } else plainText(item.answerMd);
+        if (item.type === "essay") {
+          for (const text of solutionExtras(item)) markdown(text);
+        }
         continue;
       }
+      markdown(item.stimulus?.heading);
+      markdown(item.stimulus?.bodyMd);
       markdown(item.stemMd);
       if (kind === "paper") {
-        for (const option of item.options ?? []) markdown(option.textMd);
+        for (const text of bodyMarkdown(item)) markdown(text);
       } else {
-        markdown(item.options?.find((option) => option.label === item.answerMd)?.textMd);
+        markdown(solutionAnswer(item).markdown);
+        for (const text of solutionExtras(item)) markdown(text);
         for (const step of item.steps) markdown(step);
       }
     }
@@ -217,14 +232,18 @@ export async function renderPdf(
       math: options.math ?? createMathCache(),
     };
     let laidOutPages = null as number | null;
-    const element = cloneElement(ExportPdfDocument({ doc, kind, ctx }), {
-      onRender: (rendered) => {
-        laidOutPages = layoutPageCount(rendered);
-      },
+    // A stimulus set that would fit on one page starts a fresh one: measured, then laid out again.
+    const bytes = await layOutSets(async (sets) => {
+      ctx.warnings.length = 0;
+      const element = cloneElement(ExportPdfDocument({ doc, kind, ctx, sets }), {
+        onRender: (rendered) => {
+          laidOutPages = layoutPageCount(rendered);
+        },
+      });
+      const rendering = renderToBuffer(element);
+      unfinished = rendering.catch(() => undefined);
+      return new Uint8Array(await rendering);
     });
-    const rendering = renderToBuffer(element);
-    unfinished = rendering.catch(() => undefined);
-    const bytes = new Uint8Array(await rendering);
     const pages = confirmedPages(countPdfPages(bytes), laidOutPages);
     // The layout runs on the event loop without yielding to timers for long stretches, so the
     // race below may never see the timer fire: a render that overran is a timeout all the same.

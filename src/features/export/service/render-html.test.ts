@@ -89,6 +89,21 @@ describe("renderHtml structure", () => {
     expect(html).toContain('class="options cols-2"');
     expect(html).toContain('class="options cols-1"');
   });
+
+  it("keeps numbers whole in the option columns of a narrow preview", () => {
+    const html = renderHtml(build(), "paper", opts);
+    // Two or four columns wrap at spaces only, never inside a word or a number.
+    expect(html).toMatch(
+      /\.options\.cols-2 \.txt, \.options\.cols-4 \.txt \{ overflow-wrap: normal; \}/,
+    );
+    // Narrow frames (a phone is under 480 px) get at most two option columns and a thinner margin.
+    expect(html).toMatch(
+      /@media screen and \(max-width: 640px\) \{\s*\.options\.cols-4 \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}\s*\}/,
+    );
+    expect(html).toMatch(
+      /@media screen and \(max-width: 480px\) \{\s*\.sheet \{ padding: 18mm 5mm; \}\s*\}/,
+    );
+  });
 });
 
 describe("key and solutions", () => {
@@ -343,5 +358,14 @@ describe("text subset", () => {
     );
     expect(html).toContain("<p>Satu<br>Dua</p>");
     expect(html).toContain("<p><strong>tebal</strong> dan <em>miring</em></p>");
+  });
+});
+
+describe("typographic characters (S-01 audit)", () => {
+  it("keeps the non-breaking hyphen, dashes, quotes and spaces as written", () => {
+    const prose =
+      "siku\u2011siku 1\u20132 a\u2014b \u201cq\u201d 8\u00a0cm 8\u202fcm \u22123";
+    const html = renderHtml(build({}, { i1: version(prose) }), "paper", opts);
+    expect(html).toContain(prose);
   });
 });

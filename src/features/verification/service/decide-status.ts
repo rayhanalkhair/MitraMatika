@@ -1,8 +1,9 @@
 import type { ClaimResult } from "./claims";
 import { compareAnswers } from "./compare-answers";
+import { parseNumber } from "./number";
 
 // Recorded with every verification run.
-export const VERIFIER_VERSION = "p1-12.1";
+export const VERIFIER_VERSION = "p1-12.2";
 
 export const CROSS_CHECK_DISAGREES =
   "Model penyelesai independen memilih jawaban berbeda.";
@@ -16,17 +17,26 @@ export type QuestionStatus =
  * The solver agrees when it chose the question's own key; the machine answers only rescue the case
  * where it named another option that holds the same value. A notation-only difference between two
  * non-numeric machine answers is therefore never a contradiction on its own.
+ *
+ * A solver that found no option holding its answer (`null`) disagrees, and so does one that
+ * named the key while its own worked value is a different number (a forced pick of the nearest
+ * option).
  */
 export function crossCheckVerdict(input: {
-  solverLabel: string;
+  solverLabel: string | null;
   solverMachine: string;
   questionLabel: string;
   questionMachine: string;
 }): CrossCheckVerdict {
-  if (input.solverLabel === input.questionLabel) return "agree";
-  return compareAnswers(input.solverMachine, input.questionMachine) === "match"
-    ? "agree"
-    : "disagree";
+  if (input.solverLabel === null) return "disagree";
+  const values = compareAnswers(input.solverMachine, input.questionMachine);
+  if (input.solverLabel === input.questionLabel) {
+    const bothNumbers =
+      parseNumber(input.solverMachine) !== null &&
+      parseNumber(input.questionMachine) !== null;
+    return bothNumbers && values === "mismatch" ? "disagree" : "agree";
+  }
+  return values === "match" ? "agree" : "disagree";
 }
 
 /**

@@ -5,7 +5,8 @@ import { useEffect, type RefObject } from "react";
 /**
  * Focuses the first invalid control inside `root` in DOM order, if any: an
  * `[aria-invalid="true"]` control, or a radio group marked `data-invalid="true"` (a radio does not
- * support aria-invalid), whose checked radio, else its first enabled one, takes the focus.
+ * support aria-invalid), whose checked radio, else its first enabled one, takes the focus. A marked
+ * group with no radio (a stepper) hands the focus to its first enabled button.
  */
 export function focusFirstInvalid(root: HTMLElement | null): void {
   const target = root?.querySelector<HTMLElement>(
@@ -20,7 +21,11 @@ export function focusFirstInvalid(root: HTMLElement | null): void {
     target.querySelector<HTMLInputElement>(
       "input[type='radio']:checked:not(:disabled)",
     ) ?? target.querySelector<HTMLInputElement>("input[type='radio']:not(:disabled)");
-  radio?.focus();
+  if (radio) {
+    radio.focus();
+    return;
+  }
+  target.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
 }
 
 /** A trigger that asks for nothing: not yet submitted (0), no state, or no field errors ({}). */

@@ -33,6 +33,8 @@ const ERROR_KEYS: Record<
   | "tooLarge"
   | "rendererUnavailable"
   | "renderFailed"
+  | "appFull"
+  | "quota"
 > = {
   export_not_approved: "notApproved",
   export_not_found: "notFound",
@@ -40,6 +42,8 @@ const ERROR_KEYS: Record<
   export_too_large: "tooLarge",
   export_renderer_unavailable: "rendererUnavailable",
   export_render_failed: "renderFailed",
+  app_storage_full: "appFull",
+  export_quota: "quota",
 };
 
 function whereText(t: TranslateWhere, where: WarningWhere): string {
@@ -48,6 +52,8 @@ function whereText(t: TranslateWhere, where: WarningWhere): string {
       return t("where.stem", { number: where.number ?? 0 });
     case "option":
       return t("where.option", { number: where.number, label: where.label });
+    case "answer":
+      return t("where.answer", { number: where.number });
     case "step":
       return t("where.step", { number: where.number, step: where.step });
     case "sectionInstructions":
@@ -282,7 +288,7 @@ export function ExportPanel({
   );
 }
 
-/** What to check in the files: formulas written as text (per file), and an omitted logo (once). */
+/** What to check in the files: formulas and figures (per file), and an omitted logo (once). */
 function Warnings({
   files,
   t,
@@ -296,10 +302,12 @@ function Warnings({
     files.some((file) => file.warnings.some((warning) => warning.code === code));
   const logo = has("logoOmitted");
   const logoMissing = has("logoMissing");
-  const listOf = (code: "mathFailed" | "mathTooWide") =>
+  const listOf = (
+    code: "mathFailed" | "mathTooWide" | "figureOmitted" | "pictureMissing",
+  ) =>
     files.flatMap((file) =>
       file.warnings.flatMap((warning: PanelWarning, index) =>
-        warning.code === code
+        warning.code === code && "where" in warning
           ? [
               {
                 key: `${file.id}-${String(index)}`,
@@ -314,7 +322,10 @@ function Warnings({
     );
   const math = listOf("mathFailed");
   const tooWide = listOf("mathTooWide");
-  if (math.length === 0 && tooWide.length === 0 && !logo && !logoMissing) return null;
+  const figures = listOf("figureOmitted");
+  const pictures = listOf("pictureMissing");
+  const none = math.length + tooWide.length + figures.length + pictures.length === 0;
+  if (none && !logo && !logoMissing) return null;
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm text-warning-foreground">
       <p className="font-semibold">{t("warningsHeading")}</p>
@@ -325,6 +336,26 @@ function Warnings({
           <p>{t("warningsHint")}</p>
           <ul className="list-disc pl-5">
             {math.map((entry) => (
+              <li key={entry.key}>{entry.text}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {figures.length > 0 && (
+        <>
+          <p>{t("figureOmittedHint")}</p>
+          <ul className="list-disc pl-5">
+            {figures.map((entry) => (
+              <li key={entry.key}>{entry.text}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {pictures.length > 0 && (
+        <>
+          <p>{t("pictureMissingHint")}</p>
+          <ul className="list-disc pl-5">
+            {pictures.map((entry) => (
               <li key={entry.key}>{entry.text}</li>
             ))}
           </ul>

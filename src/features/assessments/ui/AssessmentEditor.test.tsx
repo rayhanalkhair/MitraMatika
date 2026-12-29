@@ -38,6 +38,9 @@ vi.mock("../actions/scoring", () => ({
   setShuffleAction: vi.fn(),
 }));
 vi.mock("../actions/approval", () => ({ approveAction: vi.fn(), reopenAction: vi.fn() }));
+vi.mock("@/features/trash/actions/assessment", () => ({
+  trashAssessmentAction: vi.fn(),
+}));
 vi.mock("../actions/create-assessment", () => ({
   createAssessmentAction: mocks.createAssessmentAction,
 }));
@@ -64,6 +67,7 @@ function item(n: number, sectionId: string, extra: Partial<EditorItem> = {}): Ed
     stemMd: `Soal nomor ${String(n)}`,
     options: [],
     correctLabel: "A",
+    shortAnswerMd: null,
     state: "ok",
     newerVersionAvailable: false,
     canUpdate: false,
@@ -266,6 +270,33 @@ describe("AssessmentEditor outline", () => {
   });
 });
 
+describe("AssessmentEditor page order", () => {
+  function follows(first: Element, second: Element) {
+    return Boolean(
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  }
+
+  it("puts the way back first, the questions before the folded details and the trash last", () => {
+    const { container } = renderEditor({ children: <p>Ekspor di sini</p> });
+    const controls = container.querySelectorAll("a, button, summary");
+    expect(controls[0].textContent).toBe("Semua asesmen");
+
+    const outline = screen.getByRole("heading", { name: "Susunan soal" });
+    const details = screen.getByRole("region", { name: "Detail asesmen" });
+    expect(follows(outline, details)).toBe(true);
+    const fold = details.querySelector("details");
+    expect(fold?.open).toBe(false);
+    expect(fold?.querySelector("summary")?.textContent).toContain("Detail asesmen");
+
+    const trash = screen.getByRole("button", {
+      name: "Pindahkan ke Sampah: Ulangan SPLDV",
+    });
+    expect(controls[controls.length - 1]).toBe(trash);
+    expect(follows(screen.getByText("Ekspor di sini"), trash)).toBe(true);
+  });
+});
+
 describe("AssessmentEditor when approved", () => {
   it("is read-only: a notice, every control disabled but reopen, and no way to add", () => {
     renderEditor({
@@ -278,8 +309,12 @@ describe("AssessmentEditor when approved", () => {
       name: "Buka kembali",
     });
     expect(reopen.disabled).toBe(false);
+    // Moving to the trash is not an edit: it stays available while approved.
+    const trash = screen.getByRole("button", { name: /^Pindahkan ke Sampah:/ });
     for (const button of screen.getAllByRole("button")) {
-      if (button !== reopen) expect((button as HTMLButtonElement).disabled).toBe(true);
+      if (button !== reopen && button !== trash) {
+        expect((button as HTMLButtonElement).disabled).toBe(true);
+      }
     }
     for (const input of screen.getAllByRole("radio")) {
       expect((input as HTMLInputElement).disabled).toBe(true);
@@ -598,5 +633,45 @@ describe("AssessmentEditor keeps what was typed when an add is refused", () => {
       within(panel).getByRole<HTMLInputElement>("checkbox", { name: "Pilih soal 1" })
         .disabled,
     ).toBe(false);
+  });
+});
+
+describe("AssessmentEditor with a stimulus set", () => {
+  const stimulus = { id: "s1", bodyMd: "Tarif parkir Rp2.000.", figure: null };
+  const withSet = (): AssessmentEditorView => ({
+    ...view(),
+    sections: [
+      {
+        id: S1,
+        title: "A. Pilihan ganda",
+        items: [item(1, S1, { stimulus }), item(2, S1, { stimulus }), item(3, S1)],
+      },
+    ],
+  });
+  const button = (name: string) =>
+    screen.getByRole<HTMLButtonElement>("button", { name });
+
+  it("shows the stimulus once, above the questions of the set", () => {
+    renderEditor({ view: withSet() });
+    const set = screen.getByRole("group", { name: "Stimulus" });
+    expect(screen.getAllByText("Tarif parkir Rp2.000.")).toHaveLength(1);
+    expect(set.parentElement?.textContent).toContain("Soal nomor 2");
+    expect(set.parentElement?.textContent).not.toContain("Soal nomor 3");
+  });
+
+  it("moves the set as one block", async () => {
+    renderEditor({ view: withSet() });
+    // The set is first: nothing of it goes up, and both its questions go down with it.
+    expect(button("Naikkan soal 1").disabled).toBe(true);
+    expect(button("Naikkan soal 2").disabled).toBe(true);
+    expect(button("Turunkan soal 2").disabled).toBe(false);
+    await userEvent.click(button("Turunkan soal 2"));
+    await waitFor(() => {
+      expect(
+        screen
+          .getAllByRole("status")
+          .some((el) => el.textContent === "Soal berstimulus dipindahkan."),
+      ).toBe(true);
+    });
   });
 });

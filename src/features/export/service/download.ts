@@ -9,6 +9,7 @@ import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import type { authorizeAction } from "@/features/auth";
 import { verifyApproval, type AssessmentDb } from "@/features/assessments";
+import { runAsUser } from "@/lib/db/client";
 import { safeErrorSummary } from "@/lib/db/error-summary";
 import { assessments, exports } from "@/lib/db/schema";
 import { logger } from "@/lib/logger";
@@ -40,33 +41,37 @@ export async function handleExportDownload(
   const ownerId = authorization.data.userId;
 
   try {
+    // The lookup runs as the teacher (row-level security is a second layer behind the explicit
+    // owner filters); verifyApproval below keeps its own explicit owner filters.
     const row = (
-      await deps.db
-        .select({
-          document: exports.document,
-          format: exports.format,
-          objectKey: exports.objectKey,
-          expiresAt: exports.expiresAt,
-          snapshotHash: exports.snapshotHash,
-          assessmentId: exports.assessmentId,
-          title: assessments.title,
-        })
-        .from(exports)
-        .innerJoin(
-          assessments,
-          and(
-            eq(assessments.id, exports.assessmentId),
-            eq(assessments.ownerId, exports.ownerId),
-          ),
-        )
-        .where(
-          and(
-            eq(exports.id, id),
-            eq(exports.ownerId, ownerId),
-            isNull(assessments.deletedAt),
-          ),
-        )
-        .limit(1)
+      await runAsUser(deps.db, ownerId, (tx) =>
+        tx
+          .select({
+            document: exports.document,
+            format: exports.format,
+            objectKey: exports.objectKey,
+            expiresAt: exports.expiresAt,
+            snapshotHash: exports.snapshotHash,
+            assessmentId: exports.assessmentId,
+            title: assessments.title,
+          })
+          .from(exports)
+          .innerJoin(
+            assessments,
+            and(
+              eq(assessments.id, exports.assessmentId),
+              eq(assessments.ownerId, exports.ownerId),
+            ),
+          )
+          .where(
+            and(
+              eq(exports.id, id),
+              eq(exports.ownerId, ownerId),
+              isNull(assessments.deletedAt),
+            ),
+          )
+          .limit(1),
+      )
     ).at(0);
     if (!row) return status(404, "notFound");
     const now = deps.now?.() ?? new Date();

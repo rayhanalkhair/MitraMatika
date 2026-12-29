@@ -40,6 +40,7 @@ export async function POST(request: Request): Promise<Response> {
       const store = getObjectStore();
       await store.deletePrefix(`exports/${E2E_FAKE_USER.id}/`);
       await store.deletePrefix(`templates/${E2E_FAKE_USER.id}/`);
+      await store.deletePrefix(`illustrations/${E2E_FAKE_USER.id}/`);
       return counts;
     },
     resetMaterials: async () => {

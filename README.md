@@ -10,7 +10,7 @@ The app follows the owner's personal default stack:
 - **Data:** Postgres on Neon, Drizzle ORM (v1 release candidate, exact pin) with generated SQL migrations in `drizzle/`.
 - **Auth and email:** Better Auth (open sign-up with a verified email and a password, or Google; one account per email; tables in the app database; limits stored in the database), Resend for the verification and password-reset emails (a verified Resend domain is required in production).
 - **Files and backups:** Cloudflare R2 through the S3 API (backups now, uploads in Phase 5).
-- **AI:** Groq (primary) and Gemini (curriculum-only fallback) behind a provider adapter.
+- **AI:** Groq behind a provider adapter. A Gemini adapter exists, but no route uses it until its model is picked.
 - **Hosting and automation:** Vercel Hobby (region `sin1`) with one daily Vercel Cron for the background jobs; GitHub Actions for CI, the uptime ping and the weekly backup.
 - **Quality:** Vitest with PGlite, Playwright (CI only), ESLint, Prettier, Husky with lint-staged and commitlint, pino JSON logs.
 - **Tooling:** pnpm 12 and Node 26 (see `packageManager` and `engines` in `package.json`).

@@ -1,6 +1,7 @@
 // question_versions is immutable (trigger in drizzle/0002), so verification state lives in
 // verification_runs; the status of a version is that of its latest real (non-marker) run.
-import { and, asc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { readFigure, type FigureSpec } from "@/features/figures/spec";
+import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { AiUsage } from "@/lib/ai";
 import {
@@ -8,12 +9,20 @@ import {
   questions,
   questionSources,
   questionVersions,
+  stimuli,
   verificationRuns,
 } from "@/lib/db/schema";
 import type { QuestionStatus } from "@/features/verification";
 import { buildSearchText } from "@/lib/search/search-text";
 import { loadObjectiveCodes, type AnyDb } from "./persist";
-import type { MultipleChoiceQuestion } from "../schema/schemas";
+import {
+  typeDef,
+  type BuiltQuestionType,
+  type GeneratedQuestion,
+  type StimulusContent,
+} from "@/features/question-types";
+import type { CognitiveLevel } from "@/lib/question-types";
+import { PIPELINE_TYPES } from "./pipeline-type";
 import { fromDbStatus, isRegenerationMarker, toDbStatus } from "./verification-status";
 import {
   DELETED_MATERIAL_ANCHOR,
@@ -33,9 +42,19 @@ export interface CurrentVersion {
   questionId: string;
   versionId: string;
   versionNo: number;
+  type: BuiltQuestionType;
+  // The type's own data (accepted forms, the hitungan flag).
+  parts: unknown;
+  // The question's thinking level: a regeneration is written for it.
+  cognitiveLevel: CognitiveLevel | null;
   stemMd: string;
+  // Its figure, or null: the second solve reads it as words, a regeneration may draw a new one.
+  figure: FigureSpec | null;
+  // The stimulus of the set it belongs to, or null: the solver and a regeneration read it.
+  stimulus: StimulusContent | null;
   options: { label: string; text_md: string }[];
-  answer: { display_md: string; machine: string; correctLabel: string };
+  // `correctLabel` only on a type with options.
+  answer: { display_md: string; machine: string; correctLabel?: string };
   claims: unknown;
   // Effective status: that of the latest real run, or the column's creation value before any run.
   status: string;
@@ -54,12 +73,24 @@ export interface CurrentVersion {
 // Both filters name the owner: the service connection does not enforce RLS.
 export async function listCurrentVersions(
   db: AnyDb,
-  input: { requestId: string; ownerId: string },
+  input: {
+    requestId: string;
+    ownerId: string;
+    // Only this batch (from 1); a draft with no batch number is batch 1.
+    batchNo?: number;
+  },
 ): Promise<CurrentVersion[]> {
+  const inRequest = eq(questions.generationRequestId, input.requestId);
+  const inBatch =
+    input.batchNo === undefined
+      ? undefined
+      : input.batchNo === 1
+        ? or(eq(questions.batchNo, 1), isNull(questions.batchNo))
+        : eq(questions.batchNo, input.batchNo);
   return currentVersionsWhere(
     db,
     input.ownerId,
-    eq(questions.generationRequestId, input.requestId),
+    inBatch ? (and(inRequest, inBatch) ?? inRequest) : inRequest,
   );
 }
 
@@ -81,9 +112,16 @@ async function currentVersionsWhere(
   const rows = await db
     .select({
       questionId: questions.id,
+      type: questions.type,
+      parts: questionVersions.parts,
+      cognitiveLevel: questions.cognitiveLevel,
       versionId: questionVersions.id,
       versionNo: questionVersions.versionNo,
       stemMd: questionVersions.stemMd,
+      figure: questionVersions.figure,
+      stimulusId: stimuli.id,
+      stimulusBodyMd: stimuli.bodyMd,
+      stimulusFigure: stimuli.figure,
       options: questionVersions.options,
       answer: questionVersions.answer,
       claims: questionVersions.verificationClaims,
@@ -97,7 +135,16 @@ async function currentVersionsWhere(
         eq(questionVersions.ownerId, questions.ownerId),
       ),
     )
-    .where(and(where, eq(questions.ownerId, ownerId)))
+    .leftJoin(
+      stimuli,
+      and(
+        eq(stimuli.id, questionVersions.stimulusId),
+        eq(stimuli.ownerId, questions.ownerId),
+      ),
+    )
+    .where(
+      and(where, eq(questions.ownerId, ownerId), inArray(questions.type, PIPELINE_TYPES)),
+    )
     .orderBy(asc(questions.createdAt), asc(questions.id));
   if (rows.length === 0) return [];
 
@@ -162,9 +209,21 @@ async function currentVersionsWhere(
     const latest = real.at(-1);
     return {
       questionId: row.questionId,
+      // The query keeps pipeline types only.
+      type: row.type as BuiltQuestionType,
+      parts: row.parts,
       versionId: row.versionId,
       versionNo: row.versionNo,
+      cognitiveLevel: row.cognitiveLevel as CognitiveLevel | null,
       stemMd: row.stemMd,
+      figure: readFigure(row.figure),
+      stimulus:
+        row.stimulusId === null
+          ? null
+          : {
+              bodyMd: row.stimulusBodyMd ?? "",
+              figure: readFigure(row.stimulusFigure),
+            },
       options: row.options as CurrentVersion["options"],
       answer: row.answer as CurrentVersion["answer"],
       claims: row.claims,
@@ -239,7 +298,9 @@ export interface PersistRegeneratedInput {
     usage: AiUsage;
     latencyMs: number;
   };
-  question: MultipleChoiceQuestion;
+  // The type of `question`; multiple choice when not given.
+  type?: BuiltQuestionType;
+  question: GeneratedQuestion;
   // The difficulty the new version was written for (stored on the version, R13).
   difficulty: "mudah" | "sedang" | "sulit";
   now: Date;
@@ -282,6 +343,25 @@ export async function persistRegeneratedVersion(
           })
           .returning({ id: generationRuns.id });
 
+  const type = typeDef(input.type ?? "multiple_choice");
+  const content = type.toVersion(input.question);
+  // A question of a stimulus set stays in it. The figure is the new content's own: the old one
+  // described the content being replaced.
+  const replaced = (
+    await db
+      .select({ stimulusId: questionVersions.stimulusId })
+      .from(questions)
+      .innerJoin(
+        questionVersions,
+        and(
+          eq(questionVersions.id, questions.currentVersionId),
+          eq(questionVersions.ownerId, questions.ownerId),
+        ),
+      )
+      .where(
+        and(eq(questions.id, input.questionId), eq(questions.ownerId, input.ownerId)),
+      )
+  ).at(0);
   const [version] = await db
     .insert(questionVersions)
     .values({
@@ -291,13 +371,10 @@ export async function persistRegeneratedVersion(
       author: "ai",
       changeKind: "regenerated",
       difficulty: input.difficulty,
-      stemMd: input.question.stem_md,
-      options: input.question.options,
-      answer: { ...input.question.answer, correctLabel: input.question.correctLabel },
-      explanationMd: input.question.explanation_md,
-      steps: input.question.steps,
+      ...content,
+      sceneWords: input.question.scene_words ?? null,
+      stimulusId: replaced?.stimulusId ?? null,
       answerRules: null,
-      verificationClaims: input.question.verification_claims,
       verificationStatus: "belum_dapat_diverifikasi",
       generationRunId: run?.id ?? null,
       createdAt: input.now,
@@ -327,9 +404,7 @@ export async function persistRegeneratedVersion(
       currentVersionId: version.id,
       updatedAt: input.now,
       searchText: buildSearchText({
-        stemMd: input.question.stem_md,
-        options: input.question.options,
-        explanationMd: input.question.explanation_md,
+        texts: type.searchText(content),
         objectiveCodes: await loadObjectiveCodes(db, input.topicId),
       }),
     })

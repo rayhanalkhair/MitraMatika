@@ -23,12 +23,13 @@ vi.mock("@/lib/jobs/client/use-job-status", () => ({
   },
 }));
 
-import type { ReviewQuestion } from "../service/review";
+import type { ReviewMcQuestion } from "../service/review";
 import { RegenerateControl } from "./RegenerateControl";
 
 const JOB_ID = "33333333-3333-4333-8333-333333333333";
 
-const question = (n: number, over: Partial<ReviewQuestion> = {}): ReviewQuestion => ({
+const question = (n: number, over: Partial<ReviewMcQuestion> = {}): ReviewMcQuestion => ({
+  type: "multiple_choice",
   questionId: "q1",
   versionId: `v${String(n)}`,
   versionNo: n,
@@ -298,7 +299,7 @@ describe("RegenerateControl", () => {
     mocks.job.mockReturnValue(jobState("succeeded", { step: "returned_to_review" }));
     view.rerender(<RegenerateControl question={question(1)} onSettled={onSettled} />);
     expect(
-      await screen.findByText(/tidak lolos pemeriksaan.*kembali ke peninjauan/i),
+      await screen.findByText(/perlu Anda tinjau.*kembali ke peninjauan/i),
     ).toBeTruthy();
     expect(onSettled).toHaveBeenCalledWith("returned_to_review");
   });

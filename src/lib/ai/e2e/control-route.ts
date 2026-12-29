@@ -14,6 +14,7 @@ import {
   questionSources,
   schoolTemplates,
   solverSessions,
+  usageEvents,
 } from "@/lib/db/schema";
 import { SCENARIOS, type Scenario } from "./control";
 import { logger } from "@/lib/logger";
@@ -185,9 +186,12 @@ export async function expediteDeferredJobs<
 // feature's REGENERATE_JOB_TYPE).
 const REGENERATE_JOB_TYPE = "regenerate_question";
 
-// Service connection (RLS bypassed), explicit owner filter. Every request and regeneration job
-// created in the last 24 h moves back one day, which puts it before the start of today's
-// Asia/Jakarta window; the rows stay. Returns how many rows moved.
+// The usage event of a drawn picture's reservation (the feature's cap counts them by name).
+const PICTURE_RESERVED_EVENT = "illustration_reserved";
+
+// Service connection (RLS bypassed), explicit owner filter. Every request, regeneration job and
+// picture reservation created in the last 24 h moves back one day, which puts it before the start
+// of today's Asia/Jakarta window; the rows stay. Returns how many rows moved.
 export async function rewindDailyUsage<
   TQueryResult extends PgQueryResultHKT,
   TRelations extends AnyRelations,
@@ -213,7 +217,18 @@ export async function rewindDailyUsage<
       ),
     )
     .returning({ id: generationRequests.id });
-  return rows.length + regenerations.length;
+  const pictures = await db
+    .update(usageEvents)
+    .set({ createdAt: sql`${usageEvents.createdAt} - interval '1 day'` })
+    .where(
+      and(
+        eq(usageEvents.ownerId, ownerId),
+        eq(usageEvents.event, PICTURE_RESERVED_EVENT),
+        sql`${usageEvents.createdAt} > now() - interval '1 day'`,
+      ),
+    )
+    .returning({ id: usageEvents.id });
+  return rows.length + regenerations.length + pictures.length;
 }
 
 const FILL_REQUEST_QUANTITY = 5;

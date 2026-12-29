@@ -11,6 +11,7 @@ import {
   verificationRuns,
 } from "@/lib/db/schema";
 import { err, ok, type Result } from "@/lib/result";
+import { BATCH_DECISION_MAX } from "../schema/decision-input";
 import type { AnyDb } from "@/features/generation";
 import {
   findPendingRegeneration,
@@ -36,7 +37,9 @@ export type DecisionFailure =
   | "conflict"
   | "override_required"
   | "invalid_note"
-  | "not_ready";
+  | "not_ready"
+  // "Setujui semua yang lolos" only approves questions whose checks passed.
+  | "not_passed";
 export type DecisionResult = Result<DecisionSuccess, DecisionFailure>;
 
 // Same terminal set as src/lib/jobs/client/status.ts (isTerminal).
@@ -57,6 +60,8 @@ export async function decideQuestion(
     rowVersion: number;
     action: DecisionAction;
     overrideNote?: string;
+    // Approve only when the effective status is verified or cross-checked (the batch approval).
+    requirePassed?: boolean;
     now: Date;
   },
 ): Promise<DecisionResult> {
@@ -133,6 +138,12 @@ export async function decideQuestion(
     const latest = real.at(-1);
     const hasRun = latest !== undefined;
     const status = fromDbStatus(latest ? latest.status : version.verificationStatus);
+    if (
+      input.requirePassed &&
+      !(hasRun && (status === "terverifikasi" || status === "dicek_silang"))
+    ) {
+      return err("not_passed");
+    }
 
     // 4. The job must be finished for checks that have not run, and for a first-version
     // contradiction the pipeline may still regenerate (a note written now would be thrown away).
@@ -227,4 +238,40 @@ export async function decideQuestion(
     override: override !== null,
     versionNo: version.versionNo,
   });
+}
+
+export interface BatchDecisionItem {
+  questionId: string;
+  versionId: string;
+  rowVersion: number;
+}
+
+/**
+ * Several decisions in one server call: "Setujui semua yang lolos" (approve with `requirePassed`)
+ * and its undo (reset). Each question goes through `decideQuestion` with every rule it applies; a
+ * refusal of one (stale, not passed) leaves the others to go through. No override note: a
+ * contradicted question is never passed. Run it inside one `runAsUser` transaction.
+ */
+export async function decideQuestions(
+  db: AnyDb,
+  input: {
+    ownerId: string;
+    items: BatchDecisionItem[];
+    action: "approve" | "reset";
+    requirePassed?: boolean;
+    now: Date;
+  },
+): Promise<{ questionId: string; result: DecisionResult }[]> {
+  const results: { questionId: string; result: DecisionResult }[] = [];
+  for (const item of input.items.slice(0, BATCH_DECISION_MAX)) {
+    const result = await decideQuestion(db, {
+      ownerId: input.ownerId,
+      ...item,
+      action: input.action,
+      ...(input.requirePassed ? { requirePassed: true } : {}),
+      now: input.now,
+    });
+    results.push({ questionId: item.questionId, result });
+  }
+  return results;
 }

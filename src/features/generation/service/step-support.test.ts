@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   lockWaitMs,
+  MAX_LOCK_WAIT_MS,
   MAX_PROVIDER_DEFERRALS,
   MIN_REMAINING_MS,
   pgCodeOf,
@@ -31,6 +32,27 @@ describe("lockWaitMs", () => {
   it("never goes below one second", () => {
     expect(lockWaitMs(1_000_000 + 10_000, 1_000_000)).toBe(1_000);
   });
+
+  it("never waits longer than the function itself can run", () => {
+    expect(lockWaitMs(1_000_000 + 600_000, 1_000_000)).toBe(MAX_LOCK_WAIT_MS);
+    expect(MAX_LOCK_WAIT_MS).toBe(300_000);
+  });
+
+  it("stays a value Postgres accepts for lock_timeout, whatever the two clocks are", () => {
+    // A deadline from the real clock against a clock frozen in the past: the gap grows each day.
+    const frozen = Date.parse("2026-11-20T03:00:00.000Z");
+    const wait = lockWaitMs(Date.now() + 240_000, frozen);
+    expect(wait).toBe(MAX_LOCK_WAIT_MS);
+    expect(wait).toBeLessThan(2 ** 31 - 1);
+    expect(lockWaitMs(Number.MAX_SAFE_INTEGER, 0)).toBe(MAX_LOCK_WAIT_MS);
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    "is one second for a deadline of %s",
+    (deadline) => {
+      expect(lockWaitMs(deadline, 1_000_000)).toBe(1_000);
+    },
+  );
 });
 
 describe("providerRetryDelayMs", () => {

@@ -8,6 +8,7 @@ import type { PdfContext } from "./context";
 import { ExportPdfDocument } from "./document";
 import { loadPdfFonts } from "./fonts";
 import { createMathCache, type MathCache } from "./math-box";
+import { layOutSets } from "./set-breaks";
 
 export function newContext(math: MathCache = createMathCache()): PdfContext {
   return { warnings: [], where: { part: "instructions" }, math };
@@ -26,8 +27,15 @@ export async function renderForTest(
   flowPages?: number,
 ): Promise<RenderedPdf> {
   await loadPdfFonts();
-  const buffer = await renderToBuffer(ExportPdfDocument({ doc, kind, ctx, flowPages }));
-  return { bytes: new Uint8Array(buffer), ctx };
+  // The same passes as renderPdf, so a test sees where sets really land.
+  const bytes = await layOutSets(async (sets) => {
+    ctx.warnings.length = 0;
+    const buffer = await renderToBuffer(
+      ExportPdfDocument({ doc, kind, ctx, flowPages, sets }),
+    );
+    return new Uint8Array(buffer);
+  });
+  return { bytes, ctx };
 }
 
 export interface TextItem {

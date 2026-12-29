@@ -28,7 +28,7 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { REGENERATE_JOB_TYPE } from "../schema/regenerate-input";
-import { multipleChoiceQuestionSchema } from "../schema/schemas";
+import { multipleChoiceQuestionSchema } from "@/features/question-types";
 import { persistDrafts, type AnyDb } from "./persist";
 import {
   GENERATE_QUOTA,
@@ -56,6 +56,7 @@ import {
   solverPicking,
   solverWrong,
 } from "./test-support";
+import { shortAnswerQuestionSchema, shortAnswerType } from "@/features/question-types";
 import { insertVerificationRun } from "./verify-persist";
 
 let database: TestDatabase;
@@ -84,7 +85,7 @@ beforeEach(async () => {
 });
 
 // One verified question (v1: "Hitung $1 + 1$.") whose generation job has finished.
-async function seed(ownerId = USER_A) {
+async function seed(ownerId = USER_A, stimulus?: { bodyMd: string }) {
   const c = await seedCurriculum(database.db);
   const { requestId, jobId } = await seedGenerationRequest(database.db, {
     ownerId,
@@ -114,6 +115,7 @@ async function seed(ownerId = USER_A) {
         latencyMs: 5,
       },
       questions: [multipleChoiceQuestionSchema.parse(questionJson(1))],
+      ...(stimulus ? { stimulus } : {}),
       now: NOW,
     }),
   );
@@ -211,6 +213,29 @@ async function exhaustQuota() {
 }
 
 describe("regenerate one question", () => {
+  it(
+    "keeps a set question's stimulus and gives it to the generator and the solver",
+    async () => {
+      const { questionId } = await seed(USER_A, { bodyMd: "Tarif parkir Rp2.000." });
+      const queued = await request(questionId);
+      if (!queued.ok) throw new Error("regeneration refused");
+
+      const { provider } = await runJob(queued.data.jobId, [
+        replacement(7),
+        solverPicking("B", "14"),
+      ]);
+
+      const [generation, solve] = provider.calls;
+      expect(generation.prompt).toContain("Tarif parkir Rp2.000.");
+      expect(generation.prompt).not.toContain("Soal berstimulus:");
+      expect(solve.prompt).toContain("Tarif parkir Rp2.000.");
+      const [first, second] = await versionsOf(questionId);
+      expect(second.stimulusId).toBe(first.stimulusId);
+      expect(second.stimulusId).not.toBeNull();
+    },
+    DB_TEST_TIMEOUT,
+  );
+
   it(
     "regenerate creates version n+1 and keeps n",
     async () => {
@@ -317,9 +342,30 @@ describe("regenerate one question", () => {
         "solve_independent",
       ]);
       expect(calls.find((call) => call.task === "regenerate_question")).toMatchObject({
-        promptVersion: "regenerate-mc.id@1",
+        promptVersion: "regenerate-mc.id@2",
         outcome: "ok",
       });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "asks for the question's own level and the request's style, and keeps the level",
+    async () => {
+      const { questionId } = await seed();
+      await database.db
+        .update(questions)
+        .set({ cognitiveLevel: "hots" })
+        .where(eq(questions.id, questionId));
+      const queued = await request(questionId);
+      if (!queued.ok) throw new Error("refused");
+      const { provider } = await runJob(queued.data.jobId, [
+        replacement(7),
+        solverPicking("B", "14"),
+      ]);
+      expect(provider.calls[0].prompt).toContain("soal 1: HOTS.");
+      expect(provider.calls[0].prompt).toContain("kehidupan sehari-hari");
+      expect((await loadQuestion(questionId)).cognitiveLevel).toBe("hots");
     },
     DB_TEST_TIMEOUT,
   );
@@ -930,4 +976,73 @@ describe("regenerate one question", () => {
     },
     DB_TEST_TIMEOUT,
   );
+});
+
+describe("regenerate a short answer", () => {
+  const shortQuestion = (n: number) => ({
+    stem_md: `Hitung $${String(n)} + ${String(n)}$.`,
+    answer: { display_md: String(2 * n), machine: String(2 * n) },
+    accepted: [],
+    explanation_md: "Jumlahkan.",
+    steps: ["Tulis soalnya.", "Jumlahkan."],
+    verification_claims: [
+      {
+        type: "numeric_eval",
+        expression: `${String(n)}+${String(n)}`,
+        expected: String(2 * n),
+      },
+    ],
+    metadata: { difficulty: "sedang" },
+  });
+
+  it("writes the next version as a short answer of the same variant", async () => {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    // The seeded question is rebuilt as a hitungan: versions are immutable, so a new one.
+    const stored = shortAnswerType.toVersion({
+      ...shortAnswerQuestionSchema.parse(shortQuestion(1)),
+      hitungan: true,
+    });
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...first,
+        ...stored,
+        id: undefined,
+        versionNo: 2,
+        verificationStatus: "belum_dapat_diverifikasi",
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "short_answer", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+
+    const asked = await request(questionId);
+    if (!asked.ok) throw new Error(asked.error.reason);
+    const { provider } = await runJob(asked.data.jobId, [
+      JSON.stringify({ questions: [shortQuestion(3)] }),
+      JSON.stringify({
+        answer: { display_md: "6", machine: "6" },
+        steps: ["Jumlahkan."],
+      }),
+    ]);
+
+    expect(JSON.stringify(provider.calls[0])).toContain("soal hitungan");
+    const versions = await versionsOf(questionId);
+    expect(versions).toHaveLength(3);
+    expect(versions[2]).toMatchObject({
+      changeKind: "regenerated",
+      options: [],
+      answer: { display_md: "6", machine: "6" },
+      parts: { hitungan: true, accepted: [], unit: null },
+    });
+    const [run] = await runsOf(versions[2].id);
+    expect(run.crossCheck).toMatchObject({ verdict: "agree", machine: "6" });
+    const prompts = await database.db.select().from(aiCalls);
+    expect(prompts.map((call) => call.promptVersion).sort()).toEqual([
+      "regenerate-short-answer.id@1",
+      "solve-short-answer.id@1",
+    ]);
+  });
 });

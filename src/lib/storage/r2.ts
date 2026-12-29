@@ -11,6 +11,7 @@ import {
   assertContentLength,
   assertSafeKey,
   assertSafePrefix,
+  assertSignedGetOptions,
   attachmentDisposition,
   clampSeconds,
   type ObjectStore,
@@ -116,8 +117,10 @@ export function createR2Store(config: R2Config): ObjectStore {
 
     async signedGetUrl(key, seconds, options) {
       assertSafeKey(key);
-      const disposition =
-        options?.downloadName === undefined
+      assertSignedGetOptions(options);
+      const disposition = options?.inline
+        ? "inline"
+        : options?.downloadName === undefined
           ? undefined
           : attachmentDisposition(options.downloadName);
       return await getSignedUrl(
@@ -126,6 +129,8 @@ export function createR2Store(config: R2Config): ObjectStore {
           Bucket,
           Key: key,
           ...(disposition ? { ResponseContentDisposition: disposition } : {}),
+          // The type we stored decides what the browser renders, not what the object says.
+          ...(options?.inline ? { ResponseContentType: options.inline.contentType } : {}),
         }),
         { expiresIn: clampSeconds(seconds) },
       );

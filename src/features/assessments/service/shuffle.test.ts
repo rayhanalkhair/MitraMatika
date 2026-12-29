@@ -98,3 +98,35 @@ describe("numberedOrder", () => {
     expect(same).toBeLessThan(3);
   });
 });
+
+describe("numberedOrder with stimulus sets", () => {
+  const sets = new Map([
+    ["i2", "s"],
+    ["i3", "s"],
+    ["i5", "s"],
+  ]);
+  const order = (seed: number | null) =>
+    numberedOrder([{ id: "a", itemIds: ids(6), sets }], seed)[0].items.map(
+      (item) => item.itemId,
+    );
+
+  it("keeps a set together, in its own order, whatever the seed", () => {
+    for (let seed = 0; seed < 30; seed += 1) {
+      const shuffled = order(seed);
+      const first = shuffled.indexOf("i2");
+      expect(shuffled.slice(first, first + 3)).toEqual(["i2", "i3", "i5"]);
+      expect([...shuffled].sort()).toEqual(ids(6).sort());
+    }
+  });
+
+  it("gathers a set at its first question when nothing is shuffled", () => {
+    expect(order(null)).toEqual(["i0", "i1", "i2", "i3", "i5", "i4"]);
+  });
+
+  it("shuffles the set as one question among the others", () => {
+    const places = new Set(
+      Array.from({ length: 40 }, (_, seed) => order(seed).indexOf("i2")),
+    );
+    expect(places.size).toBeGreaterThan(1);
+  });
+});

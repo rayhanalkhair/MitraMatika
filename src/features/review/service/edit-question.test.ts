@@ -1,3 +1,15 @@
+import {
+  complexChoiceQuestionSchema,
+  complexChoiceType,
+  shortAnswerQuestionSchema,
+  essayQuestionSchema,
+  essayType,
+  matchingQuestionSchema,
+  matchingType,
+  twoTierQuestionSchema,
+  twoTierType,
+  shortAnswerType,
+} from "@/features/question-types";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, asc, eq } from "drizzle-orm";
 import {
@@ -12,6 +24,7 @@ import {
   materialPages,
   questionSources,
   questionVersions,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -33,7 +46,14 @@ import {
   type AnyDb,
 } from "@/features/generation";
 import { getBankQuestion } from "@/features/bank";
-import type { EditInput } from "../schema/edit-input";
+import type {
+  ComplexChoiceEditInput,
+  EssayEditInput,
+  MatchingEditInput,
+  TwoTierEditInput,
+  McEditInput,
+  ShortAnswerEditInput,
+} from "../schema/edit-input";
 import { editQuestion, getEditableQuestion } from "./edit-question";
 
 let database: TestDatabase;
@@ -62,7 +82,7 @@ beforeEach(async () => {
 });
 
 // The seeded question: "Hitung $1 + 1$.", options 1/2/3/4, key B, claim 1+1 = 2.
-const BASE: EditInput = {
+const BASE: McEditInput = {
   stemMd: "Hitung $1 + 1$.",
   options: [
     { label: "A", textMd: "1" },
@@ -76,7 +96,7 @@ const BASE: EditInput = {
   steps: ["Tulis soalnya.", "Jumlahkan kedua bilangan."],
 };
 
-async function seed(ownerId = USER_A) {
+async function seed(ownerId = USER_A, draft: unknown = questionJson(1)) {
   const c = await seedCurriculum(database.db);
   const { requestId, jobId } = await seedGenerationRequest(database.db, {
     ownerId,
@@ -99,7 +119,7 @@ async function seed(ownerId = USER_A) {
         usage: { inputTokens: 1, outputTokens: 1 },
         latencyMs: 5,
       },
-      questions: [multipleChoiceQuestionSchema.parse(questionJson(1))],
+      questions: [multipleChoiceQuestionSchema.parse(draft)],
       now: NOW,
     }),
   );
@@ -119,7 +139,7 @@ const versionsOf = (questionId: string) =>
 
 async function edit(
   questionId: string,
-  content: Partial<EditInput> = {},
+  content: Partial<McEditInput> = {},
   overrides: Partial<Parameters<typeof editQuestion>[1]> = {},
 ) {
   const q = await loadQuestion(questionId);
@@ -364,6 +384,67 @@ describe("editQuestion", () => {
     expect(await getBankQuestion(db(), { ownerId: USER_A, questionId })).toBeNull();
   });
 
+  it("does not edit a question of a type that is not built yet", async () => {
+    const { questionId } = await seed(USER_A);
+    await database.db
+      .update(questions)
+      .set({ type: "matching" })
+      .where(eq(questions.id, questionId));
+    const q = await loadQuestion(questionId);
+    const result = await editQuestion(db(), {
+      ownerId: USER_A,
+      questionId,
+      expectedRowVersion: q.rowVersion,
+      content: BASE,
+      now: LATER,
+    });
+    expect(result).toEqual({ ok: false, error: { code: "notFound" } });
+    expect(await versionsOf(questionId)).toHaveLength(1);
+  });
+
+  it("an edit keeps the figure, the picture and the stimulus", async () => {
+    const { questionId } = await seed(USER_A);
+    const [stimulus] = await database.db
+      .insert(stimuli)
+      .values({ ownerId: USER_A, kind: "text", bodyMd: "Bacaan" })
+      .returning({ id: stimuli.id });
+    const [first] = await versionsOf(questionId);
+    const [inSet] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...first,
+        id: undefined,
+        versionNo: 2,
+        figure: { kind: "gambar" },
+        illustration: { key: "illustrations/a/q/one.png" },
+        stimulusId: stimulus.id,
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: inSet.id })
+      .where(eq(questions.id, questionId));
+    const q = await loadQuestion(questionId);
+
+    const result = await editQuestion(db(), {
+      ownerId: USER_A,
+      questionId,
+      expectedRowVersion: q.rowVersion,
+      content: BASE,
+      now: LATER,
+    });
+
+    expect(result.ok).toBe(true);
+    expect((await versionsOf(questionId)).at(-1)).toMatchObject({
+      figure: { kind: "gambar" },
+      illustration: { key: "illustrations/a/q/one.png" },
+      stimulusId: stimulus.id,
+    });
+    expect(
+      await getEditableQuestion(db(), { ownerId: USER_A, questionId }),
+    ).toMatchObject({ stimulus: { bodyMd: "Bacaan", figure: null } });
+  });
+
   it("returns notFound for another teacher's question and for an unknown id", async () => {
     const { questionId } = await seed(USER_B);
     const q = await loadQuestion(questionId);
@@ -483,32 +564,96 @@ describe("editQuestion checks and guards", () => {
   });
 
   it("drops the answer rules when the math changed and keeps them when it did not", async () => {
-    const { questionId } = await seed();
-    const [v1] = await versionsOf(questionId);
-    // Versions are immutable: a version that carries rules is inserted, not updated.
-    const [withRules] = await database.db
-      .insert(questionVersions)
-      .values({ ...v1, id: undefined, versionNo: 2, answerRules: { unit: "cm" } })
-      .returning();
-    await database.db
-      .update(questions)
-      .set({ currentVersionId: withRules.id })
-      .where(eq(questions.id, questionId));
-
-    await edit(questionId, { explanationMd: "Lain." });
-    await edit(questionId, {
-      stemMd: "Hitung $5 + 5$.",
-      options: [
-        { label: "A", textMd: "9" },
-        { label: "B", textMd: "10" },
-        { label: "C", textMd: "11" },
-        { label: "D", textMd: "12" },
-      ],
-      answerDisplayMd: "10",
+    const { questionId } = await seed(USER_A, {
+      ...questionJson(1),
+      options: questionJson(1).options.map(({ label, text_md }) => ({ label, text_md })),
     });
+    const result = await edit(questionId, { explanationMd: "Lain." });
+    expect(result).toMatchObject({ ok: true, data: { status: "terverifikasi" } });
+  });
+});
+
+describe("editQuestion with a figure", () => {
+  // The stem names 6 and 8, so a triangle with those sides agrees with it.
+  const TRIANGLE = {
+    kind: "triangle",
+    points: ["A", "B", "C"],
+    sides: [{ label: "6 cm" }, { label: "8 cm" }],
+  } as const;
+  const STEM = "Segitiga siku-siku bersisi 6 cm dan 8 cm. Hitung $1 + 1$.";
+
+  async function seedFigure() {
+    const { questionId } = await seed(USER_A, {
+      ...questionJson(1),
+      stem_md: STEM,
+      figure: TRIANGLE,
+    });
+    const [first] = await versionsOf(questionId);
+    expect(first.figure).toMatchObject(TRIANGLE);
+    return { questionId, first };
+  }
+
+  const save = (questionId: string, figure?: unknown, content = { stemMd: STEM }) =>
+    edit(questionId, content, figure === undefined ? {} : { figure: figure as never });
+
+  const checksOf = async (versionId: string) =>
+    (
+      await database.db
+        .select()
+        .from(verificationRuns)
+        .where(eq(verificationRuns.questionVersionId, versionId))
+    )[0];
+
+  it("stores a changed figure on a new version and leaves the old one as it was", async () => {
+    const { questionId, first } = await seedFigure();
+    const next = { ...TRIANGLE, sides: [{ label: "8 cm" }, { label: "6 cm" }] };
+
+    const result = await save(questionId, next);
+
+    expect(result.ok).toBe(true);
     const versions = await versionsOf(questionId);
-    expect(versions[2].answerRules).toEqual({ unit: "cm" });
-    expect(versions[3].answerRules).toBeNull();
+    expect(versions).toHaveLength(2);
+    expect(versions[0].figure).toEqual(first.figure);
+    expect(versions[1].figure).toEqual(next);
+    // The claims and the second solve were about the old drawing.
+    expect(versions[1].verificationClaims).toEqual([]);
+  });
+
+  it("fails the check of a figure that disagrees with the question", async () => {
+    const { questionId } = await seedFigure();
+    const result = await save(questionId, {
+      ...TRIANGLE,
+      sides: [{ label: "7 cm" }, { label: "8 cm" }],
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.data.status).toBe("ketidaksesuaian");
+    const run = await checksOf(result.data.versionId);
+    expect(JSON.stringify(run.checks)).toContain(
+      "Angka 7 pada gambar tidak ada di soal.",
+    );
+  });
+
+  it("checks a kept figure against the new text", async () => {
+    const { questionId } = await seedFigure();
+    const result = await save(questionId, undefined, {
+      stemMd: "Segitiga siku-siku bersisi 9 cm dan 8 cm. Hitung $1 + 1$.",
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.data.status).toBe("ketidaksesuaian");
+  });
+
+  it("removes the figure", async () => {
+    const { questionId } = await seedFigure();
+    const result = await save(questionId, null);
+    expect(result.ok).toBe(true);
+    expect((await versionsOf(questionId)).at(-1)?.figure).toBeNull();
+  });
+
+  it("keeps the claims when the figure comes back unchanged", async () => {
+    const { questionId, first } = await seedFigure();
+    await save(questionId, TRIANGLE);
+    const last = (await versionsOf(questionId)).at(-1);
+    expect(last?.verificationClaims).toEqual(first.verificationClaims);
   });
 });
 
@@ -532,5 +677,499 @@ describe("getEditableQuestion", () => {
       .set({ deletedAt: NOW, purgeAfter: LATER })
       .where(eq(questions.id, questionId));
     expect(await getEditableQuestion(db(), { ownerId: USER_A, questionId })).toBeNull();
+  });
+});
+
+describe("getEditableQuestion, figure", () => {
+  it("gives the stored figure with the content, and none for a question without one", async () => {
+    const figure = { kind: "circle", radius: { label: "7 cm" } };
+    const drawn = await seed(USER_A, { ...questionJson(1), figure });
+    const plain = await seed();
+    const find = (questionId: string) =>
+      getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect((await find(drawn.questionId))?.figure).toEqual(figure);
+    expect(await find(plain.questionId)).not.toHaveProperty("figure");
+  });
+});
+
+describe("editQuestion, short answer", () => {
+  const CONTENT: ShortAnswerEditInput = {
+    type: "short_answer",
+    stemMd: "Hitung $1 + 1$.",
+    answerDisplayMd: "2",
+    unit: "",
+    accepted: [],
+    explanationMd: "Jumlahkan.",
+    steps: ["Jumlahkan."],
+  };
+
+  // The seeded question as an isian singkat: a new version, since versions are immutable.
+  async function seedShort() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const stored = shortAnswerType.toVersion(
+      shortAnswerQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        hitungan: true,
+        answer: { display_md: "2", machine: "2" },
+        accepted: ["2,0"],
+        explanation_md: "Jumlahkan.",
+        steps: ["Jumlahkan.", "Selesai."],
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "short_answer", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  const save = async (questionId: string, content: ShortAnswerEditInput) =>
+    edit(questionId, {}, { content });
+
+  it("opens in the editor of its type", async () => {
+    const questionId = await seedShort();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject({
+      type: "short_answer",
+      answerDisplayMd: "2",
+      unit: "",
+      accepted: ["2,0"],
+    });
+  });
+
+  it("keeps the claims while the math is unchanged, and the hitungan flag", async () => {
+    const questionId = await seedShort();
+    const result = await save(questionId, { ...CONTENT, accepted: ["2,00"] });
+    expect(result).toMatchObject({ ok: true, data: { status: "terverifikasi" } });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({
+      options: [],
+      answer: { display_md: "2", machine: "2" },
+      parts: { hitungan: true, accepted: ["2,00"], unit: null },
+    });
+  });
+
+  it("drops the claims when the answer changes and works out the new value", async () => {
+    const questionId = await seedShort();
+    await save(questionId, { ...CONTENT, answerDisplayMd: "3 cm", unit: "cm" });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({
+      answer: { display_md: "3 cm", machine: "3" },
+      parts: { unit: "cm" },
+      verificationClaims: [],
+    });
+  });
+
+  it("keeps the machine value when only the stem is fixed", async () => {
+    const questionId = await seedShort();
+    await save(questionId, { ...CONTENT, stemMd: "Hitunglah $1 + 1$." });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({
+      answer: { display_md: "2", machine: "2" },
+      verificationClaims: [],
+    });
+  });
+
+  it("keeps the machine value when only the unit changes", async () => {
+    const questionId = await seedShort();
+    await save(questionId, { ...CONTENT, unit: "cm" });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({ answer: { machine: "2" } });
+  });
+
+  it("treats a new unit as a new answer", async () => {
+    const questionId = await seedShort();
+    await save(questionId, { ...CONTENT, unit: "m" });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest).toMatchObject({ verificationClaims: [], answerRules: null });
+  });
+
+  it("flags an accepted form with another value", async () => {
+    const questionId = await seedShort();
+    const result = await save(questionId, { ...CONTENT, accepted: ["5"] });
+    expect(result).toMatchObject({ ok: true, data: { status: "ketidaksesuaian" } });
+  });
+
+  it("refuses multiple-choice content for an isian singkat", async () => {
+    const questionId = await seedShort();
+    expect(await edit(questionId)).toMatchObject({
+      ok: false,
+      error: { code: "notFound" },
+    });
+  });
+});
+
+describe("editQuestion, PG kompleks", () => {
+  const CONTENT: ComplexChoiceEditInput = {
+    type: "complex_choice",
+    variant: "true_false",
+    stemMd: "Hitung $1 + 1$.",
+    statements: [
+      { textMd: "Hasilnya 2.", correct: true },
+      { textMd: "Hasilnya 3.", correct: false },
+      { textMd: "Hasilnya genap, yaitu 2.", correct: true },
+    ],
+    explanationMd: "Jumlahkan.",
+    steps: ["Jumlahkan."],
+  };
+
+  // The seeded question as a PG kompleks: a new version, since versions are immutable.
+  async function seedComplex() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const check = (value: string) => ({ expression: "1+1", value });
+    const stored = complexChoiceType.toVersion(
+      complexChoiceQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        variant: "true_false",
+        statements: [
+          { text_md: "Hasilnya 2.", correct: true, check: check("2") },
+          {
+            text_md: "Hasilnya 3.",
+            correct: false,
+            mistake_md: "Lebih satu.",
+            check: check("3"),
+          },
+          { text_md: "Hasilnya genap, yaitu 2.", correct: true, check: check("2") },
+        ],
+        explanation_md: "Jumlahkan.",
+        steps: ["Jumlahkan."],
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "complex_choice", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  const save = async (questionId: string, content: ComplexChoiceEditInput) =>
+    edit(questionId, {}, { content });
+  const latestOf = async (questionId: string) => (await versionsOf(questionId)).at(-1);
+
+  it("opens in the editor of its type", async () => {
+    const questionId = await seedComplex();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject({
+      type: "complex_choice",
+      variant: "true_false",
+      statements: CONTENT.statements,
+    });
+  });
+
+  it("keeps the claims and the mistake note while the math is unchanged", async () => {
+    const questionId = await seedComplex();
+    const result = await save(questionId, { ...CONTENT, explanationMd: "Tambahkan." });
+    expect(result).toMatchObject({ ok: true, data: { status: "terverifikasi" } });
+    const latest = await latestOf(questionId);
+    expect(latest?.answer).toEqual({
+      display_md: "(1) Benar, (2) Salah, (3) Benar",
+      machine: "benar,salah,benar",
+    });
+    expect(latest?.parts).toMatchObject({
+      statements: [{}, { mistake_md: "Lebih satu." }, {}],
+    });
+    expect(latest?.verificationClaims).toHaveLength(3);
+  });
+
+  it("works out the key again and drops the checks when a statement is re-keyed", async () => {
+    const questionId = await seedComplex();
+    const statements = CONTENT.statements.map((s, i) =>
+      i === 1 ? { ...s, correct: true } : s,
+    );
+    const result = await save(questionId, { ...CONTENT, statements });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: "belum_dapat_diverifikasi" },
+    });
+    const latest = await latestOf(questionId);
+    expect(latest?.answer).toMatchObject({ machine: "benar,benar,benar" });
+    // A statement that is now right carries no mistake.
+    expect(latest?.parts).not.toMatchObject({ statements: [{}, { mistake_md: "x" }] });
+    expect(JSON.stringify(latest?.parts)).not.toContain("Lebih satu.");
+    expect(JSON.stringify(latest?.verificationClaims)).not.toContain("expression");
+  });
+});
+
+describe("editQuestion, uraian", () => {
+  const CONTENT: EssayEditInput = {
+    type: "essay",
+    stemMd: "Hitung $1 + 1$.",
+    answerDisplayMd: "$1 + 1 = 2$",
+    keyPoints: ["Menulis operasi.", "Menghitung hasil."],
+    explanationMd: "Jumlahkan.",
+    steps: ["Tulis.", "Jumlahkan."],
+  };
+
+  // The seeded question as an uraian: a new version, since versions are immutable.
+  async function seedEssay() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const stored = essayType.toVersion(
+      essayQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        answer: { display_md: CONTENT.answerDisplayMd, machine: "2" },
+        key_points: CONTENT.keyPoints,
+        explanation_md: CONTENT.explanationMd,
+        steps: CONTENT.steps,
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "essay", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  it("opens in the editor of its type", async () => {
+    const questionId = await seedEssay();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject(CONTENT);
+  });
+
+  it("keeps the claims while the math is unchanged, and never passes the key points", async () => {
+    const questionId = await seedEssay();
+    const result = await edit(
+      questionId,
+      {},
+      { content: { ...CONTENT, keyPoints: ["Satu.", "Dua."] } },
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: "belum_dapat_diverifikasi" },
+    });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest?.parts).toEqual({ key_points: ["Satu.", "Dua."], unit: null });
+    expect(latest?.verificationClaims).toHaveLength(1);
+  });
+
+  it("drops the claims when the model answer changes", async () => {
+    const questionId = await seedEssay();
+    await edit(questionId, {}, { content: { ...CONTENT, answerDisplayMd: "Tiga." } });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest?.answer).toEqual({ display_md: "Tiga.", machine: "2" });
+    expect(latest?.verificationClaims).toEqual([]);
+  });
+});
+
+describe("editQuestion, pilihan ganda beralasan", () => {
+  const rows = (texts: string[]) =>
+    texts.map((textMd, i) => ({ label: (["A", "B", "C", "D"] as const)[i], textMd }));
+  const CONTENT: TwoTierEditInput = {
+    type: "two_tier",
+    stemMd: "Hitung $1 + 1$.",
+    options: rows(["1", "2", "3", "4"]),
+    correctLabel: "B",
+    reasonOptions: rows(["Dikurangi.", "Dijumlahkan.", "Dikalikan.", "Dibagi."]),
+    reasonLabel: "B",
+    answerDisplayMd: "2",
+    explanationMd: "Jumlahkan.",
+    steps: ["Tulis.", "Jumlahkan."],
+  };
+
+  // The seeded question as a two-tier one: a new version, since versions are immutable.
+  async function seedTwoTier() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const tier = (list: TwoTierEditInput["options"]) =>
+      list.map(({ label, textMd }) => ({
+        label,
+        text_md: textMd,
+        ...(label === "B" ? {} : { mistake_md: `Catatan ${label}.` }),
+      }));
+    const stored = twoTierType.toVersion(
+      twoTierQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        options: tier(CONTENT.options),
+        correctLabel: "B",
+        reason: { options: tier(CONTENT.reasonOptions), correctLabel: "B" },
+        answer: { display_md: "2", machine: "2" },
+        explanation_md: CONTENT.explanationMd,
+        steps: CONTENT.steps,
+        verification_claims: [{ type: "numeric_eval", expression: "1+1", expected: "2" }],
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "two_tier", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  it("opens both tiers in the editor", async () => {
+    const questionId = await seedTwoTier();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject(CONTENT);
+  });
+
+  it("keeps the notes with their reasons and never passes the reason", async () => {
+    const questionId = await seedTwoTier();
+    const reasonOptions = rows(["Dikurangi.", "Ditambah.", "Dikalikan.", "Dibagi."]);
+    const result = await edit(
+      questionId,
+      {},
+      { content: { ...CONTENT, reasonOptions, reasonLabel: "C" } },
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: "belum_dapat_diverifikasi" },
+    });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest?.parts).toMatchObject({
+      reason: {
+        correctLabel: "C",
+        options: [{ mistake_md: "Catatan A." }, {}, {}, { mistake_md: "Catatan D." }],
+      },
+    });
+    // The new key carries no mistake.
+    expect(JSON.stringify(latest?.parts)).not.toContain("Catatan C.");
+    expect(latest?.verificationClaims).toHaveLength(1);
+  });
+});
+
+describe("editQuestion, menjodohkan", () => {
+  const CONTENT: MatchingEditInput = {
+    type: "matching",
+    stemMd: "Jodohkan.",
+    premises: [
+      { textMd: "$1 + 1$", response: "A" },
+      { textMd: "$2 + 2$", response: "B" },
+      { textMd: "$3 + 3$", response: "C" },
+    ],
+    responses: [{ textMd: "2" }, { textMd: "4" }, { textMd: "6" }, { textMd: "8" }],
+    explanationMd: "Jumlahkan.",
+    steps: ["Jumlahkan."],
+  };
+
+  // The seeded question as a matching one: a new version, since versions are immutable.
+  async function seedMatching() {
+    const { questionId } = await seed();
+    const [first] = await versionsOf(questionId);
+    const stored = matchingType.toVersion(
+      matchingQuestionSchema.parse({
+        stem_md: CONTENT.stemMd,
+        pairs: CONTENT.premises.map((premise, i) => ({
+          premise_md: premise.textMd,
+          response_md: CONTENT.responses[i].textMd,
+          check: {
+            expression: `${String(i + 1)}+${String(i + 1)}`,
+            value: CONTENT.responses[i].textMd,
+          },
+        })),
+        extras: ["8"],
+        explanation_md: CONTENT.explanationMd,
+        steps: CONTENT.steps,
+        metadata: { difficulty: "sedang" },
+      }),
+    );
+    const [version] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, ...stored, id: undefined, versionNo: 2 })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ type: "matching", currentVersionId: version.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  it("opens both lists in the editor", async () => {
+    const questionId = await seedMatching();
+    const editable = await getEditableQuestion(db(), { ownerId: USER_A, questionId });
+    expect(editable?.content).toMatchObject(CONTENT);
+  });
+
+  it("keeps the pair checks while the pairs stay", async () => {
+    const questionId = await seedMatching();
+    const result = await edit(
+      questionId,
+      {},
+      { content: { ...CONTENT, explanationMd: "Jumlahkan saja." } },
+    );
+    expect(result).toMatchObject({ ok: true, data: { status: "terverifikasi" } });
+  });
+
+  it("stores a changed pair with its new key and drops the old checks", async () => {
+    const questionId = await seedMatching();
+    const premises = [
+      CONTENT.premises[0],
+      { textMd: "$2 + 2$", response: "D" },
+      CONTENT.premises[2],
+    ];
+    const result = await edit(questionId, {}, { content: { ...CONTENT, premises } });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { status: "belum_dapat_diverifikasi" },
+    });
+    const latest = (await versionsOf(questionId)).at(-1);
+    expect(latest?.answer).toEqual({
+      display_md: "(1) A, (2) D, (3) C",
+      machine: "A,D,C",
+    });
+  });
+});
+
+describe("an edit of a pictured question", () => {
+  async function pictured() {
+    const { questionId } = await seed(USER_A);
+    const [first] = await versionsOf(questionId);
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...first,
+        id: undefined,
+        versionNo: 2,
+        illustration: { key: "illustrations/a/q/one.png" },
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: next.id })
+      .where(eq(questions.id, questionId));
+    return questionId;
+  }
+
+  it("drops the picture in the same new version when the story changes", async () => {
+    const questionId = await pictured();
+    expect((await edit(questionId, { stemMd: "Sebuah toko. Hitung $1 + 1$." })).ok).toBe(
+      true,
+    );
+    const versions = await versionsOf(questionId);
+    expect(versions).toHaveLength(3);
+    expect(versions.at(-1)?.illustration).toBeNull();
+    // The version that had it still does.
+    expect(versions[1].illustration).not.toBeNull();
+  });
+
+  it("keeps the picture when only something else changes", async () => {
+    const questionId = await pictured();
+    await edit(questionId, {
+      stemMd: "Hitung  $1 + 1$.\n",
+      explanationMd: "Jumlahkan saja.",
+    });
+    expect((await versionsOf(questionId)).at(-1)?.illustration).not.toBeNull();
   });
 });

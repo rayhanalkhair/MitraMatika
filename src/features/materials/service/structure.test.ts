@@ -89,7 +89,9 @@ async function claim(ownerId: string, materialId: unknown): Promise<ClaimedJob> 
   if (!job) throw new Error("no job");
   return job;
 }
-const ctxFor = (job: ClaimedJob, deadline = Date.now() + 240_000): JobContext => ({
+// The deadline counts from the tests' own frozen clock (NOW), as the handlers do: a real-clock
+// deadline against NOW is a gap that grows every day.
+const ctxFor = (job: ClaimedJob, deadline = NOW.getTime() + 240_000): JobContext => ({
   job,
   ownerId: job.ownerId,
   progress: null,

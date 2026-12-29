@@ -198,9 +198,7 @@ describe("trashQuestion", () => {
     async () => {
       const { requestId, banked, approved, draft } = await seed();
       const before = await getDashboard(db(), { ownerId: USER_A });
-      expect(before.bankedCount).toBe(1);
-      expect(before.undecidedTotal).toBe(1);
-      expect(before.pending[0]).toMatchObject({ undecided: 1, readyToSave: 1 });
+      expect(before.pending[0]).toMatchObject({ undecided: 1, readyToSave: 1, total: 3 });
 
       for (const questionId of [banked, approved, draft]) {
         expect(
@@ -221,8 +219,6 @@ describe("trashQuestion", () => {
         null,
       );
       const after = await getDashboard(db(), { ownerId: USER_A });
-      expect(after.bankedCount).toBe(0);
-      expect(after.undecidedTotal).toBe(0);
       expect(after.pending).toEqual([]);
     },
     DB_TEST_TIMEOUT,

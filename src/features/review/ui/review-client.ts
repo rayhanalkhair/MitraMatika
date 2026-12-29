@@ -1,9 +1,124 @@
+import { figureSchema } from "@/features/figures/spec";
 import { z } from "zod";
-import type { RequestReview } from "@/features/review/service/review";
+import type { RequestReview, ReviewQuestion } from "@/features/review/service/review";
 import { isTerminal } from "@/lib/jobs/client/status";
 import type { JobStatusValue } from "@/lib/jobs/status";
+import { COGNITIVE_LEVELS, COMPLEX_VARIANTS, OPTION_LABELS } from "@/lib/question-types";
 
-const label = z.enum(["A", "B", "C", "D"]);
+const label = z.enum(OPTION_LABELS);
+const mcOptions = z.array(
+  z.object({ label, textMd: z.string(), mistakeMd: z.string().optional() }),
+);
+const commonQuestion = z.object({
+  questionId: z.string(),
+  versionId: z.string(),
+  versionNo: z.number(),
+  rowVersion: z.number(),
+  decision: z.enum(["draft", "approved", "rejected"]),
+  override: z.boolean(),
+  banked: z.boolean(),
+  difficulty: z.enum(["mudah", "sedang", "sulit"]),
+  level: z.enum(COGNITIVE_LEVELS).nullable().optional(),
+  stemMd: z.string(),
+  figure: figureSchema.nullable().optional(),
+  stimulus: z
+    .object({
+      id: z.string(),
+      bodyMd: z.string(),
+      figure: figureSchema.nullable(),
+    })
+    .optional(),
+  illustration: z
+    .object({ src: z.string(), alt: z.string(), width: z.number(), height: z.number() })
+    .optional(),
+  pictureRemoved: z.literal(true).optional(),
+  pictureOptions: z
+    .object({
+      canDraw: z.boolean(),
+      pendingJobId: z.string().nullable(),
+      atLimit: z.literal(true).optional(),
+    })
+    .optional(),
+  answerDisplayMd: z.string(),
+  explanationMd: z.string(),
+  steps: z.array(z.string()),
+  sources: z.array(
+    z.object({
+      title: z.string().nullable(),
+      page: z.number().nullable(),
+      href: z.string().nullable(),
+    }),
+  ),
+  verification: z.object({
+    status: z.enum([
+      "terverifikasi",
+      "dicek_silang",
+      "belum_dapat_diverifikasi",
+      "ketidaksesuaian",
+    ]),
+    checked: z.boolean(),
+    checks: z.array(
+      z.object({
+        type: z.enum([
+          "numeric_eval",
+          "expression_equivalent",
+          "equation_solution",
+          "choice_matches_answer",
+          "statement_truth",
+          "other",
+        ]),
+        status: z.enum(["pass", "fail", "unsupported"]),
+        detail: z.string(),
+      }),
+    ),
+    crossCheck: z.enum(["agree", "disagree", "unknown"]).nullable(),
+    regenerated: z.boolean(),
+    regenerationFailed: z.boolean(),
+  }),
+});
+
+// One schema per type the list can parse: a new built type fails the type check here, instead of
+// failing the whole list at run time.
+const questionSchemas = {
+  multiple_choice: commonQuestion.extend({
+    type: z.literal("multiple_choice"),
+    options: mcOptions,
+    correctLabel: label,
+  }),
+  short_answer: commonQuestion.extend({
+    type: z.literal("short_answer"),
+    hitungan: z.boolean(),
+    unit: z.string().nullable(),
+    accepted: z.array(z.string()),
+  }),
+  complex_choice: commonQuestion.extend({
+    type: z.literal("complex_choice"),
+    variant: z.enum(COMPLEX_VARIANTS),
+    statements: z.array(
+      z.object({
+        textMd: z.string(),
+        correct: z.boolean(),
+        mistakeMd: z.string().optional(),
+      }),
+    ),
+  }),
+  essay: commonQuestion.extend({
+    type: z.literal("essay"),
+    keyPoints: z.array(z.string()),
+  }),
+  matching: commonQuestion.extend({
+    type: z.literal("matching"),
+    premises: z.array(z.object({ textMd: z.string(), response: z.string() })),
+    responses: z.array(z.string()),
+  }),
+  two_tier: commonQuestion.extend({
+    type: z.literal("two_tier"),
+    options: mcOptions,
+    correctLabel: label,
+    reason: z.object({ options: mcOptions, correctLabel: label }),
+  }),
+} satisfies Record<ReviewQuestion["type"], z.ZodType>;
+
 const reviewSchema = z.object({
   requested: z.number(),
   curriculum: z
@@ -17,56 +132,14 @@ const reviewSchema = z.object({
       sourceAnchor: z.string().nullable(),
     })
     .nullable(),
-  questions: z.array(
-    z.object({
-      questionId: z.string(),
-      versionId: z.string(),
-      versionNo: z.number(),
-      rowVersion: z.number(),
-      decision: z.enum(["draft", "approved", "rejected"]),
-      override: z.boolean(),
-      banked: z.boolean(),
-      difficulty: z.enum(["mudah", "sedang", "sulit"]),
-      stemMd: z.string(),
-      options: z.array(z.object({ label, textMd: z.string() })),
-      correctLabel: label,
-      answerDisplayMd: z.string(),
-      explanationMd: z.string(),
-      steps: z.array(z.string()),
-      sources: z.array(
-        z.object({
-          title: z.string().nullable(),
-          page: z.number().nullable(),
-          href: z.string().nullable(),
-        }),
-      ),
-      verification: z.object({
-        status: z.enum([
-          "terverifikasi",
-          "dicek_silang",
-          "belum_dapat_diverifikasi",
-          "ketidaksesuaian",
-        ]),
-        checked: z.boolean(),
-        checks: z.array(
-          z.object({
-            type: z.enum([
-              "numeric_eval",
-              "expression_equivalent",
-              "equation_solution",
-              "choice_matches_answer",
-              "other",
-            ]),
-            status: z.enum(["pass", "fail", "unsupported"]),
-            detail: z.string(),
-          }),
-        ),
-        crossCheck: z.enum(["agree", "disagree", "unknown"]).nullable(),
-        regenerated: z.boolean(),
-        regenerationFailed: z.boolean(),
-      }),
-    }),
-  ),
+  questions: z.array(z.union(Object.values(questionSchemas))),
+  pictureSkips: z
+    .object({
+      limit: z.number().optional(),
+      appFull: z.literal(true).optional(),
+      unavailable: z.literal(true).optional(),
+    })
+    .optional(),
 });
 
 export type ReviewResult =
@@ -95,6 +168,11 @@ export function reviewRefetchInterval(
   state: { status: "pending" | "error" | "success"; data?: ReviewResult },
   jobStatus: ReviewJobStatus,
 ): number | false {
+  // A picture job runs after its request's own job: ask until it is done.
+  const drawing =
+    state.data?.kind === "ok" &&
+    state.data.review.questions.some((q) => q.pictureOptions?.pendingJobId);
+  if (drawing && state.status !== "error") return 3_000;
   if (jobStatus === "stopped") return false;
   if (state.status === "error") return 15_000;
   if (state.data && state.data.kind !== "ok") return false;

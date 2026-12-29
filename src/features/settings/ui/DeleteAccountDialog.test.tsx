@@ -43,9 +43,36 @@ async function open() {
 }
 
 describe("DeleteAccountDialog", () => {
+  it("keeps its text left-aligned wherever it is opened from", async () => {
+    renderWithIntl(
+      <DeleteAccountDialog email={EMAIL} hasPassword={false} variant="link" />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Hapus akun saya" }));
+    expect(screen.getByRole("dialog").className).toContain("text-left");
+  });
+
+  it("can be a small link with no heading, for the waiting page", async () => {
+    renderWithIntl(
+      <DeleteAccountDialog email={EMAIL} hasPassword={false} variant="link" />,
+    );
+    expect(screen.queryByRole("heading")).toBeNull();
+    const link = screen.getByRole("button", { name: "Hapus akun saya" });
+    expect(link.className).toContain("underline");
+    await userEvent.click(link);
+    expect(
+      screen.getByRole("dialog", { name: "Hapus akun untuk selamanya?" }),
+    ).toBeTruthy();
+  });
+
   it("explains what is deleted and opens a dialog that asks for the account email", async () => {
     renderWithIntl(<DeleteAccountDialog email={EMAIL} hasPassword={false} />);
-    expect(screen.getByRole("heading", { level: 3, name: "Hapus akun" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Zona berbahaya" }),
+    ).toBeTruthy();
+    // Outline, not filled: the red fill is kept for the confirm button in the dialog.
+    expect(
+      screen.getByRole("button", { name: "Hapus akun" }).className.split(" "),
+    ).not.toContain("bg-destructive");
     expect(screen.queryByRole("dialog")).toBeNull();
     const dialog = await open();
     const input = screen.getByLabelText(`Ketik ${EMAIL}`);

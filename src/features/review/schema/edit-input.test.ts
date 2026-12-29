@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { LENGTH_LIMITS } from "@/features/generation";
+import { COMPLEX_LIMITS } from "@/features/question-types";
 import {
+  COMPLEX_EDIT_LIMITS,
   EDIT_LIMITS,
   editFormSchema,
+  editFormSchemaFor,
   editInputSchema,
   parseEditInput,
   type EditInput,
@@ -141,4 +144,40 @@ describe("editFormSchema", () => {
       editFormSchema.safeParse({ ...form, options: [...form.options].reverse() }).success,
     ).toBe(false);
   });
+});
+
+describe("PG kompleks edit", () => {
+  const form = (variant: string, correct: boolean[]) => ({
+    type: "complex_choice",
+    variant,
+    stemMd: "Soal",
+    statements: correct.map((right, i) => ({
+      textMd: `Pernyataan ${String(i)}`,
+      correct: right,
+    })),
+    explanationMd: "Penjelasan",
+    steps: [{ textMd: "Satu." }],
+  });
+  const parse = (raw: unknown) => editFormSchemaFor(raw).safeParse(raw);
+
+  it("takes the truth values and no typed answer", () => {
+    const parsed = parse(form("true_false", [true, false, true]));
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).not.toHaveProperty("answerDisplayMd");
+  });
+
+  it("needs two right options on a multi_select, and keeps the variant's count", () => {
+    const one = parse(form("multi_select", [true, false, false, false]));
+    expect(one.error?.issues.map((issue) => issue.path.join("."))).toEqual([
+      "statements",
+    ]);
+    expect(parse(form("multi_select", [true, true, false])).success).toBe(false);
+    expect(parse(form("multi_select", [true, true, false, false])).success).toBe(true);
+    expect(parse(form("agree", [true, false])).success).toBe(false);
+  });
+});
+
+it("keeps the PG kompleks limits equal to the structural checks'", () => {
+  const { max, minOptions, minStatements, minCorrect } = COMPLEX_LIMITS;
+  expect(COMPLEX_EDIT_LIMITS).toEqual({ max, minOptions, minStatements, minCorrect });
 });

@@ -5,7 +5,7 @@
 import { Image, View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
 import type { ExportDocument } from "../document-model";
-import { imageSize } from "../image-size";
+import { imageSize } from "@/lib/image-size";
 import { MM, type PdfContext, type PdfLayout } from "./context";
 import { plainText } from "./rich";
 

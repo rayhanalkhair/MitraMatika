@@ -18,6 +18,7 @@ import {
   learningObjectives,
   questions,
   schoolTemplates,
+  stimuli,
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
@@ -34,7 +35,15 @@ const NOW = new Date("2026-11-08T10:00:00.000Z");
 /** `count` approved and banked questions of the owner, one fixture question each. */
 export async function seedBankedQuestions(
   database: TestDatabase,
-  input: { ownerId: string; count: number; curriculum: Curriculum; bankedAt?: Date },
+  input: {
+    ownerId: string;
+    count: number;
+    curriculum: Curriculum;
+    bankedAt?: Date;
+    figure?: (index: number) => unknown;
+    // The questions are one stimulus set.
+    stimulus?: { bodyMd: string };
+  },
 ): Promise<string[]> {
   const { db } = database;
   const { requestId, jobId } = await seedGenerationRequest(db, {
@@ -59,8 +68,12 @@ export async function seedBankedQuestions(
         latencyMs: 5,
       },
       questions: Array.from({ length: input.count }, (_, i) =>
-        multipleChoiceQuestionSchema.parse(questionJson(i + 1)),
+        multipleChoiceQuestionSchema.parse({
+          ...questionJson(i + 1),
+          figure: input.figure?.(i),
+        }),
       ),
+      ...(input.stimulus ? { stimulus: input.stimulus } : {}),
       now: NOW,
     }),
   );
@@ -87,6 +100,7 @@ export async function clearAll(database: TestDatabase): Promise<void> {
   await d.delete(schoolTemplates);
   await d.delete(verificationRuns);
   await d.delete(questions);
+  await d.delete(stimuli);
   await d.delete(generationRuns);
   await d.delete(aiCalls);
   await d.delete(generationRequests);

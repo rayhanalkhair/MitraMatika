@@ -1,21 +1,10 @@
 // The Beranda read model. The caller applies `runAsUser`, so every statement also runs under RLS;
 // each one names owner_id as well because the service connection does not enforce RLS.
-// A fixed number of statements (at most four) whatever the number of rows.
+// A fixed number of statements (at most two) whatever the number of rows.
 // Undecided mirrors the review: a draft, or an approval that no longer matches the current version
 // (regenerated after approval; the status stays "approved" but the teacher sees a draft again).
 // Questions in the trash count nowhere.
-import {
-  and,
-  count,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  notInArray,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { generationRequests, jobs, questions } from "@/lib/db/schema";
 import type { AnyDb } from "@/features/generation";
 import { parseRequestSummary } from "@/features/generation";
@@ -29,17 +18,20 @@ export interface DashboardRequest {
 export type RunningItem = DashboardRequest & {
   jobStatus: "queued" | "running" | "deferred";
   runAfter: string | null;
-  progress: { done: number; total: number } | null;
+  // `batches` only for a request written in several batches: then `done` counts questions written.
+  progress: { done: number; total: number; batches?: number } | null;
   messageKey: string | null;
 };
-export type PendingItem = DashboardRequest & { undecided: number; readyToSave: number };
+// `total` counts every question of the request outside the trash: "3 dari 12 belum diputuskan".
+export type PendingItem = DashboardRequest & {
+  undecided: number;
+  readyToSave: number;
+  total: number;
+};
 export interface Dashboard {
   hasActivity: boolean;
   running: RunningItem[];
   pending: PendingItem[];
-  bankedCount: number;
-  // Every undecided draft of the teacher, not only those of the (capped) pending list.
-  undecidedTotal: number;
 }
 
 const SECTION_LIMIT = 5;
@@ -61,7 +53,7 @@ function parseProgress(progress: unknown): {
   if (typeof progress !== "object" || progress === null || Array.isArray(progress)) {
     return { progress: null, messageKey: null };
   }
-  const { done, total, messageKey } = progress as Record<string, unknown>;
+  const { done, total, batches, messageKey } = progress as Record<string, unknown>;
   const valid =
     typeof done === "number" &&
     typeof total === "number" &&
@@ -69,8 +61,10 @@ function parseProgress(progress: unknown): {
     Number.isInteger(total) &&
     done >= 0 &&
     done <= total;
+  const several =
+    typeof batches === "number" && Number.isInteger(batches) && batches >= 2;
   return {
-    progress: valid ? { done, total } : null,
+    progress: valid ? { done, total, ...(several ? { batches } : {}) } : null,
     messageKey: typeof messageKey === "string" ? messageKey : null,
   };
 }
@@ -116,6 +110,10 @@ export async function getDashboard(
               sql<number>`count(*) filter (where ${questions.status} = 'approved' and ${questions.approvedVersionId} = ${questions.currentVersionId} and ${questions.bankedAt} is null)`.mapWith(
                 Number,
               ),
+            total:
+              sql<number>`count(*) filter (where ${questions.currentVersionId} is not null)`.mapWith(
+                Number,
+              ),
           })
           .from(questions)
           .where(
@@ -126,52 +124,6 @@ export async function getDashboard(
             ),
           )
           .groupBy(questions.generationRequestId);
-
-  const banked = (
-    await db
-      .select({ n: count() })
-      .from(questions)
-      .where(
-        and(
-          eq(questions.ownerId, ownerId),
-          eq(questions.status, "approved"),
-          isNotNull(questions.bankedAt),
-          isNull(questions.deletedAt),
-          // Same as the bank (R19): a banked question stays counted while it is regenerated.
-          isNotNull(questions.approvedVersionId),
-        ),
-      )
-  ).at(0);
-
-  // The same "undecided" definition as the pending list, over all requests whose job is not active.
-  const undecidedTotal =
-    (
-      await db
-        .select({ n: count() })
-        .from(questions)
-        .innerJoin(
-          generationRequests,
-          and(
-            eq(generationRequests.id, questions.generationRequestId),
-            eq(generationRequests.ownerId, questions.ownerId),
-          ),
-        )
-        .leftJoin(
-          jobs,
-          and(
-            eq(jobs.id, generationRequests.jobId),
-            eq(jobs.ownerId, generationRequests.ownerId),
-          ),
-        )
-        .where(
-          and(
-            eq(questions.ownerId, ownerId),
-            isNull(questions.deletedAt),
-            or(isNull(jobs.status), notInArray(jobs.status, [...ACTIVE])),
-            sql`${questions.currentVersionId} is not null and (${questions.status} = 'draft' or (${questions.status} = 'approved' and ${questions.approvedVersionId} is distinct from ${questions.currentVersionId} and ${questions.bankedAt} is null))`,
-          ),
-        )
-    ).at(0)?.n ?? 0;
 
   const countsById = new Map(counts.map((c) => [c.requestId, c]));
   const running: RunningItem[] = [];
@@ -202,14 +154,17 @@ export async function getDashboard(
     const c = countsById.get(row.id);
     if (!c || c.undecided + c.readyToSave === 0 || pending.length >= SECTION_LIMIT)
       continue;
-    pending.push({ ...base, undecided: c.undecided, readyToSave: c.readyToSave });
+    pending.push({
+      ...base,
+      undecided: c.undecided,
+      readyToSave: c.readyToSave,
+      total: c.total,
+    });
   }
 
   return {
     hasActivity: requests.length > 0,
     running,
     pending,
-    bankedCount: banked?.n ?? 0,
-    undecidedTotal,
   };
 }

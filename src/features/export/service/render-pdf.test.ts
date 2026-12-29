@@ -156,6 +156,7 @@ function handBuilt(): ExportDocument {
         instructionsMd: "Sec $b$",
         items: [
           {
+            type: "multiple_choice",
             itemId: "i1",
             number: 1,
             stemMd: "Stem $x^2$",

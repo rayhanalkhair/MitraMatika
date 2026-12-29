@@ -31,6 +31,8 @@ export const generationRequests = pgTable.withRLS(
       .notNull()
       .default(sql`'{}'::jsonb`),
     sourceSelection: jsonb("source_selection"),
+    // Why some of the pictures asked for were not drawn (lib/illustration.ts).
+    pictureSkips: jsonb("picture_skips"),
     status: text("status").notNull().default("queued"),
     jobId: uuid("job_id"),
     createdAt: createdAt(),

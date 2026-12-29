@@ -11,8 +11,6 @@ export type Gateway = ReturnType<typeof createGateway>;
 // A model call can take up to about a minute (two 30 s provider timeouts) and the function is
 // killed at 300 s, so a step must not start with less than this left of the runner's budget.
 export const MIN_REMAINING_MS = 90_000;
-// Output tokens reserved per question when the gateway estimates the cost of a call.
-export const OUTPUT_TOKENS_PER_QUESTION = 700;
 // When the per-minute (not the daily) budget refuses a call, try again after this long.
 export const QUOTA_RETRY_MS = 60_000;
 
@@ -27,10 +25,18 @@ export function pgCodeOf(error: unknown): string {
   return "";
 }
 
+// The most a step may wait for a lock: the function's own maximum run (maxDuration 300 s). A
+// deadline and a clock that disagree (a test clock frozen in the past) must not reach Postgres as a
+// lock_timeout past its integer range (22023).
+export const MAX_LOCK_WAIT_MS = 300_000;
+
 // How long a step may wait for a model lock: whatever is left of the runner budget after the call
-// itself needs its minimum, and never less than a second. An integer, never user input.
+// itself needs its minimum, never less than a second and never more than MAX_LOCK_WAIT_MS. An
+// integer, never user input.
 export function lockWaitMs(deadlineMs: number, nowMs: number): number {
-  return Math.max(1_000, Math.floor(deadlineMs - nowMs - MIN_REMAINING_MS));
+  const left = Math.floor(deadlineMs - nowMs - MIN_REMAINING_MS);
+  if (!Number.isFinite(left)) return 1_000;
+  return Math.min(MAX_LOCK_WAIT_MS, Math.max(1_000, left));
 }
 
 // A provider 429 defers the job (without using an attempt) at most this many times; the next one

@@ -1,15 +1,24 @@
 // Test fixtures for the export tests: an approval snapshot with its version content, and a template.
 import type { TemplateView } from "@/features/templates";
 import type { ExportSnapshot, ExportVersion } from "./service/document-model";
+import type { EssayExportVersion } from "./service/layouts/essay";
+import type { TwoTierExportVersion } from "./service/layouts/two-tier";
+import type { McExportVersion } from "./service/layouts/mc";
+import type { MatchingExportVersion } from "./service/layouts/matching";
+import type { ComplexChoiceExportVersion } from "./service/layouts/complex-choice";
+import type { ShortAnswerExportVersion } from "./service/layouts/short-answer";
 
 type Label = "A" | "B" | "C" | "D";
+
+type Extras = Pick<ExportVersion, "figure" | "stimulus">;
 
 export function version(
   stemMd: string,
   correct: Label = "B",
-  overrides: Partial<ExportVersion> = {},
-): ExportVersion {
+  overrides: Partial<McExportVersion> & Extras = {},
+): McExportVersion & Extras {
   return {
+    type: "multiple_choice",
     stemMd,
     options: (["A", "B", "C", "D"] as const).map((label) => ({
       label,
@@ -19,6 +28,89 @@ export function version(
     steps: ["Langkah satu.", "Langkah dua."],
     explanationMd: "",
     ...overrides,
+  };
+}
+
+export function shortVersion(
+  stemMd: string,
+  overrides: Partial<ShortAnswerExportVersion> = {},
+): ShortAnswerExportVersion {
+  return {
+    type: "short_answer",
+    stemMd,
+    hitungan: false,
+    answerDisplayMd: "$\\frac{3}{4}$",
+    unit: null,
+    accepted: [],
+    steps: ["Langkah satu."],
+    explanationMd: "",
+    ...overrides,
+  };
+}
+
+export function complexVersion(
+  stemMd: string,
+  variant: ComplexChoiceExportVersion["variant"],
+  statements: [string, boolean][],
+): ComplexChoiceExportVersion {
+  return {
+    type: "complex_choice",
+    stemMd,
+    variant,
+    statements: statements.map(([textMd, correct]) => ({ textMd, correct })),
+    steps: ["Langkah satu."],
+    explanationMd: "",
+  };
+}
+
+export function matchingVersion(
+  stemMd: string,
+  premises: [string, string][],
+  responses: string[],
+): MatchingExportVersion {
+  return {
+    type: "matching",
+    stemMd,
+    premises: premises.map(([textMd, response]) => ({ textMd, response })),
+    responses,
+    steps: ["Langkah satu."],
+    explanationMd: "",
+  };
+}
+
+export function essayVersion(
+  stemMd: string,
+  overrides: Partial<EssayExportVersion> = {},
+): EssayExportVersion {
+  return {
+    type: "essay",
+    stemMd,
+    answerDisplayMd: "Jawaban model.",
+    keyPoints: ["Poin satu.", "Poin dua."],
+    steps: ["Langkah satu."],
+    explanationMd: "",
+    ...overrides,
+  };
+}
+
+export function twoTierVersion(
+  stemMd: string,
+  correct: Label,
+  reason: Label,
+): TwoTierExportVersion {
+  const options = (word: string) =>
+    (["A", "B", "C", "D"] as const).map((label, i) => ({
+      label,
+      textMd: `${word} ${String(i + 1)}`,
+    }));
+  return {
+    type: "two_tier",
+    stemMd,
+    options: options("Jawab"),
+    correctLabel: correct,
+    reason: { options: options("Sebab"), correctLabel: reason },
+    steps: ["Langkah satu."],
+    explanationMd: "",
   };
 }
 
@@ -123,6 +215,7 @@ export const template: TemplateView = {
   defaultInstructions: "Kerjakan dengan jujur.",
   paperSize: "A4",
   font: "times",
+  answerLines: 6,
   isDefault: true,
   hasLogo: false,
 };

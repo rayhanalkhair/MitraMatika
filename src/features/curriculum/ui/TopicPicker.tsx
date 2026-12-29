@@ -12,7 +12,6 @@ import {
   useTransition,
 } from "react";
 import { useFormContext, type UseFormReturn } from "react-hook-form";
-import { CurriculumChip } from "@/components/curriculum/CurriculumChip";
 import { TopicErrorContext } from "@/features/generation/ui/topic-error-context";
 import {
   filterTopics,
@@ -168,7 +167,7 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                   return (
                     <li
                       key={topic.stableKey}
-                      className={`rounded-lg border p-3.5 transition-colors duration-150 ${
+                      className={`rounded-lg border p-3 transition-colors duration-150 ${
                         selected === topic.stableKey
                           ? "border-primary bg-accent ring-2 ring-primary"
                           : "border-border bg-card hover:border-primary/40"
@@ -193,41 +192,11 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                           <span className="font-heading font-semibold">
                             {topic.title}
                           </span>
-                          <span className="text-sm text-muted-foreground">
+                          <span className="line-clamp-2 text-sm text-muted-foreground">
                             {topic.scopeNotes}
                           </span>
                         </label>
                       </div>
-                      {topic.objectives.length > 0 && (
-                        <ul className="mt-2 flex flex-wrap gap-1.5 pl-8">
-                          {topic.objectives.map((objective) => (
-                            <li key={objective.id}>
-                              <CurriculumChip code={objective.code} />
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <details className="mt-2 pl-8">
-                        <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-primary">
-                          {t("objectivesSummary", {
-                            count: String(topic.objectives.length),
-                          })}
-                        </summary>
-                        {topic.objectives.length === 0 ? (
-                          <p className="text-sm text-muted-foreground">
-                            {t("noObjectives")}
-                          </p>
-                        ) : (
-                          <ul className="list-disc pl-5 text-sm">
-                            {topic.objectives.map((objective) => (
-                              <li key={objective.id}>
-                                <span className="font-medium">{objective.code}</span>{" "}
-                                {objective.text}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </details>
                     </li>
                   );
                 })}

@@ -11,6 +11,7 @@ import {
 import { createMemoryStore, type MemoryStore } from "@/lib/storage/memory";
 import { seedMaterial } from "../fixtures/library";
 import { makeImage } from "../test-support";
+import { watchTransactions } from "@/test/watch-transactions";
 import { handleMaterialFileRequest, type MaterialFileDeps } from "./file-route";
 
 let database: TestDatabase;
@@ -71,6 +72,16 @@ describe("GET /api/materials/[id]/file", () => {
     expect(response.headers.get("content-security-policy")).toContain("sandbox");
   });
 
+  it("still serves a file of a teacher who is above the new storage cap", async () => {
+    const { id } = await seedPhoto();
+    await database.db
+      .update(materials)
+      .set({ sizeBytes: 400 * 1024 * 1024 })
+      .where(eq(materials.id, id));
+    const response = await handleMaterialFileRequest(id, deps(USER_A, true));
+    expect(response.status).toBe(200);
+  });
+
   it("redirects to a 5-minute signed URL when files are in R2", async () => {
     const { id, key } = await seedPhoto();
     const response = await handleMaterialFileRequest(id, deps(USER_A, false));
@@ -79,6 +90,9 @@ describe("GET /api/materials/[id]/file", () => {
     expect(location.pathname).toBe(`/${key}`);
     expect(location.searchParams.get("expires")).toBe("300");
     expect(response.headers.get("cache-control")).toBe("no-store");
+    // The viewer file is shown inline as the type we stored, never as what the object claims.
+    expect(location.searchParams.get("inline")).toBe("image/png");
+    expect(location.searchParams.get("download")).toBeNull();
   });
 
   it("answers 404 for another teacher's material, a trashed one and a malformed id", async () => {
@@ -102,5 +116,16 @@ describe("GET /api/materials/[id]/file", () => {
       authorize: () => Promise.resolve({ ok: false as const, error: "unauthenticated" }),
     });
     expect(response.status).toBe(401);
+  });
+});
+
+describe("the lookup runs as the teacher (row-level security)", () => {
+  it("reads the material row inside a transaction as the authenticated role, naming the teacher", async () => {
+    const { id } = await seedPhoto();
+    const watch = watchTransactions(database.db);
+    const response = await handleMaterialFileRequest(id, deps(USER_A, true));
+    watch.restore();
+    expect(response.status).toBe(200);
+    expect(watch.ranAsTeacher()).toBe(true);
   });
 });

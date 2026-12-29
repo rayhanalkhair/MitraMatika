@@ -20,24 +20,23 @@ import {
 } from "@/lib/jobs/handler";
 import type { Progress } from "@/lib/jobs/types";
 import { createCurriculumRepository } from "@/features/curriculum";
+import { MIN_SET_SIZE } from "@/lib/question-types";
 import { AUDIT_DRAFTS_GENERATED } from "./audit";
 import { buildContextPack } from "./context-pack";
-import { generateMultipleChoiceBatch } from "./generate-mc";
+import { generateBatchOf, generationPromptVersion } from "./generate-by-type";
 import {
   countDrafts,
   countProviderDeferrals,
   countRepairDeferrals,
+  finishedBatchNumbers,
   insertAiCall,
   loadRequest,
   persistDrafts,
   setRequestStatus,
   type AnyDb,
 } from "./persist";
-import {
-  materialContextBudget,
-  promptVersionOf,
-  type GenerateMcParams,
-} from "./prompts/generate-mc.id";
+import { enqueueRequestPictures } from "./illustrate";
+import { materialContextBudget, type GenerateMcParams } from "./prompts/generate-mc.id";
 import {
   materialSelectionSchema,
   type MaterialSelection,
@@ -48,27 +47,36 @@ import { citationSources, type MaterialPack } from "./material-sources";
 import type { TopicDetail } from "@/features/curriculum";
 import {
   createGenerationBudget,
+  batchReservation,
   estimateBatchTokens,
+  figureTokens,
   GENERATE_QUOTA,
+  STIMULUS_OUTPUT_TOKENS,
   planQuota,
   readRecentSpends,
 } from "./quota";
 import { generationParamsSchema } from "./request-params";
-import { hashSeed } from "./seeded-shuffle";
-import { shuffleQuestionOptions } from "./shuffle-options";
+import { hashSeed } from "@/lib/seeded-shuffle";
 import {
   aiErrorCode,
   lockWaitMs,
   MAX_PROVIDER_DEFERRALS,
   MIN_REMAINING_MS,
-  OUTPUT_TOKENS_PER_QUESTION,
   pgCodeOf,
   providerRetryDelayMs,
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { checkMultipleChoice, type StructuralFinding } from "./structural-checks";
-import { verifyRequest, type StatusCounts } from "./verify-batch";
+import {
+  figureOf,
+  liftMarkdownTable,
+  unmarkExtraInfo,
+  stimulusFindings,
+  typeDef,
+  type StructuralFinding,
+} from "@/features/question-types";
+import { planBatches, type BatchPlan } from "./plan-batches";
+import { requestStatusCounts, verifyRequest, type StatusCounts } from "./verify-batch";
 import { logger } from "@/lib/logger";
 
 export type { Gateway };
@@ -80,6 +88,8 @@ export interface GenerateBatchDeps {
   // Run the verification phase (claims, cross-check, regeneration) after the drafts are saved.
   // Default true; only the generation-only tests turn it off.
   verify?: boolean;
+  /** Whether pictures are offered; the configured feature by default. */
+  picturesAvailable?: () => boolean;
 }
 
 const payloadSchema = z.object({ requestId: z.guid() });
@@ -110,6 +120,63 @@ function countFindings(findings: StructuralFinding[]): Record<string, number> {
   return counts;
 }
 
+const mismatchMetadata = (count = 0) => (count > 0 ? { levelMismatches: count } : {});
+
+// A batch may have one contradicted question regenerated; its price is part of the batch's estimate.
+const MAX_REGENERATIONS_PER_BATCH = 1;
+
+// What the batches of a request have found so far. It travels in the job's progress from step to
+// step, so the one completion event at the end is about the whole request.
+interface Tally {
+  rejected: number;
+  findings: Record<string, number>;
+  levelMismatches: number;
+  durationMs: number;
+}
+
+const emptyTally = (): Tally => ({
+  rejected: 0,
+  findings: {},
+  levelMismatches: 0,
+  durationMs: 0,
+});
+
+const carrySchema = z.object({
+  hops: z.number().int().min(0).optional(),
+  acc: z
+    .object({
+      rejected: z.number().default(0),
+      findings: z.record(z.string(), z.number()).default({}),
+      levelMismatches: z.number().default(0),
+      durationMs: z.number().default(0),
+    })
+    .optional(),
+});
+
+// The follow-up run's hop count and the running tally, from the previous step's progress.
+function readCarry(progress: Progress | null): { hops?: number; tally: Tally } {
+  const parsed = carrySchema.safeParse(progress ?? {});
+  return {
+    ...(parsed.success && parsed.data.hops !== undefined
+      ? { hops: parsed.data.hops }
+      : {}),
+    tally: parsed.success && parsed.data.acc ? parsed.data.acc : emptyTally(),
+  };
+}
+
+function addTally(tally: Tally, batch: Tally): Tally {
+  const findings = { ...tally.findings };
+  for (const [code, count] of Object.entries(batch.findings)) {
+    findings[code] = (findings[code] ?? 0) + count;
+  }
+  return {
+    rejected: tally.rejected + batch.rejected,
+    findings,
+    levelMismatches: tally.levelMismatches + batch.levelMismatches,
+    durationMs: tally.durationMs + batch.durationMs,
+  };
+}
+
 type CallOutcome =
   | { kind: "already_saved"; count: number }
   | { kind: "wait" }
@@ -122,6 +189,8 @@ type CallOutcome =
       durationMs: number;
       rejected: number;
       findings: Record<string, number>;
+      // Kept questions whose own level differs from the slot's target (recorded, not refused).
+      levelMismatches: number;
     }
   | { kind: "failed"; error: unknown };
 
@@ -139,6 +208,23 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
   const now = deps.now ?? (() => new Date());
   const curriculum = createCurriculumRepository(deps.db);
   const verifyEnabled = deps.verify ?? true;
+
+  // Pictures are decoration: a failure to queue them never fails the request.
+  async function queuePictures(requestId: string, ownerId: string): Promise<void> {
+    try {
+      await enqueueRequestPictures(deps.db, {
+        ownerId,
+        requestId,
+        now: now(),
+        available: deps.picturesAvailable,
+      });
+    } catch (error) {
+      logger.error(
+        { module: "generation", code: pgCodeOf(error) },
+        "generate_batch: could not queue the pictures",
+      );
+    }
+  }
 
   async function run(ctx: JobContext, requestId: string): Promise<HandlerResult> {
     const { job, ownerId } = ctx;
@@ -158,6 +244,10 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       );
     }
     const params = parsed.data;
+    // The request is written in batches of at most 5, one batch per step. The plan is worked out
+    // from the stored params alone, so a resumed job rebuilds the same one.
+    const plan = planBatches(params);
+    const carried = readCarry(ctx.progress);
     // Material mode (plan decision 8): the selection is checked again for this owner every time
     // the material is read, so a material trashed or changed since the request gives nothing.
     let selection: MaterialSelection | null = null;
@@ -176,6 +266,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
     const loadMaterial = async (
       topicId: string,
       count: number,
+      type: BatchPlan["type"],
+      set?: BatchPlan,
     ): Promise<{ pack: MaterialPack | null; unrelated: boolean; tokens: number }> => {
       if (!selection) return { pack: null, unrelated: false, tokens: 0 };
       const context = await buildMaterialContext(deps.db, {
@@ -183,7 +275,12 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         materialId: selection.materialId,
         selection,
         topicId,
-        maxTokens: materialContextBudget(count),
+        maxTokens: materialContextBudget(
+          count,
+          type,
+          params.figures === "auto" && set?.figures !== false,
+          set?.stimulusSet === true,
+        ),
       });
       return {
         pack:
@@ -199,8 +296,9 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
     const packFor = (
       topic: TopicDetail,
       material: MaterialPack | null,
+      batch?: BatchPlan,
     ): GenerateMcParams => {
-      const pack = buildContextPack(topic, params);
+      const pack = buildContextPack(topic, params, batch);
       return material
         ? {
             ...pack,
@@ -212,40 +310,101 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           }
         : pack;
     };
-    const progress = (step: string, done: number): Progress => ({
+
+    // `done` is the number of questions written so far, over all batches. A request of one batch
+    // keeps the small shape it always had; a longer one also carries where it is (batch, the
+    // question range, the running tally) and the follow-up run's hop count.
+    const progress = (
+      step: string,
+      done: number,
+      extra: { batch?: BatchPlan; tally?: Tally; messageKey?: string } = {},
+    ): Progress => ({
       step,
       done,
       total: params.quantity,
+      ...(plan.length > 1
+        ? {
+            batches: plan.length,
+            ...(extra.batch
+              ? {
+                  batch: extra.batch.index + 1,
+                  from: extra.batch.start + 1,
+                  to: extra.batch.start + extra.batch.count,
+                }
+              : {}),
+            acc: extra.tally ?? carried.tally,
+          }
+        : {}),
+      ...(carried.hops !== undefined ? { hops: carried.hops } : {}),
+      ...(extra.messageKey ? { messageKey: extra.messageKey } : {}),
     });
-    const finish = async (count: number): Promise<HandlerResult> => {
+
+    if (request.status === "cancelled") {
+      return { kind: "done", progress: progress("cancelled", 0) };
+    }
+
+    const savedAtStart = await countDrafts(deps.db, { requestId, ownerId });
+    const written = new Set(await finishedBatchNumbers(deps.db, { requestId, ownerId }));
+    const next = plan.find((batch) => !written.has(batch.index + 1));
+
+    // Not enough runner time left (or the model lock is busy): hand the job back to run when the
+    // runner budget ends. "continue" would be claimed again at once and spin.
+    const waiting = (batch?: BatchPlan): HandlerResult => ({
+      kind: "defer",
+      runAfter: new Date(ctx.deadline),
+      progress: progress("waiting", savedAtStart, { batch }),
+    });
+
+    // Every batch is written and checked: complete the request. A re-run of an already completed
+    // request must not count the completion twice.
+    const complete = async (
+      saved: number,
+      tally: Tally,
+      verified?: { counts: StatusCounts; regenerated: number },
+    ): Promise<HandlerResult> => {
+      // Queued before the request reads as finished, so the review page never misses them.
+      if (params.pictures && selection === null) {
+        await queuePictures(requestId, ownerId);
+      }
+      const status = saved >= params.quantity ? "succeeded" : "partial";
       await setRequestStatus(deps.db, {
         requestId,
         ownerId,
         jobId: job.id,
-        status: count >= params.quantity ? "succeeded" : "partial",
+        status,
         now: now(),
       });
-      return { kind: "done", progress: progress("saved", count) };
+      const alreadyCompleted =
+        request.status === "succeeded" || request.status === "partial";
+      if (!alreadyCompleted) {
+        await recordUsage(deps.db, {
+          ownerId,
+          event: "generation_completed",
+          entityType: "generation_request",
+          entityId: requestId,
+          durationMs: tally.durationMs > 0 ? tally.durationMs : undefined,
+          metadata: {
+            requested: params.quantity,
+            returned: saved,
+            status,
+            rejected: tally.rejected,
+            findings: tally.findings,
+            ...mismatchMetadata(tally.levelMismatches),
+            ...(verified
+              ? { verified: verified.counts, regenerated: verified.regenerated }
+              : {}),
+          },
+        });
+      }
+      return { kind: "done", progress: progress("saved", saved, { tally }) };
     };
 
-    // Not enough runner time left (or the model lock is busy): hand the job back to run when the
-    // runner budget ends. "continue" would be claimed again at once and spin.
-    const waiting = (): HandlerResult => ({
-      kind: "defer",
-      runAfter: new Date(ctx.deadline),
-      progress: progress("waiting", 0),
-    });
-
-    // Verifies every saved draft (and regenerates a contradicted one once), then completes the
-    // request. `extra` carries what generation already knows (rejected counts, duration).
-    const verifyAndFinish = async (
-      count: number,
-      extra: {
-        durationMs?: number;
-        rejected?: number;
-        findings?: Record<string, number>;
-      },
-    ): Promise<HandlerResult> => {
+    // Verifies the drafts of one batch (and regenerates a contradicted one, at most once per
+    // batch), or answers with the defer that stops the step. `null`: the batch is verified.
+    const verifyBatch = async (
+      batch: BatchPlan,
+      tally: Tally,
+    ): Promise<HandlerResult | null> => {
       // A resumed verification shows as running again (a no-op unless queued or deferred).
       await setRequestStatus(deps.db, {
         requestId,
@@ -261,6 +420,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           ownerId,
           jobId: job.id,
           requestId,
+          batchNo: batch.index + 1,
+          maxRegenerations: MAX_REGENERATIONS_PER_BATCH,
           deadline: ctx.deadline,
           loadContext: async () => {
             const topic = await curriculum.getTopicInVersion(
@@ -269,13 +430,13 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             );
             if (!topic) return null;
             // A material question is regenerated from the material only; gone means no replacement.
-            const material = (await loadMaterial(topic.id, 1)).pack;
+            const material = (await loadMaterial(topic.id, 1, batch.type)).pack;
             if (selection && !material) return null;
             return {
               topicId: topic.id,
               sourceRef: topic.sourceRef,
               curriculumVersionId: params.curriculumVersionId,
-              pack: packFor(topic, material),
+              pack: packFor(topic, material, batch),
               ...(material ? { material } : {}),
             };
           },
@@ -283,76 +444,57 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           requireCitations: selection !== null,
         },
       );
-      if (outcome.kind === "defer") {
-        const deferred = outcome.reason !== "time";
-        if (deferred) {
-          await setRequestStatus(deps.db, {
-            requestId,
-            ownerId,
-            jobId: job.id,
-            status: "deferred",
-            from: ["running", "queued", "deferred"],
-            now: now(),
-          });
-        }
-        const messageKey =
-          outcome.reason === "provider"
-            ? "provider_rate_limited"
-            : outcome.reason === "quota_daily" || outcome.reason === "quota_minute"
-              ? outcome.reason
-              : undefined;
-        return {
-          kind: "defer",
-          runAfter: outcome.runAfter,
-          progress: {
-            ...progress(deferred ? "deferred" : "waiting", 0),
-            ...(messageKey ? { messageKey } : {}),
-          },
-        };
-      }
-      const status = count >= params.quantity ? "succeeded" : "partial";
-      await setRequestStatus(deps.db, {
-        requestId,
-        ownerId,
-        jobId: job.id,
-        status,
-        now: now(),
-      });
-      // A re-run of an already completed request must not count the completion twice.
-      const alreadyCompleted =
-        request.status === "succeeded" || request.status === "partial";
-      if (!alreadyCompleted) {
-        const verified: StatusCounts = outcome.counts;
-        await recordUsage(deps.db, {
+      if (outcome.kind !== "defer") return null;
+      const deferred = outcome.reason !== "time";
+      if (deferred) {
+        await setRequestStatus(deps.db, {
+          requestId,
           ownerId,
-          event: "generation_completed",
-          entityType: "generation_request",
-          entityId: requestId,
-          durationMs: extra.durationMs,
-          metadata: {
-            requested: params.quantity,
-            returned: count,
-            status,
-            rejected: extra.rejected ?? 0,
-            findings: extra.findings ?? {},
-            verified,
-            regenerated: outcome.regenerated,
-          },
+          jobId: job.id,
+          status: "deferred",
+          from: ["running", "queued", "deferred"],
+          now: now(),
         });
       }
-      return { kind: "done", progress: progress("saved", count) };
+      const messageKey =
+        outcome.reason === "provider"
+          ? "provider_rate_limited"
+          : outcome.reason === "quota_daily" || outcome.reason === "quota_minute"
+            ? outcome.reason
+            : undefined;
+      return {
+        kind: "defer",
+        runAfter: outcome.runAfter,
+        progress: progress(
+          deferred ? "deferred" : "waiting",
+          await countDrafts(deps.db, { requestId, ownerId }),
+          { batch, tally, ...(messageKey ? { messageKey } : {}) },
+        ),
+      };
     };
 
-    if (request.status === "cancelled") {
-      return { kind: "done", progress: progress("cancelled", 0) };
-    }
-    const existing = await countDrafts(deps.db, { requestId, ownerId });
-    if (existing > 0) {
-      return verifyEnabled ? verifyAndFinish(existing, {}) : finish(existing);
+    // Batches written by an earlier step are verified first: a step that died after writing a
+    // batch, or deferred its verification, finishes that before anything new is written.
+    if (verifyEnabled) {
+      for (const batch of plan.filter((candidate) => written.has(candidate.index + 1))) {
+        const stop = await verifyBatch(batch, carried.tally);
+        if (stop) return stop;
+      }
     }
 
+    if (!next) {
+      const saved = await countDrafts(deps.db, { requestId, ownerId });
+      if (!verifyEnabled) return complete(saved, carried.tally);
+      return complete(
+        saved,
+        carried.tally,
+        await requestStatusCounts(deps.db, { requestId, ownerId }),
+      );
+    }
+    const batch = next;
+
     if (ctx.deadline - now().getTime() < MIN_REMAINING_MS) {
-      return waiting();
+      return waiting(batch);
     }
 
     await setRequestStatus(deps.db, {
@@ -374,7 +516,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         "Topik untuk permintaan ini tidak ditemukan.",
       );
     }
-    const loaded = await loadMaterial(topic.id, params.quantity);
+    const loaded = await loadMaterial(topic.id, batch.count, batch.type, batch);
     const material = loaded.pack;
     if (selection && !material) {
       throw loaded.unrelated
@@ -387,8 +529,18 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             "Materi sumber tidak dapat dipakai.",
           );
     }
-    const pack = packFor(topic, material);
-    const promptVersion = promptVersionOf(pack);
+    const pack = packFor(topic, material, batch);
+    const promptVersion = generationPromptVersion(batch.type, pack);
+    // What the batch may cost: its questions, its material, and (when it is verified) the one
+    // regeneration it is allowed.
+    const figures = pack.figures === true;
+    const batchEstimate =
+      estimateBatchTokens(batch.count, batch.type) +
+      (verifyEnabled ? estimateBatchTokens(1, batch.type) : 0) +
+      (batch.stimulusSet ? STIMULUS_OUTPUT_TOKENS : 0) +
+      figureTokens(batch.count, figures) +
+      (verifyEnabled ? figureTokens(1, figures) : 0) +
+      loaded.tokens;
 
     const waitMs = lockWaitMs(ctx.deadline, now().getTime());
     let outcome: CallOutcome;
@@ -405,9 +557,14 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         );
         await tx.execute(sql.raw("set local lock_timeout = 0"));
 
-        // Another run (or a run whose lease expired) may have saved the drafts while this one waited.
-        const saved = await countDrafts(tx, { requestId, ownerId });
-        if (saved > 0) return { kind: "already_saved", count: saved };
+        // Another run (or a run whose lease expired) may have saved this batch while this one waited.
+        const savedBatches = await finishedBatchNumbers(tx, { requestId, ownerId });
+        if (savedBatches.includes(batch.index + 1)) {
+          return {
+            kind: "already_saved",
+            count: await countDrafts(tx, { requestId, ownerId }),
+          };
+        }
 
         // Waiting for the lock can take a while, so the time left is checked again before a call that
         // may last about a minute; the next step starts again from a fresh runner budget.
@@ -416,7 +573,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         const spends = await readRecentSpends(tx, GENERATE_QUOTA.model, now());
         const plan = planQuota({
           spends,
-          estimate: estimateBatchTokens(params.quantity) + loaded.tokens,
+          estimate: batchEstimate,
           perDay: GENERATE_QUOTA.perDay,
           now: now(),
         });
@@ -432,11 +589,12 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         const startedAt = now().getTime();
         let result;
         try {
-          result = await generateMultipleChoiceBatch(
+          result = await generateBatchOf(
+            batch.type,
             deps.createGateway(createGenerationBudget(spends, () => now().getTime())),
             pack,
             {
-              maxOutputTokens: params.quantity * OUTPUT_TOKENS_PER_QUESTION,
+              maxOutputTokens: batchReservation(batch, pack.figures),
               onUsage: (usage) => {
                 spent.inputTokens += usage.inputTokens;
                 spent.outputTokens += usage.outputTokens;
@@ -505,7 +663,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             const fresh = await readRecentSpends(tx, GENERATE_QUOTA.model, now());
             const again = planQuota({
               spends: fresh,
-              estimate: estimateBatchTokens(params.quantity) + loaded.tokens,
+              estimate: batchEstimate,
               perDay: GENERATE_QUOTA.perDay,
               now: now(),
             });
@@ -521,29 +679,49 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         }
 
         const latencyMs = now().getTime() - startedAt;
-        // Every returned question is checked; the first `quantity` that pass are kept, so a valid
-        // surplus question can fill the place of a rejected one. Rejected questions are not saved.
-        const checked = result.value.questions.map((question) => ({
+        // Every returned question is checked; the first `count` of the batch that pass are kept, so a
+        // valid surplus question can fill the place of a rejected one. Rejected questions are not saved.
+        const { stimulus } = result.value;
+        // A set's questions depend on its figure: a wrong one refuses the whole set.
+        const setFindings = stimulus
+          ? stimulusFindings(stimulus, result.value.questions)
+          : [];
+        const checked = result.value.questions.map((question, slot) => ({
           question,
-          findings: checkMultipleChoice(question),
+          target: pack.levels?.[slot],
+          findings: [...typeDef(batch.type).structuralChecks(question), ...setFindings],
         }));
         const rejectedChecks = checked.filter((item) => item.findings.length > 0);
         const findingCounts = countFindings(
           rejectedChecks.flatMap((item) => item.findings),
         );
-        const drafts = checked
+        const kept = checked
           .filter((item) => item.findings.length === 0)
-          .slice(0, params.quantity)
+          .slice(0, batch.count);
+        const levelMismatches = kept.filter(
+          ({ question, target }) =>
+            target && question.metadata.level && question.metadata.level !== target,
+        ).length;
+        const drafts = kept
           // The model puts the key first almost every time. Shuffled here, after the structural
           // checks and before anything is saved, because versions are immutable and verification
-          // reads the saved version. Seeded by request and position, so a retry gives the same order.
-          .map((item, index) =>
-            shuffleQuestionOptions(
-              item.question,
-              hashSeed(`${requestId}:${String(index)}`),
-            ),
-          );
-        if (drafts.length === 0) {
+          // reads the saved version. Seeded by request and position in the request, so a retry
+          // gives the same order.
+          .map(({ question, target }, index) => {
+            const level = question.metadata.level ?? target;
+            return typeDef(batch.type).arrangeOptions(
+              {
+                ...question,
+                // The student sorts out the extra information: nothing in the text points at it.
+                stem_md: unmarkExtraInfo(question.stem_md),
+                metadata: { ...question.metadata, level },
+              },
+              hashSeed(`${requestId}:${String(batch.start + index)}`),
+            );
+          });
+        // A set is three questions or more: with fewer left, the whole call is tried again.
+        const least = batch.stimulusSet ? Math.min(MIN_SET_SIZE, batch.count) : 1;
+        if (drafts.length < least) {
           // The call succeeded and cost tokens, but nothing is usable: record the spend as an error
           // row (no drafts, no generation run) and let the runner retry.
           await insertAiCall(tx, {
@@ -593,7 +771,18 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
                 usage: spent,
                 latencyMs,
               },
+              type: batch.type,
               questions: drafts,
+              ...(stimulus
+                ? {
+                    // After the checks, which read the table in the text: stored as a figure.
+                    stimulus: liftMarkdownTable({
+                      bodyMd: unmarkExtraInfo(stimulus.body_md),
+                      figure: figureOf(stimulus),
+                    }),
+                  }
+                : {}),
+              batchNo: batch.index + 1,
               ...(materialSources ? { materialSources } : {}),
               now: now(),
             });
@@ -630,6 +819,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           durationMs: latencyMs,
           rejected: rejectedChecks.length,
           findings: findingCounts,
+          levelMismatches,
         };
       });
     } catch (error) {
@@ -637,11 +827,40 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       outcome = { kind: "wait" };
     }
 
+    // What follows a written batch: the rest of the request is written by the next step (due at
+    // once; the model's per-minute budget decides when it really starts), or the request is complete.
+    const afterBatch = async (tally: Tally): Promise<HandlerResult> => {
+      const saved = await countDrafts(deps.db, { requestId, ownerId });
+      const following = plan.at(batch.index + 1);
+      if (following) {
+        return {
+          kind: "defer",
+          runAfter: now(),
+          // A saved batch is a step that worked: a transient failure of an earlier batch must not
+          // use up the retries of the later ones.
+          resetAttempts: true,
+          progress: progress("batch_saved", saved, { batch: following, tally }),
+        };
+      }
+      if (!verifyEnabled) return complete(saved, tally);
+      return complete(
+        saved,
+        tally,
+        await requestStatusCounts(deps.db, { requestId, ownerId }),
+      );
+    };
+
     switch (outcome.kind) {
-      case "already_saved":
-        return verifyEnabled ? verifyAndFinish(outcome.count, {}) : finish(outcome.count);
+      case "already_saved": {
+        // Written by another run of this step: check it, then go on as after our own batch.
+        if (verifyEnabled) {
+          const stop = await verifyBatch(batch, carried.tally);
+          if (stop) return stop;
+        }
+        return afterBatch(carried.tally);
+      }
       case "wait":
-        return waiting();
+        return waiting(batch);
       case "deferred":
       case "quota":
       case "provider_limited": {
@@ -660,7 +879,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         return {
           kind: "defer",
           runAfter: outcome.resumeAt,
-          progress: { ...progress("deferred", 0), messageKey },
+          progress: progress("deferred", savedAtStart, { batch, messageKey }),
         };
       }
       case "saved": {
@@ -672,8 +891,14 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           entityId: requestId,
           metadata: { returned: outcome.count, rejected: outcome.rejected },
         });
+        const tally = addTally(carried.tally, {
+          rejected: outcome.rejected,
+          findings: outcome.findings,
+          levelMismatches: outcome.levelMismatches,
+          durationMs: outcome.durationMs,
+        });
         if (verifyEnabled) {
-          // Counts only, at save time: the completion event comes once, after verification.
+          // Counts only, at save time: the completion event comes once, after the last batch.
           await recordUsage(deps.db, {
             ownerId,
             event: "generation_drafts_saved",
@@ -681,41 +906,17 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
             entityId: requestId,
             durationMs: outcome.durationMs,
             metadata: {
-              requested: params.quantity,
+              requested: batch.count,
               returned: outcome.count,
               rejected: outcome.rejected,
               findings: outcome.findings,
+              ...mismatchMetadata(outcome.levelMismatches),
             },
           });
-          return verifyAndFinish(outcome.count, {
-            durationMs: outcome.durationMs,
-            rejected: outcome.rejected,
-            findings: outcome.findings,
-          });
+          const stop = await verifyBatch(batch, tally);
+          if (stop) return stop;
         }
-        const status = outcome.count >= params.quantity ? "succeeded" : "partial";
-        await setRequestStatus(deps.db, {
-          requestId,
-          ownerId,
-          jobId: job.id,
-          status,
-          now: now(),
-        });
-        await recordUsage(deps.db, {
-          ownerId,
-          event: "generation_completed",
-          entityType: "generation_request",
-          entityId: requestId,
-          durationMs: outcome.durationMs,
-          metadata: {
-            requested: params.quantity,
-            returned: outcome.count,
-            status,
-            rejected: outcome.rejected,
-            findings: outcome.findings,
-          },
-        });
-        return { kind: "done", progress: progress("saved", outcome.count) };
+        return afterBatch(tally);
       }
       case "failed": {
         if (outcome.error instanceof StructuralFailedError) throw outcome.error;
@@ -781,11 +982,13 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       if (!notOurs && (error instanceof PermanentJobError || lastAttempt)) {
         // Best effort: the runner records the job failure itself; this keeps the request in step.
         try {
+          // Batches written before the failure stay: the teacher can review them.
+          const kept = await countDrafts(deps.db, { requestId, ownerId: ctx.ownerId });
           await setRequestStatus(deps.db, {
             requestId,
             ownerId: ctx.ownerId,
             jobId: ctx.job.id,
-            status: "failed",
+            status: kept > 0 ? "partial" : "failed",
             from: ["queued", "running", "deferred"],
             now: now(),
           });

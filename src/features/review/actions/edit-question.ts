@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authorizeAction } from "@/features/auth";
+import { parseFigure, type FigureSpec } from "@/features/figures/spec";
 import { AUDIT_QUESTION_EDITED } from "@/features/generation";
 import { getDb } from "@/lib/db/runtime";
 import { audit } from "@/lib/events";
 import { logger } from "@/lib/logger";
-import { editFormSchema } from "../schema/edit-input";
+import { editFormSchemaFor } from "../schema/edit-input";
 import { editQuestion } from "../service/edit-question";
 
 // The wire shape the editor reads: flat fields on success, a `reason` on failure.
@@ -30,6 +31,8 @@ const requestSchema = z.object({
   questionId: z.uuid(),
   expectedRowVersion: z.number().int().min(1),
   content: z.unknown(),
+  // Left out: the figure stays. null: it is removed.
+  figure: z.unknown().optional(),
 });
 
 /** Field paths of what is wrong, e.g. "stemMd" or "options.2.textMd"; empty when not an object. */
@@ -75,13 +78,20 @@ export async function editQuestionAction(raw: unknown): Promise<EditQuestionResu
 
   const request = requestSchema.safeParse(raw);
   if (!request.success) return { ok: false, reason: "generic" };
-  const content = editFormSchema.safeParse(request.data.content);
+  const content = editFormSchemaFor(request.data.content).safeParse(request.data.content);
   // No field to mark (not even an object): nothing the teacher can fix on the form.
   if (!content.success) {
     const fields = invalidFields(content.error);
     return fields.length > 0
       ? { ok: false, reason: "invalid", fields }
       : { ok: false, reason: "generic" };
+  }
+  let figure: FigureSpec | null | undefined;
+  if (request.data.figure === null) figure = null;
+  else if (request.data.figure !== undefined) {
+    const read = parseFigure(request.data.figure);
+    if (!read.ok) return { ok: false, reason: "invalid", fields: ["figure"] };
+    figure = read.spec;
   }
   // The owner is the signed-in teacher, never anything the client sent. The service connection
   // writes (the `authenticated` role may not insert versions); every statement names owner_id.
@@ -94,6 +104,7 @@ export async function editQuestionAction(raw: unknown): Promise<EditQuestionResu
       questionId,
       expectedRowVersion: request.data.expectedRowVersion,
       content: content.data,
+      figure,
       now: new Date(),
     });
     if (!result.ok) {

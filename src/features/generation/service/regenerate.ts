@@ -40,51 +40,49 @@ import {
   type RegenerateHint,
 } from "../schema/regenerate-input";
 import { AUDIT_QUESTION_REGENERATED } from "./audit";
-import { buildContextPack } from "./context-pack";
-import { parseMultipleChoiceBatch } from "./generate-mc";
+import { buildContextPack, packForReplacement } from "./context-pack";
 import {
   countProviderDeferrals,
   countRepairDeferrals,
   insertAiCall,
   type AnyDb,
 } from "./persist";
-import {
-  buildRegenerateMcPrompt,
-  REGENERATE_MC_PROMPT_VERSION,
-  sanitizeHintText,
-  targetDifficulty,
-} from "./prompts/regenerate-mc.id";
+import { sanitizeHintText, targetDifficulty } from "./prompts/regenerate-mc.id";
 import {
   createGenerationBudget,
   estimateBatchTokens,
+  figureTokens,
   GENERATE_QUOTA,
+  outputReservation,
   jakartaDayWindow,
   planQuota,
   questionsRequestedToday,
   readRecentSpends,
   USER_DAILY_QUESTION_LIMIT,
 } from "./quota";
-import { hashSeed } from "./seeded-shuffle";
-import { shuffleQuestionOptions } from "./shuffle-options";
+import { hashSeed } from "@/lib/seeded-shuffle";
+import { pipelineTypeOf } from "./pipeline-type";
+import { regenerationOf, variantOf } from "./generate-by-type";
 import {
   aiErrorCode,
   lockWaitMs,
   MAX_PROVIDER_DEFERRALS,
   MIN_REMAINING_MS,
-  OUTPUT_TOKENS_PER_QUESTION,
   pgCodeOf,
   providerRetryDelayMs,
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { checkMultipleChoice } from "./structural-checks";
+import { typeDef, unmarkExtraInfo } from "@/features/question-types";
 import { verifyVersion } from "./verify-batch";
+import type { FigureMode, GenerationStyle } from "../schema/quality";
+import { generationParamsSchema } from "./request-params";
 import {
   materialSelectionSchema,
   type MaterialSelection,
 } from "../schema/material-selection";
 import { validateCitations } from "./citations";
-import { buildMaterialContext } from "./material-context";
+import { buildMaterialContext, estimateTokens } from "./material-context";
 import { resolveMaterialSelection } from "./material-selection";
 import {
   citationSources,
@@ -93,6 +91,32 @@ import {
   type MaterialSourceRow,
 } from "./material-sources";
 import { materialContextBudget } from "./prompts/generate-mc.id";
+import { stemWithFigure } from "./cross-check";
+
+// The style and figure mode of the request a question was generated from (owner-filtered).
+async function requestQuality(
+  db: AnyDb,
+  input: { ownerId: string; requestId: string | null },
+): Promise<{ style: GenerationStyle; figures: FigureMode }> {
+  const fallback = { style: "kontekstual", figures: "off" } as const;
+  if (input.requestId === null) return fallback;
+  const row = (
+    await db
+      .select({ params: generationRequests.params })
+      .from(generationRequests)
+      .where(
+        and(
+          eq(generationRequests.id, input.requestId),
+          eq(generationRequests.ownerId, input.ownerId),
+        ),
+      )
+      .limit(1)
+  ).at(0);
+  const params = generationParamsSchema.safeParse(row?.params);
+  return params.success
+    ? { style: params.data.style, figures: params.data.figures }
+    : fallback;
+}
 
 // The material selection of the request a question was generated from, if it was a material
 // request (owner-filtered).
@@ -211,6 +235,7 @@ export async function requestRegeneration(
     const question = (
       await tx
         .select({
+          type: questions.type,
           currentVersionId: questions.currentVersionId,
           deletedAt: questions.deletedAt,
           generationRequestId: questions.generationRequestId,
@@ -219,7 +244,8 @@ export async function requestRegeneration(
         .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)))
         .limit(1)
     ).at(0);
-    if (!question?.currentVersionId) {
+    const type = question ? pipelineTypeOf(question.type) : null;
+    if (!question?.currentVersionId || !type) {
       return err<RegenerateRequestFailure>({ reason: "not_found" });
     }
     if (question.deletedAt !== null) {
@@ -263,7 +289,7 @@ export async function requestRegeneration(
 
     const plan = planQuota({
       spends: await readRecentSpends(tx, GENERATE_QUOTA.model, now),
-      estimate: estimateBatchTokens(1),
+      estimate: estimateBatchTokens(1, type),
       perDay: GENERATE_QUOTA.perDay,
       now,
     });
@@ -735,7 +761,7 @@ async function generateVersion(
       materialId: selection.materialId,
       selection,
       topicId: topic.id,
-      maxTokens: materialContextBudget(1),
+      maxTokens: materialContextBudget(1, previous.type),
     });
     if (context.unrelated) {
       throw new PermanentJobError(
@@ -753,8 +779,20 @@ async function generateVersion(
   }
   // C1: the prompt carries the teacher's draft question and hint, so only zero-retention routes;
   // C2 for a material question (its stem and passages are the teacher's material).
-  const pack = {
-    ...buildContextPack(topic, { difficulty: target.difficulty, quantity: 1 }),
+  const quality = await requestQuality(db, {
+    ownerId,
+    requestId: target.generationRequestId,
+  });
+  const written = {
+    ...buildContextPack(topic, {
+      difficulty: target.difficulty,
+      quantity: 1,
+      style: quality.style,
+      // A question that has a figure may get a new one even if its request has since gone; a
+      // material question gets none (D-054).
+      figures: selection ? "off" : previous.figure ? "auto" : quality.figures,
+    }),
+    levels: previous.cognitiveLevel ? [previous.cognitiveLevel] : [],
     dataClass: selection ? ("C2" as const) : ("C1" as const),
     ...(material
       ? {
@@ -765,9 +803,11 @@ async function generateVersion(
         }
       : {}),
   };
-  const { system, prompt } = buildRegenerateMcPrompt({
-    pack,
-    previousStemMd: previous.stemMd,
+  const pack = packForReplacement(written, previous.stimulus);
+  const variant = variantOf(previous.type, previous.parts);
+  const { system, prompt, promptVersion, parse } = regenerationOf(previous.type, {
+    pack: { ...pack, ...(variant ? { variant } : {}) },
+    previousStemMd: stemWithFigure(previous),
     hint,
   });
   const difficulty = targetDifficulty(target.difficulty, hint);
@@ -791,7 +831,10 @@ async function generateVersion(
       const spends = await readRecentSpends(tx, GENERATE_QUOTA.model, now());
       const plan = planQuota({
         spends,
-        estimate: estimateBatchTokens(1),
+        estimate:
+          estimateBatchTokens(1, previous.type) +
+          figureTokens(1, pack.figures === true) +
+          (pack.stimulus ? estimateTokens(pack.stimulus) : 0),
         perDay: GENERATE_QUOTA.perDay,
         now: now(),
       });
@@ -813,7 +856,7 @@ async function generateVersion(
           task: TASK,
           provider,
           model,
-          promptVersion: REGENERATE_MC_PROMPT_VERSION,
+          promptVersion,
           usage: spent,
           latencyMs: now().getTime() - startedAt,
           outcome,
@@ -830,7 +873,7 @@ async function generateVersion(
             dataClass: pack.dataClass,
             system,
             prompt,
-            maxOutputTokens: OUTPUT_TOKENS_PER_QUESTION,
+            maxOutputTokens: outputReservation(previous.type, 1, pack.figures),
             onUsage: (usage) => {
               spent.inputTokens += usage.inputTokens;
               spent.outputTokens += usage.outputTokens;
@@ -838,7 +881,7 @@ async function generateVersion(
                 spent.cachedTokens = (spent.cachedTokens ?? 0) + usage.cachedTokens;
               }
             },
-            parse: parseMultipleChoiceBatch,
+            parse,
           });
       } catch (error) {
         const paid = spent.inputTokens + spent.outputTokens > 0;
@@ -878,14 +921,18 @@ async function generateVersion(
 
       // The first returned question that passes the structural checks.
       const candidate = result.value.questions.find(
-        (item) => checkMultipleChoice(item).length === 0,
+        (item) => typeDef(previous.type).structuralChecks(item).length === 0,
       );
       if (!candidate) {
         await record("error", "structural_failed", result.provider, result.model);
         return { kind: "failed", error: new StructuralFailedError() };
       }
       // Shuffled before it is saved (versions are immutable), seeded by the job so a retry agrees.
-      const question = shuffleQuestionOptions(candidate, hashSeed(`regen:${job.id}`));
+      const question = typeDef(previous.type).arrangeOptions(
+        // The student sorts out the extra information: nothing in the text points at it.
+        { ...candidate, stem_md: unmarkExtraInfo(candidate.stem_md) },
+        hashSeed(`regen:${job.id}`),
+      );
       // Valid citations become its sources; invented ones are dropped (verification then marks
       // it unverifiable). Without a usable material: the "deleted" source.
       let materialSources: MaterialSourceRow[] | undefined;
@@ -940,11 +987,12 @@ async function generateVersion(
               run: {
                 provider: result.provider,
                 model: result.model,
-                promptVersion: REGENERATE_MC_PROMPT_VERSION,
+                promptVersion,
                 curriculumVersionId: topic.version.id,
                 usage: spent,
                 latencyMs: now().getTime() - startedAt,
               },
+              type: previous.type,
               question,
               difficulty,
               now: now(),

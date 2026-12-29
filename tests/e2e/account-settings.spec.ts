@@ -17,6 +17,10 @@ function accountCard(page: Page) {
   return page.getByRole("region", { name: "Akun", exact: true });
 }
 
+function dangerZone(page: Page) {
+  return page.getByRole("region", { name: "Zona berbahaya" });
+}
+
 async function openSettings(page: Page) {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { level: 1, name: "Pengaturan" })).toBeVisible({
@@ -46,7 +50,7 @@ test.describe("Settings: account card", () => {
     await expect(card.getByRole("heading", { name: "Ganti kata sandi" })).toHaveCount(0);
     await expect(card.getByLabel("Kata sandi saat ini")).toHaveCount(0);
     await expect(
-      card.getByRole("heading", { level: 3, name: "Hapus akun" }),
+      dangerZone(page).getByRole("button", { name: "Hapus akun", exact: true }),
     ).toBeVisible();
   });
 
@@ -90,8 +94,10 @@ test.describe("Settings: account card", () => {
     page,
   }) => {
     await openSettings(page);
-    const card = accountCard(page);
-    const opener = card.getByRole("button", { name: "Hapus akun", exact: true });
+    const opener = dangerZone(page).getByRole("button", {
+      name: "Hapus akun",
+      exact: true,
+    });
     await opener.click();
     const dialog = page.getByRole("dialog", { name: "Hapus akun untuk selamanya?" });
     await expect(dialog).toBeVisible();
@@ -130,13 +136,15 @@ test.describe("Settings: account card", () => {
       card.getByLabel("Nama lengkap", { exact: true }),
       card.getByLabel("Nama sekolah (opsional)"),
       card.getByRole("button", { name: "Simpan profil" }),
-      card.getByRole("button", { name: "Hapus akun", exact: true }),
+      dangerZone(page).getByRole("button", { name: "Hapus akun", exact: true }),
     ];
     for (const control of controls) {
       const box = await control.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
-    await card.getByRole("button", { name: "Hapus akun", exact: true }).click();
+    await dangerZone(page)
+      .getByRole("button", { name: "Hapus akun", exact: true })
+      .click();
     const dialog = page.getByRole("dialog");
     for (const name of ["Batal", "Hapus akun saya"]) {
       const box = await dialog.getByRole("button", { name }).boundingBox();
@@ -152,7 +160,7 @@ test.describe("Settings: account card", () => {
         await openSettings(page);
         await expectNoAxeViolations(page, `/settings ${String(viewport.width)}`);
         await expectNoHorizontalScroll(page, `/settings ${String(viewport.width)}`);
-        await accountCard(page)
+        await dangerZone(page)
           .getByRole("button", { name: "Hapus akun", exact: true })
           .click();
         await expect(page.getByRole("dialog")).toBeVisible();

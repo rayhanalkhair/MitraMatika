@@ -39,6 +39,8 @@ import {
   primaryButton,
   secondaryButton,
 } from "./styles";
+import { destructiveTextClass } from "@/components/ui/destructive";
+import { cn } from "@/lib/utils";
 
 export interface StructureTopic {
   id: string;
@@ -393,7 +395,7 @@ export function StructureEditor({
           <ol className="flex min-w-0 flex-col gap-3">
             {fields.map((field, index) => {
               const number = index + 1;
-              const errorId = `${id}-chapter-${field.fieldKey}-error`;
+              const errorId = `${id}-chapter-${String(index)}-error`;
               const error = chapterError(index);
               return (
                 <li
@@ -457,7 +459,7 @@ export function StructureEditor({
                     onClick={() => {
                       remove(index);
                     }}
-                    className={iconButton}
+                    className={cn(iconButton, destructiveTextClass)}
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                   </button>

@@ -3,21 +3,32 @@ import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import { generationRequests, jobs } from "@/lib/db/schema";
 import { createJobQueue } from "@/lib/jobs/queue";
+import { isCompositionRowSize } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import type { MaterialSelection } from "../schema/material-selection";
+import {
+  DEFAULT_LEVEL_MIX,
+  type FigureMode,
+  type GenerationStyle,
+  type LevelMix,
+} from "../schema/quality";
+import type { GenerationParams } from "./request-params";
 import {
   resolveMaterialSelection,
   type MaterialSelectionError,
 } from "./material-selection";
 import { buildMaterialContext } from "./material-context";
+import { planBatches } from "./plan-batches";
 import { materialContextBudget } from "./prompts/generate-mc.id";
 import {
-  estimateBatchTokens,
+  estimateRequestTokens,
+  figureTokens,
   GENERATE_QUOTA,
   jakartaDayWindow,
   planQuota,
   questionsRequestedToday,
   readRecentSpends,
+  STIMULUS_OUTPUT_TOKENS,
   USER_DAILY_QUESTION_LIMIT,
 } from "./quota";
 
@@ -29,6 +40,14 @@ export interface CreateRequestInput {
   curriculumVersionId: string;
   quantity: number;
   difficulty: GenerationDifficulty;
+  // The quality choices (D-052); the defaults when the caller has none.
+  style?: GenerationStyle;
+  figures?: FigureMode;
+  levels?: LevelMix;
+  // A decorative picture per question with a story; never from a material.
+  pictures?: boolean;
+  // The rows of a mixed request, adding up to `quantity`; multiple choice only when not given.
+  composition?: GenerationParams["composition"];
   // Material mode: the material and the part of it the questions are written from.
   material?: MaterialSelection;
   now: Date;
@@ -50,10 +69,26 @@ export type CreateRequestResult = Result<
 
 const ACTIVE_STATUSES = ["queued", "running", "deferred"];
 
-// The form allows 1 to 5 questions per request; the service refuses anything else itself, so no
-// caller can spend the daily limit or the AI budget in one oversized request.
+// A request holds 1 to 20 questions (D-050), written in batches of at most 5 (plan-batches.ts). The
+// service refuses anything else itself, so no caller can spend the daily limit or the AI budget in
+// one oversized request.
 export const MIN_REQUEST_QUANTITY = 1;
-export const MAX_REQUEST_QUANTITY = 5;
+export const MAX_REQUEST_QUANTITY = 20;
+
+// The material a material request may carry, batch by batch (each batch loads its own).
+function materialEstimate(params: Parameters<typeof planBatches>[0]): number {
+  return planBatches(params).reduce(
+    (sum, batch) =>
+      sum +
+      materialContextBudget(
+        batch.count,
+        batch.type,
+        params.figures === "auto" && batch.figures !== false,
+        batch.stimulusSet,
+      ),
+    0,
+  );
+}
 
 /**
  * Creates a generation request and its job in one transaction. An advisory lock serialises one
@@ -78,6 +113,15 @@ export async function createGenerationRequest<
     throw new RangeError(
       `quantity must be an integer from ${String(MIN_REQUEST_QUANTITY)} to ${String(MAX_REQUEST_QUANTITY)}`,
     );
+  }
+  const composition = input.composition ?? [
+    { type: "multiple_choice" as const, count: input.quantity },
+  ];
+  if (
+    composition.some((row) => !isCompositionRowSize(row)) ||
+    composition.reduce((sum, row) => sum + row.count, 0) !== input.quantity
+  ) {
+    throw new RangeError("composition rows must add up to the quantity");
   }
   return db.transaction(async (tx) => {
     // Relies on READ COMMITTED (each later statement takes a fresh snapshot after the lock wait), so
@@ -142,14 +186,30 @@ export async function createGenerationRequest<
       } as const);
     }
 
+    // A material's text needs the room figures would take: no figures from a material (D-054).
+    const figures = input.material ? "off" : (input.figures ?? "off");
+    const batches = {
+      composition,
+      levels: input.levels ?? DEFAULT_LEVEL_MIX,
+      quantity: input.quantity,
+      figures,
+    };
     const spends = await readRecentSpends(tx, GENERATE_QUOTA.model, input.now);
     const plan = planQuota({
       spends,
       // A material request also carries up to its context budget of material (the page text may
       // still change before the job runs, so the budget, not today's text).
       estimate:
-        estimateBatchTokens(input.quantity) +
-        (input.material ? materialContextBudget(input.quantity) : 0),
+        estimateRequestTokens(composition) +
+        composition.filter((row) => row.stimulusSet === true).length *
+          STIMULUS_OUTPUT_TOKENS +
+        (figures === "auto"
+          ? planBatches(batches).reduce(
+              (sum, batch) => sum + figureTokens(batch.count, batch.figures !== false),
+              0,
+            )
+          : 0) +
+        (input.material ? materialEstimate(batches) : 0),
       perDay: GENERATE_QUOTA.perDay,
       now: input.now,
     });
@@ -170,10 +230,15 @@ export async function createGenerationRequest<
           topicStableKey: input.topic.stableKey,
           topicTitle: input.topic.title,
           curriculumVersionId: input.curriculumVersionId,
-          type: "multiple_choice",
           quantity: input.quantity,
           difficulty: input.difficulty,
-        },
+          version: 2,
+          style: input.style ?? "kontekstual",
+          figures,
+          levels: input.levels ?? DEFAULT_LEVEL_MIX,
+          composition,
+          ...(input.pictures && !input.material ? { pictures: true } : {}),
+        } satisfies GenerationParams,
         // The daily count reads createdAt against `now`, so the row carries the same clock.
         createdAt: input.now,
       })

@@ -4,12 +4,11 @@ import { ArrowLeft, History } from "lucide-react";
 import { PageContainer } from "@/components/shell/PageContainer";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { CurriculumPanel } from "@/features/review/ui/CurriculumPanel";
-import { QuestionCard } from "@/features/review/ui/QuestionCard";
 import { formatBankDate } from "@/lib/format-date";
 import { DEFAULT_TIMEZONE } from "@/lib/timezone-shared";
 import type { BankQuestion } from "@/features/bank/service/bank";
 import { TrashQuestionButton } from "@/features/trash/ui/TrashQuestionButton";
-import { BankRegenerate } from "./BankRegenerate";
+import { BankCard } from "./BankCard";
 
 export function BankDetail({ bankQuestion }: { bankQuestion: BankQuestion }) {
   const t = useTranslations("bank");
@@ -50,15 +49,7 @@ export function BankDetail({ bankQuestion }: { bankQuestion: BankQuestion }) {
           <CurriculumPanel curriculum={bankQuestion.curriculum} />
         </div>
       )}
-      <QuestionCard
-        number={1}
-        question={bankQuestion.question}
-        jobState="finished"
-        heading={t("questionHeading")}
-        readOnly
-        editHref={`/question-bank/${bankQuestion.question.questionId}/edit`}
-        footer={<BankRegenerate question={bankQuestion.question} />}
-      />
+      <BankCard question={bankQuestion.question} heading={t("questionHeading")} />
     </PageContainer>
   );
 }

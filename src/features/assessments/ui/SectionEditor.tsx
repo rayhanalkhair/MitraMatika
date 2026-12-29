@@ -6,8 +6,27 @@ import { removeSectionAction, renameSectionAction } from "../actions/edit-sectio
 import { ASSESSMENT_LIMITS } from "../schema/assessment";
 import type { EditorSection } from "../service/editor-items";
 import { ItemRow, sectionTitleId } from "./ItemRow";
+import { StimulusBox } from "@/components/stimulus/StimulusBox";
 import { control, iconButton, linkButton, secondaryButton } from "./styles";
 import type { RunEditorAction } from "./use-editor-run";
+import { destructiveTextClass } from "@/components/ui/destructive";
+import { cn } from "@/lib/utils";
+
+// The questions of one stimulus set go together; every other question is a block of its own.
+function setRuns(items: EditorSection["items"]) {
+  const blocks: {
+    start: number;
+    entries: { item: EditorSection["items"][number]; index: number }[];
+  }[] = [];
+  items.forEach((item, index) => {
+    const last = blocks.at(-1);
+    const id = item.stimulus?.id;
+    if (last && id !== undefined && last.entries[0].item.stimulus?.id === id) {
+      last.entries.push({ item, index });
+    } else blocks.push({ start: index, entries: [{ item, index }] });
+  });
+  return blocks;
+}
 
 /**
  * One section of the outline: its title (renamed in place), its items in order and the way to add
@@ -39,6 +58,8 @@ export function SectionEditor({
     setTitle(section.title);
   }
   const off = locked || busy;
+  const tStimulus = useTranslations("review.stimulus");
+  const blocks = setRuns(section.items);
   const onlySection = sections.length === 1;
 
   function rename(event: SubmitEvent<HTMLFormElement>) {
@@ -94,7 +115,7 @@ export function SectionEditor({
               focus: ["editor-outline"],
             });
           }}
-          className={`${iconButton} text-destructive`}
+          className={cn(iconButton, destructiveTextClass)}
         >
           <Trash2 aria-hidden="true" className="size-5" />
         </button>
@@ -106,19 +127,38 @@ export function SectionEditor({
         </p>
       ) : (
         <ol className="flex min-w-0 flex-col gap-3">
-          {section.items.map((item, index) => (
-            <ItemRow
-              key={item.itemId}
-              item={item}
-              number={firstNumber + index}
-              index={index}
-              size={section.items.length}
-              sections={sections}
-              locked={locked}
-              busy={busy}
-              run={run}
-            />
-          ))}
+          {blocks.map((block) => {
+            const rows = block.entries.map(({ item, index }) => (
+              <ItemRow
+                key={item.itemId}
+                item={item}
+                number={firstNumber + index}
+                index={index}
+                size={section.items.length}
+                canUp={block.start > 0}
+                canDown={block.start + block.entries.length < section.items.length}
+                sections={sections}
+                locked={locked}
+                busy={busy}
+                run={run}
+              />
+            ));
+            const { stimulus } = block.entries[0].item;
+            if (!stimulus) return rows;
+            return (
+              <li
+                key={block.entries[0].item.itemId}
+                className="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 p-2"
+              >
+                <StimulusBox
+                  label={tStimulus("label")}
+                  bodyMd={stimulus.bodyMd}
+                  figure={stimulus.figure}
+                />
+                <ol className="flex min-w-0 flex-col gap-3">{rows}</ol>
+              </li>
+            );
+          })}
         </ol>
       )}
 

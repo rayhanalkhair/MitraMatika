@@ -8,10 +8,12 @@ const state = vi.hoisted<{
   displayName: string | null;
   dashboard: unknown;
   recent: unknown[];
+  remaining: number;
 }>(() => ({
   displayName: "Siti Rahmawati",
   dashboard: null,
   recent: [],
+  remaining: 30,
 }));
 
 vi.mock("@/features/auth", () => ({
@@ -29,6 +31,15 @@ vi.mock("@/lib/db/client", () => ({
 vi.mock("@/features/beranda/service/dashboard", () => ({
   getDashboard: () => Promise.resolve(state.dashboard),
 }));
+vi.mock("@/features/generation", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  dailyQuestionRemainder: () =>
+    Promise.resolve({
+      limit: 30,
+      used: 30 - state.remaining,
+      remaining: state.remaining,
+    }),
+}));
 vi.mock("@/features/beranda/service/recent-assessments", () => ({
   getRecentAssessments: () => Promise.resolve(state.recent),
 }));
@@ -42,8 +53,6 @@ function dashboard(over: Partial<Dashboard> = {}): Dashboard {
     hasActivity: true,
     running: [],
     pending: [],
-    bankedCount: 0,
-    undecidedTotal: 0,
     ...over,
   };
 }
@@ -56,6 +65,7 @@ async function renderPage(d: Dashboard) {
 beforeEach(() => {
   state.displayName = "Siti Rahmawati";
   state.recent = [];
+  state.remaining = 30;
 });
 afterEach(cleanup);
 
@@ -76,62 +86,31 @@ describe("Home", () => {
     expect(container.textContent).not.toContain("siti@example.test");
   });
 
-  it("shows three summary tiles from the dashboard data", async () => {
-    await renderPage(
-      dashboard({
-        bankedCount: 12,
-        undecidedTotal: 9,
-        running: [
-          {
-            requestId: "11111111-1111-4111-8111-111111111111",
-            topicTitle: "SPLDV",
-            quantity: 5,
-            createdAt: "2026-11-08T05:00:00.000Z",
-            jobStatus: "running",
-            runAfter: null,
-            progress: null,
-            messageKey: null,
-          },
-        ],
-        pending: [
-          {
-            requestId: REQUEST,
-            topicTitle: "Pecahan",
-            quantity: 5,
-            createdAt: "2026-11-08T05:00:00.000Z",
-            undecided: 2,
-            readyToSave: 1,
-          },
-          {
-            requestId: "33333333-3333-4333-8333-333333333333",
-            topicTitle: "Aljabar",
-            quantity: 5,
-            createdAt: "2026-11-08T05:00:00.000Z",
-            undecided: 3,
-            readyToSave: 0,
-          },
-        ],
-      }),
-    );
-    const tiles = screen.getByRole("list", { name: "Ringkasan" });
-    const items = within(tiles).getAllByRole("listitem");
-    expect(items).toHaveLength(3);
-    const text = (label: string) =>
-      items.find((li) => li.textContent.includes(label))?.textContent ?? "";
-    expect(text("Draf perlu ditinjau")).toContain("9");
-    expect(text("Soal di Bank Soal")).toContain("12");
-    expect(text("Pekerjaan berjalan")).toContain("1");
+  it("shows no summary tiles, only the Lanjutkan list", async () => {
+    await renderPage(dashboard());
+    expect(screen.queryByRole("list", { name: "Ringkasan" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "Lanjutkan" })).toBeTruthy();
+    expect(screen.getByText("Tidak ada soal yang menunggu.")).toBeTruthy();
   });
 
-  it("first-run state invites the first generation with one primary button", async () => {
+  it("first-run state lists the three steps with one primary button", async () => {
     await renderPage(dashboard({ hasActivity: false }));
     const links = screen.getAllByRole("link", { name: "Buat soal pertama" });
     expect(links).toHaveLength(1);
     expect(links[0]?.getAttribute("href")).toBe("/generate");
     expect(screen.queryByRole("link", { name: "Buat soal" })).toBeNull();
-    expect(
-      screen.getByText("Pilih topik, lalu AI menyiapkan soal untuk Anda tinjau."),
-    ).toBeTruthy();
+    const steps = within(
+      screen
+        .getByRole("heading", { level: 2, name: "Cara memakai MitraMatika" })
+        .closest("section")!,
+    ).getAllByRole("listitem");
+    expect(steps.map((li) => li.textContent)).toEqual([
+      "1Buat soal dari topik atau materi",
+      "2Tinjau dan simpan ke bank",
+      "3Susun asesmen dan unduh",
+    ]);
+    // No assessment yet: no empty "Asesmen terbaru" section on the first visit.
+    expect(screen.queryByRole("heading", { name: "Asesmen terbaru" })).toBeNull();
   });
 
   it("returning state shows one primary Buat soal button", async () => {
@@ -150,20 +129,51 @@ describe("Home", () => {
             createdAt: "2026-11-08T05:00:00.000Z",
             undecided: 2,
             readyToSave: 0,
+            total: 5,
           },
         ],
       }),
     );
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Draf yang perlu ditinjau" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Lanjutkan" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Pecahan/ }).getAttribute("href")).toBe(
       `/generate/${REQUEST}`,
     );
   });
 
+  it("says nothing about the AI while all is well", async () => {
+    await renderPage(dashboard());
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.body.textContent).not.toContain("Layanan AI siap");
+  });
+
+  it("gives the remainder once six or fewer questions are left today", async () => {
+    state.remaining = 4;
+    await renderPage(dashboard());
+    expect(screen.getByRole("status").textContent).toBe("Sisa hari ini: 4 dari 30 soal");
+  });
+
+  it("says a request waits for the AI quota", async () => {
+    await renderPage(
+      dashboard({
+        running: [
+          {
+            requestId: "11111111-1111-4111-8111-111111111111",
+            topicTitle: "SPLDV",
+            quantity: 5,
+            createdAt: "2026-11-08T05:00:00.000Z",
+            jobStatus: "deferred",
+            runAfter: "2026-11-08T07:00:00.000Z",
+            progress: null,
+            messageKey: "quota_daily",
+          },
+        ],
+      }),
+    );
+    expect(screen.getByRole("status").textContent).toBe("Menunggu kuota AI");
+  });
+
   it("has no packages section", async () => {
-    const { container } = await renderPage(dashboard({ bankedCount: 3 }));
+    const { container } = await renderPage(dashboard());
     expect(container.textContent).not.toMatch(/paket|package/i);
   });
 

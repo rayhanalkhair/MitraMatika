@@ -61,7 +61,13 @@ export interface JobQueue {
   complete(claim: Claim, progress?: Progress): Promise<boolean>;
   // Saves progress and re-queues the job to run again now (the next step of a multi-step job).
   continueJob(claim: Claim, progress: Progress): Promise<boolean>;
-  defer(claim: Claim, runAfter: Date, progress?: Progress): Promise<boolean>;
+  // `resetAttempts`: a multi-step job whose step succeeded starts its failure count again.
+  defer(
+    claim: Claim,
+    runAfter: Date,
+    progress?: Progress,
+    options?: { resetAttempts?: boolean },
+  ): Promise<boolean>;
   // Counts one failure. With retryAt the job goes back to queued at that time; with null it is failed.
   fail(claim: Claim, error: JobFailure, retryAt: Date | null): Promise<boolean>;
   // Treats every running job whose lock is older than leaseMs as one crash. Returns how many.

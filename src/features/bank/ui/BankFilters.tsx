@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { ListFilter, X } from "lucide-react";
 import { formatBankDate } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
+import { COGNITIVE_LEVELS, ENABLED_QUESTION_TYPES } from "@/lib/question-types";
 import { BANK_SORTS, BANK_STATUSES, type BankQuery } from "../schema/bank-query";
 import {
   BANK_PATH,
@@ -50,12 +51,24 @@ function Field({
 export function BankFilters({ query, facets }: { query: BankQuery; facets: BankFacets }) {
   const t = useTranslations("bank.filters");
   const tr = useTranslations("review");
+  const tTypes = useTranslations("generate.types");
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const wasOpen = useRef(false);
   const active = (
-    ["grade", "elementId", "topicId", "difficulty", "status", "from", "to"] as const
+    [
+      "grade",
+      "elementId",
+      "topicId",
+      "type",
+      "level",
+      "difficulty",
+      "status",
+      "stimulus",
+      "from",
+      "to",
+    ] as const
   ).filter((key) => query[key] !== undefined).length;
 
   useEffect(() => {
@@ -158,8 +171,11 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
           "grade",
           "elementId",
           "topicId",
+          "type",
+          "level",
           "difficulty",
           "status",
+          "stimulus",
           "from",
           "to",
           "sort",
@@ -212,6 +228,36 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
             ))}
           </select>
         </Field>
+        <Field label={t("type")} htmlFor="bank-type">
+          <select
+            id="bank-type"
+            name="type"
+            defaultValue={query.type ?? ""}
+            className={CONTROL}
+          >
+            <option value="">{t("all")}</option>
+            {ENABLED_QUESTION_TYPES.map((value) => (
+              <option key={value} value={value}>
+                {tTypes(value)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("level")} htmlFor="bank-level">
+          <select
+            id="bank-level"
+            name="level"
+            defaultValue={query.level ?? ""}
+            className={CONTROL}
+          >
+            <option value="">{t("all")}</option>
+            {COGNITIVE_LEVELS.map((value) => (
+              <option key={value} value={value}>
+                {value.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label={t("difficulty")} htmlFor="bank-difficulty">
           <select
             id="bank-difficulty"
@@ -242,6 +288,16 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
             ))}
           </select>
         </Field>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+          <input
+            type="checkbox"
+            name="stimulus"
+            value="1"
+            defaultChecked={query.stimulus === "1"}
+            className="size-6 shrink-0 accent-primary"
+          />
+          {t("stimulus")}
+        </label>
         <Field label={t("from")} htmlFor="bank-from">
           <input
             id="bank-from"
@@ -308,6 +364,7 @@ export function ActiveFilters({
 }) {
   const t = useTranslations("bank.filters");
   const tr = useTranslations("review");
+  const tTypes = useTranslations("generate.types");
   const locale = useLocale();
   // A date-only value shown as a calendar date, whatever the viewer's timezone.
   const day = (value: string) =>
@@ -333,10 +390,12 @@ export function ActiveFilters({
   if (query.difficulty !== undefined)
     add("difficulty", tr(`difficulty.${query.difficulty}`));
   if (query.status !== undefined) add("status", tr(`statuses.${query.status}`));
+  if (query.stimulus !== undefined) add("stimulus", t("stimulus"));
   if (query.from !== undefined) add("from", t("pill.from", { date: day(query.from) }));
   if (query.to !== undefined) add("to", t("pill.to", { date: day(query.to) }));
   if (query.origin !== undefined) add("origin", t(`origins.${query.origin}`));
-  if (query.type !== undefined) add("type", t("pill.type"));
+  if (query.type !== undefined) add("type", tTypes(query.type));
+  if (query.level !== undefined) add("level", query.level.toUpperCase());
   if (pills.length === 0) return null;
   return (
     <div

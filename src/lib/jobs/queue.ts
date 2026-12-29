@@ -151,10 +151,17 @@ export function createJobQueue<
       return rows.length === 1;
     },
 
-    async defer(claim, runAfter, progress) {
+    async defer(claim, runAfter, progress, options) {
       const rows = await db
         .update(jobs)
-        .set({ status: "deferred", ...release, runAfter, progress, updatedAt: clock() })
+        .set({
+          status: "deferred",
+          ...release,
+          runAfter,
+          progress,
+          ...(options?.resetAttempts ? { attempts: 0 } : {}),
+          updatedAt: clock(),
+        })
         .where(held(claim))
         .returning({ id: jobs.id });
       return rows.length === 1;

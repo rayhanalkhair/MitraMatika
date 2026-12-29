@@ -20,7 +20,6 @@ import { bankQuerySchema } from "@/features/bank";
 import { getExportPanel } from "@/features/export";
 import { ExportPanel } from "@/features/export/ui/ExportPanel";
 import { listTemplates } from "@/features/templates";
-import { TrashAssessmentButton } from "@/features/trash/ui/TrashAssessmentButton";
 import { generateHref, parseSince } from "@/lib/navigation/return-to";
 import { runAsUser } from "@/lib/db/client";
 import { getDb } from "@/lib/db/runtime";
@@ -102,13 +101,6 @@ export default async function AssessmentEditorPage({
       <PageHeader
         title={view.assessment.title}
         eyebrow={(await getTranslations("nav"))("penyusunAsesmen")}
-        actions={
-          <TrashAssessmentButton
-            assessmentId={id}
-            title={view.assessment.title}
-            afterTrash="/assessment-builder"
-          />
-        }
       />
       <AssessmentEditor
         view={view}
@@ -121,12 +113,9 @@ export default async function AssessmentEditorPage({
         picker={picker}
         offered={offered}
         approval={approval}
-      />
-      {exportPanel && (
-        <div className="mt-6">
-          <ExportPanel assessmentId={id} data={exportPanel} />
-        </div>
-      )}
+      >
+        {exportPanel && <ExportPanel assessmentId={id} data={exportPanel} />}
+      </AssessmentEditor>
     </PageContainer>
   );
 }

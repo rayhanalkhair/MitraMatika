@@ -55,9 +55,7 @@ function SolutionCard({
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-1 rounded-lg bg-primary p-4 text-primary-foreground">
-        <p className="text-xs font-semibold tracking-wide uppercase">
-          {t("finalAnswer")}
-        </p>
+        <p className="text-sm font-semibold">{t("finalAnswer")}</p>
         <p className="font-heading text-2xl font-bold break-words">
           <MathText text={finalAnswer.value} />
           {finalAnswer.unit && <span className="ms-2 text-lg">{finalAnswer.unit}</span>}
@@ -259,7 +257,7 @@ export function SolutionView({ session }: { session: SessionView }) {
           ) : (
             <p className="text-sm text-muted-foreground">{t("solution.noMore")}</p>
           )}
-          <p className="text-xs text-muted-foreground">{t("solution.disclaimer")}</p>
+          <p className="text-sm text-muted-foreground">{t("solution.disclaimer")}</p>
         </div>
       )}
 

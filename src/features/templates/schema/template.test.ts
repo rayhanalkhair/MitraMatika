@@ -18,6 +18,7 @@ const VALID: TemplateInput = {
   defaultInstructions: null,
   paperSize: "A4",
   font: "times",
+  answerLines: 6,
   isDefault: false,
 };
 
@@ -45,7 +46,7 @@ describe("templateSchema", () => {
     expect(parsed.defaultInstructions).toBe("Kerjakan dengan teliti.\nTulis nama.");
   });
 
-  it("defaults the subject to Matematika, the paper to A4 and the font to Times", () => {
+  it("defaults the subject to Matematika, the paper to F4 and the font to Times", () => {
     const parsed = templateSchema.parse({
       name: "Kop",
       schoolName: "SMP 2",
@@ -54,7 +55,7 @@ describe("templateSchema", () => {
     });
     expect(parsed).toMatchObject({
       subject: "Matematika",
-      paperSize: "A4",
+      paperSize: "F4",
       font: "times",
       isDefault: false,
       defaultInstructions: null,
@@ -180,6 +181,7 @@ describe("parseTemplateForm", () => {
         defaultInstructions: null,
         paperSize: "F4",
         font: "arial",
+        answerLines: 6,
         isDefault: true,
       },
     });
@@ -273,6 +275,7 @@ describe("templateFormSchema: client and server agree", () => {
       defaultInstructions: null,
       paperSize: "A4",
       font: "times",
+      answerLines: 6,
       isDefault: true,
     });
     expect(parseTemplateForm(data).ok).toBe(true);
@@ -295,6 +298,7 @@ describe("templateFormSchema: client and server agree", () => {
       defaultInstructions: "",
       paperSize: "A4",
       font: "times",
+      answerLines: "",
       isDefault: true,
     });
   });
@@ -374,6 +378,26 @@ describe("templateFormSchema and templateSchema agree", () => {
     expect(viaForm.success).toBe(viaService.success);
     if (viaForm.success && viaService.success) {
       expect(viaForm.data).toEqual(viaService.data);
+    }
+  });
+});
+
+describe("answer lines", () => {
+  const form = (answerLines: string) => {
+    const data = new FormData();
+    data.set("name", "Standar");
+    data.set("schoolName", "SMP Contoh");
+    data.set("paperSize", "A4");
+    data.set("font", "times");
+    data.set("answerLines", answerLines);
+    return parseTemplateForm(data);
+  };
+
+  it("is 6 when blank, and held to 2 to 20", () => {
+    expect(form("")).toMatchObject({ ok: true, data: { answerLines: 6 } });
+    expect(form("12")).toMatchObject({ ok: true, data: { answerLines: 12 } });
+    for (const bad of ["1", "21", "2,5", "banyak"]) {
+      expect(form(bad)).toMatchObject({ ok: false, error: { answerLines: "invalid" } });
     }
   });
 });

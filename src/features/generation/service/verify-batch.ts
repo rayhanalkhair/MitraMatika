@@ -1,4 +1,9 @@
 import { sql } from "drizzle-orm";
+import {
+  crossCheckPromptVersion,
+  crossCheckVersion,
+  decidingClaims,
+} from "./cross-check";
 import { z } from "zod";
 import {
   AiProviderError,
@@ -11,7 +16,6 @@ import {
 import { recordAudit } from "@/lib/events/recorders";
 import {
   CROSS_CHECK_DISAGREES,
-  crossCheckVerdict,
   decideStatus,
   evaluateClaim,
   VERIFIER_VERSION,
@@ -19,14 +23,11 @@ import {
   type QuestionStatus,
 } from "@/features/verification";
 import { AUDIT_QUESTION_REGENERATED } from "./audit";
-import { generateMultipleChoiceBatch } from "./generate-mc";
+import { generateBatchOf, generationPromptVersion, variantOf } from "./generate-by-type";
 import { countProviderDeferrals, insertAiCall, type AnyDb } from "./persist";
-import {
-  clampCorrectionNote,
-  promptVersionOf,
-  type GenerateMcParams,
-} from "./prompts/generate-mc.id";
+import { clampCorrectionNote, type GenerateMcParams } from "./prompts/generate-mc.id";
 import { validateCitations } from "./citations";
+import { packForReplacement } from "./context-pack";
 import { estimateTokens } from "./material-context";
 import {
   CITATION_FAILURE_CHECK,
@@ -36,33 +37,31 @@ import {
   type MaterialPack,
   type MaterialSourceRow,
 } from "./material-sources";
-import { SOLVE_INDEPENDENT_PROMPT_VERSION } from "./prompts/solve-independent.id";
 import {
   createGenerationBudget,
   createModelBudget,
   CROSS_CHECK_ESTIMATE_TOKENS,
   CROSS_CHECK_MAX_OUTPUT_TOKENS,
   estimateBatchTokens,
+  figureTokens,
   GENERATE_QUOTA,
+  outputReservation,
   planQuota,
   readRecentSpends,
   SOLVE_QUOTA,
 } from "./quota";
-import { claimSchema } from "../schema/schemas";
-import { hashSeed } from "./seeded-shuffle";
-import { shuffleQuestionOptions } from "./shuffle-options";
-import { solveIndependent } from "./solve-independent";
+import { claimSchema } from "@/features/question-types";
+import { hashSeed } from "@/lib/seeded-shuffle";
 import {
   lockWaitMs,
   MAX_PROVIDER_DEFERRALS,
   MIN_REMAINING_MS,
-  OUTPUT_TOKENS_PER_QUESTION,
   pgCodeOf,
   providerRetryDelayMs,
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { checkMultipleChoice } from "./structural-checks";
+import { typeDef, unmarkExtraInfo, withUncheckedPart } from "@/features/question-types";
 import {
   insertRegenerationMarker,
   insertVerificationRun,
@@ -98,10 +97,17 @@ export interface VerifyInput {
   // Only a regeneration needs the topic and the context pack, so they are read on demand.
   loadContext: () => Promise<VerifyContext | null>;
   // The data class of the questions sent to the cross-check: C2 for questions written from a
-  // teacher's material (only zero-retention routes), C0 otherwise.
-  dataClass?: DataClass;
+  // teacher's material (only zero-retention routes), C0 otherwise. Required, with no default, so a
+  // caller cannot forget it and send material as the lowest class.
+  dataClass: DataClass;
   // Material mode: a version without material citations had them rejected (see verifyVersion).
   requireCitations?: boolean;
+  // Only the drafts of this batch (from 1), as one batch of a request is verified after it is
+  // written. Absent: every draft of the request.
+  batchNo?: number;
+  // At most this many regenerations in the scope; a contradicted question beyond it keeps its
+  // verdict and is shown flagged. Absent: one per contradicted question.
+  maxRegenerations?: number;
 }
 
 export type StatusCounts = Record<QuestionStatus, number>;
@@ -151,6 +157,29 @@ export function regenerationReasonFrom(run: { checks: unknown }): RegenerationRe
   return failed ? "claim_failed" : "cross_check_disagreed";
 }
 
+function tallyVersions(versions: CurrentVersion[]): {
+  counts: StatusCounts;
+  regenerated: number;
+} {
+  const counts = emptyCounts();
+  for (const version of versions) {
+    const status = version.status as QuestionStatus;
+    if (status in counts) counts[status] += 1;
+  }
+  return {
+    counts,
+    regenerated: versions.filter((version) => version.versionNo >= 2).length,
+  };
+}
+
+/** The verdicts of every draft of the request, over all its batches. */
+export async function requestStatusCounts(
+  db: AnyDb,
+  input: { requestId: string; ownerId: string },
+): Promise<{ counts: StatusCounts; regenerated: number }> {
+  return tallyVersions(await listCurrentVersions(db, input));
+}
+
 function emptyCounts(): StatusCounts {
   return {
     terverifikasi: 0,
@@ -171,22 +200,6 @@ function needsWork(version: CurrentVersion): boolean {
   );
 }
 
-function optionTexts(version: CurrentVersion): [string, string, string, string] {
-  const byLabel = new Map(
-    version.options.map((option) => [option.label, option.text_md]),
-  );
-  return ["A", "B", "C", "D"].map((label) => byLabel.get(label) ?? "") as [
-    string,
-    string,
-    string,
-    string,
-  ];
-}
-
-function clampText(text: string, max: number): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, max);
-}
-
 /**
  * Verifies every current version of a request, one step at a time: deterministic claims, an
  * independent cross-check, and one regeneration of a contradicted first version. Pending
@@ -200,23 +213,33 @@ export async function verifyRequest(
     const versions = await listCurrentVersions(deps.db, {
       requestId: input.requestId,
       ownerId: input.ownerId,
+      batchNo: input.batchNo,
     });
+    // A regeneration that was tried counts, whether it made a version 2 or failed (a marker).
+    const tried = versions.filter(
+      (version) => version.versionNo >= 2 || version.regenerationRecorded,
+    ).length;
+    const mayRegenerate =
+      input.maxRegenerations === undefined || tried < input.maxRegenerations;
     // Pending cross-checks first: they draw on the solver model's budget, a regeneration on the
     // generation model's, so a regeneration waiting for budget must not hold them back. Version 2
     // is created without a run, so it is still verified before the job finishes.
-    const next = versions.find((v) => v.run === null) ?? versions.find(needsWork);
+    let next = versions.find((v) => v.run === null);
     if (!next) {
-      const counts = emptyCounts();
-      for (const version of versions) {
-        const status = version.status as QuestionStatus;
-        if (status in counts) counts[status] += 1;
+      const wanted = versions.find(needsWork);
+      if (wanted && mayRegenerate) next = wanted;
+      else if (wanted) {
+        // Over the cap: this question keeps its verdict for good. The marker tells the review
+        // that no regeneration is coming, so the teacher can decide it while the job still runs.
+        await insertRegenerationMarker(deps.db, {
+          ownerId: input.ownerId,
+          versionId: wanted.versionId,
+          now: deps.now(),
+        });
+        continue;
       }
-      return {
-        kind: "done",
-        counts,
-        regenerated: versions.filter((version) => version.versionNo >= 2).length,
-      };
     }
+    if (!next) return { kind: "done", ...tallyVersions(versions) };
 
     // Each unit may be a model call of about a minute: not with the runner budget nearly gone.
     if (input.deadline - deps.now().getTime() < MIN_REMAINING_MS) {
@@ -238,6 +261,7 @@ export async function verifyRequest(
                   await listCurrentVersions(tx, {
                     requestId: input.requestId,
                     ownerId: input.ownerId,
+                    batchNo: input.batchNo,
                   })
                 ).find((candidate) => candidate.versionId === next.versionId),
             },
@@ -257,8 +281,8 @@ export interface VerifyVersionInput {
   deadline: number;
   // The version as stored now (read again under the model lock); undefined when it is gone.
   reload: (tx: AnyDb) => Promise<CurrentVersion | undefined>;
-  // C0 unless the question was written from a teacher's material (C2).
-  dataClass?: DataClass;
+  // C0 unless the question was written from a teacher's material (C2). Required, no default.
+  dataClass: DataClass;
   // The version must cite the material: one without material sources had its citations
   // rejected. Its claims and cross-check still run; the citation failure is one more failed
   // check and caps the status at `belum_dapat_diverifikasi` (a contradiction stays one).
@@ -327,16 +351,13 @@ export async function verifyVersion(
       };
       let solved: { provider: string; model: string } | null = null;
       try {
-        const result = await solveIndependent(
+        const result = await crossCheckVersion(
           deps.createGateway(
             createModelBudget(SOLVE_QUOTA.model, spends, () => now().getTime()),
           ),
+          version,
           {
-            questionStemMd: version.stemMd,
-            optionTexts_md: optionTexts(version),
-            dataClass: input.dataClass ?? "C0",
-          },
-          {
+            dataClass: input.dataClass,
             maxOutputTokens: CROSS_CHECK_MAX_OUTPUT_TOKENS,
             onUsage: (usage) => {
               spent.inputTokens += usage.inputTokens;
@@ -347,18 +368,12 @@ export async function verifyVersion(
             },
           },
         );
-        verdict = crossCheckVerdict({
-          solverLabel: result.value.correctLabel,
-          solverMachine: result.value.answer.machine,
-          questionLabel: version.answer.correctLabel,
-          questionMachine: version.answer.machine,
-        });
+        verdict = result.verdict;
         crossCheck = {
           provider: result.provider,
           model: result.model,
           verdict,
-          correctLabel: result.value.correctLabel,
-          machine: clampText(result.value.answer.machine, 100),
+          ...result.details,
         };
         solved = { provider: result.provider, model: result.model };
       } catch (error) {
@@ -374,7 +389,7 @@ export async function verifyVersion(
             task: "solve_independent",
             provider: SOLVE_ROUTE.provider,
             model: SOLVE_ROUTE.model,
-            promptVersion: SOLVE_INDEPENDENT_PROMPT_VERSION,
+            promptVersion: crossCheckPromptVersion(version.type),
             usage: spent,
             latencyMs: now().getTime() - startedAt,
             outcome: "error",
@@ -398,7 +413,7 @@ export async function verifyVersion(
             task: "solve_independent",
             provider: SOLVE_ROUTE.provider,
             model: SOLVE_ROUTE.model,
-            promptVersion: SOLVE_INDEPENDENT_PROMPT_VERSION,
+            promptVersion: crossCheckPromptVersion(version.type),
             usage: spent,
             latencyMs: now().getTime() - startedAt,
             outcome: "error",
@@ -426,7 +441,7 @@ export async function verifyVersion(
           task: "solve_independent",
           provider: solved.provider,
           model: solved.model,
-          promptVersion: SOLVE_INDEPENDENT_PROMPT_VERSION,
+          promptVersion: crossCheckPromptVersion(version.type),
           usage: spent,
           latencyMs: now().getTime() - startedAt,
           outcome: "ok",
@@ -434,14 +449,18 @@ export async function verifyVersion(
         });
       }
 
-      const decision = decideStatus(claimResults, verdict);
+      const decision = decideStatus(
+        decidingClaims(version.type, claimResults, version.answer.machine),
+        verdict,
+      );
       const citationsRejected =
         input.requireCitations === true && version.materialSources === 0;
       // The worse of the two: a contradiction stays one; anything better is unverifiable.
+      const open = withUncheckedPart(version.type, decision.status);
       const status: QuestionStatus =
-        citationsRejected && decision.status !== "ketidaksesuaian"
+        citationsRejected && open.status !== "ketidaksesuaian"
           ? "belum_dapat_diverifikasi"
-          : decision.status;
+          : open.status;
       // question_versions is immutable: this row is the status write.
       await insertVerificationRun(tx, {
         ownerId,
@@ -454,6 +473,7 @@ export async function verifyVersion(
             status: result.status,
             detail: result.detail,
           })),
+          ...open.checks,
           ...(citationsRejected
             ? [version.materialGone ? MATERIAL_GONE_CHECK : CITATION_FAILURE_CHECK]
             : []),
@@ -494,7 +514,15 @@ async function regenerateQuestion(
   if (run === null) throw new Error("regenerateQuestion needs a verification run");
   const context = await input.loadContext();
   const note = correctionNoteFrom(run);
-  const promptVersion = context ? promptVersionOf(context.pack) : "";
+  // The replacement is the same type and variant as the question it replaces.
+  const variant = variantOf(version.type, version.parts);
+  const pack =
+    context &&
+    packForReplacement(
+      { ...context.pack, ...(variant ? { variant } : {}) },
+      version.stimulus,
+    );
+  const promptVersion = pack ? generationPromptVersion(version.type, pack) : "";
   const waitMs = lockWaitMs(input.deadline, now().getTime());
 
   type Tx =
@@ -510,7 +538,7 @@ async function regenerateQuestion(
       const tx = rawTx as unknown as AnyDb;
 
       // The topic is gone: nothing to regenerate from. Recorded so it is not tried again.
-      if (!context) {
+      if (!context || !pack) {
         await insertRegenerationMarker(tx, {
           ownerId,
           versionId: version.versionId,
@@ -537,7 +565,9 @@ async function regenerateQuestion(
         spends,
         // A material replacement also carries its passages.
         estimate:
-          estimateBatchTokens(1) +
+          estimateBatchTokens(1, version.type) +
+          figureTokens(1, pack.figures === true) +
+          (pack.stimulus ? estimateTokens(pack.stimulus) : 0) +
           (context.material
             ? context.material.passages.reduce(
                 (sum, passage) => sum + estimateTokens(passage.text),
@@ -574,11 +604,17 @@ async function regenerateQuestion(
 
       let result;
       try {
-        result = await generateMultipleChoiceBatch(
+        result = await generateBatchOf(
+          version.type,
           deps.createGateway(createGenerationBudget(spends, () => now().getTime())),
-          { ...context.pack, count: 1, correctionNote: note },
           {
-            maxOutputTokens: OUTPUT_TOKENS_PER_QUESTION,
+            ...pack,
+            count: 1,
+            levels: version.cognitiveLevel ? [version.cognitiveLevel] : [],
+            correctionNote: note,
+          },
+          {
+            maxOutputTokens: outputReservation(version.type, 1, pack.figures),
             onUsage: (usage) => {
               spent.inputTokens += usage.inputTokens;
               spent.outputTokens += usage.outputTokens;
@@ -627,12 +663,13 @@ async function regenerateQuestion(
 
       // The first replacement that passes the structural checks (a batch may carry a surplus).
       const replacement = result.value.questions.find(
-        (candidate) => checkMultipleChoice(candidate).length === 0,
+        (candidate) => typeDef(version.type).structuralChecks(candidate).length === 0,
       );
       // Shuffled like the first version (generate-batch.ts), before it is saved.
       const question = replacement
-        ? shuffleQuestionOptions(
-            replacement,
+        ? typeDef(version.type).arrangeOptions(
+            // As in generate-batch.ts: nothing in the text points at the extra information.
+            { ...replacement, stem_md: unmarkExtraInfo(replacement.stem_md) },
             hashSeed(`${input.requestId}:regen:${version.questionId}`),
           )
         : undefined;
@@ -674,6 +711,7 @@ async function regenerateQuestion(
               usage: spent,
               latencyMs: now().getTime() - startedAt,
             },
+            type: version.type,
             question,
             difficulty: context.pack.difficulty,
             now: now(),

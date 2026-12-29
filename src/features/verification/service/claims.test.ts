@@ -262,3 +262,112 @@ describe("choice_matches_answer mixed numeric and text", () => {
     expect(choice(["x = 4", "x = 5"], 0, "4").status).toBe("unsupported");
   });
 });
+
+describe("statement_truth", () => {
+  const claim = { type: "statement_truth", index: 0 } as const;
+
+  it("passes a true statement the numbers bear out", () => {
+    expect(
+      evaluateClaim({ ...claim, truth: true, expression: "5^2", value: "25" }).status,
+    ).toBe("pass");
+  });
+
+  it("passes a false statement the numbers disprove", () => {
+    expect(
+      evaluateClaim({ ...claim, truth: false, expression: "5^2", value: "20" }).status,
+    ).toBe("pass");
+  });
+
+  it("fails a statement keyed the wrong way, naming the statement", () => {
+    const r = evaluateClaim({ ...claim, truth: true, expression: "5^2", value: "20" });
+    expect(r.status).toBe("fail");
+    expect(r.detail).toContain("Pernyataan 1");
+  });
+
+  it("reads a comparison", () => {
+    const less = { ...claim, expression: "sqrt(10)", relation: "<", value: "4" } as const;
+    expect(evaluateClaim({ ...less, truth: true }).status).toBe("pass");
+    expect(evaluateClaim({ ...less, truth: false }).status).toBe("fail");
+    expect(
+      evaluateClaim({
+        ...claim,
+        truth: false,
+        expression: "2+2",
+        relation: ">",
+        value: "4",
+      }).status,
+    ).toBe("pass");
+    expect(
+      evaluateClaim({
+        ...claim,
+        truth: true,
+        expression: "2+2",
+        relation: ">=",
+        value: "4",
+      }).status,
+    ).toBe("pass");
+  });
+
+  it("compares expressions when the statement has variables", () => {
+    const same = { ...claim, expression: "2*x+3*x", value: "5*x", variables: ["x"] };
+    expect(evaluateClaim({ ...same, truth: true }).status).toBe("pass");
+    expect(evaluateClaim({ ...same, truth: false }).status).toBe("fail");
+    expect(evaluateClaim({ ...same, truth: false, relation: "!=" }).status).toBe("pass");
+  });
+
+  it("cannot check a statement without a computation", () => {
+    expect(evaluateClaim({ ...claim, truth: true }).status).toBe("unsupported");
+    expect(
+      evaluateClaim({ ...claim, truth: true, expression: "panjang", value: "4" }).status,
+    ).toBe("unsupported");
+    expect(
+      evaluateClaim({
+        ...claim,
+        truth: true,
+        expression: "x",
+        value: "1",
+        relation: "<",
+        variables: ["x"],
+      }).status,
+    ).toBe("unsupported");
+  });
+});
+
+describe("statement_truth, values as a statement writes them", () => {
+  const claim = { type: "statement_truth", index: 0, truth: true } as const;
+  const status = (expression: string, value: string, truth = true) =>
+    evaluateClaim({ ...claim, truth, expression, value }).status;
+
+  it("reads a dot as the decimal point of machine syntax", () => {
+    expect(status("9/8", "1.125")).toBe("pass");
+    expect(status("49/4", "12.250")).toBe("pass");
+    expect(status("9/8", "1,125")).toBe("pass");
+  });
+
+  it("neither passes nor fails a rounded value", () => {
+    expect(status("sqrt(2)", "1.41")).toBe("unsupported");
+    expect(status("pi*1^2", "3.142")).toBe("unsupported");
+    // 22/7 and 3.14 are what the pupils use for pi.
+    expect(status("pi*7^2", "154")).toBe("unsupported");
+    expect(status("pi*70^2", "15400")).toBe("unsupported");
+  });
+
+  it("still fails a value that is not the rounding", () => {
+    expect(status("sqrt(2)", "1.42")).toBe("fail");
+    expect(status("pi*7^2", "144")).toBe("fail");
+    expect(status("4*4", "8")).toBe("fail");
+  });
+
+  it("tells very small numbers apart", () => {
+    expect(
+      evaluateClaim({
+        ...claim,
+        expression: "2*10^-10",
+        relation: "<",
+        value: "3*10^-10",
+      }).status,
+    ).toBe("pass");
+    expect(status("1*10^-12", "0")).toBe("fail");
+    expect(status("0.1+0.2-0.3", "0")).toBe("pass");
+  });
+});

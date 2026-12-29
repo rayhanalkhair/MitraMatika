@@ -1,5 +1,6 @@
 // Saving to the Bank Soal. The caller applies `runAsUser`, so the statement also runs under RLS;
 // it names owner_id as well because the service connection does not enforce RLS.
+import { COGNITIVE_LEVELS, type CognitiveLevel } from "@/lib/question-types";
 import {
   and,
   asc,
@@ -15,13 +16,21 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import { cpElements, questions, questionVersions, topics } from "@/lib/db/schema";
+import {
+  cpElements,
+  questions,
+  questionVersions,
+  stimuli,
+  topics,
+} from "@/lib/db/schema";
 import { normaliseSearch } from "@/lib/search/search-text";
 import { BANK_PAGE_SIZE, type BankQuery } from "../schema/bank-query";
 import type { AnyDb } from "@/features/generation";
+import { builtQuestionType, type BuiltQuestionType } from "@/features/question-types";
 import {
   loadVersionContent,
   projectCurriculum,
+  addPictureOptions,
   projectReviewQuestion,
   toReviewStatus,
   type RequestReview,
@@ -65,11 +74,15 @@ export interface BankListItem {
   topicTitle: string;
   objectiveCode: string | null;
   difficulty: ReviewQuestion["difficulty"];
-  type: "multiple_choice";
+  type: BuiltQuestionType;
   status: ReviewQuestion["verification"]["status"];
+  // None on questions written before levels.
+  level?: CognitiveLevel;
   stemExcerptMd: string;
   versionNo: number;
   bankedAt: string;
+  // The stimulus of its set, so the list can show a set as one group.
+  stimulus?: { id: string; excerptMd: string };
 }
 
 export interface BankList {
@@ -196,7 +209,9 @@ function bankFilters(query: BankQuery, search: string): SQL[] {
   if (query.elementId) filters.push(eq(topics.cpElementId, query.elementId));
   if (query.difficulty) filters.push(eq(questions.difficulty, query.difficulty));
   if (query.type) filters.push(eq(questions.type, query.type));
+  if (query.level) filters.push(eq(questions.cognitiveLevel, query.level));
   if (query.origin) filters.push(eq(questions.origin, query.origin));
+  if (query.stimulus) filters.push(isNotNull(questionVersions.stimulusId));
   if (query.status) filters.push(sql`${effectiveStatus} = ${toDbStatus(query.status)}`);
   const from = query.from ? jakartaDay(query.from) : null;
   if (from) filters.push(gte(questions.bankedAt, from));
@@ -222,6 +237,8 @@ function bankOrder(query: BankQuery, search: string): SQL[] {
   if (search !== "" && isFuzzy(search)) {
     order.push(sql`word_similarity(${search}, ${questions.searchText}) desc`);
   }
+  // Ties (a set banked at once) keep a set together and in its own order.
+  order.push(asc(questionVersions.stimulusId), asc(questions.setPosition));
   order.push(asc(questions.id));
   return order;
 }
@@ -262,8 +279,12 @@ export async function getBankList(
       versionId: questionVersions.id,
       versionNo: questionVersions.versionNo,
       difficulty: questions.difficulty,
+      type: questions.type,
+      cognitiveLevel: questions.cognitiveLevel,
       stemMd: questionVersions.stemMd,
       bankedAt: questions.bankedAt,
+      stimulusId: stimuli.id,
+      stimulusBodyMd: stimuli.bodyMd,
     })
     .from(questions)
     .innerJoin(
@@ -274,6 +295,13 @@ export async function getBankList(
       ),
     )
     .innerJoin(topics, eq(topics.id, questions.topicId))
+    .leftJoin(
+      stimuli,
+      and(
+        eq(stimuli.id, questionVersions.stimulusId),
+        eq(stimuli.ownerId, questions.ownerId),
+      ),
+    )
     .where(where)
     .orderBy(...bankOrder(query, search))
     .limit(BANK_PAGE_SIZE)
@@ -311,7 +339,9 @@ export async function getBankList(
   const items: BankListItem[] = [];
   for (const row of rows) {
     const trace = traces.find((candidate) => candidate.versionId === row.versionId);
-    if (!trace || !row.bankedAt) continue;
+    const type = builtQuestionType(row.type);
+    if (!trace || !row.bankedAt || !type) continue;
+    const level = COGNITIVE_LEVELS.find((value) => value === row.cognitiveLevel);
     items.push({
       questionId: row.id,
       topicTitle: trace.curriculum?.topicTitle ?? "",
@@ -319,11 +349,20 @@ export async function getBankList(
       difficulty: (DIFFICULTIES as readonly string[]).includes(row.difficulty)
         ? (row.difficulty as ReviewQuestion["difficulty"])
         : "sedang",
-      type: "multiple_choice",
+      type,
       status: toReviewStatus(trace.verification.status),
+      ...(level ? { level } : {}),
       stemExcerptMd: stemExcerpt(row.stemMd, EXCERPT_MAX),
       versionNo: row.versionNo,
       bankedAt: row.bankedAt.toISOString(),
+      ...(row.stimulusId === null
+        ? {}
+        : {
+            stimulus: {
+              id: row.stimulusId,
+              excerptMd: stemExcerpt(row.stimulusBodyMd ?? "", EXCERPT_MAX),
+            },
+          }),
     });
   }
   return {
@@ -345,7 +384,14 @@ export async function getBankList(
  */
 export async function getBankQuestion(
   db: AnyDb,
-  input: { ownerId: string; questionId: string },
+  input: {
+    ownerId: string;
+    questionId: string;
+    /** Whether pictures are offered; the configured feature by default. */
+    pictures?: () => boolean;
+    /** How many the teacher may still ask for today (read on the service connection). */
+    picturesLeft?: number;
+  },
 ): Promise<BankQuestion | null> {
   const row = (
     await db
@@ -376,6 +422,13 @@ export async function getBankQuestion(
   const [content] = await loadVersionContent(db, input.ownerId, [row.versionId]);
   const question = projectReviewQuestion(trace, content);
   if (!question) return null;
+  await addPictureOptions(db, {
+    ownerId: input.ownerId,
+    questions: [question],
+    content: [content],
+    pictures: input.pictures,
+    picturesLeft: input.picturesLeft,
+  });
   return {
     question,
     curriculum: projectCurriculum(trace),

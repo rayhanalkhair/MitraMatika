@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildGenerateMcPrompt,
   clampCorrectionNote,
+  GENERATE_MC_MATERIAL_PROMPT_VERSION,
   GENERATE_MC_PROMPT_VERSION,
 } from "./generate-mc.id";
 
@@ -96,7 +97,65 @@ describe("objectives in the prompt", () => {
   });
 
   it("exposes a prompt version", () => {
-    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@2");
+    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@6");
+  });
+});
+
+describe("quality rules (D-052)", () => {
+  const base = {
+    grade: 8 as const,
+    topicTitle: "SPLDV",
+    topicScopeNotes: "Sistem persamaan linear dua variabel.",
+    difficulty: "sedang" as const,
+    count: 3,
+    dataClass: "C0" as const,
+  };
+
+  it("asks for a typical mistake behind each wrong option, with its note", () => {
+    const { prompt } = buildGenerateMcPrompt(base);
+    expect(prompt).toContain("kesalahan yang lazim dilakukan siswa");
+    expect(prompt).toContain('"mistake_md"');
+    expect(prompt).toContain("Pilihan yang benar tidak mempunyai");
+    expect(prompt).toContain("Keempat pilihan harus bernilai berbeda");
+  });
+
+  it("defines the three levels and gives each question its target", () => {
+    const { prompt } = buildGenerateMcPrompt({
+      ...base,
+      levels: ["lots", "mots", "hots"],
+    });
+    for (const word of ["LOTS:", "MOTS:", "HOTS:"]) expect(prompt).toContain(word);
+    expect(prompt).toContain("soal 1: LOTS; soal 2: MOTS; soal 3: HOTS");
+    expect(prompt).toContain('"level": "lots"');
+  });
+
+  it("asks for no level when there is no target", () => {
+    const { prompt } = buildGenerateMcPrompt(base);
+    expect(prompt).not.toContain("HOTS");
+    expect(prompt).not.toContain('"level"');
+  });
+
+  it("is contextual by default, varied, with one optional extra piece of information", () => {
+    const { prompt } = buildGenerateMcPrompt(base);
+    expect(prompt).toContain("kehidupan sehari-hari");
+    expect(prompt).toContain("konteks yang berbeda");
+    expect(prompt).toContain("informasi tambahan yang tidak diperlukan");
+  });
+
+  it("keeps the extra information unmarked in the question and the stimulus", () => {
+    const { prompt } = buildGenerateMcPrompt(base);
+    expect(prompt).toContain(
+      "Jangan menandai informasi tambahan itu di stem_md, di pilihan, atau di stimulus",
+    );
+    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@6");
+    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@7");
+  });
+
+  it("asks for a plain question in the direct style", () => {
+    const { prompt } = buildGenerateMcPrompt({ ...base, style: "langsung" });
+    expect(prompt).toContain("tanpa cerita");
+    expect(prompt).not.toContain("kehidupan sehari-hari");
+    expect(prompt).not.toContain("informasi tambahan");
   });
 });
 
@@ -130,5 +189,19 @@ describe("correction note", () => {
     expect(clamped).not.toContain("\n");
     expect(clamped.length).toBe(300);
     expect(clamped.startsWith("baris satu baris dua x")).toBe(true);
+  });
+});
+
+describe("literal line-break escapes (S-10)", () => {
+  it("tells the model not to write a backslash-n outside formulas", () => {
+    const { prompt } = buildGenerateMcPrompt({
+      grade: 8,
+      topicTitle: "Topik contoh",
+      topicScopeNotes: "Cakupan contoh",
+      difficulty: "mudah",
+      count: 1,
+      dataClass: "C0",
+    });
+    expect(prompt).toContain("Jangan menulis dua karakter \\n");
   });
 });

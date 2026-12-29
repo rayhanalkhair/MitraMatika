@@ -24,8 +24,8 @@ const SOLVE_MODELS: string[] = defaultRouting.solve_independent.map(
 //  - regeneration (verify-batch.ts, one replacement question): a generate-model call whose prompt
 //    carries the correction block "Catatan perbaikan (soal sebelumnya ditolak ...", which
 //    buildGenerateMcPrompt adds only when a correctionNote is given. It has its own counter.
-//  - the requested question count: "Buat <N> soal pilihan ganda" at the start of the generate
-//    prompt.
+//  - the requested question count and type: "Buat <N> soal pilihan ganda" (or "isian singkat",
+//    "hitungan") at the start of the generate prompt.
 //  - parse_request shares the solver's model (openai/gpt-oss-20b) in the routing table, so it would
 //    be classed as a solver call; the generation pipeline never makes that call, and a prompt
 //    that does not name a "Soal: Hitung $n + n$." stem fails loudly rather than being answered.
@@ -79,12 +79,27 @@ function classify(
     return { task, context: materialContext(task, prompt) };
   }
   if (GENERATE_MODELS.includes(model)) {
-    const count = /^Buat (\d+) soal pilihan ganda/.exec(prompt)?.[1];
+    const asked =
+      /^Buat (\d+) soal (pilihan ganda beralasan|pilihan ganda|isian singkat|hitungan|PG kompleks|uraian|menjodohkan)/.exec(
+        prompt,
+      );
+    const count = asked?.[1];
+    const complex = asked?.[2] === "PG kompleks";
+    const essay = asked?.[2] === "uraian";
+    const twoTier = asked?.[2] === "pilihan ganda beralasan";
+    const matching = asked?.[2] === "menjodohkan";
+    const short = asked?.[2] === "isian singkat" || asked?.[2] === "hitungan";
     // Material mode: the passage ids the questions may cite.
     const ids = /Gunakan HANYA id berikut: ([^\n]+?)\.\n/.exec(prompt)?.[1];
     const context: AnswerContext = {
       ...(count === undefined ? {} : { count: Number(count) }),
+      ...(short ? { shortAnswer: true } : {}),
+      ...(complex ? { complex: true } : {}),
+      ...(essay ? { essay: true } : {}),
+      ...(twoTier ? { twoTier: true } : {}),
+      ...(matching ? { matching: true } : {}),
       ...(ids === undefined ? {} : { passageIds: ids.split(/,\s*/) }),
+      ...(prompt.includes("Soal berstimulus:") ? { set: true } : {}),
     };
     return {
       task: prompt.includes(CORRECTION_MARKER) ? "regenerate" : "generate",
@@ -92,13 +107,45 @@ function classify(
     };
   }
   if (SOLVE_MODELS.includes(model)) {
-    const n = /Soal: Hitung \$(\d+) \+ \1\$/.exec(prompt)?.[1];
+    // A question of a stimulus set has its stimulus above the stem.
+    const n = /Soal: (?:[^\n]*\n\n)?Hitung \$(\d+) \+ \1\$/.exec(prompt)?.[1];
     if (n === undefined) return { task: "solver", context: {} };
+    // A PG kompleks lists numbered statements: those that say 2n, or "more than n", are right.
+    if (prompt.includes('"truths"')) {
+      const truths = [...prompt.matchAll(/^\d+\. (.+)$/gm)].map(
+        ([, text]) =>
+          text === `Hasilnya ${String(2 * Number(n))}.` || text.includes("lebih dari"),
+      );
+      return { task: "solver", context: { truths } };
+    }
+    // A menjodohkan lists numbered sums and lettered values: each sum goes with its value.
+    if (prompt.includes('"pairs"')) {
+      const letters = new Map(
+        [...prompt.matchAll(/^([A-H])\. (\d+)$/gm)].map(([, letter, value]) => [
+          Number(value),
+          letter,
+        ]),
+      );
+      const pairs = [...prompt.matchAll(/^\d+\. \$([\d +]+)\$$/gm)].map(([, sum]) =>
+        letters.get(sum.split("+").reduce((total, term) => total + Number(term), 0)),
+      );
+      return { task: "solver", context: { pairs: pairs.map((letter) => letter ?? "A") } };
+    }
     // The saved options are shuffled: find the one that holds 2n.
     const label = new RegExp(`^([A-D])\\. ${String(2 * Number(n))}$`, "m").exec(
       prompt,
     )?.[1] as "A" | "B" | "C" | "D" | undefined;
-    return { task: "solver", context: { n: Number(n), ...(label ? { label } : {}) } };
+    // A two-tier question also asks for its reason: the one the fixtures key.
+    const reasonLabel = /^([A-D])\. Karena dijumlahkan\.$/m.exec(prompt)?.[1] as
+      "A" | "B" | "C" | "D" | undefined;
+    return {
+      task: "solver",
+      context: {
+        n: Number(n),
+        ...(label ? { label } : {}),
+        ...(reasonLabel ? { reasonLabel } : {}),
+      },
+    };
   }
   return { task: "unknown", context: {} };
 }

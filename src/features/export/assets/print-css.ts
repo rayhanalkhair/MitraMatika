@@ -57,6 +57,9 @@ body {
   }
   .math-block { overflow-x: auto; }
 }
+@media screen and (max-width: 480px) {
+  .sheet { padding: 18mm 5mm; }
+}
 .math-block.fit-90 { font-size: 90%; }
 .math-block.fit-80 { font-size: 80%; }
 .math-block.fit-70 { font-size: 70%; }
@@ -103,11 +106,41 @@ h2 { font-size: 12pt; margin: 14pt 0 3pt; break-after: avoid; }
 .opt { display: flex; gap: 5pt; }
 .opt .lbl { flex: none; }
 .opt .txt { min-width: 0; }
+.options.cols-2 .txt, .options.cols-4 .txt { overflow-wrap: normal; }
+@media screen and (max-width: 640px) {
+  .options.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 table.key { border-collapse: collapse; margin: 10pt auto; min-width: 60%; }
 table.key th, table.key td { border: 1px solid #000; padding: 3pt 10pt; text-align: center; }
 table.key tr { break-inside: avoid; }
 table.key tfoot td { font-weight: 700; }
 .answer { margin: 2pt 0; font-weight: 700; }
+.short-answer { margin-top: 3pt; }
+.short-answer p { margin: 0 0 3pt; }
+.working-space { height: 64pt; }
+.answer-lines .rule { height: 20pt; border-bottom: 1px solid #000; }
+.extra { margin: 0 0 2pt; }
+.reason-label { margin: 3pt 0 0; font-weight: 700; }
+.choose-all { margin: 3pt 0 0; font-style: italic; }
+table.statements { border-collapse: collapse; width: 100%; margin-top: 3pt; }
+table.statements th, table.statements td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+table.statements th + th, table.statements td.tick { width: 54pt; text-align: center; }
+table.statements thead { display: table-header-group; }
+table.statements tr { break-inside: avoid; }
+table.matching { border-collapse: collapse; width: 100%; table-layout: fixed; margin-top: 3pt; }
+table.matching th, table.matching td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+table.matching th + th, table.matching td.pick { width: 54pt; text-align: center; }
+table.matching th + th + th { width: auto; text-align: left; }
+table.matching thead { display: table-header-group; }
+table.matching tr { break-inside: avoid; }
+.stimulus { margin: 8pt 0 6pt; }
+.stimulus-heading { font-weight: bold; margin: 0 0 4pt; break-after: avoid; }
+.figure { margin: 4pt 0; break-inside: avoid; }
+.figure svg { display: block; width: 240pt; max-width: 100%; height: auto; }
+.picture { margin: 4pt 0; break-inside: avoid; }
+.picture img { display: block; width: 150pt; max-width: 100%; height: auto; }
+table.figure-table { border-collapse: collapse; width: 100%; margin: 4pt 0; break-inside: avoid; }
+table.figure-table th, table.figure-table td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
 ol.steps { margin: 2pt 0 0; padding-left: 18pt; }
 ol.steps li { margin: 0 0 2pt; }
 .math-fallback { font-family: "Courier New", monospace; }

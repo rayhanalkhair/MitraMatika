@@ -1,9 +1,21 @@
 import { z } from "zod";
+import { OPTION_LABELS } from "@/lib/question-types";
 
 const difficultySchema = z.enum(["mudah", "sedang", "sulit"]);
 const idSchema = z
   .string()
   .regex(/^[a-z0-9-]+$/, "hanya huruf kecil, angka, dan tanda hubung");
+
+// One file per question type family, under data/golden-set.
+export const GENERATION_SPEC_FILES = [
+  "generation-specs.v1.json",
+  "short-answer-specs.v1.json",
+  "complex-choice-specs.v1.json",
+  "essay-specs.v1.json",
+  "two-tier-specs.v1.json",
+  "matching-specs.v1.json",
+  "stimulus-set-specs.v1.json",
+] as const;
 
 export const goldenGenerationSpecSchema = z.object({
   id: idSchema,
@@ -12,6 +24,20 @@ export const goldenGenerationSpecSchema = z.object({
   topicTitle: z.string().min(1),
   difficulty: difficultySchema,
   count: z.number().int().positive(),
+  type: z
+    .enum([
+      "multiple_choice",
+      "short_answer",
+      "complex_choice",
+      "essay",
+      "matching",
+      "two_tier",
+    ])
+    .default("multiple_choice"),
+  // The composition row's variant, e.g. "hitungan" or "agree".
+  variant: z.string().min(1).optional(),
+  // The questions share one stimulus (D-051).
+  stimulusSet: z.boolean().optional(),
   sourceRef: z.string().min(1),
 });
 
@@ -20,7 +46,7 @@ export const goldenGenerationSetSchema = z.object({
   items: z.array(goldenGenerationSpecSchema).min(1),
 });
 
-const optionLabel = z.enum(["A", "B", "C", "D"]);
+const optionLabel = z.enum(OPTION_LABELS);
 
 // Shaped to match `SolveIndependentParams` (questionStemMd + 4 optionTexts_md)
 // plus the ground-truth correctLabel/answer the eval harness scores against —

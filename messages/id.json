@@ -19,6 +19,19 @@
     "curriculumContext": "Kurikulum Merdeka",
     "accountAvatar": "Akun {name}"
   },
+  "systemPages": {
+    "notFound": {
+      "title": "Halaman tidak ditemukan",
+      "description": "Alamat ini tidak ada, atau halamannya sudah dipindahkan atau dihapus.",
+      "home": "Kembali ke Beranda"
+    },
+    "error": {
+      "title": "Terjadi kesalahan",
+      "description": "Halaman ini tidak bisa ditampilkan. Coba lagi; jika masih gagal, kembali ke Beranda.",
+      "retry": "Coba lagi",
+      "home": "Kembali ke Beranda"
+    }
+  },
   "common": {
     "comingSoon": "Segera hadir",
     "soonBadge": "Segera"
@@ -38,8 +51,6 @@
     "resultCount": "{count, number, ::group-off} topik ditemukan",
     "noMatch": "Tidak ada topik yang cocok dengan \"{query}\".",
     "clearSearch": "Hapus pencarian",
-    "objectivesSummary": "Tujuan pembelajaran ({count})",
-    "noObjectives": "Belum ada tujuan pembelajaran untuk topik ini.",
     "selectedHeading": "Topik dipilih",
     "selectedElement": "Elemen",
     "clearSelection": "Hapus pilihan",
@@ -58,8 +69,39 @@
       "topic": "Pilih topik",
       "count": "Jumlah soal",
       "difficulty": "Tingkat kesulitan",
-      "source": "Sumber soal"
+      "source": "Sumber soal",
+      "level": "Tingkat berpikir"
     },
+    "levelLegend": "Tingkat berpikir",
+    "levels": {
+      "mix": "Campuran",
+      "lots": "LOTS",
+      "mots": "MOTS",
+      "hots": "HOTS"
+    },
+    "levelPlan": "{lots} LOTS, {mots} MOTS, {hots} HOTS",
+    "levelHint": "LOTS: mengingat dan prosedur rutin. MOTS: menerapkan. HOTS: menganalisis dan memecahkan masalah.",
+    "moreOptions": "Opsi lain",
+    "styleLegend": "Gaya soal",
+    "styles": {
+      "kontekstual": "Kontekstual",
+      "langsung": "Langsung"
+    },
+    "styleHint": "Kontekstual: soal cerita dari kehidupan sehari-hari, kadang dengan informasi tambahan. Langsung: pertanyaan tanpa cerita.",
+    "figuresLegend": "Gambar",
+    "figureModes": {
+      "off": "Tanpa gambar",
+      "auto": "Boleh bergambar"
+    },
+    "figuresHint": "Boleh bergambar: soal yang cocok diberi bangun, grafik, tabel, atau diagram dari angka soal.",
+    "figuresMaterialHint": "Gambar tidak dipakai bila soal dibuat dari materi.",
+    "picturesLegend": "Gambar ilustrasi",
+    "pictureModes": {
+      "off": "Tidak",
+      "on": "Ya"
+    },
+    "picturesHint": "Ya: soal cerita yang menyebut tempat atau benda sehari-hari diberi gambar hiasan tanpa angka atau tulisan, paling banyak 10 gambar per hari. Gambar digambar setelah soal selesai; soal yang sudah Anda setujui lebih dulu tidak diberi gambar.",
+    "picturesMaterialHint": "Gambar ilustrasi tidak dipakai bila soal dibuat dari materi.",
     "quantityLegend": "Jumlah soal",
     "difficultyLegend": "Tingkat kesulitan",
     "difficulties": {
@@ -67,14 +109,34 @@
       "sedang": "Sedang",
       "sulit": "Sulit"
     },
-    "typeNote": "Jenis soal: pilihan ganda",
+    "types": {
+      "multiple_choice": "Pilihan ganda",
+      "short_answer": "Isian singkat",
+      "complex_choice": "PG kompleks",
+      "essay": "Uraian",
+      "matching": "Menjodohkan",
+      "two_tier": "Pilihan ganda beralasan",
+      "hitungan": "Hitungan",
+      "multi_select": "PG kompleks: pilih semua",
+      "true_false": "PG kompleks: Benar/Salah",
+      "agree": "PG kompleks: Sesuai/Tidak sesuai"
+    },
+    "composition": {
+      "decrease": "Kurangi {type}",
+      "increase": "Tambah {type}",
+      "total": "Total {total, number} soal",
+      "remainder": "Sisa hari ini: {remaining, number} dari {limit, number} soal",
+      "overRemainder": "Sisa Anda hari ini hanya {remaining, number} soal. Kurangi jumlahnya.",
+      "noneLeft": "Batas harian sudah terpakai. Coba lagi besok.",
+      "hitunganHint": "Hitungan: siswa menuliskan cara pengerjaannya."
+    },
     "submit": "Buat soal",
     "submitting": "Membuat…",
     "errors": {
       "kelas": "Kelas tidak valid.",
       "topik": "Pilih satu topik terlebih dahulu.",
       "topicUnknown": "Topik tidak ditemukan atau belum aktif. Muat ulang halaman.",
-      "jumlah": "Pilih jumlah soal 1 sampai 5.",
+      "jumlah": "Pilih jumlah soal 1 sampai 20.",
       "kesulitan": "Pilih tingkat kesulitan.",
       "materialMissing": "Pilih materi terlebih dahulu.",
       "sectionsMissing": "Pilih minimal satu bab.",
@@ -90,20 +152,20 @@
       "generic": "Terjadi kesalahan. Coba lagi.",
       "unauthenticated": "Silakan masuk terlebih dahulu."
     },
-    "activeRequest": "Kamu masih punya permintaan yang sedang berjalan.",
+    "activeRequest": "Anda masih punya permintaan yang sedang berjalan.",
     "openActiveRequest": "Buka permintaan itu",
-    "dailyLimit": "Kamu sudah meminta {used} dari {limit} soal hari ini. Sisa {remaining} soal. Batas harian dihitung ulang pada {time}.",
+    "dailyLimit": "Anda sudah meminta {used} dari {limit} soal hari ini. Sisa {remaining} soal. Batas harian dihitung ulang pada {time}.",
     "status": {
       "pageHeading": "Permintaan soal",
-      "summaryTopic": "Topik",
-      "summaryQuantity": "Jumlah soal",
-      "summaryDifficulty": "Tingkat kesulitan",
       "loading": "Memuat status…",
       "queuedTitle": "Menunggu giliran",
       "runningTitle": "Soal sedang dibuat",
       "progress": "Langkah {done} dari {total}",
+      "batchProgress": "Menulis soal {from}-{to} dari {total}",
+      "batchProgressOne": "Menulis soal {from} dari {total}",
+      "closePage": "Anda boleh menutup halaman ini. Soal yang selesai tersimpan, dan sisanya ditulis di latar belakang.",
       "deferredTitle": "Kuota AI harian habis. Pekerjaan dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
-      "deferredMinuteTitle": "Menunggu giliran layanan AI. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
+      "deferredMinuteTitle": "Kuota AI menit ini penuh. Lanjut otomatis sekitar pukul {time}.",
       "deferredProviderTitle": "Layanan AI sedang membatasi permintaan. Dilanjutkan otomatis setelah layanan AI tersedia lagi, paling cepat pukul {time}",
       "deferredSoonTitle": "Segera dilanjutkan",
       "succeededTitle": "Selesai",
@@ -126,13 +188,15 @@
       "backToAssessment": "Kembali ke asesmen",
       "backToAssessmentHint": "Setelah soal tersimpan di Bank Soal, kembali ke asesmen untuk menambahkannya.",
       "failedMaterialUnavailable": "Materi sumber tidak dapat dipakai lagi (dihapus atau diubah). Buat permintaan baru.",
-      "failedMaterialUnrelated": "Halaman materi yang dipilih tidak membahas topik ini. Pilih halaman atau topik lain."
+      "failedMaterialUnrelated": "Halaman materi yang dipilih tidak membahas topik ini. Pilih halaman atau topik lain.",
+      "retry": "Coba lagi",
+      "headerMeta": "{count, number, ::group-off} soal · {difficulty}"
     },
     "source": {
       "legend": "Sumber soal",
       "topic": "Topik kurikulum",
       "material": "Dari materi",
-      "materialHint": "Soal dibuat dari halaman materi yang kamu pilih dan mencantumkan halaman sumbernya.",
+      "materialHint": "Soal dibuat dari halaman materi yang Anda pilih dan mencantumkan halaman sumbernya. Topik tetap dipilih di langkah berikutnya: dipakai untuk memilih halaman yang paling relevan.",
       "pick": "Materi",
       "pickPlaceholder": "Pilih materi",
       "scopeLegend": "Bagian yang dipakai",
@@ -147,8 +211,14 @@
       "noSections": "Materi ini belum punya bab. Konfirmasi struktur di halaman materi, atau pilih halaman.",
       "none": "Belum ada materi yang siap dipakai.",
       "noneLink": "Buka Materi",
-      "topicNote": "Topik tetap dipilih: dipakai untuk memilih halaman yang paling relevan.",
       "truncated": "Hanya 100 materi terbaru yang ditampilkan."
+    },
+    "sets": {
+      "add": "Tambah soal berstimulus",
+      "name": "Soal berstimulus {number}",
+      "kind": "Jenis soal berstimulus {number}",
+      "remove": "Hapus Soal berstimulus {number}",
+      "hint": "Satu bacaan, tabel, atau gambar untuk 3 soal atau lebih."
     }
   },
   "bank": {
@@ -157,13 +227,11 @@
     "empty": "Belum ada soal di Bank Soal",
     "emptyHint": "Setujui soal di halaman tinjau lalu pilih Simpan ke Bank Soal.",
     "savedOn": "Disimpan {date}",
-    "type": "Pilihan ganda",
     "detailHeading": "Detail soal",
     "questionHeading": "Soal tersimpan",
     "back": "Kembali ke Bank Soal",
-    "summaryLabel": "Ringkasan Bank Soal",
-    "total": "Total soal",
-    "verified": "Terverifikasi",
+    "count": "{count, number, ::group-off} soal tersimpan",
+    "countFiltered": "{matching, number, ::group-off} dari {total, number, ::group-off} soal",
     "subtitle": "Soal yang sudah Anda setujui dan simpan.",
     "create": "Buat soal",
     "emptyAction": "Buat soal",
@@ -190,6 +258,8 @@
       "gradeOption": "Kelas {grade, number, ::group-off}",
       "element": "Elemen",
       "topic": "Topik",
+      "type": "Jenis soal",
+      "level": "Tingkat berpikir",
       "difficulty": "Tingkat kesulitan",
       "status": "Status verifikasi",
       "from": "Dari tanggal",
@@ -211,9 +281,9 @@
       "pill": {
         "q": "Pencarian: {q}",
         "from": "Dari {date}",
-        "to": "Sampai {date}",
-        "type": "Pilihan ganda"
-      }
+        "to": "Sampai {date}"
+      },
+      "stimulus": "Berstimulus saja"
     },
     "noMatch": "Tidak ada soal yang cocok",
     "noMatchHint": "Coba ubah kata kunci atau kurangi filter.",
@@ -234,7 +304,8 @@
         "generated": "Dibuat",
         "regenerated": "Dibuat ulang",
         "edited": "Diedit",
-        "restored": "Dipulihkan"
+        "restored": "Dipulihkan",
+        "illustrated": "Gambar diubah"
       },
       "openHint": "Pilih versi untuk melihat isinya.",
       "viewCurrent": "Lihat versi saat ini",
@@ -254,7 +325,8 @@
         "generic": "Versi belum dipulihkan. Coba lagi."
       }
     },
-    "historyLink": "Riwayat versi"
+    "historyLink": "Riwayat versi",
+    "set": "Soal berstimulus"
   },
   "trash": {
     "title": "Sampah",
@@ -436,41 +508,35 @@
   "beranda": {
     "quickAction": "Buat soal",
     "quickActionFirst": "Buat soal pertama",
-    "quickActionHint": "Pilih topik, lalu AI menyiapkan soal untuk Anda tinjau.",
     "ai": {
-      "working": "AI sedang bekerja",
-      "ready": "Layanan AI siap digunakan",
-      "waiting": "Menunggu kuota AI"
-    },
-    "running": {
-      "heading": "Sedang berjalan",
-      "empty": "Tidak ada pekerjaan yang berjalan.",
-      "quantity": "{count, number, ::group-off} soal",
-      "open": "Buka"
-    },
-    "pending": {
-      "heading": "Draf yang perlu ditinjau",
-      "empty": "Tidak ada draf yang menunggu.",
-      "undecided": "{count} belum diputuskan",
-      "ready": "{count} siap disimpan"
-    },
-    "bank": {
-      "open": "Buka Bank Soal"
+      "waiting": "Menunggu kuota AI",
+      "low": "Sisa hari ini: {remaining, number, ::group-off} dari {limit, number, ::group-off} soal"
     },
     "unknownTopic": "Topik tidak diketahui",
     "greeting": "Halo, {name}",
     "greetingNeutral": "Selamat datang",
-    "subtitle": "Ringkasan pekerjaan Anda.",
-    "tiles": {
-      "label": "Ringkasan",
-      "drafts": "Draf perlu ditinjau",
-      "bank": "Soal di Bank Soal",
-      "running": "Pekerjaan berjalan"
-    },
     "recent": {
       "heading": "Asesmen terbaru",
       "empty": "Belum ada asesmen.",
       "viewAll": "Lihat semua asesmen"
+    },
+    "continue": {
+      "heading": "Lanjutkan",
+      "empty": "Tidak ada soal yang menunggu.",
+      "undecided": "{undecided, number, ::group-off} dari {total, number, ::group-off} belum diputuskan",
+      "ready": "{count, number, ::group-off} siap disimpan",
+      "running": "sedang dibuat {done, number, ::group-off} dari {total, number, ::group-off}",
+      "runningPlain": "sedang dibuat",
+      "queued": "menunggu giliran",
+      "deferred": "menunggu kuota"
+    },
+    "welcome": {
+      "heading": "Cara memakai MitraMatika",
+      "steps": {
+        "generate": "Buat soal dari topik atau materi",
+        "review": "Tinjau dan simpan ke bank",
+        "compose": "Susun asesmen dan unduh"
+      }
     }
   },
   "review": {
@@ -479,6 +545,7 @@
     "disclaimer": "Pemeriksaan otomatis tidak menjamin kebenaran.",
     "ready": "{count, number, ::group-off} soal siap ditinjau",
     "showing": "Menampilkan {shown, number, ::group-off} dari {requested, number, ::group-off} soal",
+    "writingMore": "Soal berikutnya masih ditulis. Soal di bawah sudah bisa Anda tinjau dan setujui.",
     "questionHeading": "Soal {number}",
     "difficulty": {
       "mudah": "Mudah",
@@ -487,14 +554,11 @@
     },
     "optionsLabel": "Pilihan jawaban",
     "keyLabel": "Kunci jawaban",
+    "mistakesSummary": "Kesalahan di balik pilihan lain",
     "answerLabel": "Jawaban akhir",
     "explanationLabel": "Pembahasan",
-    "stepsSummary": "Langkah penyelesaian ({count})",
     "detailsButton": "Lihat detail pemeriksaan",
     "bank": {
-      "progress": "{approved, number} dari {total, number} disetujui",
-      "ready": "{count, number, ::group-off} soal disetujui siap disimpan",
-      "none": "Belum ada soal yang disetujui",
       "save": "Simpan ke Bank Soal",
       "saving": "Menyimpan…",
       "saved": "{count, number, ::group-off} soal tersimpan",
@@ -504,7 +568,10 @@
       "errors": {
         "generic": "Soal belum tersimpan. Coba lagi.",
         "signedOut": "Sesi berakhir. Masuk lagi untuk melanjutkan."
-      }
+      },
+      "saveShort": "Simpan <wide>ke bank</wide> ({count, number, ::group-off})",
+      "saveCount": "{count, number, ::group-off} disetujui · Simpan ke bank",
+      "compose": "Susun asesmen"
     },
     "decision": {
       "approve": "Setujui",
@@ -531,8 +598,10 @@
         "notReady": "Pemeriksaan masih berjalan. Tunggu sampai selesai.",
         "signedOut": "Sesi berakhir. Silakan masuk kembali.",
         "invalid": "Permintaan tidak valid. Muat ulang halaman.",
-        "generic": "Keputusan belum tersimpan. Coba lagi."
-      }
+        "generic": "Keputusan belum tersimpan. Coba lagi.",
+        "notPassed": "Soal ini belum lolos pemeriksaan. Tinjau dulu satu per satu."
+      },
+      "undoShort": "Batalkan"
     },
     "statuses": {
       "terverifikasi": "Terverifikasi otomatis",
@@ -558,6 +627,7 @@
       "equivalent": "Kesetaraan bentuk",
       "equation": "Penyelesaian persamaan",
       "choice": "Kunci sesuai jawaban",
+      "statement": "Kebenaran pernyataan",
       "other": "Pemeriksaan lain"
     },
     "checkResults": {
@@ -583,6 +653,68 @@
       "version": "Versi kurikulum"
     },
     "edit": {
+      "figure": {
+        "heading": "Gambar",
+        "hint": "Ubah tulisan dan data pada gambar. Simpan akan memeriksa gambar terhadap soal lagi.",
+        "remove": "Hapus gambar dari soal ini",
+        "fieldInvalid": "Isian ini tidak dapat dipakai pada gambar.",
+        "removed": "Gambar akan dihapus saat disimpan.",
+        "invalid": "Isian gambar belum dapat dipakai. Periksa angka yang kosong atau tidak wajar.",
+        "fields": {
+          "side": "Label sisi {name}",
+          "angle": "Label sudut {name}",
+          "height": "Label tinggi",
+          "diagonal": "Label diagonal {name}",
+          "center": "Nama pusat",
+          "radius": "Label jari-jari",
+          "diameter": "Label diameter",
+          "sector": "Label sudut juring",
+          "chord": "Label tali busur",
+          "length": "Label panjang",
+          "width": "Label lebar",
+          "slant": "Label garis miring",
+          "xMin": "Sumbu x dari",
+          "xMax": "Sumbu x sampai",
+          "yMin": "Sumbu y dari",
+          "yMax": "Sumbu y sampai",
+          "pointX": "Titik {n}: x",
+          "pointY": "Titik {n}: y",
+          "pointLabel": "Titik {n}: nama",
+          "fromX": "Ruas {n}, awal: x",
+          "fromY": "Ruas {n}, awal: y",
+          "fromLabel": "Ruas {n}, awal: nama",
+          "toX": "Ruas {n}, akhir: x",
+          "toY": "Ruas {n}, akhir: y",
+          "toLabel": "Ruas {n}, akhir: nama",
+          "cornerX": "Sudut daerah {n}: x",
+          "cornerY": "Sudut daerah {n}: y",
+          "cornerLabel": "Sudut daerah {n}: nama",
+          "coefficient": "Grafik {n}: {name}",
+          "functionLabel": "Grafik {n}: tulisan",
+          "min": "Garis bilangan dari",
+          "max": "Garis bilangan sampai",
+          "step": "Jarak antartanda",
+          "markValue": "Titik {n}: nilai",
+          "markLabel": "Titik {n}: nama",
+          "markOpen": "Titik {n}: lingkaran kosong",
+          "intervalFrom": "Daerah {n}: dari",
+          "intervalFromOpen": "Daerah {n}: ujung awal tidak termasuk",
+          "intervalTo": "Daerah {n}: sampai",
+          "intervalToOpen": "Daerah {n}: ujung akhir tidak termasuk",
+          "header": "Judul kolom {n}",
+          "cell": "Baris {row}, kolom {column}",
+          "category": "Kategori {n}",
+          "seriesName": "Nama data {n}",
+          "value": "Data {series}, {name}",
+          "xLabel": "Judul sumbu mendatar",
+          "yLabel": "Judul sumbu tegak",
+          "segmentLabel": "Ruas {n}: tulisan",
+          "sliceLabel": "Bagian {n}: nama",
+          "sliceValue": "Bagian {n}: nilai",
+          "unit": "Satuan",
+          "total": "Total"
+        }
+      },
       "heading": "Ubah soal",
       "description": "Perubahan disimpan sebagai versi baru. Versi sebelumnya tidak dihapus.",
       "back": "Kembali",
@@ -591,6 +723,8 @@
       "options": "Pilihan jawaban",
       "optionLabel": "Teks pilihan {label}",
       "keyOption": "Jadikan pilihan {label} kunci jawaban",
+      "level": "Tingkat berpikir",
+      "levelNone": "Belum ditentukan",
       "answer": "Jawaban akhir",
       "explanation": "Pembahasan",
       "steps": "Langkah penyelesaian",
@@ -613,7 +747,13 @@
         "approved": "Soal ini sudah disetujui. Setelah disimpan, soal kembali ke peninjauan dan perlu disetujui lagi."
       },
       "fieldMath": "Rumus di kolom ini tidak valid. Periksa tanda $ dan kurung kurawal.",
-      "fieldInvalid": "Kolom ini kosong atau terlalu panjang.",
+      "fieldInvalid": "Isian ini tidak valid.",
+      "fieldRequiredStem": "Isi teks soal.",
+      "fieldRequiredOption": "Isi teks pilihan {label}.",
+      "fieldRequiredAnswer": "Isi jawaban akhir.",
+      "fieldRequiredExplanation": "Isi pembahasan.",
+      "fieldTooLong": "Maksimal {max, number} karakter, sekarang {count, number}.",
+      "fieldStepsTooMany": "Terlalu banyak langkah. Paling banyak {limit} langkah.",
       "errors": {
         "stale": "Soal ini sudah diubah di tempat lain. Muat ulang soal, lalu simpan lagi; draf Anda tetap tersimpan.",
         "notFound": "Soal tidak ditemukan.",
@@ -626,7 +766,35 @@
         "regenerating": "Soal ini sedang dibuat ulang. Tunggu sampai selesai."
       },
       "draftOlder": "Draf ini dibuat pada versi soal yang lebih lama. Soal yang tampil sudah diperbarui.",
-      "useDraft": "Pakai draf"
+      "useDraft": "Pakai draf",
+      "accepted": "Bentuk jawaban lain",
+      "acceptedHint": "Pisahkan dengan titik koma, misalnya 0,5; 50%. Paling banyak {limit} bentuk.",
+      "unit": "Satuan",
+      "unitHint": "Kosongkan bila jawabannya tanpa satuan.",
+      "statements": "Pernyataan",
+      "statementLabel": "Pernyataan {number}",
+      "pairLabel": "Pasangan pernyataan {number}",
+      "fieldPairs": "Setiap pernyataan harus punya pasangan yang berbeda.",
+      "fieldRequiredStatement": "Isi pernyataan ini.",
+      "reasons": "Alasan",
+      "reasonLabel": "Teks alasan {label}",
+      "keyReason": "Jadikan alasan {label} sebagai kunci",
+      "fieldRequiredReason": "Isi alasan {label}.",
+      "modelAnswer": "Jawaban model",
+      "keyPoints": "Poin penilaian",
+      "keyPointsHint": "Satu poin per baris, {min} sampai {max} poin.",
+      "fieldKeyPoints": "Tulis {min} sampai {max} poin, satu per baris, paling banyak {limit} karakter per poin.",
+      "fieldCorrectCount": "Pilih minimal {min} pilihan sebagai kunci.",
+      "keyStatement": {
+        "multi_select": "Pilihan {name} termasuk kunci",
+        "true_false": "Pernyataan {name} benar",
+        "agree": "Pernyataan {name} sesuai"
+      },
+      "keyShort": {
+        "multi_select": "Termasuk kunci",
+        "true_false": "Benar",
+        "agree": "Sesuai"
+      }
     },
     "regenerate": {
       "action": "Buat ulang",
@@ -651,7 +819,7 @@
         "running": "Soal sedang dibuat ulang",
         "failed": "Soal belum berhasil dibuat ulang. Soal lama tidak berubah.",
         "skipped": "Soal ini sudah dihapus, jadi tidak dibuat ulang.",
-        "returned": "Versi baru tidak lolos pemeriksaan, jadi soal keluar dari Bank Soal dan kembali ke peninjauan.",
+        "returned": "Versi baru perlu Anda tinjau, jadi soal keluar dari Bank Soal dan kembali ke peninjauan.",
         "saved": "Versi baru sudah dibuat dan diperiksa."
       },
       "errors": {
@@ -678,7 +846,137 @@
       "label": "Sumber: {title}, hal. {page}",
       "deleted": "Materi sumber telah dihapus",
       "unknownPage": "Sumber: {title}"
+    },
+    "picture": {
+      "menu": {
+        "add": "Tambah gambar",
+        "replace": "Ganti gambar",
+        "remove": "Hapus gambar"
+      },
+      "drawing": "Sedang menggambar. Anda boleh meninjau soal lain.",
+      "added": "Gambar ditambahkan.",
+      "addedReapprove": "Gambar ditambahkan. Soal perlu disetujui lagi.",
+      "removed": "Gambar dihapus.",
+      "skipped": {
+        "appFull": "Gambar tidak tersedia hari ini. Coba lagi besok.",
+        "limit": "Gambar tidak dibuat: batas harian ({limit}) sudah tercapai. Coba lagi besok.",
+        "unavailable": "Gambar tidak tersedia saat ini."
+      },
+      "storyChanged": "Gambar dihapus karena cerita berubah. Tambahkan gambar baru jika perlu.",
+      "errors": {
+        "storage": "Penyimpanan penuh, jadi gambar tidak disimpan.",
+        "failed": "Gambar belum bisa dibuat. Coba lagi lewat menu soal.",
+        "skipped": "Soal berubah, jadi gambar tidak ditambahkan.",
+        "notReady": "Soal ini masih diproses. Tunggu sebentar, lalu coba lagi.",
+        "hasPicture": "Soal ini sudah punya gambar. Muat ulang halaman.",
+        "noScene": "Soal ini tidak punya cerita yang bisa digambar.",
+        "stale": "Soal sudah berubah di tempat lain. Muat ulang halaman, lalu coba lagi.",
+        "signedOut": "Sesi Anda sudah berakhir. Silakan masuk lagi.",
+        "generic": "Gambar belum bisa diubah. Coba lagi."
+      }
+    },
+    "keyFold": "Kunci dan pembahasan",
+    "stepsHeading": "Langkah penyelesaian",
+    "cardMenu": "Lainnya untuk soal {number}",
+    "menuDetails": "Detail pemeriksaan",
+    "flags": {
+      "uncertain": "Perlu ditinjau",
+      "contradicted": "Bertentangan"
+    },
+    "standingLine": "Periksa setiap soal sebelum dipakai. AI bisa keliru.",
+    "standingDismiss": "Tutup pesan ini",
+    "filters": {
+      "label": "Saring soal",
+      "all": "Semua",
+      "needsReview": "Perlu ditinjau",
+      "undecided": "Belum diputuskan",
+      "empty": {
+        "needsReview": "Tidak ada soal yang perlu ditinjau.",
+        "undecided": "Semua soal sudah diputuskan."
+      }
+    },
+    "approveAll": {
+      "action": "Setujui <wide>semua</wide> yang lolos ({count, number, ::group-off})",
+      "done": "{count, number, ::group-off} soal disetujui",
+      "partial": "{approved, number, ::group-off} soal disetujui. {skipped, number, ::group-off} soal berubah, tinjau satu per satu.",
+      "undo": "Batalkan",
+      "undone": "Persetujuan dibatalkan",
+      "error": "Persetujuan belum tersimpan. Coba lagi.",
+      "undoError": "Pembatalan belum tersimpan. Batalkan satu per satu."
+    },
+    "toast": {
+      "close": "Tutup"
+    },
+    "partial": "{shown, number, ::group-off} dari {requested, number, ::group-off} soal berhasil dibuat.",
+    "makeMore": "Buat {count, number, ::group-off} soal lagi",
+    "shortAnswer": {
+      "blank": "Jawaban",
+      "working": "Tulis cara pengerjaannya.",
+      "accepted": "Juga diterima",
+      "hitungan": "Hitungan"
+    },
+    "essay": {
+      "blank": "Tulis jawaban beserta caranya.",
+      "modelAnswer": "Jawaban model",
+      "keyPoints": "Poin penilaian"
+    },
+    "twoTier": {
+      "answer": "Jawaban",
+      "reason": "Alasan",
+      "reasonMistakes": "Kesalahan pada alasan"
+    },
+    "matching": {
+      "premises": "Pernyataan",
+      "responses": "Pilihan",
+      "instruction": "Jodohkan setiap pernyataan dengan satu pilihan."
+    },
+    "complexChoice": {
+      "statement": "Pernyataan",
+      "option": "Pilihan",
+      "chosen": "Dipilih",
+      "instruction": "Pilih semua jawaban yang benar.",
+      "true": "Benar",
+      "false": "Salah",
+      "agree": "Sesuai",
+      "disagree": "Tidak sesuai",
+      "key": "Kunci",
+      "mistakes": "Kesalahan di balik pernyataan yang salah",
+      "variant": {
+        "multi_select": "Lebih dari satu jawaban",
+        "true_false": "Benar/Salah",
+        "agree": "Sesuai/Tidak sesuai"
+      }
+    },
+    "stimulus": {
+      "heading": "Stimulus (soal {from}–{to})",
+      "headingOne": "Stimulus (soal {number})",
+      "label": "Stimulus",
+      "edit": "Ubah stimulus",
+      "editHint": "Perubahan dipakai semua soal dalam kelompok ini dan pemeriksaan otomatisnya dimulai lagi dari awal. Soal yang disetujui tetapi belum disimpan kembali perlu ditinjau.",
+      "textLabel": "Teks stimulus",
+      "save": "Simpan stimulus",
+      "saving": "Menyimpan…",
+      "cancel": "Batal",
+      "errors": {
+        "stale": "Soal dalam kelompok ini sudah berubah. Muat ulang halaman, lalu coba lagi.",
+        "not_ready": "Soal masih dikerjakan. Coba lagi setelah selesai.",
+        "regenerating": "Salah satu soal sedang dibuat ulang. Coba lagi setelah selesai.",
+        "invalid": "Teks atau gambar tidak dapat dipakai. Periksa rumus dan isian gambar.",
+        "signed_out": "Anda sudah keluar. Masuk lagi, lalu coba lagi.",
+        "generic": "Stimulus tidak dapat disimpan. Coba lagi."
+      },
+      "kept": "Stimulus tetap yang sekarang. Memulihkan versi ini mengembalikan soal ke tinjauan."
     }
+  },
+  "approval": {
+    "title": "Menunggu persetujuan admin",
+    "account": "Akun: {email}",
+    "body": "Akun Anda sudah dibuat, email sudah terverifikasi, dan menunggu persetujuan admin.",
+    "adminNotified": "Admin sudah diberi tahu saat email Anda terverifikasi. Anda bisa menutup halaman ini; setelah disetujui, masuk lagi atau muat ulang halaman ini.",
+    "recheck": "Cek lagi",
+    "stillWaiting": "Masih menunggu persetujuan. Dicek pukul {time}.",
+    "signOut": "Keluar",
+    "privacy": "Pemberitahuan privasi"
   },
   "auth": {
     "title": "Masuk",
@@ -718,12 +1016,12 @@
       "generic": "Terjadi kesalahan. Coba lagi.",
       "rateLimited": "Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.",
       "invalidCredentials": "Email atau kata sandi salah.",
-      "emailNotVerified": "Email kamu belum dikonfirmasi. Buka tautan konfirmasi yang kami kirim ke email kamu."
+      "emailNotVerified": "Email Anda belum dikonfirmasi. Buka tautan konfirmasi yang kami kirim ke email Anda."
     },
     "notices": {
       "passwordReset": "Kata sandi baru sudah disimpan. Masuk dengan kata sandi itu.",
       "linkUsed": "Tautan konfirmasi ini sudah dipakai atau tidak berlaku lagi. Masuk untuk melanjutkan, atau minta tautan baru jika belum bisa masuk.",
-      "accountDeleted": "Akun kamu sudah dihapus."
+      "accountDeleted": "Akun Anda sudah dihapus."
     },
     "signIn": {
       "submit": "Masuk",
@@ -742,26 +1040,27 @@
       "signInLink": "Masuk"
     },
     "verify": {
-      "title": "Cek email kamu",
-      "description": "Kami sudah mengirim email ke alamat yang kamu daftarkan. Ikuti petunjuk di email itu untuk melanjutkan. Tautan konfirmasi berlaku 24 jam.",
+      "title": "Cek email Anda",
+      "description": "Kami sudah mengirim email ke alamat yang Anda daftarkan. Ikuti petunjuk di email itu untuk melanjutkan. Tautan konfirmasi berlaku 24 jam.",
       "invalidTitle": "Tautan tidak berlaku",
       "invalidDescription": "Tautan konfirmasi ini sudah kedaluwarsa atau tidak valid. Minta tautan baru di bawah.",
       "resendHint": "Tidak menerima email? Periksa folder spam, atau kirim ulang tautannya.",
       "resend": "Kirim ulang tautan",
       "resendIn": "Kirim ulang dalam {seconds, number} detik",
       "sent": "Jika alamat itu menunggu konfirmasi, tautan baru sudah dikirim.",
+      "approvalNote": "Akun baru perlu disetujui admin sebelum bisa dipakai, kecuali email Anda sudah disetujui. Admin diberi tahu setelah email Anda terverifikasi.",
       "backToSignIn": "Kembali ke halaman masuk"
     },
     "forgot": {
       "title": "Lupa kata sandi",
-      "description": "Masukkan email akun kamu. Kami akan mengirim tautan untuk membuat kata sandi baru.",
+      "description": "Masukkan email akun Anda. Kami akan mengirim tautan untuk membuat kata sandi baru.",
       "submit": "Kirim tautan",
       "sent": "Jika ada akun dengan email itu, kami sudah mengirim tautan untuk membuat kata sandi baru. Tautan berlaku 1 jam. Periksa juga folder spam.",
       "backToSignIn": "Kembali ke halaman masuk"
     },
     "reset": {
       "title": "Buat kata sandi baru",
-      "description": "Setelah kata sandi baru disimpan, semua perangkat keluar dan kamu perlu masuk lagi.",
+      "description": "Setelah kata sandi baru disimpan, semua perangkat keluar dan Anda perlu masuk lagi.",
       "submit": "Simpan kata sandi",
       "expiredTitle": "Tautan tidak berlaku",
       "expired": "Tautan ini sudah kedaluwarsa atau pernah dipakai. Minta tautan baru untuk membuat kata sandi baru.",
@@ -769,24 +1068,31 @@
     },
     "email": {
       "verifySubject": "Konfirmasi email akun MitraMatika",
-      "verifyBody": "Halo,\n\nBuka tautan berikut untuk mengonfirmasi alamat email akun MitraMatika kamu:\n\n{url}\n\nTautan ini berlaku {hours, number, ::group-off} jam. Seseorang memakai alamat email ini untuk membuat akun MitraMatika dengan kata sandi. Jika bukan kamu, jangan buka tautan ini dan abaikan email ini: membukanya akan mengaktifkan akun dengan kata sandi yang tidak kamu buat.",
+      "verifyBody": "Halo,\n\nBuka tautan berikut untuk mengonfirmasi alamat email akun MitraMatika Anda:\n\n{url}\n\nTautan ini berlaku {hours, number, ::group-off} jam. Seseorang memakai alamat email ini untuk membuat akun MitraMatika dengan kata sandi. Jika bukan Anda, jangan buka tautan ini dan abaikan email ini: membukanya akan mengaktifkan akun dengan kata sandi yang tidak Anda buat.",
       "resetSubject": "Atur ulang kata sandi MitraMatika",
-      "resetBody": "Halo,\n\nBuka tautan berikut untuk membuat kata sandi baru akun MitraMatika kamu:\n\n{url}\n\nTautan ini berlaku {minutes, number, ::group-off} menit dan hanya bisa dipakai sekali. Jika kamu tidak memintanya, abaikan email ini; kata sandimu tidak berubah.",
-      "accountExistsSubject": "Akun MitraMatika kamu sudah ada",
-      "accountExistsBody": "Halo,\n\nAda yang mencoba mendaftar di MitraMatika dengan alamat email ini, padahal akunnya sudah ada. Tidak ada akun baru yang dibuat.\n\nMasuk dengan Google atau kata sandi kamu di {signInUrl}\n\nJika lupa kata sandi, buat yang baru di {resetUrl}\n\nJika bukan kamu yang mencoba mendaftar, abaikan email ini. Akunmu tetap aman."
+      "resetBody": "Halo,\n\nBuka tautan berikut untuk membuat kata sandi baru akun MitraMatika Anda:\n\n{url}\n\nTautan ini berlaku {minutes, number, ::group-off} menit dan hanya bisa dipakai sekali. Jika Anda tidak memintanya, abaikan email ini; kata sandi Anda tidak berubah.",
+      "accountExistsSubject": "Akun MitraMatika Anda sudah ada",
+      "accountExistsBody": "Halo,\n\nAda yang mencoba mendaftar di MitraMatika dengan alamat email ini, padahal akunnya sudah ada. Tidak ada akun baru yang dibuat.\n\nMasuk dengan Google atau kata sandi Anda di {signInUrl}\n\nJika lupa kata sandi, buat yang baru di {resetUrl}\n\nJika bukan Anda yang mencoba mendaftar, abaikan email ini. Akun Anda tetap aman.",
+      "adminNoticeSubject": "Akun baru menunggu persetujuan di MitraMatika",
+      "adminNoticeBody": "Halo,\n\nAda akun baru dengan email yang sudah terverifikasi dan menunggu persetujuan:\n\nEmail: {email}\nNama: {name}\nSekolah: {school}\nDaftar: {time}\n\nUntuk menyetujui, tambahkan email ini ke ALLOWED_EMAILS di Vercel (Settings, Environment Variables, Production), lalu redeploy. Setelah itu akun bisa dipakai pada permintaan berikutnya.\n\nCatatan: nama dan sekolah di atas diketik sendiri oleh pendaftar. Jadikan alamat email sebagai satu-satunya dasar persetujuan.",
+      "adminDigestSubject": "Ringkasan akun baru yang menunggu persetujuan di MitraMatika",
+      "adminDigestBody": "Halo,\n\n{total, number} akun dengan email yang sudah terverifikasi menunggu persetujuan. Di bawah ini {count, number} yang terbaru (email | nama | sekolah | daftar); yang lain muncul di ringkasan berikutnya.\n\n{list}\n\nUntuk menyetujui, tambahkan email ke ALLOWED_EMAILS di Vercel (Settings, Environment Variables, Production), lalu redeploy.\n\nCatatan: nama dan sekolah diketik sendiri oleh pendaftar. Jadikan alamat email sebagai satu-satunya dasar persetujuan.",
+      "storageAlertWarnSubject": "Penyimpanan MitraMatika hampir penuh",
+      "storageAlertFullSubject": "Penyimpanan MitraMatika penuh",
+      "storageAlertBody": "Halo,\n\nPenyimpanan MitraMatika terpakai {percent, number}% dari batas: {used, number} MB dari {cap, number} MB.\n\nPenyimpanan berkas tidak punya batas biaya otomatis, jadi batas ini satu-satunya penjaga: saat penuh, unggahan baru ditolak. Untuk melapangkan ruang, lihat bagian \"Object storage\" di runbook."
     }
   },
   "settings": {
     "heading": "Pengaturan",
     "account": {
       "heading": "Akun",
-      "description": "Nama dan sekolah kamu tampil di aplikasi. Email akun tidak bisa diubah.",
+      "description": "Nama dan sekolah Anda tampil di aplikasi. Email akun tidak bisa diubah.",
       "emailLabel": "Email akun",
       "loadFailed": "Data akun tidak bisa dimuat. Muat ulang halaman ini untuk mencoba lagi.",
       "formErrors": {
         "generic": "Terjadi kesalahan. Coba lagi.",
         "rateLimited": "Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.",
-        "unauthenticated": "Sesi kamu sudah berakhir. Masuk lagi untuk melanjutkan.",
+        "unauthenticated": "Sesi Anda sudah berakhir. Masuk lagi untuk melanjutkan.",
         "signInAgain": "Untuk menghapus akun, masuk lagi dulu. Keluar, masuk lagi dengan Google, lalu hapus akun dalam 10 menit."
       },
       "profile": {
@@ -803,16 +1109,17 @@
         "wrongPassword": "Kata sandi saat ini salah."
       },
       "delete": {
-        "heading": "Hapus akun",
-        "description": "Akun, profil, dan semua soal serta permintaan soal kamu dihapus untuk selamanya. Tindakan ini tidak bisa dibatalkan.",
+        "zone": "Zona berbahaya",
+        "openLink": "Hapus akun saya",
+        "description": "Akun, profil, dan semua soal serta permintaan soal Anda dihapus untuk selamanya. Tindakan ini tidak bisa dibatalkan.",
         "open": "Hapus akun",
         "dialogTitle": "Hapus akun untuk selamanya?",
-        "dialogDescription": "Semua data akun ini dihapus dan tidak bisa dikembalikan. Ketik email akun kamu untuk melanjutkan.",
+        "dialogDescription": "Semua data akun ini dihapus dan tidak bisa dikembalikan. Ketik email akun Anda untuk melanjutkan.",
         "confirmLabel": "Ketik {email}",
         "confirm": "Hapus akun saya",
         "cancel": "Batal",
         "emailMismatch": "Email yang diketik tidak sama dengan email akun.",
-        "passwordHint": "Masukkan kata sandi kamu untuk memastikan ini memang kamu.",
+        "passwordHint": "Masukkan kata sandi Anda untuk memastikan ini memang Anda.",
         "freshSignIn": "Untuk keamanan, akun tanpa kata sandi hanya bisa dihapus dalam 10 menit setelah masuk.",
         "signOut": "Keluar sekarang"
       }
@@ -837,7 +1144,7 @@
       "setDefaultFailed": "Templat default belum bisa diganti. Coba lagi.",
       "fields": {
         "name": "Nama templat",
-        "nameHint": "Hanya untuk kamu, misalnya \"Kop ujian semester\".",
+        "nameHint": "Hanya untuk Anda, misalnya \"Kop ujian semester\".",
         "schoolName": "Nama sekolah",
         "headerLines": "Baris kop",
         "headerLinesHint": "Tampil di atas nama sekolah, misalnya pemerintah daerah, dinas pendidikan, atau alamat. Paling banyak 4 baris; yang kosong dilewati.",
@@ -846,6 +1153,8 @@
         "studentFields": "Isian identitas siswa",
         "defaultInstructions": "Petunjuk umum (opsional)",
         "paperSize": "Ukuran kertas",
+        "answerLines": "Baris jawaban uraian",
+        "answerLinesHint": "Jumlah baris kosong di bawah soal uraian, 2 sampai 20.",
         "font": "Huruf",
         "isDefault": "Jadikan templat default"
       },
@@ -871,25 +1180,31 @@
       },
       "formErrors": {
         "generic": "Terjadi kesalahan. Coba lagi.",
-        "unauthenticated": "Sesi kamu sudah berakhir. Masuk lagi untuk melanjutkan.",
+        "unauthenticated": "Sesi Anda sudah berakhir. Masuk lagi untuk melanjutkan.",
         "notFound": "Templat ini tidak ditemukan. Mungkin sudah dihapus.",
-        "conflict": "Templat ini baru saja diubah di tempat lain. Muat ulang halaman, lalu coba lagi."
+        "conflict": "Templat ini baru saja diubah di tempat lain. Muat ulang halaman, lalu coba lagi.",
+        "tooMany": "Anda sudah punya 20 templat. Hapus yang tidak dipakai (yang ada di tempat sampah tetap dihitung sampai dikosongkan) untuk membuat yang baru."
       },
       "logo": {
         "label": "Logo sekolah",
-        "hint": "PNG, JPG, atau SVG, paling besar 1 MB. Logo baru menggantikan yang lama.",
+        "hint": "PNG atau JPG, paling besar 1 MB. Logo baru menggantikan yang lama.",
+        "svgStored": "Logo yang tersimpan berformat SVG. Logo SVG tidak muncul di berkas PDF dan Word. Unggah logo PNG atau JPG untuk menggantinya.",
         "submit": "Unggah logo",
         "saved": "Logo sudah diunggah.",
         "saveFirst": "Simpan templat dulu, lalu unggah logonya.",
         "errors": {
           "empty": "Pilih berkas logo dulu.",
           "tooLarge": "Ukuran logo paling besar 1 MB.",
-          "unsupportedType": "Logo harus berupa PNG, JPG, atau SVG.",
+          "unsupportedType": "Logo harus berupa PNG atau JPG.",
+          "svgNotAccepted": "Logo SVG tidak diterima. Gunakan PNG atau JPG.",
           "invalidImage": "Berkas logo rusak atau tidak bisa dibaca.",
           "dimensionsTooLarge": "Gambar terlalu besar. Paling besar 6000 piksel per sisi.",
           "notFound": "Templat ini tidak ditemukan. Mungkin sudah dihapus.",
-          "unauthenticated": "Sesi kamu sudah berakhir. Masuk lagi untuk melanjutkan.",
-          "generic": "Logo belum bisa diunggah. Coba lagi."
+          "unauthenticated": "Sesi Anda sudah berakhir. Masuk lagi untuk melanjutkan.",
+          "generic": "Logo belum bisa diunggah. Coba lagi.",
+          "appFull": "Penyimpanan MitraMatika sedang penuh, jadi unggahan baru ditutup sementara. Admin sudah diberi tahu. Coba lagi nanti.",
+          "storageBusy": "Sedang banyak unggahan masuk. Coba lagi sebentar lagi.",
+          "quota": "Penyimpanan Anda sudah penuh (300 MB, semua berkas dihitung: materi, ekspor, logo, dan foto soal). Hapus berkas yang tidak dipakai, lalu coba lagi."
         }
       },
       "preview": {
@@ -908,19 +1223,30 @@
   },
   "privacy": {
     "title": "Pemberitahuan privasi",
-    "intro": "Halaman ini menjelaskan data apa yang disimpan MitraMatika, ke mana data itu dikirim, dan cara menghapus akun kamu.",
+    "intro": "Halaman ini menjelaskan data apa yang disimpan MitraMatika, ke mana data itu dikirim, berapa lama data itu disimpan, dan cara menghapus akun Anda.",
     "storedTitle": "Data yang kami simpan",
-    "storedAccount": "Akun: nama, alamat email, nama sekolah jika kamu mengisinya, dan kata sandi dalam bentuk hash (kata sandi aslinya tidak pernah disimpan). Jika kamu masuk dengan Google, kami menerima nama dan alamat email dari Google.",
-    "storedContent": "Pekerjaan kamu: permintaan soal, soal yang dibuat, keputusan tinjauanmu, dan Bank Soal.",
+    "storedAccount": "Akun: nama, alamat email, nama sekolah jika Anda mengisinya, dan kata sandi dalam bentuk hash (kata sandi aslinya tidak pernah disimpan). Jika Anda masuk dengan Google, kami menerima nama dan alamat email dari Google. Akun yang belum disetujui pemilik tetap disimpan (nama, alamat email, dan nama sekolah jika diisi) sampai Anda menghapusnya; Anda bisa menghapus akun Anda kapan saja dari halaman menunggu persetujuan atau dari Pengaturan.",
+    "storedContent": "Pekerjaan Anda: permintaan soal, soal yang dibuat, keputusan tinjauan Anda, Bank Soal, asesmen, templat kop, materi pembelajaran (teks yang dibaca dari berkas Anda dan hasil pembacaan halamannya), serta soal yang Anda minta diselesaikan beserta penyelesaiannya.",
+    "storedWhere": "Tempat data berada: aplikasi berjalan di Vercel (wilayah Singapura) dan basis data akun serta pekerjaan Anda ada di Neon (Postgres di AWS Singapura). Vercel dan Neon menerima data itu sebagai penyedia hosting dan basis data; berkas disimpan terpisah di Cloudflare R2 (lihat bagian berikutnya).",
     "storedTechnical": "Data teknis: sesi masuk beserta alamat IP dan browser yang memulainya, pilihan bahasa, penghitung per alamat IP dan per alamat email (dalam bentuk hash) yang membatasi seberapa sering permintaan masuk, daftar, dan email bisa dibuat (kedaluwarsa dalam sehari), dan catatan aktivitas yang hanya memuat ID akun, bukan email atau nama.",
+    "filesTitle": "Berkas dan tempat penyimpanannya",
+    "filesService": "Berkas Anda disimpan di Cloudflare R2, layanan penyimpanan dari Cloudflare, sehingga Cloudflare menerima berkas Anda sebagai penyedia penyimpanan. Alamat penyimpanan hanya memuat nomor ID, bukan nama berkas atau nama Anda, dan berkas hanya diberikan kepada pemiliknya, lewat aplikasi atau tautan unduhan sementara (paling lama 5 menit).",
+    "filesMaterials": "Materi pembelajaran: berkas yang Anda unggah (PDF, DOCX, atau foto) disimpan di Cloudflare R2. Teks dan gambar halaman dibaca dari berkas itu; untuk halaman yang Anda minta dibaca dengan AI, browser Anda membuat gambar halaman dan gambar itu juga disimpan di R2. Berkas dan gambar halaman disimpan sampai materinya dihapus.",
+    "filesSolver": "Soal yang diselesaikan: teks soal dan penyelesaiannya disimpan di akun Anda. Foto soal yang Anda unggah disimpan di R2 selama 7 hari, lalu dihapus otomatis; data tersembunyi dalam foto (misalnya lokasi) dibuang sebelum foto disimpan.",
+    "filesExports": "Ekspor dan logo: dokumen ekspor (PDF, Word, dan ZIP) disimpan di R2 dan kedaluwarsa setelah 7 hari. Logo sekolah pada templat (hanya PNG atau JPEG) disimpan di R2 sampai templatnya dihapus permanen. Logo SVG yang diunggah sebelum aturan ini, jika ada, tetap tersimpan tetapi tidak dipakai di dokumen.",
+    "filesTrash": "Sampah: soal, asesmen, templat, materi, folder, dan soal yang Anda selesaikan (beserta penyelesaian dan fotonya) yang Anda pindahkan ke Sampah disimpan 30 hari, lalu dihapus untuk selamanya beserta berkasnya. Selama berada di Sampah, berkas tetap dihitung dalam batas penyimpanan Anda.",
     "aiTitle": "Layanan AI dan data yang dikirim",
-    "aiGroq": "Groq membuat dan memeriksa soal. Groq menerima data kurikulum (kelas, topik, tujuan pembelajaran, tingkat kesulitan) dan isi soal yang sedang dibuat. Nama, email, dan nama sekolah kamu tidak pernah dikirim.",
-    "aiGemini": "Gemini dari Google hanya dipakai sebagai cadangan, dan hanya menerima data kurikulum yang memang publik.",
-    "emailService": "Resend mengirim email konfirmasi dan email untuk membuat kata sandi baru, jadi Resend menerima alamat email kamu.",
+    "aiGroq": "Groq membuat dan memeriksa soal. Groq menerima data kurikulum (kelas, topik, tujuan pembelajaran, tingkat kesulitan) dan isi soal yang sedang dibuat. Nama, email, dan nama sekolah Anda tidak pernah dikirim.",
+    "aiGroqMaterials": "Materi pembelajaran: saat Anda memakai materi untuk membuat soal, menyusun struktur, atau membaca halaman dengan AI, teks dan gambar halaman dari materi itu dikirim ke Groq. Ini kelas data C2 (bahan milik guru): hanya Groq yang boleh menerimanya dan tidak ada penyedia lain sebagai cadangan. Kami meminta Groq untuk tidak menyimpan data ini (zero data retention).",
+    "aiSolver": "Selesaikan soal: teks soal dan foto soal yang Anda kirim dikirim ke Groq, juga sebagai kelas data C2, untuk dibaca, diselesaikan, dan diperiksa silang.",
+    "aiPictures": "Gambar ilustrasi (hanya bila Anda memintanya): yang dikirim ke Cloudflare Workers AI hanya perintah gambar yang sama untuk semua soal dan padanan bahasa Inggris dari satu sampai tiga kata dari daftar tetap di aplikasi (misalnya \"garden\" untuk kebun) yang cocok dengan cerita soal. Teks soal, angka, dan nama tidak dikirim. Paling banyak 10 gambar per hari. Gambarnya disimpan di Cloudflare R2 dan dihapus bila soalnya dihapus untuk selamanya atau akun Anda dihapus.",
+    "aiLimits": "Batas harian per akun, dihitung menurut hari di Jakarta: 30 soal dibuat, 30 soal diselesaikan, 20 halaman materi dibaca dengan AI, dan 10 usulan struktur materi. Batas ini menghitung permintaan, bukan ukuran data.",
+    "aiGemini": "Gemini dari Google saat ini tidak dipakai. Jika kelak ditambahkan sebagai cadangan, Gemini hanya akan menerima data kurikulum yang memang publik.",
+    "emailService": "Resend mengirim email konfirmasi dan email untuk membuat kata sandi baru, jadi Resend menerima alamat email Anda. Resend juga mengirim email kepada pemilik MitraMatika setiap kali ada akun baru yang emailnya sudah terverifikasi dan menunggu persetujuan; email itu memuat nama Anda, alamat email Anda, dan nama sekolah Anda jika Anda mengisinya.",
     "studentsTitle": "Tanpa data siswa",
     "students": "MitraMatika tidak mengumpulkan data siswa. Jangan menulis nama atau data pribadi siswa di dalam aplikasi; data seperti itu tidak boleh dikirim ke layanan AI mana pun.",
     "deleteTitle": "Menghapus akun",
-    "delete": "Kamu bisa menghapus akun kapan saja di Pengaturan, bagian Akun. Akun, sesi, soal, dan semua pekerjaanmu ikut terhapus. Yang tersisa: catatan bahwa sebuah akun telah dihapus, tanpa nama atau email, hanya berisi bentuk acak satu arah dari ID akun; catatan aktivitas dan galat sebelumnya, dengan ID akunmu dihapus; dan cadangan basis data mingguan, yang menyimpan salinan datamu paling lama 8 minggu sampai cadangan itu dihapus. Resend menyimpan catatannya sendiri tentang email yang dikirim kepadamu.",
+    "delete": "Anda bisa menghapus akun kapan saja di Pengaturan, bagian Akun. Akun, sesi, soal, dan semua pekerjaan Anda ikut terhapus, termasuk berkas Anda di Cloudflare R2; jika sebagian berkas gagal terhapus, sisanya tidak lagi bisa dibuka lewat aplikasi. Yang tersisa: catatan bahwa sebuah akun telah dihapus, tanpa nama atau email, hanya berisi bentuk acak satu arah dari ID akun; catatan aktivitas dan galat sebelumnya, dengan ID akun Anda dihapus; dan cadangan basis data mingguan, yang menyimpan salinan data Anda paling lama 8 minggu sampai cadangan itu dihapus. Resend menyimpan catatannya sendiri tentang email yang dikirim kepada Anda.",
     "back": "Kembali ke halaman masuk"
   },
   "assessments": {
@@ -957,6 +1283,8 @@
       "templateDefault": "{name} (default)",
       "templateHint": "Atur templat di Pengaturan.",
       "examDate": "Tanggal",
+      "examDateHint": "Format dd/mm/yyyy, misalnya 25/08/2026 atau 25082026.",
+      "examDatePick": "Pilih tanggal",
       "duration": "Durasi (menit)",
       "instructions": "Petunjuk pengerjaan",
       "create": "Buat asesmen",
@@ -1010,6 +1338,7 @@
       "where": {
         "stem": "Soal {number}: teks soal",
         "option": "Soal {number}: pilihan {label}",
+        "answer": "Soal {number}: jawaban",
         "step": "Soal {number}: langkah {step}",
         "sectionInstructions": "Petunjuk bagian {section}",
         "instructions": "Petunjuk umum"
@@ -1057,7 +1386,8 @@
       "removedNote": "Soal dikeluarkan dari asesmen.",
       "updatedNote": "Soal memakai versi terbaru.",
       "alreadyLatest": "Soal sudah memakai versi terbaru.",
-      "pending": "Versi barunya sedang menunggu pemeriksaan. Soal tetap memakai versi yang disematkan."
+      "pending": "Versi barunya sedang menunggu pemeriksaan. Soal tetap memakai versi yang disematkan.",
+      "setMoved": "Soal berstimulus dipindahkan."
     },
     "picker": {
       "heading": "Tambah soal ke {section}",
@@ -1076,7 +1406,8 @@
       "next": "Berikutnya",
       "pending": "Versi baru menunggu pemeriksaan",
       "refusedNotBanked": "Soal {n} tidak lagi ada di Bank Soal, jadi tidak ada yang ditambahkan.",
-      "refusedPending": "Versi baru soal {n} masih menunggu pemeriksaan, jadi tidak ada yang ditambahkan."
+      "refusedPending": "Versi baru soal {n} masih menunggu pemeriksaan, jadi tidak ada yang ditambahkan.",
+      "set": "berstimulus, ditambahkan sekelompok"
     },
     "create": {
       "link": "Buat soal baru",
@@ -1176,6 +1507,8 @@
       "warningsHint": "Rumus berikut tidak dapat dijadikan persamaan dan ditulis sebagai teks biasa:",
       "tooWideHint": "Rumus berikut lebih lebar dari halaman dan dicetak lebih kecil; di PDF rumus itu bisa melewati tepi halaman. Periksa berkasnya, atau pecah rumusnya menjadi beberapa baris di Bank Soal:",
       "warningItem": "{file}: {where}",
+      "pictureMissingHint": "Gambar ilustrasi berikut tidak dapat dibaca, jadi berkasnya dibuat tanpa gambar itu:",
+      "figureOmittedHint": "Gambar berikut tidak dapat dibuat di berkas Word. Pakai berkas PDF, yang memuat gambarnya:",
       "logoOmitted": "Logo sekolah berformat SVG tidak dapat dimuat di berkas PDF dan Word. Unggah logo PNG atau JPG di templat.",
       "logoMissing": "Berkas logo templat tidak ditemukan, jadi dokumen dibuat tanpa logo. Unggah logo lagi di templat, lalu ekspor ulang.",
       "errors": {
@@ -1187,7 +1520,9 @@
         "renderFailed": "Salah satu dokumen tidak dapat dibuat. Coba ekspor lagi.",
         "hourlyLimit": "Batas {limit} ekspor per jam sudah tercapai. Coba lagi setelah pukul {time}.",
         "signedOut": "Sesi Anda berakhir. Masuk lagi untuk mengekspor.",
-        "generic": "Ekspor gagal. Coba lagi sebentar lagi."
+        "generic": "Ekspor gagal. Coba lagi sebentar lagi.",
+        "appFull": "Penyimpanan MitraMatika sedang penuh, jadi ekspor baru ditutup sementara. Admin sudah diberi tahu. Coba lagi nanti.",
+        "quota": "Penyimpanan Anda sudah penuh (300 MB, semua berkas dihitung: materi, ekspor, logo, dan foto soal). Hapus berkas yang tidak dipakai, lalu coba lagi."
       }
     }
   },
@@ -1198,7 +1533,7 @@
       "dropLabel": "Seret berkas ke sini atau pilih berkas",
       "chooseFile": "Pilih berkas",
       "takePhoto": "Ambil foto",
-      "hint": "PDF, DOCX, JPG atau PNG, paling besar 50 MB dan 300 halaman.",
+      "hint": "PDF, DOCX, JPG atau PNG, paling besar 25 MB dan 300 halaman.",
       "storage": "{used} dari {cap} terpakai",
       "uploading": "Mengunggah {name}: {percent}%",
       "checking": "Memeriksa {name}…",
@@ -1212,8 +1547,8 @@
       "errors": {
         "type": "Jenis berkas tidak didukung. Gunakan PDF, DOCX, JPG atau PNG.",
         "doc": "Berkas .doc tidak didukung. Buka di Word lalu simpan sebagai .docx.",
-        "size": "Berkas lebih besar dari 50 MB atau ukurannya berubah saat diunggah.",
-        "quota": "Penyimpanan Anda (1 GB) penuh. Hapus materi lama dari tempat sampah dulu.",
+        "size": "Berkas lebih besar dari 25 MB atau ukurannya berubah saat diunggah.",
+        "quota": "Penyimpanan Anda (300 MB) penuh. Hapus materi lama dari tempat sampah dulu.",
         "pending": "Terlalu banyak unggahan berjalan. Tunggu sampai selesai, lalu coba lagi.",
         "encrypted": "PDF ini terkunci kata sandi. Simpan ulang tanpa kata sandi, lalu unggah lagi.",
         "pages": "PDF lebih dari 300 halaman. Pisahkan menjadi beberapa berkas.",
@@ -1228,7 +1563,9 @@
         "network": "Koneksi terputus saat mengunggah. Periksa internet, lalu coba lagi.",
         "unauthenticated": "Sesi Anda berakhir. Masuk lagi untuk mengunggah.",
         "generic": "Unggahan gagal. Coba lagi sebentar lagi.",
-        "busy": "Server sedang membaca berkas lain. Coba lagi sebentar lagi."
+        "busy": "Server sedang membaca berkas lain. Coba lagi sebentar lagi.",
+        "appFull": "Penyimpanan MitraMatika sedang penuh, jadi unggahan baru ditutup sementara. Admin sudah diberi tahu. Coba lagi nanti.",
+        "storageBusy": "Sedang banyak unggahan masuk. Coba lagi sebentar lagi."
       }
     },
     "library": {
@@ -1280,6 +1617,7 @@
     },
     "storage": {
       "label": "Penyimpanan",
+      "counted": "Semua berkas dihitung: materi (juga yang di Sampah), gambar halaman, ekspor, logo, dan foto soal.",
       "nearlyFull": "Penyimpanan hampir penuh. Hapus untuk selamanya materi yang tidak dipakai dari Sampah."
     },
     "folders": {
@@ -1321,7 +1659,9 @@
       "back": "Kembali ke daftar materi",
       "facts": "Tentang berkas",
       "kindLabel": "Jenis",
-      "sizeLabel": "Ukuran",
+      "sizeLabel": "Ukuran berkas",
+      "imagesLabel": "Gambar halaman",
+      "sizeNote": "Berkas dan gambar halaman dihitung dalam penyimpanan Anda.",
       "pagesLabel": "Halaman",
       "addedLabel": "Diunggah",
       "statusLabel": "Status",
@@ -1331,6 +1671,7 @@
         "heading": "Kualitas teks",
         "summary": "{high} halaman jelas, {medium} perlu diperiksa, {low} sulit dibaca",
         "flagged": "Halaman yang perlu diperiksa: {pages}",
+        "reasons": "Alasan: {reasons}",
         "none": "Belum ada halaman yang terbaca.",
         "reading": "Teks sedang dibaca. Muat ulang halaman ini sebentar lagi.",
         "failed": "Teks berkas ini tidak dapat dibaca. Pindahkan ke Sampah, lalu unggah lagi."
@@ -1418,8 +1759,9 @@
         "failed": "OCR gagal, bisa dicoba lagi"
       },
       "flags": {
-        "uncertain_math": "Ada bagian yang tidak pasti",
-        "low_text": "Teksnya sedikit",
+        "uncertain_math": "Ada bagian bertanda [[?]] atau rumus yang tidak terbaca",
+        "formula_text": "Banyak simbol rumus; urutannya di teks bisa keliru, cocokkan dengan gambar halaman",
+        "low_text": "Halaman ini hanya berisi sedikit teks",
         "garbled": "Teksnya tampak acak",
         "truncated": "Teks terpotong, periksa akhir halaman"
       },
@@ -1465,6 +1807,7 @@
           "notFound": "Materi ini tidak ditemukan. Muat ulang halaman.",
           "pages": "Sebagian halaman tidak bisa di-OCR lagi. Muat ulang halaman, lalu pilih lagi.",
           "limit": "Sisa batas OCR hari ini tidak cukup untuk halaman yang dipilih.",
+          "appFull": "Penyimpanan MitraMatika sedang penuh, jadi unggahan baru ditutup sementara. Admin sudah diberi tahu. Coba lagi nanti.",
           "render": "Gambar halaman tidak dapat disiapkan. Coba lagi.",
           "upload": "Gambar halaman gagal diunggah. Coba lagi.",
           "invalid": "Pilihan halaman tidak valid. Muat ulang halaman.",
@@ -1531,7 +1874,10 @@
       "busy": "Soal ini masih sedang diselesaikan.",
       "unauthenticated": "Sesi Anda berakhir. Masuk lagi.",
       "generic": "Terjadi kesalahan. Coba lagi.",
-      "visionLimit": "Jatah {limit} pembacaan gambar hari ini sudah habis (OCR dan foto soal bersama). Coba lagi besok."
+      "visionLimit": "Jatah {limit} pembacaan gambar hari ini sudah habis (OCR dan foto soal bersama). Coba lagi besok.",
+      "appFull": "Penyimpanan MitraMatika sedang penuh, jadi unggahan baru ditutup sementara. Admin sudah diberi tahu. Coba lagi nanti.",
+      "storageBusy": "Sedang banyak unggahan masuk. Coba lagi sebentar lagi.",
+      "quota": "Penyimpanan Anda sudah penuh (300 MB, semua berkas dihitung: materi, ekspor, logo, dan foto soal). Hapus berkas yang tidak dipakai, lalu coba lagi."
     },
     "confirm": {
       "heading": "Periksa hasil bacaan foto",

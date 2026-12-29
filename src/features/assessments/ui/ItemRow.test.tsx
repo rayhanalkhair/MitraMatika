@@ -30,6 +30,7 @@ const ITEM: EditorItem = {
     { label: "D", textMd: "4" },
   ],
   correctLabel: "B",
+  shortAnswerMd: null,
   state: "ok",
   newerVersionAvailable: false,
   canUpdate: false,
@@ -72,6 +73,71 @@ describe("ItemRow", () => {
     expect(screen.getByText("Kunci: B")).toBeTruthy();
     expect(screen.getByText("Sedang")).toBeTruthy();
     expect(screen.queryByText("Ada versi terbaru")).toBeNull();
+  });
+
+  it("shows the answer of an isian singkat in place of the options", () => {
+    renderRow({ options: [], correctLabel: null, shortAnswerMd: "16 cm" });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("Isian singkat");
+    expect(row.textContent).toContain("Jawaban akhir: 16 cm");
+    expect(screen.queryByText(/Kunci:/)).toBeNull();
+  });
+
+  it("shows the statements and the key of a PG kompleks", () => {
+    renderRow({
+      options: [],
+      correctLabel: null,
+      complex: {
+        answerMd: "(1) Benar, (2) Salah",
+        statements: [
+          { label: "1", textMd: "Enam genap." },
+          { label: "2", textMd: "Enam prima." },
+        ],
+      },
+    });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("PG kompleks");
+    expect(row.textContent).toContain("1. Enam genap.");
+    expect(row.textContent).toContain("Jawaban akhir: (1) Benar, (2) Salah");
+    expect(screen.queryByText(/Kunci:/)).toBeNull();
+  });
+
+  it("shows the model answer of an uraian", () => {
+    renderRow({ options: [], correctLabel: null, essayAnswerMd: "Sepuluh sentimeter." });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("Uraian");
+    expect(row.textContent).toContain("Jawaban model: Sepuluh sentimeter.");
+  });
+
+  it("shows the reasons of a two-tier question under its options", () => {
+    renderRow({
+      reason: { correctLabel: "B", options: [{ label: "B", textMd: "Dijumlahkan." }] },
+    });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("Pilihan ganda beralasan");
+    expect(row.textContent).toContain("Alasan: B");
+    expect(row.textContent).toContain("B. Dijumlahkan.");
+  });
+  it("shows both lists and the pairs of a menjodohkan", () => {
+    renderRow({
+      options: [],
+      correctLabel: null,
+      matching: {
+        answerMd: "(1) B",
+        premises: [{ label: "1", textMd: "Enam sisi persegi" }],
+        responses: [
+          { label: "A", textMd: "balok" },
+          { label: "B", textMd: "kubus" },
+        ],
+      },
+    });
+    const row = screen.getByRole("listitem", { name: "Soal 3" });
+    expect(row.textContent).toContain("Menjodohkan");
+    expect(row.textContent).toContain("1. Enam sisi persegi");
+    expect(row.textContent).toContain("B. kubus");
+    expect(row.textContent).toContain("Jawaban akhir: (1) B");
+    expect(screen.getByRole("list", { name: "Pernyataan" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Pilihan" })).toBeTruthy();
   });
 
   it("always has labelled up and down buttons, 44 px wide, that move within the section", async () => {
@@ -194,5 +260,12 @@ describe("ItemRow", () => {
     for (const control of screen.getAllByRole("button")) {
       expect((control as HTMLButtonElement).disabled).toBe(true);
     }
+  });
+});
+
+describe("ItemRow with a figure", () => {
+  it("shows the figure under the stem", () => {
+    renderRow({ figure: { kind: "circle", radius: { label: "7 cm" } } });
+    expect(screen.getByRole("img", { name: "Lingkaran, jari-jari 7 cm." })).toBeTruthy();
   });
 });
