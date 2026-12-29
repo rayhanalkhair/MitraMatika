@@ -2,6 +2,7 @@
 // that one question in the structural checks, never the whole batch at parsing.
 import { z } from "zod";
 import { checkFigure } from "@/features/figures/checks";
+import { normalizeFigure } from "@/features/figures/normalize";
 import { parseFigure, type FigureSpec } from "@/features/figures/spec";
 import type { StructuralFinding } from "./mc-checks";
 
@@ -13,7 +14,7 @@ export const figureField = z
     if (value === undefined || value === null) return undefined;
     // Already read once (a question checked and then passed on).
     const input = isRead(value) ? value.spec : value;
-    const parsed = parseFigure(input);
+    const parsed = parseFigure(normalizeFigure(input));
     return parsed.ok ? { spec: parsed.spec } : { error: parsed.error };
   })
   .optional();

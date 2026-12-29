@@ -39,6 +39,12 @@ describe("a figure on a generated question", () => {
     expect(stored).toEqual({ kind: "circle", radius: { label: "7 cm" } });
   });
 
+  it("reads a figure written in another shape", () => {
+    const { codes, stored } = checked({ kind: "circle", radius: "7 cm" });
+    expect(codes).toEqual([]);
+    expect(stored).toEqual({ kind: "circle", radius: { length: 7, label: "7 cm" } });
+  });
+
   it("is absent when the model gives none", () => {
     for (const figure of [undefined, null]) {
       const { codes, stored } = checked(figure);
