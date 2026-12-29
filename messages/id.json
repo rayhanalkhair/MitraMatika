@@ -854,6 +854,13 @@
       },
       "textLabel": "Petunjuk Anda",
       "textCount": "{count} dari {max} karakter",
+      "confirm": {
+        "title": "Buat ulang soal yang sudah disimpan?",
+        "checked": "Bila versi baru tidak lolos pemeriksaan, soal ini keluar dari Bank Soal dan kembali ke peninjauan. Bila lolos, versi baru menggantikan versi di Bank Soal.",
+        "unchecked": "Jenis soal ini punya bagian yang tidak bisa diperiksa mesin. Setelah versi baru dibuat, soal akan keluar dari Bank Soal dan kembali ke peninjauan.",
+        "cancel": "Batal",
+        "submit": "Ya, buat ulang"
+      },
       "note": "Soal yang sekarang tetap tersimpan sebagai versi sebelumnya. Membuat ulang dihitung 1 soal dari batas harian.",
       "submit": "Buat ulang soal",
       "submitting": "Mengirim…",

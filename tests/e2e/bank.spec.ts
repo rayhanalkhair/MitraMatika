@@ -211,6 +211,8 @@ test.describe("question bank, editing and trash", () => {
     await page.goto(questionPath);
     await openRegenerateForm(page);
     await page.getByRole("button", { name: "Buat ulang soal", exact: true }).click();
+    // The question is saved to the bank, so it asks first.
+    await page.getByRole("button", { name: "Ya, buat ulang", exact: true }).click();
     // The new version is checked, then shown next to the previous one.
     await expect(page.getByRole("heading", { name: "Bandingkan versi" })).toBeVisible({
       timeout: GENERATION_WAIT,
@@ -233,6 +235,8 @@ test.describe("question bank, editing and trash", () => {
     await page.goto(questionPath);
     await openRegenerateForm(page);
     await page.getByRole("button", { name: "Buat ulang soal", exact: true }).click();
+    // The question is saved to the bank, so it asks first.
+    await page.getByRole("button", { name: "Ya, buat ulang", exact: true }).click();
     await expect(
       page.getByRole("alert").filter({ hasText: "Batas harian 30 soal sudah tercapai." }),
     ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });

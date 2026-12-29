@@ -854,6 +854,13 @@
       },
       "textLabel": "Your hint",
       "textCount": "{count} of {max} characters",
+      "confirm": {
+        "title": "Regenerate a saved question?",
+        "checked": "If the new version does not pass the checks, this question leaves the question bank and goes back to review. If it passes, it replaces the version in the question bank.",
+        "unchecked": "Part of this question type cannot be checked by machine. Once the new version is made, the question will leave the question bank and go back to review.",
+        "cancel": "Cancel",
+        "submit": "Yes, regenerate"
+      },
       "note": "The current question stays as the previous version. Regenerating counts as 1 question toward your daily limit.",
       "submit": "Regenerate question",
       "submitting": "Sending…",
