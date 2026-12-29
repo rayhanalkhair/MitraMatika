@@ -771,3 +771,70 @@ describe("a stimulus set", () => {
     expect(pinned[0].stimulusId).not.toBe(stimulus.id);
   });
 });
+
+describe("the title of the first section", () => {
+  const firstTitle = async (s: Seed) =>
+    (
+      await database.db
+        .select({ title: assessmentSections.title })
+        .from(assessmentSections)
+        .where(eq(assessmentSections.id, s.first))
+    )[0].title;
+  const setType = (questionId: string, type: string) =>
+    database.db.update(questions).set({ type }).where(eq(questions.id, questionId));
+
+  it("follows the one kind of its questions, and says Soal when they are mixed", async () => {
+    const s = await seed();
+    await setType(s.a[0], "short_answer");
+    await setType(s.a[1], "short_answer");
+    await add(s, s.first, [0, 1]);
+    expect(await firstTitle(s)).toBe("A. Isian singkat");
+    await add(s, s.first, [2]);
+    expect(await firstTitle(s)).toBe("A. Soal");
+  });
+
+  it("changes a draft that still holds the old default at the next add", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    expect(await firstTitle(s)).toBe("A. Pilihan ganda");
+    await add(s, s.first, [0]);
+    expect(await firstTitle(s)).toBe("A. Uraian");
+  });
+
+  it("never changes a title the teacher typed", async () => {
+    const s = await seed();
+    await database.db
+      .update(assessmentSections)
+      .set({ title: "A. Bagian pertama" })
+      .where(eq(assessmentSections.id, s.first));
+    await setType(s.a[0], "essay");
+    await add(s, s.first, [0]);
+    expect(await firstTitle(s)).toBe("A. Bagian pertama");
+  });
+
+  it("leaves it alone when the questions go to another section", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await add(s, s.second, [0]);
+    expect(await firstTitle(s)).toBe("A. Pilihan ganda");
+  });
+
+  it("leaves a finalised assessment as it is", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await database.db
+      .update(assessments)
+      .set({ status: "approved", approvedAt: NOW, approvedSnapshotHash: "a".repeat(64) })
+      .where(eq(assessments.id, s.assessmentId));
+    const result = await asUser(USER_A, (tx) =>
+      addItems(tx, {
+        ownerId: USER_A,
+        assessmentId: s.assessmentId,
+        sectionId: s.first,
+        questionIds: [s.a[0]],
+      }),
+    );
+    expect(result).toMatchObject({ ok: false, error: "approved" });
+    expect(await firstTitle(s)).toBe("A. Pilihan ganda");
+  });
+});
