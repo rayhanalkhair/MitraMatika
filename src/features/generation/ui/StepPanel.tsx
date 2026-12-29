@@ -9,6 +9,18 @@ export const primaryStepClass =
 export const secondaryStepClass =
   "inline-flex min-h-13 w-full items-center justify-center rounded-lg border border-input bg-card px-6 py-3 text-base font-semibold transition-colors duration-150 hover:bg-secondary sm:w-auto";
 
+// Where a step takes the focus: its heading, its first field, or its first field with an error.
+export type StepFocus = "first" | "invalid";
+
+function focusFirstField(panel: HTMLElement) {
+  const field = [
+    ...panel.querySelectorAll<HTMLElement>(
+      "input:not([type='hidden']):not(:disabled), button:not(:disabled)",
+    ),
+  ].find((element) => !element.closest("[hidden]"));
+  field?.focus();
+}
+
 /** One step's panel. An inactive one is hidden, not removed: the form posts what is in the DOM. */
 export function StepPanel({
   title,
@@ -18,8 +30,8 @@ export function StepPanel({
 }: {
   title: string;
   active: boolean;
-  // A new object asks for the focus: on the first field with an error, else on the heading.
-  focus: { invalid?: boolean } | null;
+  // A new object asks for the focus.
+  focus: { on?: StepFocus } | null;
   children: ReactNode;
 }) {
   const headingId = useId();
@@ -27,7 +39,8 @@ export function StepPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!focus) return;
-    if (focus.invalid) focusFirstInvalid(panel.current);
+    if (focus.on === "invalid") focusFirstInvalid(panel.current);
+    else if (focus.on === "first" && panel.current) focusFirstField(panel.current);
     else heading.current?.focus();
   }, [focus]);
   return (

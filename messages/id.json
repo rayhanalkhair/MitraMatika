@@ -248,6 +248,22 @@
       "none": "Topik tidak ditemukan dari materi ini. Pilih topiknya di bawah.",
       "change": "Ubah",
       "changeLabel": "Ubah topik"
+    },
+    "summary": {
+      "topicSection": "Topik",
+      "questionSection": "Soal",
+      "grade": "Kelas",
+      "element": "Elemen",
+      "topic": "Topik",
+      "count": "Jumlah soal",
+      "countValue": "{count, number} soal",
+      "none": "Belum dipilih",
+      "notFromMaterial": "Tidak dipakai bila soal dibuat dari materi",
+      "remainderAfter": "Sisa hari ini setelah permintaan ini: {remaining, number} dari {limit, number} soal",
+      "edit": "Ubah",
+      "editTopic": "Ubah bagian Topik",
+      "editQuestions": "Ubah bagian Soal",
+      "panel": "Ringkasan pilihan"
     }
   },
   "bank": {

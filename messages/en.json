@@ -248,6 +248,22 @@
       "none": "No topic was found in this material. Choose one below.",
       "change": "Change",
       "changeLabel": "Change topic"
+    },
+    "summary": {
+      "topicSection": "Topic",
+      "questionSection": "Questions",
+      "grade": "Grade",
+      "element": "Element",
+      "topic": "Topic",
+      "count": "Number of questions",
+      "countValue": "{count, plural, one {# question} other {# questions}}",
+      "none": "Not chosen yet",
+      "notFromMaterial": "Not used when questions come from a material",
+      "remainderAfter": "Left today after this request: {remaining, number} of {limit, number} questions",
+      "edit": "Change",
+      "editTopic": "Change the Topic section",
+      "editQuestions": "Change the Questions section",
+      "panel": "Your choices"
     }
   },
   "bank": {

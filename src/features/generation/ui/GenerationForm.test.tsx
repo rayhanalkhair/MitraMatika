@@ -419,6 +419,9 @@ describe("GenerationForm", () => {
       "Jumlah soal",
       "Tingkat kesulitan",
       "Tingkat berpikir",
+      // The sections of the summary.
+      "Topik",
+      "Soal",
     ]);
   });
 
@@ -611,6 +614,33 @@ describe("GenerationForm steps", () => {
     await userEvent.click(list().getByRole("button", { name: /Topik/ }));
     expect(current()).toBe("1Topik");
     expect(list().queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("summarises the choices, and Ubah opens a step on its first field", async () => {
+    renderWithIntl(
+      <GenerationForm
+        selectedTopic="spldv"
+        gradeSlot={<GradeSelector />}
+        topics={[{ stableKey: "spldv", title: "SPLDV", element: { name: "Aljabar" } }]}
+      >
+        <input type="hidden" name="topic" value="spldv" />
+      </GenerationForm>,
+    );
+    await toQuestions();
+    await toSummary();
+    expect(screen.getByRole("region", { name: "Ringkasan" }).textContent).toContain(
+      "SPLDV",
+    );
+    await press("Ubah bagian Topik");
+    expect(current()).toBe("1Topik");
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: /Kelas 8/ }));
+    await toQuestions();
+    await toSummary();
+    await press("Ubah bagian Soal");
+    expect(current()).toBe("2Soal");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Kurangi Pilihan ganda" }),
+    );
   });
 
   it("takes Enter on an earlier step as that step's Lanjut, not as the request", async () => {

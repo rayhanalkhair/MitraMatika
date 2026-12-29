@@ -15,8 +15,13 @@ import {
 } from "./CompositionRows";
 import { postedSet, QuestionsStep } from "./QuestionsStep";
 import { StepNav, type StepName } from "./StepNav";
-import { primaryStepClass, secondaryStepClass, StepPanel } from "./StepPanel";
-import { RequestNotices } from "./SummaryStep";
+import {
+  primaryStepClass,
+  secondaryStepClass,
+  StepPanel,
+  type StepFocus,
+} from "./StepPanel";
+import { RequestNotices, RequestSummary, type TopicName } from "./SummaryStep";
 import { TopicStep } from "./TopicStep";
 import { useMaterialTopic } from "./use-material-topic";
 import type { GenerationMaterial } from "@/features/generation/service/material-selection";
@@ -58,12 +63,6 @@ function stepOfErrors(
 ): "topic" | "questions" | null {
   if (STEP_FIELDS.topic.some((field) => errors[field])) return "topic";
   return STEP_FIELDS.questions.some((field) => errors[field]) ? "questions" : null;
-}
-
-export interface TopicName {
-  stableKey: string;
-  title: string;
-  element: { name: string };
 }
 
 // A change to any "Dari materi" field (or the source itself) re-checks the one material error,
@@ -196,14 +195,14 @@ export function GenerationForm({
   const difficultyError = errorText("difficulty");
   const [step, setStep] = useState<StepName>("topic");
   // A new object each time, so the same step can be asked for focus again.
-  const [focus, setFocus] = useState<{ to: StepName; invalid?: boolean } | null>(null);
+  const [focus, setFocus] = useState<{ to: StepName; on?: StepFocus } | null>(null);
 
   // Set by a submit and by a server answer: its errors open the step that holds them.
   const routeErrors = useRef(false);
-  const open = (to: StepName) => {
+  const open = (to: StepName, on?: StepFocus) => {
     routeErrors.current = false;
     setStep(to);
-    setFocus({ to });
+    setFocus(on ? { to, on } : { to });
   };
   useEffect(() => {
     if (state !== initialGenerationState) routeErrors.current = true;
@@ -213,7 +212,7 @@ export function GenerationForm({
     if (!routeErrors.current || !to) return;
     routeErrors.current = false;
     setStep(to);
-    setFocus({ to, invalid: true });
+    setFocus({ to, on: "invalid" });
   });
   useEffect(() => {
     openErrorStep();
@@ -242,7 +241,7 @@ export function GenerationForm({
     // `material` is the path of a cross-field issue, not a field name.
     const valid = await form.trigger(fields as unknown as "topic"[]);
     if (!valid || (step === "questions" && overRemainder)) {
-      setFocus({ to: step, invalid: true });
+      setFocus({ to: step, on: "invalid" });
       return;
     }
     open(step === "topic" ? "questions" : "summary");
@@ -341,6 +340,17 @@ export function GenerationForm({
         </StepPanel>
 
         <StepPanel {...panel("summary")}>
+          <div className="rounded-lg border border-border bg-card p-4 shadow-card sm:p-6">
+            <RequestSummary
+              topics={topics}
+              materials={materials}
+              quota={quota}
+              pictures={pictures}
+              onEdit={(to) => {
+                open(to, "first");
+              }}
+            />
+          </div>
           <RequestNotices state={state} />
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
             <button
