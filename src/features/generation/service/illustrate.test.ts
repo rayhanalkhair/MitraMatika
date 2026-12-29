@@ -757,6 +757,24 @@ describe("skipped pictures are noted on the request", () => {
     },
   );
 
+  // postgres.js JSON-encodes a string bound straight to jsonb, which stores the note as a string
+  // inside an array that nothing can read. PGlite does not, so the binding itself is checked.
+  it("binds the note as text before making it jsonb", async () => {
+    const { requestId } = await seed();
+    const jobId = await queued(requestId);
+    const statements = vi.spyOn(database.client, "query");
+    await setup(
+      vi.fn(() =>
+        Promise.resolve({ ok: false as const, error: "failed" as const }),
+      ) as never,
+    ).run(jobId);
+    const update = statements.mock.calls
+      .map(([statement]) => statement)
+      .find((statement) => statement.startsWith('update "generation_requests"'));
+    statements.mockRestore();
+    expect(update).toMatch(/\|\| \$\d+::text::jsonb/);
+  });
+
   it("notes a job that found the cap full, keeping an earlier note", async () => {
     const { requestId } = await seed();
     const jobId = await queued(requestId);

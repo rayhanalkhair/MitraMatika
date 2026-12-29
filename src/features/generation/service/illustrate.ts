@@ -219,10 +219,11 @@ async function noteSkip(
   requestId: string,
   skip: PictureSkips,
 ): Promise<void> {
+  // As text first: postgres.js would JSON-encode the string again if it were bound as jsonb.
   await db
     .update(generationRequests)
     .set({
-      pictureSkips: sql`coalesce(${generationRequests.pictureSkips}, '{}'::jsonb) || ${JSON.stringify(skip)}::jsonb`,
+      pictureSkips: sql`coalesce(${generationRequests.pictureSkips}, '{}'::jsonb) || ${JSON.stringify(skip)}::text::jsonb`,
     })
     .where(
       and(eq(generationRequests.id, requestId), eq(generationRequests.ownerId, ownerId)),
