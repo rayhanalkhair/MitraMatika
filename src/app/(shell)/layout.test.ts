@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { requireAllowedUserMock, AppShellStub } = vi.hoisted(() => ({
+const { requireAllowedUserMock, cookieMock, AppShellStub } = vi.hoisted(() => ({
   requireAllowedUserMock: vi.fn(),
+  cookieMock: vi.fn(),
   AppShellStub: () => null,
 }));
 
+vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve({ get: cookieMock }),
+}));
 vi.mock("@/features/auth/service/guard", () => ({
   requireAllowedUser: requireAllowedUserMock,
 }));
@@ -15,6 +19,7 @@ import ShellLayout from "./layout";
 afterEach(() => {
   vi.clearAllMocks();
   requireAllowedUserMock.mockReset();
+  cookieMock.mockReset();
 });
 
 describe("ShellLayout", () => {
@@ -50,6 +55,20 @@ describe("ShellLayout", () => {
       name: "Bu Guru",
       email: "teacher@example.test",
     });
+  });
+
+  it.each([
+    ["icons", "icons"],
+    ["hidden", "hidden"],
+    ["junk", "full"],
+    [undefined, "full"],
+  ])("hands the sidebar cookie %s to the app shell as %s", async (value, state) => {
+    requireAllowedUserMock.mockResolvedValue({ status: "allowed" });
+    cookieMock.mockImplementation((name: string) =>
+      name === "mm_sidebar" && value !== undefined ? { value } : undefined,
+    );
+    const element = await ShellLayout({ children: null });
+    expect((element.props as { sidebar: unknown }).sidebar).toBe(state);
   });
 
   it("calls the guard exactly once per render", async () => {
