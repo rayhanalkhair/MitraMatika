@@ -1,5 +1,6 @@
 "use client";
 
+import { CSPProvider } from "@base-ui/react/csp-provider";
 import { Select as Base } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import {
@@ -60,33 +61,38 @@ export function Select({
           <ChevronDown aria-hidden="true" className="size-4" />
         </Base.Icon>
       </Base.Trigger>
-      <Base.Portal>
-        <Base.Positioner
-          alignItemWithTrigger={false}
-          sideOffset={4}
-          collisionPadding={8}
-          className="z-50"
-        >
-          <Base.Popup className={popupClass}>
-            <Base.List className={listClass}>
-              {groupsOf(options).map((group) =>
-                group.label === "" ? (
-                  group.items.map((option) => <Item key={option.value} option={option} />)
-                ) : (
-                  <Base.Group key={group.label}>
-                    <Base.GroupLabel className={groupLabelClass}>
-                      {group.label}
-                    </Base.GroupLabel>
-                    {group.items.map((option) => (
+      {/* The CSP refuses Base UI's own style element (it only hides a scrollbar). */}
+      <CSPProvider disableStyleElements>
+        <Base.Portal>
+          <Base.Positioner
+            alignItemWithTrigger={false}
+            sideOffset={4}
+            collisionPadding={8}
+            className="z-50"
+          >
+            <Base.Popup className={popupClass}>
+              <Base.List className={listClass}>
+                {groupsOf(options).map((group) =>
+                  group.label === "" ? (
+                    group.items.map((option) => (
                       <Item key={option.value} option={option} />
-                    ))}
-                  </Base.Group>
-                ),
-              )}
-            </Base.List>
-          </Base.Popup>
-        </Base.Positioner>
-      </Base.Portal>
+                    ))
+                  ) : (
+                    <Base.Group key={group.label}>
+                      <Base.GroupLabel className={groupLabelClass}>
+                        {group.label}
+                      </Base.GroupLabel>
+                      {group.items.map((option) => (
+                        <Item key={option.value} option={option} />
+                      ))}
+                    </Base.Group>
+                  ),
+                )}
+              </Base.List>
+            </Base.Popup>
+          </Base.Positioner>
+        </Base.Portal>
+      </CSPProvider>
     </Base.Root>
   );
 }

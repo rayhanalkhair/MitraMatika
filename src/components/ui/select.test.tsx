@@ -153,6 +153,16 @@ describe("Select", () => {
     expect(within(group).queryByRole("option", { name: "Aljabar" })).toBeNull();
   });
 
+  // The CSP refuses a style element without the page's nonce.
+  it("adds no style element when it opens", async () => {
+    inForm(<Select id="grade" options={options} defaultValue="" />);
+
+    await userEvent.click(control());
+    await screen.findByRole("listbox");
+
+    expect(document.querySelectorAll("style")).toHaveLength(0);
+  });
+
   it("offers every option", async () => {
     inForm(<Select id="grade" options={options} defaultValue="" />);
     expect(await optionsOf(control())).toEqual(["Semua", "Kelas 8", "Kelas 9"]);
