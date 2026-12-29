@@ -20,6 +20,7 @@ import {
 import { levelSlots } from "@/features/generation/service/level-slots";
 import type { GenerationMaterial } from "@/features/generation/service/material-selection";
 import { ANSWER_ROWS, COMPOSITION_KINDS } from "@/lib/question-types";
+import { cn } from "@/lib/utils";
 import type { DailyQuota } from "./CompositionRows";
 
 export interface TopicName {
@@ -64,7 +65,7 @@ function Line({ term, children }: { term: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-b border-border py-1.5 text-sm last:border-b-0">
       <dt className="text-muted-foreground">{term}</dt>
-      <dd className="min-w-0 text-right font-medium break-words">{children}</dd>
+      <dd className="ml-auto min-w-0 text-right font-medium break-words">{children}</dd>
     </div>
   );
 }
@@ -142,7 +143,13 @@ export function RequestSummary({
   const missing = tSummary("none");
 
   return (
-    <div className="flex flex-col gap-4">
+    // On its own step the sections sit side by side on a wide screen; the panel is one column.
+    <div
+      className={cn(
+        "flex flex-col gap-4",
+        onEdit && "xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-10",
+      )}
+    >
       <Section
         title={tSummary("topicSection")}
         editLabel={tSummary("editTopic")}
@@ -202,7 +209,7 @@ export function RequestSummary({
         )}
       </Section>
       {quota && (
-        <p className="text-sm font-medium">
+        <p className="col-span-full text-sm font-medium">
           {tSummary("remainderAfter", {
             remaining: Math.max(0, quota.remaining - total),
             limit: quota.limit,
