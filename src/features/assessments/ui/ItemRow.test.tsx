@@ -270,3 +270,21 @@ describe("ItemRow with a figure", () => {
     expect(screen.getByRole("img", { name: "Lingkaran, jari-jari 7 cm." })).toBeTruthy();
   });
 });
+
+describe("ItemRow with a picture", () => {
+  it("shows the picture small, from the app's own address, with its alt text", () => {
+    renderRow({
+      illustration: {
+        src: "/api/illustrations/dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+        alt: "Gambar ilustrasi: pasar",
+        width: 768,
+        height: 768,
+      },
+    });
+    const picture = screen.getByRole("img", { name: "Gambar ilustrasi: pasar" });
+    expect(picture.getAttribute("src")).toBe(
+      "/api/illustrations/dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+    );
+    expect(picture.className).toContain("max-w-32");
+  });
+});

@@ -21,6 +21,16 @@ export function readPicture(value: unknown): StoredPicture | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** What a page needs to show a version's picture: the app's own owner-checked address. */
+export function pictureView(versionId: string, stored: unknown) {
+  const picture = readPicture(stored);
+  if (!picture) return {};
+  const { alt, width, height } = picture;
+  return {
+    illustration: { src: `/api/illustrations/${versionId}`, alt, width, height },
+  };
+}
+
 export const PICTURE_ROOT = "illustrations";
 
 export function questionPicturePrefix(ownerId: string, questionId: string): string {

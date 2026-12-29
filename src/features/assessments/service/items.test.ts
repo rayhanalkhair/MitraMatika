@@ -838,3 +838,46 @@ describe("the title of the first section", () => {
     expect(await firstTitle(s)).toBe("A. Pilihan ganda");
   });
 });
+
+describe("a question with a picture in the editor", () => {
+  it("carries the address and the alt text of the pinned version", async () => {
+    const s = await seed();
+    const [version] = await database.db
+      .select()
+      .from(questionVersions)
+      .where(eq(questionVersions.questionId, s.a[0]));
+    const [pictured] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...version,
+        id: undefined,
+        versionNo: version.versionNo + 1,
+        illustration: {
+          key: `illustrations/${USER_A}/${s.a[0]}/x.png`,
+          contentType: "image/png",
+          width: 768,
+          height: 512,
+          bytes: 10,
+          alt: "Gambar ilustrasi: pasar",
+          promptHash: "h",
+        },
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: pictured.id, approvedVersionId: pictured.id })
+      .where(eq(questions.id, s.a[0]));
+    await add(s, s.first, [0, 1]);
+    const view = await asUser(USER_A, (tx) =>
+      getAssessmentEditor(tx, { ownerId: USER_A, assessmentId: s.assessmentId }),
+    );
+    const [first, second] = view?.sections[0].items ?? [];
+    expect(first.illustration).toEqual({
+      src: `/api/illustrations/${pictured.id}`,
+      alt: "Gambar ilustrasi: pasar",
+      width: 768,
+      height: 512,
+    });
+    expect(second.illustration).toBeUndefined();
+  });
+});

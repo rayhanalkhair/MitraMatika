@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { AlertTriangle, ArrowDown, ArrowUp, RefreshCw, Trash2 } from "lucide-react";
+import { QuestionPicture } from "@/components/figure/QuestionPicture";
 import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
 import { ListSelect } from "@/components/ui/combobox";
@@ -111,6 +112,9 @@ export function ItemRow({
       </div>
 
       <MathText text={item.stemMd} className="block min-w-0 text-sm break-words" />
+      {item.illustration && (
+        <QuestionPicture picture={item.illustration} className="max-w-32" />
+      )}
       {item.figure && <FigureView figure={item.figure} />}
       {item.shortAnswerMd !== null && (
         <p className="min-w-0 text-sm break-words text-muted-foreground">
