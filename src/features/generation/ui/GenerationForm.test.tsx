@@ -503,6 +503,61 @@ describe("GenerationForm", () => {
     ).toBe(true);
   });
 
+  const panelText = () =>
+    screen.getByRole("complementary", { name: "Ringkasan pilihan" }).textContent;
+
+  it("says and posts the same number when fewer are left than the default", async () => {
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" quota={{ limit: 30, remaining: 3 }}>
+        {null}
+      </GenerationForm>,
+    );
+    expect(panelText()).toContain("Pilihan ganda3 soal");
+    expect(panelText()).toContain("Jumlah soal3 soal");
+    await toQuestions();
+    expect(screen.getByText("1 LOTS, 1 MOTS, 1 HOTS")).toBeTruthy();
+    await send();
+    expect(actionMock.fn.mock.calls[0][1].get("count")).toBe("3");
+  });
+
+  it("says and posts the same rows when a link asks for more than is left", async () => {
+    renderWithIntl(
+      <GenerationForm
+        selectedTopic="spldv"
+        selectedCount={8}
+        selectedRows={{ shortAnswer: 2, hitungan: 3 }}
+        quota={{ limit: 30, remaining: 4 }}
+      >
+        {null}
+      </GenerationForm>,
+    );
+    expect(panelText()).toContain("Isian singkat2 soal");
+    expect(panelText()).toContain("Hitungan2 soal");
+    expect(panelText()).not.toContain("Pilihan ganda");
+    expect(panelText()).toContain("Jumlah soal4 soal");
+    await send();
+    const data = actionMock.fn.mock.calls[0][1];
+    expect(data.get("count")).toBe("4");
+    expect(data.get("shortAnswer")).toBe("2");
+    expect(data.get("hitungan")).toBe("2");
+  });
+
+  it("summarises no questions when nothing is left today", () => {
+    renderWithIntl(
+      <GenerationForm
+        selectedTopic="spldv"
+        selectedCount={4}
+        selectedRows={{ shortAnswer: 2 }}
+        quota={{ limit: 30, remaining: 0 }}
+      >
+        {null}
+      </GenerationForm>,
+    );
+    expect(panelText()).toContain("Jumlah soal0 soal");
+    expect(panelText()).not.toContain("Isian singkat");
+    expect(panelText()).toContain("0 LOTS, 0 MOTS, 0 HOTS");
+  });
+
   it("stays on the questions when no question is asked for", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     await toQuestions();

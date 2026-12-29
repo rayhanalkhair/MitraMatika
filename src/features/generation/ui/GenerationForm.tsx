@@ -122,13 +122,13 @@ export function GenerationForm({
   // this form without the prop: keep the first value for as long as the form stays mounted.
   const [back, setBack] = useState(returnTo);
   if (returnTo !== undefined && returnTo !== back) setBack(returnTo);
+  // Cut to what is left today once, so the summary, the fields and what is posted all agree.
+  const wanted = selectedCount ?? 5;
+  const startCount = quota ? Math.min(wanted, Math.max(0, quota.remaining)) : wanted;
+  const startRows = fittedRows(selectedRows ?? {}, startCount);
   const { form, formRef, state, pending, onSubmit } = useActionForm({
     schema: generationFormSchema,
-    defaultValues: generationFormDefaults(
-      selectedTopic,
-      selectedCount,
-      selectedRows && fittedRows(selectedRows, selectedCount ?? 5),
-    ),
+    defaultValues: generationFormDefaults(selectedTopic, startCount, startRows),
     action: createGenerationRequestAction,
     initialState: initialGenerationState,
     // What the browser would post: the picker's hidden topic, returnTo and the visible branch only.
@@ -136,22 +136,15 @@ export function GenerationForm({
     fieldErrorsOf: (current) => current.fieldErrors,
     dependentErrorPaths: DEPENDENT_FIELDS,
   });
-  const { errors, defaultValues: initial } = form.formState;
+  const { errors } = form.formState;
 
   // The composition: a count per row. The total is posted as `count`, the other rows as fields of
-  // their own, and the rest is multiple choice. The start value is the form's default,
-  // kept inside what is left today.
+  // their own, and the rest is multiple choice.
   const [counts, setCounts] = useState<Record<string, number | undefined>>(() => {
-    const wanted = Number(initial?.count) || 5;
-    const start = quota ? Math.min(wanted, Math.max(0, quota.remaining)) : wanted;
-    const asked: AnswerRows = Object.fromEntries(
-      ANSWER_ROWS.map((row) => [row.key, Number(initial?.[row.key]) || 0]),
-    );
-    const rows = fittedRows(asked, start);
-    const taken = ANSWER_ROWS.reduce((sum, row) => sum + rows[row.key], 0);
+    const taken = ANSWER_ROWS.reduce((sum, row) => sum + startRows[row.key], 0);
     return Object.fromEntries([
-      ["multiple_choice", start - taken],
-      ...ANSWER_ROWS.map((row) => [row.kind, rows[row.key]]),
+      ["multiple_choice", startCount - taken],
+      ...ANSWER_ROWS.map((row) => [row.kind, startRows[row.key]]),
     ]) as Record<string, number | undefined>;
   });
   const [sets, setSets] = useState<StimulusSetRow[]>([]);
