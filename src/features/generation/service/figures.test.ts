@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { checkFigure } from "@/features/figures/checks";
+import { parseFigure, type FigureSpec } from "@/features/figures/spec";
 import { questionTypes, type BuiltQuestionType } from "@/features/question-types";
 import {
   generateBatchOf,
@@ -41,6 +43,14 @@ describe("figures in generation", () => {
     expect(on).toContain("bukan SVG");
   });
 
+  it("allows the figure field beside the example, with a right triangle to copy", () => {
+    expect(FIGURE_RULES).toContain("tidak ada di contoh JSON");
+    const [example] = /\{"kind":"triangle".*\}/.exec(FIGURE_RULES) ?? [""];
+    const parsed = parseFigure(JSON.parse(example));
+    expect(parsed).toMatchObject({ ok: true, spec: { rightAngleAt: "B" } });
+    expect(checkFigure(JSON.parse(example) as FigureSpec, ["6 dan 8"])).toEqual([]);
+  });
+
   it("reserves at least what the rules cost, and keeps five pilihan ganda to a call", () => {
     expect(estimateTokens(FIGURE_RULES)).toBeLessThanOrEqual(FIGURE_PROMPT_TOKENS);
     expect(batchCapacity("multiple_choice", GENERATE_QUOTA.perMinute, true)).toBe(5);
@@ -50,7 +60,7 @@ describe("figures in generation", () => {
     expect(generationPromptVersion("multiple_choice", params)).not.toContain("figure");
     expect(
       generationPromptVersion("multiple_choice", { ...params, figures: true }),
-    ).toContain("+figure-rules.id@2");
+    ).toContain("+figure-rules.id@3");
   });
 
   it("drops a figure nobody asked for", async () => {
