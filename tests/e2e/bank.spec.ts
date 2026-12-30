@@ -432,6 +432,10 @@ test.describe("a grade other than the default", () => {
     await expect(
       page.getByRole("heading", { level: 2, name: "Soal tersimpan" }),
     ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
-    await expect(page.getByText("Kesebangunan").first()).toBeVisible();
+    // The topic sits in a section that starts closed.
+    await page.getByText("Sumber kurikulum", { exact: true }).click();
+    await expect(
+      page.locator("details[open]").getByText("Kesebangunan", { exact: true }),
+    ).toBeVisible();
   });
 });
