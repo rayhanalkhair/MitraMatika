@@ -219,7 +219,7 @@ describe("verifyRequest", () => {
     const [run] = await database.db.select().from(verificationRuns);
     expect(run).toMatchObject({
       ownerId: USER_A,
-      verifierVersion: "p1-12.2",
+      verifierVersion: "p1-12.3",
       status: "terverifikasi",
       crossCheck: { provider: "groq", model: SOLVE_QUOTA.model, verdict: "agree" },
     });
@@ -240,6 +240,52 @@ describe("verifyRequest", () => {
     expect(provider.calls).toHaveLength(1);
     // The key is never sent to the solver.
     expect(provider.calls[0].prompt).not.toMatch(/correctLabel": "B"/);
+  });
+
+  describe("a question whose options state two results", () => {
+    const results: [string, string, string][] = [
+      ["A", "36", "39"],
+      ["B", "1296", "1521"],
+      ["C", "36", "60"],
+      ["D", "48", "39"],
+    ];
+    const twoResults = {
+      ...questionJson(1),
+      options: results.map(([label, first, second]) => ({
+        label,
+        text_md: `Jarak $${first}\\text{ m}$; kawat kedua $${second}\\text{ m}$`,
+      })),
+      correctLabel: "A",
+      answer: { display_md: "Jarak 36 m; kawat kedua 39 m", machine: "36" },
+      verification_claims: [
+        { type: "numeric_eval", expression: "sqrt(60^2-48^2)", expected: "36" },
+      ],
+    };
+
+    it("is not contradicted by a solver that reports the other result", async () => {
+      const seeded = await seed([twoResults]);
+      const { deps, input, provider } = setup([solver("A", "39")]);
+
+      const outcome = await verifyRequest(deps, await input(seeded));
+
+      expect(outcome).toMatchObject({
+        kind: "done",
+        regenerated: 0,
+        counts: { terverifikasi: 1, ketidaksesuaian: 0 },
+      });
+      // No regeneration was asked for either.
+      expect(provider.calls).toHaveLength(1);
+    });
+
+    it("is contradicted by a solver that picks another option with the same first result", async () => {
+      const seeded = await seed([twoResults]);
+      const { deps, input } = setup([solver("C", "36")]);
+
+      await verifyRequest(deps, { ...(await input(seeded)), maxRegenerations: 0 });
+
+      const { versions } = await versionsOf();
+      expect(await effectiveStatus(versions[0].id)).toBe("ketidaksesuaian");
+    });
   });
 
   it("marks dicek_silang when no claim passes and the solver agrees", async () => {

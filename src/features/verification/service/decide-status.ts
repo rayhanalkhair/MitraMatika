@@ -3,7 +3,7 @@ import { compareAnswers } from "./compare-answers";
 import { parseNumber } from "./number";
 
 // Recorded with every verification run.
-export const VERIFIER_VERSION = "p1-12.2";
+export const VERIFIER_VERSION = "p1-12.3";
 
 export const CROSS_CHECK_DISAGREES =
   "Model penyelesai independen memilih jawaban berbeda.";
@@ -13,6 +13,27 @@ export type CrossCheckVerdict = "agree" | "disagree" | "unknown";
 export type QuestionStatus =
   "terverifikasi" | "dicek_silang" | "belum_dapat_diverifikasi" | "ketidaksesuaian";
 
+/** One of the results an option states, with the decimals it is written in. */
+export interface StatedResult {
+  value: number;
+  decimals: number;
+}
+
+// A result written with decimals may be a rounding of the machine value; a whole one is exact.
+// "2.566" is a decimal in machine syntax and a thousand as written: the option decides.
+function isStated(machine: string, results: readonly StatedResult[]): boolean {
+  const readings = [parseNumber(machine), Number(machine.trim() || NaN)].filter(
+    (value): value is number => value !== null && Number.isFinite(value),
+  );
+  return readings.some((value) =>
+    results.some((result) => {
+      const rounding = result.decimals > 0 ? 0.5 * 10 ** -result.decimals : 0;
+      const residue = 1e-9 * Math.max(1, Math.abs(value));
+      return Math.abs(value - result.value) <= rounding + residue;
+    }),
+  );
+}
+
 /**
  * The solver agrees when it chose the question's own key; the machine answers only rescue the case
  * where it named another option that holds the same value. A notation-only difference between two
@@ -21,16 +42,32 @@ export type QuestionStatus =
  * A solver that found no option holding its answer (`null`) disagrees, and so does one that
  * named the key while its own worked value is a different number (a forced pick of the nearest
  * option).
+ *
+ * A keyed option that states several results (`questionResults`) is compared as a whole: the two
+ * machine answers may name different ones of them, and another option is a contradiction even when
+ * it shares the one they name.
  */
 export function crossCheckVerdict(input: {
   solverLabel: string | null;
   solverMachine: string;
   questionLabel: string;
   questionMachine: string;
+  questionResults?: readonly StatedResult[];
 }): CrossCheckVerdict {
   if (input.solverLabel === null) return "disagree";
+  const results = input.questionResults ?? [];
+  const sameLabel = input.solverLabel === input.questionLabel;
+  if (results.length > 1) {
+    if (!sameLabel) return "disagree";
+    if (
+      isStated(input.solverMachine, results) &&
+      isStated(input.questionMachine, results)
+    ) {
+      return "agree";
+    }
+  }
   const values = compareAnswers(input.solverMachine, input.questionMachine);
-  if (input.solverLabel === input.questionLabel) {
+  if (sameLabel) {
     const bothNumbers =
       parseNumber(input.solverMachine) !== null &&
       parseNumber(input.questionMachine) !== null;

@@ -5,6 +5,7 @@ import {
   compareValues,
   OPTION_LABELS,
   readStoredBody,
+  statedResults,
   statementWord,
   stimulusText,
   type BuiltQuestionType,
@@ -75,6 +76,13 @@ function labelled(pairs: string[][]): [string, string, string, string] {
 const optionTexts = (version: CurrentVersion) =>
   labelled(version.options.map((option) => [option.label, option.text_md]));
 
+// The results the keyed option states, when it states more than one.
+const keyedResults = (version: CurrentVersion) =>
+  statedResults(
+    version.options.find((option) => option.label === version.answer.correctLabel)
+      ?.text_md ?? "",
+  );
+
 // The stored answer and its accepted forms. Agreement with any of them is agreement; a
 // contradiction only when the final value is proven different.
 function shortAnswerVerdict(
@@ -132,6 +140,7 @@ export async function crossCheckVersion(
             solverMachine: answer.machine,
             questionLabel: version.answer.correctLabel ?? "",
             questionMachine: version.answer.machine,
+            questionResults: keyedResults(version),
           }),
           details: { correctLabel, machine: clampText(answer.machine, 100) },
         };
@@ -165,6 +174,7 @@ export async function crossCheckVersion(
           solverMachine: answer.machine,
           questionLabel: version.answer.correctLabel ?? "",
           questionMachine: version.answer.machine,
+          questionResults: keyedResults(version),
         });
         return {
           provider: result.provider,

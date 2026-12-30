@@ -133,8 +133,65 @@ describe("crossCheckVerdict", () => {
   });
 });
 
+describe("crossCheckVerdict on an option that states several results", () => {
+  const base = {
+    questionLabel: "A",
+    questionMachine: "36",
+    questionResults: [
+      { value: 36, decimals: 0 },
+      { value: 39, decimals: 0 },
+    ],
+  };
+
+  it("agrees when each side reports another result of the same option", () => {
+    expect(crossCheckVerdict({ ...base, solverLabel: "A", solverMachine: "39" })).toBe(
+      "agree",
+    );
+  });
+
+  it("disagrees when the solver's value is none of the results", () => {
+    expect(crossCheckVerdict({ ...base, solverLabel: "A", solverMachine: "40" })).toBe(
+      "disagree",
+    );
+  });
+
+  it("disagrees when the question's own value is none of the results", () => {
+    expect(
+      crossCheckVerdict({
+        ...base,
+        questionMachine: "75",
+        solverLabel: "A",
+        solverMachine: "39",
+      }),
+    ).toBe("disagree");
+  });
+
+  it("disagrees on another option even when both report the same result", () => {
+    expect(crossCheckVerdict({ ...base, solverLabel: "C", solverMachine: "36" })).toBe(
+      "disagree",
+    );
+  });
+
+  it("takes a value rounded in the option, but only as far as it is written", () => {
+    const rounded = {
+      questionLabel: "B",
+      questionMachine: "24.87",
+      questionResults: [
+        { value: 24.87, decimals: 2 },
+        { value: 2.57, decimals: 2 },
+      ],
+      solverLabel: "B",
+    };
+    expect(crossCheckVerdict({ ...rounded, solverMachine: "2.566" })).toBe("agree");
+    expect(crossCheckVerdict({ ...rounded, solverMachine: "2.6" })).toBe("disagree");
+    expect(crossCheckVerdict({ ...base, solverLabel: "A", solverMachine: "39.4" })).toBe(
+      "disagree",
+    );
+  });
+});
+
 describe("VERIFIER_VERSION", () => {
   it("is a stable string recorded with every run", () => {
-    expect(VERIFIER_VERSION).toBe("p1-12.2");
+    expect(VERIFIER_VERSION).toBe("p1-12.3");
   });
 });

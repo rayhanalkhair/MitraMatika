@@ -11,4 +11,8 @@ export {
   decideStatus,
   VERIFIER_VERSION,
 } from "./service/decide-status";
-export type { CrossCheckVerdict, QuestionStatus } from "./service/decide-status";
+export type {
+  CrossCheckVerdict,
+  QuestionStatus,
+  StatedResult,
+} from "./service/decide-status";
