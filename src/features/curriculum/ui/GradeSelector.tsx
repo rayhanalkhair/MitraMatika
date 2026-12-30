@@ -25,7 +25,10 @@ export function GradeSelector({
   function choose(grade: Grade) {
     startTransition(() => {
       setChecked(grade);
-      router.replace(pickerHref(grade, null), { scroll: false });
+      // The way back to an assessment stays; the page checks it before using it.
+      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+      const back = returnTo === null ? "" : `&returnTo=${encodeURIComponent(returnTo)}`;
+      router.replace(`${pickerHref(grade, null)}${back}`, { scroll: false });
     });
   }
 

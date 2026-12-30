@@ -106,4 +106,19 @@ describe("GradeSelector with more grades available", () => {
       scroll: false,
     });
   });
+
+  it("keeps the way back to an assessment", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/generate?grade=8&topic=lingkaran&returnTo=%2Fassessment-builder%2Fabc",
+    );
+    renderWithIntl(<GradeSelector selected={8} available={[7, 8, 9]} />);
+    await userEvent.click(screen.getByText("Kelas 9"));
+    expect(replace).toHaveBeenCalledExactlyOnceWith(
+      "/generate?grade=9&returnTo=%2Fassessment-builder%2Fabc",
+      { scroll: false },
+    );
+    window.history.replaceState(null, "", "/");
+  });
 });
