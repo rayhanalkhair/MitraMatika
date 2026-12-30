@@ -100,6 +100,14 @@ const find = (selection: MaterialSelection, ownerId = USER_A) =>
 const all = (materialId: string) => find({ materialId, scope: "all" });
 
 describe("findMaterialTopic", () => {
+  // Matching the text takes time on every page, so a long selection is read in even steps.
+  it("matches an even sample of a long selection, up to its end", async () => {
+    // Of 200 pages every second one is read: the odd places count for nothing.
+    const texts = Array.from({ length: 200 }, (_, i) => (i % 2 ? "Peluang." : PLAIN));
+    texts[198] = "Teorema Pythagoras.";
+    expect((await all(await material(texts)))?.stableKey).toBe("pythagoras");
+  });
+
   it("takes the topic most allowed pages are linked to", async () => {
     const id = await material([PLAIN, PLAIN, PLAIN]);
     await chapter(id, 1, 1, "spldv");

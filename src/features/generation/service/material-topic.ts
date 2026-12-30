@@ -12,6 +12,19 @@ export interface MaterialTopic {
   element: string;
 }
 
+// Every topic is matched against every page read, so a long selection is sampled: 100 pages take
+// under a second locally, 300 took up to two.
+const MAX_MATCHED_PAGES = 100;
+
+// At most `count` of the items, spread evenly from the first to near the last.
+const evenSample = <T>(items: readonly T[], count: number): readonly T[] =>
+  items.length <= count
+    ? items
+    : Array.from(
+        { length: count },
+        (_, i) => items[Math.floor((i * items.length) / count)],
+      );
+
 // The topic each page's chapter is linked to; a subsection without one takes its chapter's.
 async function linkedTopicIds(
   db: AnyDb,
@@ -48,7 +61,7 @@ async function linkedTopicIds(
 /**
  * The active Kelas 8 topic a material selection is about, or null. First the topic most of the
  * allowed pages are linked to (a tie goes to the earliest page). Without a link, the topic whose
- * text matches the pages best among those passing the generator's relevance floor, so a topic
+ * text matches the pages (a sample of a long selection) best among those passing the generator's relevance floor, so a topic
  * suggested here is not refused as unrelated when the request is made. Owner-scoped like
  * `resolveMaterialSelection`: an unknown, trashed or foreign material gives null.
  */
@@ -78,7 +91,7 @@ export async function findMaterialTopic(
   }
 
   if (!best) {
-    const pageIds = pages.map((page) => page.id);
+    const pageIds = evenSample(pages, MAX_MATCHED_PAGES).map((page) => page.id);
     for (const { id } of catalogue) {
       const ranked = await rankPages(db, {
         ownerId: input.ownerId,
