@@ -74,6 +74,32 @@ test.describe("Buat Soal topic picker", () => {
     }
   });
 
+  test("breaks no Elemen name inside a word on a phone", async ({ browser }) => {
+    for (const width of [320, 360, 390]) {
+      const viewport = { width, height: 800 };
+      await withViewport(browser, { viewport }, async (page) => {
+        await page.goto("/generate");
+        const elements = page.getByRole("group", { name: "Elemen" });
+        if (!(await elements.isVisible()))
+          test.skip(true, "catalogue not available in this environment");
+        // A chosen card has a check mark, which leaves its name less room.
+        const card = elements.getByRole("button", { name: /Pengukuran/ });
+        await expect(async () => {
+          await card.click();
+          await expect(card).toHaveAttribute("aria-pressed", "true", { timeout: 1_000 });
+        }).toPass();
+        const lines = await card
+          .getByText("Pengukuran", { exact: true })
+          .evaluate(
+            (name) =>
+              name.getClientRects()[0].height /
+              Number.parseFloat(getComputedStyle(name).lineHeight),
+          );
+        expect(Math.round(lines), `width=${String(width)}`).toBe(1);
+      });
+    }
+  });
+
   test("axe WCAG 2.2 AA scan is clean", async ({ page }) => {
     await page.goto("/generate");
     const results = await new AxeBuilder({ page })

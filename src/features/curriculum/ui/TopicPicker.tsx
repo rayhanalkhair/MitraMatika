@@ -185,7 +185,8 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
           <div
             role="group"
             aria-label={t("elementsLegend")}
-            className="grid grid-cols-2 gap-2 lg:grid-cols-3"
+            // Two cards a row only where each keeps its longest name whole.
+            className="grid grid-cols-[repeat(auto-fill,minmax(9.75rem,1fr))] gap-2 lg:grid-cols-3"
           >
             {elements.map((group) => {
               const chosen = group.element.code === element;
@@ -198,7 +199,7 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                   onClick={() => {
                     setElement(group.element.code);
                   }}
-                  className={`flex min-h-16 flex-col items-start justify-center gap-1 rounded-lg border p-3 text-left transition-colors duration-150 ${
+                  className={`flex min-h-16 flex-col items-start justify-center gap-1 rounded-lg border p-2 text-left transition-colors duration-150 sm:p-3 ${
                     chosen
                       ? "border-primary bg-accent ring-2 ring-primary"
                       : "border-border bg-card hover:border-primary/40"
