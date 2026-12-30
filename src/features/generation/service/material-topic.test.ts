@@ -103,7 +103,9 @@ describe("findMaterialTopic", () => {
   // Matching the text takes time on every page, so a long selection is read in even steps.
   it("matches an even sample of a long selection, up to its end", async () => {
     // Of 200 pages every second one is read: the odd places count for nothing.
-    const texts = Array.from({ length: 200 }, (_, i) => (i % 2 ? "Peluang." : PLAIN));
+    const texts = Array.from({ length: 200 }, (_, i): string =>
+      i % 2 ? "Peluang." : PLAIN,
+    );
     texts[198] = "Teorema Pythagoras.";
     expect((await all(await material(texts)))?.stableKey).toBe("pythagoras");
   });
