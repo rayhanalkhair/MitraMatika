@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { generationRequests, jobs } from "@/lib/db/schema";
+import { eq, ne } from "drizzle-orm";
+import { curriculumVersions, generationRequests, jobs } from "@/lib/db/schema";
 import type { TestDatabase } from "@/lib/db/test-harness";
 import type { JobContext } from "@/lib/jobs/handler";
 import type { ClaimedJob } from "@/lib/jobs/types";
@@ -79,9 +79,19 @@ export function makeSeed(code: string): CurriculumSeed {
   };
 }
 
-// Loads and activates a curriculum version and returns the ids a request needs.
+// Loads a curriculum version, makes it the active one and returns the ids a request needs. The
+// statuses are set here, not by the writer's activation: tests keep questions of two versions side
+// by side, and activation would move them or refuse.
 export async function seedCurriculum(db: Db, code = "v1") {
-  await writeSeed(db, makeSeed(code), { activate: true });
+  await writeSeed(db, makeSeed(code), { activate: false });
+  await db
+    .update(curriculumVersions)
+    .set({ status: "archived" })
+    .where(ne(curriculumVersions.code, code));
+  await db
+    .update(curriculumVersions)
+    .set({ status: "active" })
+    .where(eq(curriculumVersions.code, code));
   const topic = await createCurriculumRepository(db).getTopic({
     grade: 8,
     stableKey: "spldv",
