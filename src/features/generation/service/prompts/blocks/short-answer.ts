@@ -8,10 +8,10 @@ import {
 import { buildRegeneratePrompt, type RegenerationInput } from "../regenerate-mc.id";
 import { HITUNGAN_VARIANT } from "@/lib/question-types";
 
-export const GENERATE_SHORT_ANSWER_PROMPT_VERSION = "generate-short-answer.id@1";
-export const GENERATE_SHORT_ANSWER_MATERIAL_PROMPT_VERSION = "generate-short-answer.id@2";
+export const GENERATE_SHORT_ANSWER_PROMPT_VERSION = "generate-short-answer.id@3";
+export const GENERATE_SHORT_ANSWER_MATERIAL_PROMPT_VERSION = "generate-short-answer.id@4";
 
-export const REGENERATE_SHORT_ANSWER_PROMPT_VERSION = "regenerate-short-answer.id@1";
+export const REGENERATE_SHORT_ANSWER_PROMPT_VERSION = "regenerate-short-answer.id@2";
 
 export const buildRegenerateShortAnswerPrompt = (input: RegenerationInput) =>
   buildRegeneratePrompt(buildGenerateShortAnswerPrompt, input);

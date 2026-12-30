@@ -35,9 +35,9 @@ export const SOLVE_QUOTA = {
 export const CROSS_CHECK_ESTIMATE_TOKENS = 2_500;
 export const CROSS_CHECK_MAX_OUTPUT_TOKENS = 1_200;
 
-// The generation prompt's own text (rules, schema example, topic, passage headers) is about 1,850
-// tokens; this leaves room for it and a repair note.
-export const PROMPT_RESERVE_TOKENS = 2_200;
+// The generation prompt's own text (rules, schema example, topic) is up to about 2,250 tokens (two
+// tier; most types about 2,050). A repair note and passage headers can add some 300 over it.
+export const PROMPT_RESERVE_TOKENS = 2_250;
 // A full batch always leaves at least this much of the minute for the teacher's material.
 export const MATERIAL_FLOOR_TOKENS = 800;
 

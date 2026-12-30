@@ -7,9 +7,9 @@ import {
 } from "../generate-mc.id";
 import { buildRegeneratePrompt, type RegenerationInput } from "../regenerate-mc.id";
 
-export const GENERATE_ESSAY_PROMPT_VERSION = "generate-essay.id@1";
-export const GENERATE_ESSAY_MATERIAL_PROMPT_VERSION = "generate-essay.id@2";
-export const REGENERATE_ESSAY_PROMPT_VERSION = "regenerate-essay.id@1";
+export const GENERATE_ESSAY_PROMPT_VERSION = "generate-essay.id@3";
+export const GENERATE_ESSAY_MATERIAL_PROMPT_VERSION = "generate-essay.id@4";
+export const REGENERATE_ESSAY_PROMPT_VERSION = "regenerate-essay.id@2";
 
 export const buildRegenerateEssayPrompt = (input: RegenerationInput) =>
   buildRegeneratePrompt(buildGenerateEssayPrompt, input);

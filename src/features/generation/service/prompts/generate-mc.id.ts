@@ -10,10 +10,10 @@ import {
 import { FIGURE_RULES } from "./figure-rules.id";
 import { SCENE_WORDS_RULE } from "./scene-words.id";
 
-export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@6";
+export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@8";
 // The material variant (plan decision 8): passages of the teacher's material as untrusted data,
 // and a `citations` array of passage ids in every question.
-export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@7";
+export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@9";
 
 /**
  * The material tokens a call of `count` questions may carry: 3,500 (decision 8) when that fits,
@@ -101,6 +101,14 @@ const STYLE_RULES: Record<GenerationStyle, string> = {
   langsung:
     "- Gaya soal langsung: tulis pertanyaan matematika yang ringkas, tanpa cerita atau konteks.",
 };
+
+/** What keeps a question usable without repairs, in every generation prompt. */
+export const QUESTION_RULES = `- Satuan pada jawaban harus diberikan oleh soal; soal koordinat, peta, atau denah menyatakan
+  skalanya (misalnya "1 satuan = 1 km").
+- Ukuran harus masuk akal untuk bendanya.
+- explanation_md dan steps memakai huruf dan nama yang sama dengan soal.
+- Selesaikan hanya dengan cara dalam cakupan topik dan kelas ini: tanpa trigonometri atau
+  persamaan kuadrat, kecuali cakupan topik memuatnya.`;
 
 function levelBlock(levels: CognitiveLevel[]): string {
   if (levels.length === 0) return "";
@@ -243,6 +251,7 @@ export function promptBlocks(params: GenerateMcParams) {
     // Every prompt lists its style rule among the required rules: the figure rule goes with it.
     styleRule: [
       STYLE_RULES[params.style ?? "kontekstual"],
+      QUESTION_RULES,
       ...(params.figures ? [FIGURE_RULES] : []),
       ...(params.pictures ? [SCENE_WORDS_RULE] : []),
     ].join("\n"),

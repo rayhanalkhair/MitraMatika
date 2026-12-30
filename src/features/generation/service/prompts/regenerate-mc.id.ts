@@ -3,7 +3,7 @@ import { buildGenerateMcPrompt, type GenerateMcParams } from "./generate-mc.id";
 
 export { HINT_TEXT_MAX };
 
-export const REGENERATE_MC_PROMPT_VERSION = "regenerate-mc.id@2";
+export const REGENERATE_MC_PROMPT_VERSION = "regenerate-mc.id@3";
 
 type Difficulty = GenerateMcParams["difficulty"];
 

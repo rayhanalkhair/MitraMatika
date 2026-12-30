@@ -7,9 +7,9 @@ import {
 } from "../generate-mc.id";
 import { buildRegeneratePrompt, type RegenerationInput } from "../regenerate-mc.id";
 
-export const GENERATE_TWO_TIER_PROMPT_VERSION = "generate-two-tier.id@1";
-export const GENERATE_TWO_TIER_MATERIAL_PROMPT_VERSION = "generate-two-tier.id@2";
-export const REGENERATE_TWO_TIER_PROMPT_VERSION = "regenerate-two-tier.id@1";
+export const GENERATE_TWO_TIER_PROMPT_VERSION = "generate-two-tier.id@3";
+export const GENERATE_TWO_TIER_MATERIAL_PROMPT_VERSION = "generate-two-tier.id@4";
+export const REGENERATE_TWO_TIER_PROMPT_VERSION = "regenerate-two-tier.id@2";
 
 export const buildRegenerateTwoTierPrompt = (input: RegenerationInput) =>
   buildRegeneratePrompt(buildGenerateTwoTierPrompt, input);

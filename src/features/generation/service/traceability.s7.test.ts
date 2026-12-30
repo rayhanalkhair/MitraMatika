@@ -100,7 +100,7 @@ describe("S7 traceability", () => {
       expect(trace.generation).toMatchObject({
         provider: "groq",
         model: "openai/gpt-oss-120b",
-        promptVersion: "generate-mc.id@6",
+        promptVersion: "generate-mc.id@8",
         curriculumVersionId: c.versionId,
       });
       expect(trace.generation!.ranAt).toEqual(NOW);
@@ -161,7 +161,7 @@ describe("S7 traceability", () => {
       { versionNo: 1, changeKind: "generated", status: "ketidaksesuaian" },
       { versionNo: 2, changeKind: "regenerated", status: "terverifikasi" },
     ]);
-    expect(trace.generation!.promptVersion).toBe("generate-mc.id@6");
+    expect(trace.generation!.promptVersion).toBe("generate-mc.id@8");
   });
 
   it("shows nothing of this teacher's questions to another owner", async () => {

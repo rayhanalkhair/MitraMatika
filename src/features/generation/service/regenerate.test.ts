@@ -366,7 +366,7 @@ describe("regenerate one question", () => {
         "solve_independent",
       ]);
       expect(calls.find((call) => call.task === "regenerate_question")).toMatchObject({
-        promptVersion: "regenerate-mc.id@2",
+        promptVersion: "regenerate-mc.id@3",
         outcome: "ok",
       });
     },
@@ -1065,7 +1065,7 @@ describe("regenerate a short answer", () => {
     expect(run.crossCheck).toMatchObject({ verdict: "agree", machine: "6" });
     const prompts = await database.db.select().from(aiCalls);
     expect(prompts.map((call) => call.promptVersion).sort()).toEqual([
-      "regenerate-short-answer.id@1",
+      "regenerate-short-answer.id@2",
       "solve-short-answer.id@2",
     ]);
   });
