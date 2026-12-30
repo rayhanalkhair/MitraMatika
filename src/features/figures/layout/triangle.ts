@@ -148,7 +148,7 @@ function keeps(angles: readonly number[], orders: readonly Order[], margin: numb
   const side = (i: number) => Math.sin(rad(angles[(i + 2) % 3]));
   return orders.every(([i, j, order]) => {
     const ratio = side(i) / side(j);
-    if (order === 0) return Math.abs(ratio - 1) < 0.01;
+    if (order === 0) return Math.abs(ratio - 1) < 0.005;
     return order === 1 ? ratio > margin : 1 / ratio > margin;
   });
 }

@@ -52,11 +52,12 @@ export function sizesOf(
   measures: readonly (Measure | undefined)[],
 ): (Size | undefined)[] {
   const read = measures.map((m) => (m?.label ? readLabel(m.label) : undefined));
-  // Converting matters only when the labels mix units.
-  const mixed = new Set(read.flatMap((r) => (r?.unit ? [r.unit] : []))).size > 1;
+  // A label without a unit is in that of the variable labels, else of the first label with one.
+  const unit = (read.find((r) => r?.size.variable && r.unit) ?? read.find((r) => r?.unit))
+    ?.unit;
   return read.map((r) => {
     if (!r) return undefined;
-    const k = mixed && r.unit ? METRES[r.unit] : 1;
+    const k = unit && r.unit ? METRES[r.unit] / METRES[unit] : 1;
     return { ...r.size, a: r.size.a * k, b: r.size.b * k };
   });
 }
@@ -101,7 +102,11 @@ export function drawnLengths(
     variables.size === 1 && (variables.has(undefined) || known.every((s) => s.b === 0));
   return oneRatio
     ? sizes.map((s) => (s ? (s.variable ? s.a : s.b) : undefined))
-    : (sharedMultiples(sizes) ?? measures.map(lengthOf));
+    : (sharedMultiples(sizes) ??
+        // A number on a label is in the common unit; anything else is read as it was.
+        measures.map((m, i) =>
+          labelled[i] && !labelled[i].variable ? labelled[i].b : lengthOf(m),
+        ));
 }
 
 /** `drawn`, with what the labels put in order made so: the longer one is lengthened. */
