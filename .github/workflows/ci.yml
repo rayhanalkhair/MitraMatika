@@ -101,7 +101,9 @@ jobs:
       - name: Migrate
         run: pnpm db:migrate
       - name: Seed curriculum
-        run: pnpm exec tsx --conditions=react-server scripts/seed-curriculum.ts --activate
+        run: >-
+          pnpm exec tsx --conditions=react-server scripts/seed-curriculum.ts
+          --activate --confirm-target localhost/mitramatika
       - name: Seed e2e user
         run: pnpm exec tsx --conditions=react-server scripts/e2e-seed-user.ts
       - run: pnpm exec playwright install --with-deps chromium

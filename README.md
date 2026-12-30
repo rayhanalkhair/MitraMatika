@@ -32,7 +32,7 @@ Use a LOCAL or throwaway database for development. `pnpm db:migrate`, `pnpm db:s
 
 ```bash
 pnpm db:migrate                       # creates everything on a stock Postgres
-pnpm db:seed:curriculum --activate    # loads the Grade 8 curriculum
+pnpm db:seed:curriculum --activate --confirm-target localhost/mitramatika   # loads the Grade 7-9 topics
 ```
 
 Before sending a change, run `pnpm verify` (typecheck, lint, unit tests, build).
@@ -48,7 +48,7 @@ Before sending a change, run `pnpm verify` (typecheck, lint, unit tests, build).
 | `pnpm test:e2e`                                                     | Playwright; meant for CI only (needs a local throwaway database and `E2E_CI=1`)       |
 | `pnpm db:generate`                                                  | generate a Drizzle migration from the schema in `src/lib/db/tables`                  |
 | `pnpm db:migrate`                                                   | apply pending migrations to `DATABASE_URL`                                           |
-| `pnpm db:seed:curriculum [--activate] [--dry-run] [--file <path>]`  | load a curriculum seed (default `data/curriculum/fase-d-v2.json`)                    |
+| `pnpm db:seed:curriculum [--activate] [--dry-run] [--file <path>]`  | load a curriculum seed (default `data/curriculum/fase-d-v2.json`); `--activate` needs `--confirm-target <host/database>`, and `--dry-run --with-activation` counts what an activation would move |
 | `pnpm ai:smoke`, `pnpm eval`, `pnpm eval:real`                      | AI smoke test and evaluation harness; the `real` variants spend free-tier quota      |
 | `pnpm test:generation:staging`, `test:jobs:staging`, `test:rls:staging` | smoke scripts against a real staging database; need `--confirm-staging`; see the private runbook |
 

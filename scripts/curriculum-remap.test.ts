@@ -26,7 +26,10 @@ import {
   requestRegeneration,
 } from "@/features/generation/service/regenerate";
 import { getQuestionTrace } from "@/features/generation/service/trace";
-import { buildContext } from "@/features/generation/service/test-support";
+import {
+  buildContext,
+  seedGenerationRequest,
+} from "@/features/generation/service/test-support";
 import { persistRegeneratedVersion } from "@/features/generation/service/verify-persist";
 import {
   multipleChoiceQuestionSchema,
@@ -41,6 +44,7 @@ import { createRuntimeGateway } from "@/lib/ai/runtime";
 import type { TokenBudget } from "@/lib/ai";
 import {
   curriculumVersions,
+  jobs,
   materials,
   materialSections,
   questions,
@@ -470,6 +474,30 @@ describe("activating the corrected catalogue with saved data", () => {
     expect(await found(9, 1)).toBe("lingkaran");
     expect(await found(8, 1)).toBeNull();
     expect(await found(8, 2)).toBe("statistika");
+  });
+
+  it("counts the unfinished requests of the old list, on a dry run too", async () => {
+    const old = await topicOf(8, "lingkaran");
+    const request = () =>
+      seedGenerationRequest(database.db, {
+        ownerId: USER_A,
+        versionId: old.version.id,
+        topicId: old.id,
+      });
+    const unfinished = [await request(), await request()];
+    const finished = await request();
+    await database.db
+      .update(jobs)
+      .set({ status: "succeeded" })
+      .where(eq(jobs.id, finished.jobId));
+
+    expect((await activate(NEW, true)).waiting).toBe(2);
+    expect((await activate()).waiting).toBe(2);
+    await database.db
+      .update(jobs)
+      .set({ status: "failed" })
+      .where(eq(jobs.id, unfinished[0].jobId));
+    expect((await activate()).waiting).toBe(1);
   });
 
   it("changes nothing when run a second time", async () => {

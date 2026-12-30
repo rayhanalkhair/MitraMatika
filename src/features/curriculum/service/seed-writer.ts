@@ -8,7 +8,7 @@ import {
   topics,
 } from "@/lib/db/schema";
 import { canonicalizeSeed, canonicalizeStored } from "./canonical";
-import { moveSavedData, type TopicMove } from "./remap";
+import { countWaitingRequests, moveSavedData, type TopicMove } from "./remap";
 import { SeedConflictError } from "./seed-error";
 import type { CurriculumSeed } from "../schema/seed-schema";
 
@@ -37,6 +37,8 @@ export interface WriteSeedResult {
   archivedVersions: string[];
   // Saved data moved to successor topics; null when no activation was asked for.
   moved: TopicMove[] | null;
+  // Unfinished requests of another version, counted when an activation was asked for.
+  waiting: number;
   unchanged: boolean;
 }
 
@@ -150,7 +152,12 @@ async function apply(
 
   const result = (
     versionStatus: WriteSeedResult["versionStatus"],
-    extra: { activated: boolean; archivedVersions: string[]; moved?: TopicMove[] | null },
+    extra: {
+      activated: boolean;
+      archivedVersions: string[];
+      moved?: TopicMove[] | null;
+      waiting?: number;
+    },
   ): WriteSeedResult => ({
     versionCode: code,
     versionStatus,
@@ -160,6 +167,7 @@ async function apply(
     activated: extra.activated,
     archivedVersions: extra.archivedVersions,
     moved: extra.moved ?? null,
+    waiting: extra.waiting ?? 0,
     unchanged:
       isEmpty(created) &&
       isEmpty(updated) &&
@@ -194,6 +202,7 @@ async function apply(
             archivedVersions: [],
           })
         : null,
+      waiting: options.activate ? await countWaitingRequests(db, existing.id) : 0,
     });
   }
 
@@ -412,7 +421,8 @@ async function apply(
     activated = true;
     status = "active";
   }
-  return result(status, { activated, archivedVersions, moved });
+  const waiting = options.activate ? await countWaitingRequests(db, versionId) : 0;
+  return result(status, { activated, archivedVersions, moved, waiting });
 }
 
 // Writes a validated seed in one transaction on the service connection. The seed must already have

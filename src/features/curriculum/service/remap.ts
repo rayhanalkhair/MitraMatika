@@ -1,9 +1,21 @@
-import { and, asc, count, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  notInArray,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import { versionSearchTexts } from "@/features/question-types";
 import {
   curriculumVersions,
+  generationRequests,
+  jobs,
   learningObjectives,
   materials,
   materialSections,
@@ -175,6 +187,25 @@ async function moveProposals(db: AnyDb, successors: Map<string, Successor>) {
       from ${chapters} with ordinality as c(chapter, position)))
     where exists (
       select 1 from ${chapters} as c(chapter) where ${map} ? (chapter ->> 'topicId'))`);
+}
+
+// Requests whose job may still write under an old topic. Counted by the job, not the request's
+// status, so a request whose job died does not count forever.
+export async function countWaitingRequests(
+  db: AnyDb,
+  versionId: string,
+): Promise<number> {
+  const rows = await db
+    .select({ n: count() })
+    .from(generationRequests)
+    .innerJoin(jobs, eq(jobs.id, generationRequests.jobId))
+    .where(
+      and(
+        notInArray(jobs.status, ["succeeded", "failed", "cancelled"]),
+        sql`${generationRequests.params} ->> 'curriculumVersionId' is distinct from ${versionId}`,
+      ),
+    );
+  return rows.at(0)?.n ?? 0;
 }
 
 /**
