@@ -75,7 +75,10 @@ describe("choosing another grade while its topics load", () => {
 
     await userEvent.click(screen.getByText("Kelas 7"));
 
-    expect(screen.getByText("Memuat topik…")).toBeTruthy();
+    // Inside the inert list a screen reader would never hear it.
+    const loading = screen.getByText("Memuat topik…");
+    expect(loading.getAttribute("aria-live")).toBe("polite");
+    expect(loading.closest("[inert]")).toBeNull();
     expect(topics().getAttribute("aria-busy")).toBe("true");
     expect(topics().hasAttribute("inert")).toBe(true);
     expect(screen.getByRole<HTMLInputElement>("radio", { name: /Kelas 7/ }).checked).toBe(
