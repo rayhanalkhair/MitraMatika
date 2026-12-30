@@ -21,6 +21,7 @@ import {
   buildMaterialContext,
   estimateTokens,
   MATERIAL_CONTEXT_TOKENS,
+  topicQuery,
 } from "./material-context";
 import { listGenerationMaterials, resolveMaterialSelection } from "./material-selection";
 import { seedCurriculum } from "./test-support";
@@ -68,6 +69,24 @@ async function seedSection(
     .returning({ id: materialSections.id });
   return row.id;
 }
+
+describe("topicQuery", () => {
+  it.each([
+    "Kekongruenan tidak termasuk.",
+    "Belum mencakup penyelesaian persamaan.",
+    "Ukuran pemusatan data Tidak Termasuk.",
+  ])("does not search for what a scope note excludes: %s", async (excluded) => {
+    await database.db
+      .update(topics)
+      .set({ scopeNotes: `Arti kesebangunan. ${excluded} Penerapannya.` })
+      .where(eq(topics.id, topicId));
+
+    const query = await topicQuery(db, topicId);
+
+    expect(query.text).toContain("Arti kesebangunan. Penerapannya.");
+    expect(query.text.toLowerCase()).not.toContain(excluded.toLowerCase());
+  });
+});
 
 describe("buildMaterialContext", () => {
   it("only uses the pages the selection allows", async () => {
