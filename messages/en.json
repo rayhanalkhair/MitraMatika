@@ -52,6 +52,7 @@
     },
     "gradeComingSoon": "This grade is coming soon. Showing grade {grade} topics.",
     "topicGone": "The topic in this link is no longer in the list. Choose another one.",
+    "loadingTopics": "Loading topics…",
     "searchLabel": "Search topics",
     "searchPlaceholder": "Type a keyword, for example SPLDV",
     "topicsLegend": "Choose a topic",

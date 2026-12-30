@@ -24,6 +24,7 @@ import type {
   CurriculumVersion,
   TopicWithObjectives,
 } from "@/features/curriculum/service/repository";
+import { useGradeSwitch } from "@/features/curriculum/ui/grade-switch";
 import { DEFAULT_GRADE } from "@/lib/grades";
 
 // One quiet colour per curriculum element: a dot beside its heading, never the only cue.
@@ -50,6 +51,8 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
   const t = useTranslations("buatSoal");
   const router = useRouter();
   const [, startTransition] = useTransition();
+  // Another grade is loading: these topics are the old one's, and choosing one would go back.
+  const switching = useGradeSwitch()?.switching ?? false;
   // One grade's topics are listed.
   const grade = topics[0]?.grade ?? DEFAULT_GRADE;
   const [query, setQuery] = useState("");
@@ -133,7 +136,16 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div
+      className={`flex flex-col gap-6 ${switching ? "opacity-60" : ""}`}
+      aria-busy={switching}
+      inert={switching}
+    >
+      {switching && (
+        <p role="status" className="text-sm font-medium">
+          {t("loadingTopics")}
+        </p>
+      )}
       <div className="flex flex-col gap-2">
         <label htmlFor="search-topic" className="font-heading text-sm font-semibold">
           {t("searchLabel")}

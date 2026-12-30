@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
 import { pickerHref } from "@/features/curriculum/service/picker";
+import { useGradeSwitch } from "@/features/curriculum/ui/grade-switch";
 import { DEFAULT_GRADE, GRADE_KEY, GRADES, type Grade } from "@/lib/grades";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +19,9 @@ export function GradeSelector({
 }) {
   const t = useTranslations("buatSoal");
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [, startOwn] = useTransition();
+  // Shared with the topic list where one is shown.
+  const startTransition = useGradeSwitch()?.startSwitch ?? startOwn;
   // Checked at once; the URL stays the source of truth.
   const [checked, setChecked] = useOptimistic(selected);
 

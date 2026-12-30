@@ -4,6 +4,7 @@ import { PageContainer } from "@/components/shell/PageContainer";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { GenerationForm } from "@/features/generation/ui/GenerationForm";
 import { GradeSelector } from "@/features/curriculum/ui/GradeSelector";
+import { GradeSwitchProvider } from "@/features/curriculum/ui/grade-switch";
 import { TopicPicker } from "@/features/curriculum/ui/TopicPicker";
 import { UnavailableNotice } from "@/features/curriculum/ui/UnavailableNotice";
 import { assessmentReturnTo } from "@/lib/navigation/return-to";
@@ -140,40 +141,42 @@ export default async function BuatSoalPage({
           <UnavailableNotice kind={catalogue.ok ? "empty" : "error"} />
         </div>
       ) : (
-        <GenerationForm
-          grade={params.grade}
-          gradeSlot={gradeSlot}
-          selectedTopic={params.topicKey}
-          selectedCount={parseCountParam(raw.count)}
-          selectedRows={{
-            shortAnswer: parseCountParam(raw.isian) ?? 0,
-            hitungan: parseCountParam(raw.hitungan) ?? 0,
-            multiSelect: parseCountParam(raw.pgk) ?? 0,
-            trueFalse: parseCountParam(raw.bs) ?? 0,
-            agree: parseCountParam(raw.sesuai) ?? 0,
-            essay: parseCountParam(raw.uraian) ?? 0,
-            matching: parseCountParam(raw.jodoh) ?? 0,
-            twoTier: parseCountParam(raw.beralasan) ?? 0,
-          }}
-          returnTo={returnTo}
-          materials={materials.materials}
-          materialsTruncated={materials.truncated}
-          quota={quota}
-          pictures={picturesAvailable()}
-          topics={gradeTopics.map(({ stableKey, title, element }) => ({
-            stableKey,
-            title,
-            element,
-          }))}
-        >
-          <TopicPicker
-            // Another grade starts with no element, topic or search.
-            key={params.grade}
-            topics={gradeTopics}
-            version={catalogue.version}
-            selectedKey={params.topicKey}
-          />
-        </GenerationForm>
+        <GradeSwitchProvider>
+          <GenerationForm
+            grade={params.grade}
+            gradeSlot={gradeSlot}
+            selectedTopic={params.topicKey}
+            selectedCount={parseCountParam(raw.count)}
+            selectedRows={{
+              shortAnswer: parseCountParam(raw.isian) ?? 0,
+              hitungan: parseCountParam(raw.hitungan) ?? 0,
+              multiSelect: parseCountParam(raw.pgk) ?? 0,
+              trueFalse: parseCountParam(raw.bs) ?? 0,
+              agree: parseCountParam(raw.sesuai) ?? 0,
+              essay: parseCountParam(raw.uraian) ?? 0,
+              matching: parseCountParam(raw.jodoh) ?? 0,
+              twoTier: parseCountParam(raw.beralasan) ?? 0,
+            }}
+            returnTo={returnTo}
+            materials={materials.materials}
+            materialsTruncated={materials.truncated}
+            quota={quota}
+            pictures={picturesAvailable()}
+            topics={gradeTopics.map(({ stableKey, title, element }) => ({
+              stableKey,
+              title,
+              element,
+            }))}
+          >
+            <TopicPicker
+              // Another grade starts with no element, topic or search.
+              key={params.grade}
+              topics={gradeTopics}
+              version={catalogue.version}
+              selectedKey={params.topicKey}
+            />
+          </GenerationForm>
+        </GradeSwitchProvider>
       )}
     </PageContainer>
   );
