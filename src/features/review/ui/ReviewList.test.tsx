@@ -292,7 +292,15 @@ describe("ReviewList", () => {
     hooks.useRequestReview.mockReturnValue(review([q(1), q(2), q(3)], 5));
     renderWithIntl(<ReviewList requestId="r" jobId="j" topicKey="pythagoras" />);
     const link = screen.getByRole("link", { name: "Buat 2 soal lagi" });
-    expect(link.getAttribute("href")).toBe("/generate?topic=pythagoras&count=2");
+    expect(link.getAttribute("href")).toBe("/generate?grade=8&topic=pythagoras&count=2");
+  });
+
+  it("asks for the rest in the grade of the request", () => {
+    hooks.useJobStatus.mockReturnValue(job("succeeded"));
+    hooks.useRequestReview.mockReturnValue(review([q(1), q(2), q(3)], 5));
+    renderWithIntl(<ReviewList requestId="r" jobId="j" grade={7} topicKey="bilangan" />);
+    const link = screen.getByRole("link", { name: "Buat 2 soal lagi" });
+    expect(link.getAttribute("href")).toBe("/generate?grade=7&topic=bilangan&count=2");
   });
 
   it("puts the curriculum panel after the questions", () => {
