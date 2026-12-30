@@ -3,10 +3,10 @@ import { COMPLEX_VARIANTS, type ComplexVariant } from "@/lib/question-types";
 import { promptBlocks, TEXT_RULES, type GenerateMcParams } from "../generate-mc.id";
 import { buildRegeneratePrompt, type RegenerationInput } from "../regenerate-mc.id";
 
-export const GENERATE_COMPLEX_CHOICE_PROMPT_VERSION = "generate-complex-choice.id@3";
+export const GENERATE_COMPLEX_CHOICE_PROMPT_VERSION = "generate-complex-choice.id@5";
 export const GENERATE_COMPLEX_CHOICE_MATERIAL_PROMPT_VERSION =
-  "generate-complex-choice.id@4";
-export const REGENERATE_COMPLEX_CHOICE_PROMPT_VERSION = "regenerate-complex-choice.id@2";
+  "generate-complex-choice.id@6";
+export const REGENERATE_COMPLEX_CHOICE_PROMPT_VERSION = "regenerate-complex-choice.id@3";
 
 export const buildRegenerateComplexChoicePrompt = (input: RegenerationInput) =>
   buildRegeneratePrompt(buildGenerateComplexChoicePrompt, input);

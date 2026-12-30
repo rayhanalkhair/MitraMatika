@@ -9,6 +9,14 @@ export {
   parseNumber,
   sameNumber,
 } from "./service/number";
+export {
+  differOnlyByPi,
+  fitsAt,
+  fitsFromFullPi,
+  statedPi,
+  usesPi,
+} from "./service/stated-pi";
+export type { PiContext, StatedPi, WrittenNumber } from "./service/stated-pi";
 export { verifyClaims } from "./service/verify";
 export type { VerificationStatus } from "./service/verify";
 export {

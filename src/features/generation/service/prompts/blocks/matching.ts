@@ -3,9 +3,9 @@ import { MATCHING_LIMITS } from "@/lib/question-types";
 import { promptBlocks, TEXT_RULES, type GenerateMcParams } from "../generate-mc.id";
 import { buildRegeneratePrompt, type RegenerationInput } from "../regenerate-mc.id";
 
-export const GENERATE_MATCHING_PROMPT_VERSION = "generate-matching.id@3";
-export const GENERATE_MATCHING_MATERIAL_PROMPT_VERSION = "generate-matching.id@4";
-export const REGENERATE_MATCHING_PROMPT_VERSION = "regenerate-matching.id@2";
+export const GENERATE_MATCHING_PROMPT_VERSION = "generate-matching.id@5";
+export const GENERATE_MATCHING_MATERIAL_PROMPT_VERSION = "generate-matching.id@6";
+export const REGENERATE_MATCHING_PROMPT_VERSION = "regenerate-matching.id@3";
 
 export const buildRegenerateMatchingPrompt = (input: RegenerationInput) =>
   buildRegeneratePrompt(buildGenerateMatchingPrompt, input);

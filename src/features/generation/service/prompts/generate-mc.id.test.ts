@@ -97,7 +97,7 @@ describe("objectives in the prompt", () => {
   });
 
   it("exposes a prompt version", () => {
-    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@8");
+    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@10");
   });
 });
 
@@ -147,8 +147,8 @@ describe("quality rules (D-052)", () => {
     expect(prompt).toContain(
       "Jangan menandai informasi tambahan itu di stem_md, di pilihan, atau di stimulus",
     );
-    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@8");
-    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@9");
+    expect(GENERATE_MC_PROMPT_VERSION).toBe("generate-mc.id@10");
+    expect(GENERATE_MC_MATERIAL_PROMPT_VERSION).toBe("generate-mc.id@11");
   });
 
   it("asks for a plain question in the direct style", () => {

@@ -1,6 +1,14 @@
 import { parse, type MathNode } from "mathjs";
 import { compareAnswers } from "./compare-answers";
 import { machineReadings, parseNumber } from "./number";
+import {
+  fitsAt,
+  fitsFromFullPi,
+  toFullPi,
+  usesPi,
+  withPi,
+  type PiContext,
+} from "./stated-pi";
 
 export type Claim =
   | { type: "numeric_eval"; expression: string; expected: string }
@@ -176,6 +184,56 @@ function close(x: number, y: number, relTol = 1e-9): boolean {
   return Math.abs(x - y) <= relTol * Math.max(1, Math.abs(x), Math.abs(y));
 }
 
+// A claim under the value of pi the question states: null when its key says nothing about it.
+function judgedByKey(
+  claim: Extract<Claim, { type: "numeric_eval" }>,
+  { pi, key, machine }: PiContext,
+): Omit<ClaimResult, "claim"> & { claim?: Claim } {
+  const stated = evalNumber(safeParse(withPi(claim.expression, pi)));
+  if (key && usesPi(claim.expression)) {
+    // Written with 3.14 the expression is already the stated value; by name it is the full one.
+    const named = withPi(claim.expression, pi) !== claim.expression;
+    const full = named ? evalNumber(safeParse(claim.expression)) : toFullPi(stated, pi);
+    if (fitsAt(key, stated)) {
+      return {
+        status: "pass",
+        detail: `${claim.expression} dengan π ≈ ${pi} cocok dengan kunci.`,
+        claim: { ...claim, expected: machine ?? claim.expected },
+      };
+    }
+    if (fitsAt(key, full)) {
+      return {
+        status: "fail",
+        detail: `Kunci dihitung dengan π penuh, padahal soal memakai π ≈ ${pi}.`,
+      };
+    }
+  }
+  if (machineReadings(claim.expected).some((reading) => close(stated, reading))) {
+    return { status: "pass", detail: `${claim.expression} = ${String(stated)}` };
+  }
+  return evaluateNumericEval(claim);
+}
+
+// The claim as it reads with the stated value in place of pi.
+function withStatedPi(claim: Claim, { pi }: PiContext): Claim {
+  switch (claim.type) {
+    case "expression_equivalent":
+      return { ...claim, a: withPi(claim.a, pi), b: withPi(claim.b, pi) };
+    case "equation_solution":
+      return { ...claim, equation: withPi(claim.equation, pi) };
+    case "statement_truth":
+      return {
+        ...claim,
+        ...(claim.expression === undefined
+          ? {}
+          : { expression: withPi(claim.expression, pi) }),
+        ...(claim.value === undefined ? {} : { value: withPi(claim.value, pi) }),
+      };
+    default:
+      return claim;
+  }
+}
+
 function evaluateNumericEval(claim: Extract<Claim, { type: "numeric_eval" }>) {
   const expected = machineReadings(claim.expected);
   if (expected.length === 0) {
@@ -264,7 +322,10 @@ function evaluateEquationSolution(claim: Extract<Claim, { type: "equation_soluti
   return { status: "pass" as const, detail: "Semua penyelesaian memenuhi persamaan." };
 }
 
-function evaluateChoice(claim: Extract<Claim, { type: "choice_matches_answer" }>) {
+function evaluateChoice(
+  claim: Extract<Claim, { type: "choice_matches_answer" }>,
+  context?: PiContext,
+) {
   const marked = claim.options.at(claim.markedIndex);
   if (marked === undefined) {
     return { status: "fail" as const, detail: "Indeks pilihan di luar rentang." };
@@ -275,7 +336,13 @@ function evaluateChoice(claim: Extract<Claim, { type: "choice_matches_answer" }>
       "Pilihan dan jawaban tidak dapat dibandingkan secara otomatis (satu berupa angka, satu bukan).",
     );
   }
-  return verdict === "match"
+  // An answer computed with the full pi still names the option rounded from the stated one.
+  const key = context?.key;
+  const byPi =
+    context !== undefined &&
+    key !== undefined &&
+    machineReadings(claim.answer).some((v) => fitsFromFullPi(key, v, context.pi));
+  return verdict === "match" || byPi
     ? { status: "pass" as const, detail: "Pilihan yang ditandai sama dengan jawaban." }
     : {
         status: "fail" as const,
@@ -379,19 +446,23 @@ export function evaluateNumber(expression: string): number | null {
   }
 }
 
-export function evaluateClaim(claim: Claim): ClaimResult {
+/** `context` when the question states the value of pi to use. */
+export function evaluateClaim(claim: Claim, context?: PiContext): ClaimResult {
   try {
-    switch (claim.type) {
+    const read = context ? withStatedPi(claim, context) : claim;
+    switch (read.type) {
       case "numeric_eval":
-        return { claim, ...evaluateNumericEval(claim) };
+        return context
+          ? { claim, ...judgedByKey(read, context) }
+          : { claim, ...evaluateNumericEval(read) };
       case "expression_equivalent":
-        return { claim, ...evaluateEquivalent(claim) };
+        return { claim, ...evaluateEquivalent(read) };
       case "equation_solution":
-        return { claim, ...evaluateEquationSolution(claim) };
+        return { claim, ...evaluateEquationSolution(read) };
       case "choice_matches_answer":
-        return { claim, ...evaluateChoice(claim) };
+        return { claim, ...evaluateChoice(read, context) };
       case "statement_truth":
-        return { claim, ...evaluateStatement(claim) };
+        return { claim, ...evaluateStatement(read) };
     }
   } catch (error) {
     if (error instanceof UnsupportedError) {

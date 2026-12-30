@@ -64,6 +64,7 @@ export type { MatchingBatch, MatchingQuestion } from "./matching-schema";
 export { withUncheckedPart } from "./unchecked-part";
 export { compareValues, isEvaluable, machineValueOf } from "./short-answer-value";
 export { statedResults } from "./stated-results";
+export { asKeyed, piContext } from "./pi-context";
 export type { CompareOptions, ValueComparison, ValueFormat } from "./short-answer-value";
 export {
   builtQuestionType,

@@ -51,12 +51,12 @@ describe("menjodohkan prompt", () => {
   });
 
   it("has a version per source and one for a regeneration", () => {
-    expect(matchingPromptVersion({})).toBe("generate-matching.id@3");
+    expect(matchingPromptVersion({})).toBe("generate-matching.id@5");
     expect(
       matchingPromptVersion({
         passages: [{ id: "a", label: "hal. 1", text: "x" }] as never,
       }),
-    ).toBe("generate-matching.id@4");
+    ).toBe("generate-matching.id@6");
     const again = buildRegenerateMatchingPrompt({
       pack: { ...params, count: 1 },
       previousStemMd: "Soal lama",

@@ -28,6 +28,7 @@ import {
   isReviewableShortAnswerBody,
   isReviewableTwoTierBody,
   machineValueOf,
+  piContext,
   readStoredBody,
   typeDef,
   versionSearchTexts,
@@ -603,7 +604,18 @@ export async function editQuestion(
         ...type.contentChecks(edit.question),
         ...(figure ? figureFindings({ ...edit.question, figure: { spec: figure } }) : []),
       ];
-      const verdict = verifyClaims(claims);
+      // A question of a set may state the value of pi in its stimulus.
+      const shared = current.stimulusId
+        ? (
+            await tx
+              .select({ bodyMd: stimuli.bodyMd })
+              .from(stimuli)
+              .where(
+                and(eq(stimuli.id, current.stimulusId), eq(stimuli.ownerId, ownerId)),
+              )
+          ).at(0)
+        : undefined;
+      const verdict = verifyClaims(claims, piContext(edit.question, shared?.bodyMd));
 
       // The independent solver's verdict belongs to the math it solved: carried while the math is
       // unchanged (so a typo fix cannot turn a disagreement into "verified"), else unknown.

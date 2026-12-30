@@ -219,7 +219,7 @@ describe("verifyRequest", () => {
     const [run] = await database.db.select().from(verificationRuns);
     expect(run).toMatchObject({
       ownerId: USER_A,
-      verifierVersion: "p1-12.4",
+      verifierVersion: "p1-12.5",
       status: "terverifikasi",
       crossCheck: { provider: "groq", model: SOLVE_QUOTA.model, verdict: "agree" },
     });
@@ -240,6 +240,33 @@ describe("verifyRequest", () => {
     expect(provider.calls).toHaveLength(1);
     // The key is never sent to the solver.
     expect(provider.calls[0].prompt).not.toMatch(/correctLabel": "B"/);
+  });
+
+  it("flags a key computed with another pi than the question states", async () => {
+    const sector = {
+      ...questionJson(1),
+      stem_md: "Luas juring 90° berjari-jari 10 cm adalah ... (gunakan π ≈ 3,14)",
+      options: ["78,54", "314", "31,4", "15,7"].map((text_md, i) => ({
+        label: "ABCD"[i],
+        text_md,
+      })),
+      correctLabel: "A",
+      answer: { display_md: "78,54", machine: "78.54" },
+      verification_claims: [
+        {
+          type: "numeric_eval",
+          expression: "90/360*pi*10^2",
+          expected: "78.53981633974483",
+        },
+      ],
+    };
+    const seeded = await seed([sector]);
+    const { deps, input } = setup([solver("A", "78.54")]);
+
+    await verifyRequest(deps, { ...(await input(seeded)), maxRegenerations: 0 });
+
+    const [run] = await database.db.select().from(verificationRuns);
+    expect(run.status).toBe("ketidaksesuaian");
   });
 
   describe("a question whose options state two results", () => {

@@ -149,6 +149,13 @@ describe("rules every question follows", () => {
     ).toEqual([5, 5, 4, 2, 3, 3]);
   });
 
+  it("asks for degrees, the textbook's words and the value of pi the question states", () => {
+    const { prompt } = buildGenerateMcPrompt(params);
+    expect(prompt).toContain("bukan radian");
+    expect(prompt).toContain("juring");
+    expect(prompt).toContain("3.14 atau 22/7");
+  });
+
   it("asks for given units, believable sizes, the same letters and methods in scope", () => {
     expect(QUESTION_RULES).toContain("skala");
     expect(QUESTION_RULES).toContain("masuk akal");

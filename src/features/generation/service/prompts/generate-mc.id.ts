@@ -12,10 +12,10 @@ import {
 import { FIGURE_RULES } from "./figure-rules.id";
 import { SCENE_WORDS_RULE } from "./scene-words.id";
 
-export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@8";
+export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@10";
 // The material variant (plan decision 8): passages of the teacher's material as untrusted data,
 // and a `citations` array of passage ids in every question.
-export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@9";
+export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@11";
 
 /**
  * The material tokens a call of `count` questions may carry: 3,500 (decision 8) when that fits,
@@ -112,7 +112,8 @@ export const QUESTION_RULES = `- Satuan pada jawaban harus diberikan oleh soal; 
 - Ukuran harus masuk akal untuk bendanya.
 - explanation_md dan steps memakai huruf dan nama yang sama dengan soal.
 - Selesaikan hanya dengan cara dalam cakupan topik dan kelas ini: tanpa trigonometri atau
-  persamaan kuadrat selain x² = bilangan (Pythagoras, akar), kecuali cakupan topik memuatnya.`;
+  persamaan kuadrat selain x² = bilangan (Pythagoras, akar), kecuali cakupan topik memuatnya.
+- Sudut dalam derajat, bukan radian; pakai istilah buku (juring, busur).`;
 
 function levelBlock(levels: CognitiveLevel[]): string {
   if (levels.length === 0) return "";
@@ -187,15 +188,13 @@ export const TEXT_RULES = `- Gunakan Markdown dengan notasi matematika LaTeX dia
 `;
 
 /** Machine syntax and precision of the verification claims. */
-export const CLAIM_SYNTAX_RULES = `- PENTING (verification_claims): field "expression", "equation", "a", dan "b" di dalam
-  verification_claims BUKAN notasi LaTeX — gunakan sintaks matematika polos yang bisa dihitung
-  mesin: operator +, -, *, /, ^ (pangkat), tanda kurung, dan fungsi seperti sqrt(...), bukan
-  \\sqrt{...} atau notasi LaTeX lain. Contoh benar: "sqrt(81)", "2^3", "pi*7^2". Contoh SALAH:
-  "\\sqrt{81}".
-- PENTING (presisi verification_claims): field "expected" dan "solutions" HARUS berisi nilai
-  presisi penuh (bukan dibulatkan), karena dipakai untuk verifikasi otomatis yang ketat. Untuk
-  hasil dari 7*pi/3, gunakan "7.330382858" (presisi penuh), BUKAN "7,33" (dibulatkan). Pembulatan
-  hanya boleh dilakukan pada field yang berakhiran "_md", yang ditampilkan ke guru.
+export const CLAIM_SYNTAX_RULES = `- PENTING (verification_claims): "expression", "equation", "a", dan "b" memakai sintaks
+  matematika polos yang bisa dihitung mesin (+, -, *, /, ^, kurung, sqrt(...)), BUKAN LaTeX.
+  Benar: "sqrt(81)", "pi*7^2". SALAH: "\\sqrt{81}".
+- PENTING (presisi): "expected" dan "solutions" presisi penuh, karena diverifikasi ketat: untuk
+  7*pi/3 tulis "7.330382858", BUKAN "7,33". Pembulatan hanya pada field "_md".
+- Bila soal menyebut nilai π, semua pilihan, jawaban, langkah, dan klaim memakai nilai itu: di
+  klaim tulis 3.14 atau 22/7, bukan pi.
 `;
 
 /** The parts every generation prompt shares, whatever the question type. */

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   crossCheckPromptVersion,
   crossCheckVersion,
+  versionPi,
   decidingClaims,
 } from "./cross-check";
 import { z } from "zod";
@@ -302,7 +303,9 @@ export async function verifyVersion(
   const now = deps.now;
   const { ownerId, jobId } = input;
   const parsedClaims = z.array(claimSchema).safeParse(version.claims);
-  const claimResults = (parsedClaims.success ? parsedClaims.data : []).map(evaluateClaim);
+  const claimResults = (parsedClaims.success ? parsedClaims.data : []).map((claim) =>
+    evaluateClaim(claim, versionPi(version)),
+  );
   const waitMs = lockWaitMs(input.deadline, now().getTime());
 
   type Tx =

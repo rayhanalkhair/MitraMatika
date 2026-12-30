@@ -2,7 +2,9 @@
 // check its answer.
 import type { createGateway, DataClass } from "@/lib/ai";
 import {
+  asKeyed,
   compareValues,
+  piContext,
   OPTION_LABELS,
   readStoredBody,
   statedResults,
@@ -106,6 +108,18 @@ export function stemWithFigure(version: Pick<CurrentVersion, "stemMd" | "figure"
     : version.stemMd;
 }
 
+/** The value of pi a stored version states, in its stem or its stimulus. */
+export const versionPi = (version: CurrentVersion) =>
+  piContext(
+    {
+      stem_md: version.stemMd,
+      options: version.options,
+      correctLabel: version.answer.correctLabel,
+      answer: version.answer,
+    },
+    version.stimulus ? stimulusText(version.stimulus) : undefined,
+  );
+
 export async function crossCheckVersion(
   gateway: ReturnType<typeof createGateway>,
   stored: CurrentVersion,
@@ -118,6 +132,11 @@ export async function crossCheckVersion(
     ...stored,
     stemMd: stored.stimulus ? `${stimulusText(stored.stimulus)}\n\n${stem}` : stem,
   };
+  const pi = versionPi(version);
+  // The solver's answer, read as the question's own when only the value of pi differs.
+  const read = (machine: string) => asKeyed(machine, pi, version.answer.machine);
+  const readKeyed = (label: string | null, machine: string) =>
+    label === version.answer.correctLabel ? read(machine) : machine;
   return matchType<TypeTag, Promise<CrossCheckResult>>(
     { type: version.type },
     {
@@ -137,7 +156,7 @@ export async function crossCheckVersion(
           model: result.model,
           verdict: crossCheckVerdict({
             solverLabel: correctLabel,
-            solverMachine: answer.machine,
+            solverMachine: readKeyed(correctLabel, answer.machine),
             questionLabel: version.answer.correctLabel ?? "",
             questionMachine: version.answer.machine,
             questionResults: keyedResults(version),
@@ -171,7 +190,7 @@ export async function crossCheckVersion(
         const { correctLabel, reasonLabel, answer } = result.value;
         const verdict = crossCheckVerdict({
           solverLabel: correctLabel,
-          solverMachine: answer.machine,
+          solverMachine: readKeyed(correctLabel, answer.machine),
           questionLabel: version.answer.correctLabel ?? "",
           questionMachine: version.answer.machine,
           questionResults: keyedResults(version),
@@ -239,7 +258,7 @@ export async function crossCheckVersion(
         return {
           provider: result.provider,
           model: result.model,
-          verdict: shortAnswerVerdict(machine, version.answer.machine, [], unit),
+          verdict: shortAnswerVerdict(read(machine), version.answer.machine, [], unit),
           details: { machine: clampText(machine, 100) },
         };
       },
@@ -263,7 +282,7 @@ export async function crossCheckVersion(
           provider: result.provider,
           model: result.model,
           verdict: shortAnswerVerdict(
-            machine,
+            read(machine),
             version.answer.machine,
             body?.accepted ?? [],
             body?.unit ?? null,
