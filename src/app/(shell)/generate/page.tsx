@@ -105,8 +105,11 @@ export default async function BuatSoalPage({
   const returnTo = assessmentReturnTo(raw.returnTo) ?? undefined;
   const gradeTopics = topics.filter((topic) => topic.grade === params.grade);
   const available = GRADES.filter((grade) => topics.some((t) => t.grade === grade));
+  // A topic's move to another grade also changes the grade shown: that is not "coming soon".
   const comingSoonGrade =
-    params.requestedGrade !== null && params.requestedGrade !== params.grade;
+    params.requestedGrade !== null &&
+    params.requestedGrade !== params.grade &&
+    !available.includes(params.requestedGrade);
 
   const gradeSlot = (
     <>
@@ -118,6 +121,11 @@ export default async function BuatSoalPage({
       {comingSoonGrade && (
         <p role="status" className="text-sm text-muted-foreground">
           {t("buatSoal.gradeComingSoon", { grade: params.grade })}
+        </p>
+      )}
+      {params.missingTopic && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("buatSoal.topicGone")}
         </p>
       )}
     </>

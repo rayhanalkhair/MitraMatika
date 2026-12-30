@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  filterTopics,
-  groupByElement,
-  parsePickerParams,
-  pickerHref,
-  topicGradeNow,
-} from "./picker";
+import { filterTopics, groupByElement, parsePickerParams, pickerHref } from "./picker";
 import type { TopicWithObjectives } from "./repository";
 
 type T = TopicWithObjectives;
@@ -55,6 +49,7 @@ describe("parsePickerParams", () => {
       grade: 8,
       topicKey: null,
       requestedGrade: null,
+      missingTopic: false,
     });
   });
 
@@ -113,10 +108,37 @@ describe("parsePickerParams with several grades", () => {
       { grade: 9, topicKey: "spldv", requestedGrade: 9 },
     ],
     // A topic of another grade is not chosen.
-    [{ grade: "8", topic: "spldv" }, { topicKey: null }],
-    [{ topic: "spldv" }, { grade: 8, topicKey: null }],
+    [
+      { grade: "8", topic: "spldv" },
+      { grade: 9, topicKey: "spldv" },
+    ],
+    [{ topic: "spldv" }, { grade: 9, topicKey: "spldv" }],
   ])("reads %j within the chosen grade", (raw, expected) => {
     expect(parsePickerParams(raw, three)).toMatchObject(expected);
+  });
+
+  it.each([
+    ["gone from the list", "8", "tidak-ada"],
+    ["in two other grades", "9", "statistika"],
+  ])("keeps the grade and says so for a topic that is %s", (_, grade, topic) => {
+    expect(parsePickerParams({ grade, topic }, three)).toMatchObject({
+      grade: Number(grade),
+      topicKey: null,
+      missingTopic: true,
+    });
+  });
+
+  it.each([
+    { grade: "8" },
+    { grade: "8", topic: "" },
+    { grade: "8", topic: "statistika" },
+    { grade: "8", topic: "spldv" },
+  ])("has nothing to say for %j", (raw) => {
+    expect(parsePickerParams(raw, three).missingTopic).toBe(false);
+  });
+
+  it("has nothing to say while the list is empty", () => {
+    expect(parsePickerParams({ topic: "spldv" }, []).missingTopic).toBe(false);
   });
 
   it("shows grade 8, else the first grade with topics, for an unavailable grade", () => {
@@ -190,27 +212,5 @@ describe("pickerHref", () => {
   it("appends and encodes the topic key", () => {
     expect(pickerHref(8, "spldv")).toBe("/generate?grade=8&topic=spldv");
     expect(pickerHref(8, "a b&c")).toBe("/generate?grade=8&topic=a%20b%26c");
-  });
-});
-
-describe("topicGradeNow", () => {
-  const list = [
-    { stableKey: "lingkaran", grade: 9 },
-    { stableKey: "statistika", grade: 7 },
-    { stableKey: "statistika", grade: 8 },
-    { stableKey: "peluang", grade: 7 },
-    { stableKey: "peluang", grade: 9 },
-  ] as const;
-
-  it("follows a topic that moved to another grade", () => {
-    expect(topicGradeNow(8, "lingkaran", list)).toBe(9);
-  });
-
-  it.each([
-    ["still there", 8, "statistika"],
-    ["gone", 8, "tidak-ada"],
-    ["in two other grades", 8, "peluang"],
-  ] as const)("keeps the grade of a topic that is %s", (_, grade, key) => {
-    expect(topicGradeNow(grade, key, list)).toBe(grade);
   });
 });

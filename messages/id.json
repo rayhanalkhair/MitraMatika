@@ -51,6 +51,7 @@
       "9": "Kelas 9"
     },
     "gradeComingSoon": "Kelas ini segera hadir. Menampilkan topik Kelas {grade}.",
+    "topicGone": "Topik di tautan ini sudah tidak ada di daftar. Pilih topik lain.",
     "searchLabel": "Cari topik",
     "searchPlaceholder": "Ketik kata kunci, misalnya SPLDV",
     "topicsLegend": "Pilih topik",

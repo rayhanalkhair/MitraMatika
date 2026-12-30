@@ -6,7 +6,11 @@ import { renderWithIntl } from "@/test/intl";
 
 const state = vi.hoisted<{
   grades: number[];
-  form: { grade?: number; topics?: { stableKey: string }[] };
+  form: {
+    grade?: number;
+    topics?: { stableKey: string }[];
+    selectedTopic?: string | null;
+  };
 }>(() => ({ grades: [8], form: {} }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
@@ -50,9 +54,14 @@ import BuatSoalPage from "./page";
 
 afterEach(cleanup);
 
-const open = async (grade?: string) => {
+const open = async (grade?: string, topic?: string) => {
   renderWithIntl(
-    await BuatSoalPage({ searchParams: Promise.resolve(grade ? { grade } : {}) }),
+    await BuatSoalPage({
+      searchParams: Promise.resolve({
+        ...(grade ? { grade } : {}),
+        ...(topic ? { topic } : {}),
+      }),
+    }),
   );
 };
 const disabled = () =>
@@ -84,5 +93,23 @@ describe("Buat Soal grades", () => {
     await open("9");
     expect(state.form.grade).toBe(7);
     expect(notice()).toBe("Kelas ini segera hadir. Menampilkan topik Kelas 7.");
+  });
+
+  it("opens the grade that now has the topic of an old link, without a notice", async () => {
+    state.grades = [7, 8, 9];
+    await open("8", "topik-9");
+    expect(state.form.grade).toBe(9);
+    expect(state.form.selectedTopic).toBe("topik-9");
+    expect(notice()).toBeNull();
+  });
+
+  it("says in one line that a topic is no longer in the list", async () => {
+    state.grades = [7, 8, 9];
+    await open("8", "topik-lama");
+    expect(state.form.grade).toBe(8);
+    expect(state.form.selectedTopic).toBeNull();
+    expect(notice()).toBe(
+      "Topik di tautan ini sudah tidak ada di daftar. Pilih topik lain.",
+    );
   });
 });

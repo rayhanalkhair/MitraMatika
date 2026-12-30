@@ -9,11 +9,18 @@ const first = (value: ParamValue): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
 // A grade is available when the catalogue has topics for it. A URL without one, or naming an
-// unavailable one, shows grade 8, else the first available grade.
+// unavailable one, shows grade 8, else the first available grade. A topic the shown grade does not
+// have (a link or a stored request from an earlier list) opens the one other grade that has it;
+// with none or several, `missingTopic` tells the teacher.
 export function parsePickerParams(
   raw: { grade?: ParamValue; topic?: ParamValue },
   topics: readonly { stableKey: string; grade: Grade }[],
-): { grade: Grade; topicKey: string | null; requestedGrade: Grade | null } {
+): {
+  grade: Grade;
+  topicKey: string | null;
+  requestedGrade: Grade | null;
+  missingTopic: boolean;
+} {
   const requestedGrade = parseGrade(first(raw.grade));
   const available = GRADES.filter((grade) => topics.some((t) => t.grade === grade));
   const grade =
@@ -22,22 +29,11 @@ export function parsePickerParams(
         candidate !== null && available.includes(candidate),
     ) ?? DEFAULT_GRADE;
   const key = first(raw.topic);
-  const topicKey =
-    key !== undefined && topics.some((t) => t.grade === grade && t.stableKey === key)
-      ? key
-      : null;
-  return { grade, topicKey, requestedGrade };
-}
-
-// A request stored before the catalogue moved its topic to another grade names the old grade: a
-// link built from it must open the grade that has the topic now.
-export function topicGradeNow(
-  grade: Grade,
-  stableKey: string,
-  topics: readonly { stableKey: string; grade: Grade }[],
-): Grade {
-  const grades = topics.filter((t) => t.stableKey === stableKey).map((t) => t.grade);
-  return grades.length === 1 ? grades[0] : grade;
+  const holding = topics.filter((t) => t.stableKey === key).map((t) => t.grade);
+  const shown = holding.length === 1 ? holding[0] : grade;
+  const topicKey = key !== undefined && holding.includes(shown) ? key : null;
+  const missingTopic = Boolean(key) && topicKey === null && available.length > 0;
+  return { grade: shown, topicKey, requestedGrade, missingTopic };
 }
 
 type Searchable = Pick<
