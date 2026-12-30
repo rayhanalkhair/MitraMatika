@@ -1,4 +1,9 @@
-import { compareAnswers, numbersEquivalent, parseNumber } from "@/features/verification";
+import {
+  compareAnswers,
+  machineReadings,
+  parseNumber,
+  sameNumber,
+} from "@/features/verification";
 import type { MultipleChoiceQuestion } from "./mc-schema";
 import { parseQuantity } from "./quantity";
 
@@ -55,19 +60,25 @@ function decimalCount(text: string): number {
   return dot ? dot[1].length : 0;
 }
 
+// The key is an option's written text, the answer the machine value.
+const AGAINST_MACHINE = { b: "machine" } as const;
+
 // A mismatch is reported only when it is proven: two numbers where the option is not the answer
 // rounded to the option's own precision, or two plain words. Notation differences between
 // expressions are left to the claim verifier.
 function provenMismatch(markedText: string, answerText: string): boolean {
-  if (compareAnswers(markedText, answerText) !== "mismatch") return false;
+  if (compareAnswers(markedText, answerText, AGAINST_MACHINE) !== "mismatch") {
+    return false;
+  }
   const marked = parseNumber(markedText);
-  const answer = parseNumber(answerText);
-  if (marked !== null && answer !== null) {
+  const answers = machineReadings(answerText);
+  if (marked !== null && answers.length > 0) {
     if (/[/%]/.test(markedText)) return true;
     const k = decimalCount(markedText);
+    const places = /[.,](\d+)\s*%?$/.exec(answerText)?.[1].length ?? 0;
     if (
-      decimalCount(answerText) > k &&
-      Math.abs(answer - marked) <= 0.5 * 10 ** -k + 1e-12
+      places > k &&
+      answers.some((answer) => Math.abs(answer - marked) <= 0.5 * 10 ** -k + 1e-12)
     ) {
       return false;
     }
@@ -81,11 +92,7 @@ function provenMismatch(markedText: string, answerText: string): boolean {
 function sameQuantity(a: string, b: string): boolean {
   const x = parseQuantity(a);
   const y = parseQuantity(b);
-  return (
-    x !== null &&
-    x.unit === y?.unit &&
-    numbersEquivalent(String(x.value), String(y.value))
-  );
+  return x !== null && x.unit === y?.unit && sameNumber(x.value, y.value);
 }
 
 /** Two texts that say the same value, however they are written. */
@@ -149,11 +156,14 @@ export function checkMultipleChoice(
       code: "key_not_final_answer",
       message: `Pilihan yang ditandai (${question.correctLabel}) tidak sama dengan jawaban akhir.`,
     });
-  } else if (!marked || compareAnswers(marked.text, answer) !== "match") {
+  } else if (
+    !marked ||
+    compareAnswers(marked.text, answer, AGAINST_MACHINE) !== "match"
+  ) {
     const other = options.find(
       (option) =>
         option.label !== question.correctLabel &&
-        compareAnswers(option.text, answer) === "match",
+        compareAnswers(option.text, answer, AGAINST_MACHINE) === "match",
     );
     if (other) {
       findings.push({

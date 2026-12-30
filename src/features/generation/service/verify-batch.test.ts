@@ -219,7 +219,7 @@ describe("verifyRequest", () => {
     const [run] = await database.db.select().from(verificationRuns);
     expect(run).toMatchObject({
       ownerId: USER_A,
-      verifierVersion: "p1-12.3",
+      verifierVersion: "p1-12.4",
       status: "terverifikasi",
       crossCheck: { provider: "groq", model: SOLVE_QUOTA.model, verdict: "agree" },
     });

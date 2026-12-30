@@ -1,9 +1,9 @@
 import type { ClaimResult } from "./claims";
 import { compareAnswers } from "./compare-answers";
-import { parseNumber } from "./number";
+import { machineReadings } from "./number";
 
 // Recorded with every verification run.
-export const VERIFIER_VERSION = "p1-12.3";
+export const VERIFIER_VERSION = "p1-12.4";
 
 export const CROSS_CHECK_DISAGREES =
   "Model penyelesai independen memilih jawaban berbeda.";
@@ -22,10 +22,7 @@ export interface StatedResult {
 // A result written with decimals may be a rounding of the machine value; a whole one is exact.
 // "2.566" is a decimal in machine syntax and a thousand as written: the option decides.
 function isStated(machine: string, results: readonly StatedResult[]): boolean {
-  const readings = [parseNumber(machine), Number(machine.trim() || NaN)].filter(
-    (value): value is number => value !== null && Number.isFinite(value),
-  );
-  return readings.some((value) =>
+  return machineReadings(machine).some((value) =>
     results.some((result) => {
       const rounding = result.decimals > 0 ? 0.5 * 10 ** -result.decimals : 0;
       const residue = 1e-9 * Math.max(1, Math.abs(value));
@@ -66,11 +63,14 @@ export function crossCheckVerdict(input: {
       return "agree";
     }
   }
-  const values = compareAnswers(input.solverMachine, input.questionMachine);
+  const values = compareAnswers(input.solverMachine, input.questionMachine, {
+    a: "machine",
+    b: "machine",
+  });
   if (sameLabel) {
     const bothNumbers =
-      parseNumber(input.solverMachine) !== null &&
-      parseNumber(input.questionMachine) !== null;
+      machineReadings(input.solverMachine).length > 0 &&
+      machineReadings(input.questionMachine).length > 0;
     return bothNumbers && values === "mismatch" ? "disagree" : "agree";
   }
   return values === "match" ? "agree" : "disagree";

@@ -19,7 +19,8 @@ function parseDecimal(text: string): number | null {
   return Number(t);
 }
 
-export function parseNumber(raw: string): number | null {
+// A number, a fraction or a percentage, its parts read by `decimal`.
+function parseWith(raw: string, decimal: (text: string) => number | null): number | null {
   let s = raw.trim().replace(/\s+/g, "").replace(/−/g, "-");
   if (s === "") return null;
 
@@ -32,24 +33,50 @@ export function parseNumber(raw: string): number | null {
   const fraction = /^([^/]+)\/([^/]+)$/.exec(s);
   let value: number | null;
   if (fraction) {
-    const numerator = parseDecimal(fraction[1]);
-    const denominator = parseDecimal(fraction[2]);
+    const numerator = decimal(fraction[1]);
+    const denominator = decimal(fraction[2]);
     if (numerator === null || denominator === null || denominator === 0) {
       return null;
     }
     value = numerator / denominator;
   } else {
-    value = parseDecimal(s);
+    value = decimal(s);
   }
 
   if (value === null) return null;
   return percent ? value / 100 : value;
 }
 
+// "2.566" is a decimal to a machine, whatever it would be to a teacher.
+const machineDecimal = (text: string) =>
+  /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(text) ? Number(text) : parseDecimal(text);
+
+/** A number as a teacher writes it: comma for decimals, dot between thousands. */
+export function parseNumber(raw: string): number | null {
+  return parseWith(raw, parseDecimal);
+}
+
+/** A number in machine syntax, where a dot is the decimal point. */
+export function parseMachineNumber(raw: string): number | null {
+  return parseWith(raw, machineDecimal);
+}
+
+/**
+ * What a model's machine value may mean, the machine reading first: it may still be written the
+ * teacher's way, so whatever it is compared with decides.
+ */
+export function machineReadings(raw: string): number[] {
+  return [...new Set([parseMachineNumber(raw), parseNumber(raw)])].filter(
+    (value): value is number => value !== null && Number.isFinite(value),
+  );
+}
+
+export function sameNumber(x: number, y: number, relTol = 1e-9): boolean {
+  return Math.abs(x - y) <= relTol * Math.max(1, Math.abs(x), Math.abs(y));
+}
+
 export function numbersEquivalent(a: string, b: string, relTol = 1e-9): boolean {
   const x = parseNumber(a);
   const y = parseNumber(b);
-  if (x === null || y === null) return false;
-  const scale = Math.max(1, Math.abs(x), Math.abs(y));
-  return Math.abs(x - y) <= relTol * scale;
+  return x !== null && y !== null && sameNumber(x, y, relTol);
 }
