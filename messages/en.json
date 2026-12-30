@@ -246,6 +246,8 @@
       "searching": "Finding the topic…",
       "found": "Topic: {title}",
       "none": "No topic was found in this material. Choose one below.",
+      "failed": "The topic could not be looked up. Try again, or choose one below.",
+      "retry": "Try again",
       "change": "Change",
       "changeLabel": "Change topic"
     },

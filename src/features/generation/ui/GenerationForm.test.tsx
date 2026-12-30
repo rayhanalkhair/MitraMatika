@@ -1244,11 +1244,8 @@ describe("GenerationForm with the real topic picker", () => {
       expect(posted().get("topic")).toBe("pythagoras");
     });
 
-    it.each([
-      ["finds none", () => Promise.resolve({ ok: false, reason: "none" } as const)],
-      ["cannot ask", () => Promise.reject(new Error("offline"))],
-    ])("shows the cascade when it %s", async (_case, answer) => {
-      lookupMock.fn.mockImplementation(answer);
+    it("shows the cascade when it finds none", async () => {
+      lookupMock.fn.mockResolvedValue({ ok: false, reason: "none" });
       renderWithIntl(<Page materials={MATERIALS} />);
       await pickMaterial();
       expect(
@@ -1257,9 +1254,60 @@ describe("GenerationForm with the real topic picker", () => {
         ),
       ).toBeTruthy();
       expect(searchBox()).not.toBeNull();
+      expect(screen.queryByRole("button", { name: "Coba lagi" })).toBeNull();
       await choosePythagoras();
       await send();
       expect(posted().get("topic")).toBe("pythagoras");
+    });
+
+    const FAILED = "Topik belum bisa dicari. Coba lagi, atau pilih topiknya di bawah.";
+
+    it.each([
+      ["the network is down", () => Promise.reject(new Error("offline"))],
+      [
+        "the server fails",
+        () => Promise.resolve({ ok: false, reason: "generic" } as const),
+      ],
+      [
+        "the session ended",
+        () => Promise.resolve({ ok: false, reason: "signed_out" } as const),
+      ],
+    ])("says the lookup failed, and tries again, when %s", async (_case, answer) => {
+      lookupMock.fn.mockImplementationOnce(answer);
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      expect(await screen.findByText(FAILED)).toBeTruthy();
+      expect(searchBox()).not.toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+      expect(document.activeElement?.textContent).toBe("Mencari topik…");
+      await foundLine();
+      expect(screen.queryByText(FAILED)).toBeNull();
+      expect(searchBox()).toBeNull();
+      await send();
+      expect(posted().get("topic")).toBe("spldv");
+    });
+
+    it("lets the teacher choose a topic after a failed lookup", async () => {
+      lookupMock.fn.mockRejectedValue(new Error("offline"));
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await screen.findByText(FAILED);
+      await choosePythagoras();
+      expect(screen.getByText("Topik: Teorema Pythagoras")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Coba lagi" })).toBeNull();
+      await send();
+      expect(posted().get("topic")).toBe("pythagoras");
+    });
+
+    it("asks again for a selection whose lookup failed", async () => {
+      lookupMock.fn.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await screen.findByText(FAILED);
+      await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Dari materi" }));
+      await foundLine();
+      expect(lookupMock.fn).toHaveBeenCalledTimes(2);
     });
 
     it("asks once after the typing stops", async () => {

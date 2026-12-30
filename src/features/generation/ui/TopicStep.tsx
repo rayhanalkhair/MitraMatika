@@ -40,6 +40,9 @@ export function TopicStep({
       ? topicError
       : undefined;
 
+  const status = useRef<HTMLParagraphElement>(null);
+  const canRetry = material.failed && materialTopicTitle === undefined;
+
   // "Ubah" hands the focus to the search box of the cascade it opens.
   const [changes, setChanges] = useState(0);
   useEffect(() => {
@@ -75,7 +78,12 @@ export function TopicStep({
             data-invalid={error && !showCascade ? "true" : undefined}
             className="flex flex-col gap-2"
           >
-            <p role="status" className="flex items-center gap-2 font-medium break-words">
+            <p
+              ref={status}
+              role="status"
+              tabIndex={-1}
+              className="flex items-center gap-2 rounded-md font-medium break-words focus-visible:ring-2 focus-visible:ring-ring"
+            >
               {!material.complete ? (
                 <span className="text-sm text-muted-foreground">
                   {t("materialTopic.waiting")}
@@ -88,9 +96,22 @@ export function TopicStep({
               ) : materialTopicTitle !== undefined ? (
                 t("materialTopic.found", { title: materialTopicTitle })
               ) : (
-                t("materialTopic.none")
+                t(material.failed ? "materialTopic.failed" : "materialTopic.none")
               )}
             </p>
+            {canRetry && (
+              <button
+                type="button"
+                onClick={() => {
+                  // The button goes away: the line that says what happens takes the focus.
+                  status.current?.focus();
+                  material.retry();
+                }}
+                className="min-h-11 self-start rounded-lg border border-input bg-card px-4 text-sm font-semibold transition-colors duration-150 hover:bg-secondary"
+              >
+                {t("materialTopic.retry")}
+              </button>
+            )}
             {material.found && !material.cascadeOpen && (
               <button
                 type="button"

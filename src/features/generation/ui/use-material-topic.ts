@@ -29,48 +29,63 @@ export function useMaterialTopic<TOut>(
     : null;
   const key = selection?.ok ? JSON.stringify(selection.value) : null;
 
-  // `topic` is null when none was found or the lookup failed: the teacher chooses then.
+  // `topic` is null when none was found: the teacher chooses then.
   const [answer, setAnswer] = useState<{
     key: string;
     topic: MaterialTopic | null;
   } | null>(null);
+  // The selection whose lookup failed. Not an answer: it is asked again once chosen again.
+  const [failed, setFailed] = useState<string | null>(null);
   // Present once the teacher opened the cascade; `picked` once they chose in it.
   const [own, setOwn] = useState<{ key: string; picked?: string | null } | null>(null);
   if (key !== null && own !== null && own.key !== key) setOwn(null);
+  if (failed !== null && failed !== key) setFailed(null);
 
   const answered = key !== null && answer?.key === key ? answer : null;
   const mine = key !== null && own?.key === key ? own : null;
+  const lookupFailed = key !== null && failed === key;
 
   useEffect(() => {
-    if (key === null || answer?.key === key) return;
+    if (key === null || answer?.key === key || failed === key) return;
     let current = true;
     const ask = async () => {
       const result = await findMaterialTopicAction(JSON.parse(key));
-      return result.ok ? result.topic : null;
+      if (result.ok) return result.topic;
+      if (result.reason === "none" || result.reason === "invalid") return null;
+      throw new Error(result.reason);
     };
     const timer = setTimeout(() => {
-      void ask()
-        .catch(() => null)
-        .then((topic) => {
+      void ask().then(
+        (topic) => {
           if (current) setAnswer({ key, topic });
-        });
+        },
+        () => {
+          if (current) setFailed(key);
+        },
+      );
     }, PAUSE_MS);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [key, answer?.key]);
+  }, [key, answer?.key, failed]);
 
   return {
     fromMaterial,
     // Names the selection; null while it is incomplete.
     key,
     complete: key !== null,
-    pending: key !== null && answered === null && mine === null,
+    pending: key !== null && answered === null && !lookupFailed && mine === null,
+    failed: lookupFailed,
     found: answered?.topic ?? null,
     topicKey:
       mine?.picked !== undefined ? mine.picked : (answered?.topic?.stableKey ?? null),
-    cascadeOpen: mine !== null || (answered !== null && answered.topic === null),
+    cascadeOpen:
+      mine !== null || lookupFailed || (answered !== null && answered.topic === null),
+    retry: () => {
+      setFailed(null);
+      setOwn(null);
+    },
     open: () => {
       if (key !== null) setOwn({ key });
     },

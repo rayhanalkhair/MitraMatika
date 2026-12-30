@@ -246,6 +246,8 @@
       "searching": "Mencari topik…",
       "found": "Topik: {title}",
       "none": "Topik tidak ditemukan dari materi ini. Pilih topiknya di bawah.",
+      "failed": "Topik belum bisa dicari. Coba lagi, atau pilih topiknya di bawah.",
+      "retry": "Coba lagi",
       "change": "Ubah",
       "changeLabel": "Ubah topik"
     },
