@@ -223,7 +223,8 @@ async function noteSkip(
   await db
     .update(generationRequests)
     .set({
-      pictureSkips: sql`coalesce(${generationRequests.pictureSkips}, '{}'::jsonb) || ${JSON.stringify(skip)}::text::jsonb`,
+      // A note that is not an object cannot be added to, so it starts over.
+      pictureSkips: sql`case when jsonb_typeof(${generationRequests.pictureSkips}) = 'object' then ${generationRequests.pictureSkips} else '{}'::jsonb end || ${JSON.stringify(skip)}::text::jsonb`,
     })
     .where(
       and(eq(generationRequests.id, requestId), eq(generationRequests.ownerId, ownerId)),

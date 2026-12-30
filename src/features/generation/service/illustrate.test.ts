@@ -790,6 +790,18 @@ describe("skipped pictures are noted on the request", () => {
     });
   });
 
+  it("replaces a note that was stored as something other than an object", async () => {
+    const { requestId } = await seed();
+    const jobId = await queued(requestId);
+    await database.db
+      .update(generationRequests)
+      .set({ pictureSkips: ['{"unavailable":true}'] as never })
+      .where(eq(generationRequests.id, requestId));
+    await spend(USER_A, TEACHER_DAILY_PICTURES);
+    await setup().run(jobId);
+    expect(await skipsOf(requestId)).toEqual({ limit: TEACHER_DAILY_PICTURES });
+  });
+
   it("notes a picture that could not be stored, on the last attempt only", async () => {
     const { requestId } = await seed();
     const jobId = await queued(requestId);
