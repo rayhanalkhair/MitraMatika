@@ -75,6 +75,7 @@ const result = (over: Partial<WriteSeedResult> = {}): WriteSeedResult => ({
   deleted: { versions: 0, elements: 0, topics: 0, objectives: 0 },
   activated: false,
   archivedVersions: [],
+  moved: [],
   unchanged: false,
   ...over,
 });

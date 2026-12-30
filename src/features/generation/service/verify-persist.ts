@@ -349,7 +349,7 @@ export async function persistRegeneratedVersion(
   // described the content being replaced.
   const replaced = (
     await db
-      .select({ stimulusId: questionVersions.stimulusId })
+      .select({ stimulusId: questionVersions.stimulusId, topicId: questions.topicId })
       .from(questions)
       .innerJoin(
         questionVersions,
@@ -405,7 +405,9 @@ export async function persistRegeneratedVersion(
       updatedAt: input.now,
       searchText: buildSearchText({
         texts: type.searchText(content),
-        objectiveCodes: await loadObjectiveCodes(db, input.topicId),
+        // The question's own topic: a job still running for an archived topic must not put its
+        // codes back on a question that has moved.
+        objectiveCodes: await loadObjectiveCodes(db, replaced?.topicId ?? input.topicId),
       }),
     })
     .where(and(eq(questions.id, input.questionId), eq(questions.ownerId, input.ownerId)));

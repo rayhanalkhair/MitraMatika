@@ -8,7 +8,12 @@ import {
   topics,
 } from "@/lib/db/schema";
 import { canonicalizeSeed, canonicalizeStored } from "./canonical";
+import { moveSavedData, type TopicMove } from "./remap";
+import { SeedConflictError } from "./seed-error";
 import type { CurriculumSeed } from "../schema/seed-schema";
+
+export { SeedConflictError };
+export type { TopicMove };
 
 export interface Counts {
   versions: number;
@@ -30,16 +35,9 @@ export interface WriteSeedResult {
   deleted: Counts;
   activated: boolean;
   archivedVersions: string[];
+  // Saved data moved to successor topics by the activation.
+  moved: TopicMove[];
   unchanged: boolean;
-}
-
-// Raised for content the developer must resolve (an activated version that differs from the file,
-// activating an archived version). The message is Indonesian and shown by the CLI as is.
-export class SeedConflictError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "SeedConflictError";
-  }
 }
 
 class DryRunRollback extends Error {
@@ -152,7 +150,7 @@ async function apply(
 
   const result = (
     versionStatus: WriteSeedResult["versionStatus"],
-    extra: { activated: boolean; archivedVersions: string[] },
+    extra: { activated: boolean; archivedVersions: string[]; moved?: TopicMove[] },
   ): WriteSeedResult => ({
     versionCode: code,
     versionStatus,
@@ -161,11 +159,13 @@ async function apply(
     deleted,
     activated: extra.activated,
     archivedVersions: extra.archivedVersions,
+    moved: extra.moved ?? [],
     unchanged:
       isEmpty(created) &&
       isEmpty(updated) &&
       isEmpty(deleted) &&
       !extra.activated &&
+      !extra.moved?.length &&
       extra.archivedVersions.length === 0,
   });
 
@@ -183,9 +183,17 @@ async function apply(
         `Versi kurikulum "${code}" sudah diarsipkan dan tidak dapat diaktifkan kembali. Muat versi baru dengan kode versi yang baru.`,
       );
     }
+    // Run again on the active version: a request still running during the switch may have saved
+    // under an old topic since.
     return result(existing.status as WriteSeedResult["versionStatus"], {
       activated: false,
       archivedVersions: [],
+      moved: options.activate
+        ? await moveSavedData(db, seed, {
+            versionId: existing.id,
+            archivedVersions: [],
+          })
+        : [],
     });
   }
 
@@ -397,12 +405,14 @@ async function apply(
   let activated = false;
   let archivedVersions: string[] = [];
   let status: WriteSeedResult["versionStatus"] = "draft";
+  let moved: TopicMove[] = [];
   if (options.activate) {
     archivedVersions = await activate(db, versionId);
+    moved = await moveSavedData(db, seed, { versionId, archivedVersions });
     activated = true;
     status = "active";
   }
-  return result(status, { activated, archivedVersions });
+  return result(status, { activated, archivedVersions, moved });
 }
 
 // Writes a validated seed in one transaction on the service connection. The seed must already have
