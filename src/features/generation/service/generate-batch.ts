@@ -362,8 +362,8 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
                 : {}),
               acc: tally,
             }
-          : // A single batch that refused a question may still have a top-up to come.
-            step !== "saved" && tally.rejected > 0
+          : // A later step (a top-up, a deferred check) reports on this call too.
+            step !== "saved" && (tally.durationMs > 0 || tally.rejected > 0)
             ? { acc: tally }
             : {}),
         ...(carried.hops !== undefined ? { hops: carried.hops } : {}),

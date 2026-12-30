@@ -73,13 +73,13 @@ const routing = {
   generate_questions: [defaultRouting.generate_questions[0]],
 };
 
-function setup(responses: FakeResponse[], verify = false) {
+function setup(responses: FakeResponse[], verify = false, now = () => NOW) {
   const provider = createFakeProvider("groq", responses);
   const handler = createGenerateBatchHandler({
     db: database.db,
     createGateway: (budget) =>
       createGateway({ routing, providers: { groq: provider }, budget }),
-    now: () => NOW,
+    now,
     verify,
   });
   return { provider, handler };
@@ -219,6 +219,30 @@ describe("the top-up of a short batch", () => {
       rejected: 1,
       findings: { key_not_final_answer: 1 },
     });
+  });
+
+  it("counts the first call of a short batch in the completion, with none refused", async () => {
+    const { jobId } = await seed(3);
+    let ticks = 0;
+    const clock = () => new Date(NOW.getTime() + 100 * (ticks += 1));
+    const offLevel = {
+      ...questionJson(1),
+      metadata: { difficulty: "sedang", level: "HOTS" },
+    };
+    // Two questions for three: short, though none of them is refused.
+    const { handler } = setup(
+      [batchOf(offLevel, questionJson(2)), batchJson(1)],
+      false,
+      clock,
+    );
+
+    await drive(handler, jobId);
+
+    const calls = await database.db.select().from(aiCalls);
+    const [event] = await completions();
+    expect(calls).toHaveLength(2);
+    expect(event.durationMs).toBe(calls[0].latencyMs! + calls[1].latencyMs!);
+    expect(event.metadata).toMatchObject({ levelMismatches: 1 });
   });
 
   it("tells the model the stems already saved, only in the extra call", async () => {
