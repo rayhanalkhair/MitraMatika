@@ -54,7 +54,7 @@
     "topicGone": "Topik di tautan ini sudah tidak ada di daftar. Pilih topik lain.",
     "loadingTopics": "Memuat topik…",
     "searchLabel": "Cari topik",
-    "searchPlaceholder": "Ketik kata kunci, misalnya SPLDV",
+    "searchPlaceholder": "Ketik kata kunci, misalnya {example}",
     "topicsLegend": "Pilih topik",
     "resultCount": "{count, number, ::group-off} topik ditemukan",
     "noMatch": "Tidak ada topik yang cocok dengan \"{query}\".",

@@ -54,7 +54,7 @@
     "topicGone": "The topic in this link is no longer in the list. Choose another one.",
     "loadingTopics": "Loading topics…",
     "searchLabel": "Search topics",
-    "searchPlaceholder": "Type a keyword, for example SPLDV",
+    "searchPlaceholder": "Type a keyword, for example {example}",
     "topicsLegend": "Choose a topic",
     "resultCount": "{count, plural, one {# topic} other {# topics}} found",
     "noMatch": "No topics match \"{query}\".",

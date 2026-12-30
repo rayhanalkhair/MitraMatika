@@ -447,3 +447,40 @@ describe("TopicPicker", () => {
     });
   });
 });
+
+describe("the search hint", () => {
+  const hint = () => screen.getByRole("searchbox").getAttribute("placeholder");
+
+  it("names the shortest topic title of the grade shown", () => {
+    renderPicker();
+    expect(hint()).toBe("Ketik kata kunci, misalnya SPLDV");
+    cleanup();
+    renderWithIntl(
+      <TopicPicker
+        topics={[
+          topic({ stableKey: "bulat", grade: 7, title: "Bilangan Bulat" }),
+          topic({ stableKey: "rasio", grade: 7, title: "Rasio" }),
+        ]}
+        version={version}
+        selectedKey={null}
+      />,
+    );
+    expect(hint()).toBe("Ketik kata kunci, misalnya Rasio");
+  });
+});
+
+describe("the colour of an Elemen", () => {
+  const dot = (name: "Bilangan" | "Aljabar") =>
+    /bg-chart-\d/.exec(card(name).innerHTML)?.[0];
+
+  it("stays the same whatever the order of the list", () => {
+    renderPicker();
+    const colours = [dot("Bilangan"), dot("Aljabar")];
+    cleanup();
+    renderWithIntl(
+      <TopicPicker topics={[...topics].reverse()} version={version} selectedKey={null} />,
+    );
+    expect([dot("Bilangan"), dot("Aljabar")]).toEqual(colours);
+    expect(colours[0]).not.toBe(colours[1]);
+  });
+});
