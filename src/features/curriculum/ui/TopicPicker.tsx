@@ -24,6 +24,7 @@ import type {
   CurriculumVersion,
   TopicWithObjectives,
 } from "@/features/curriculum/service/repository";
+import { DEFAULT_GRADE } from "@/lib/grades";
 
 // One quiet colour per curriculum element: a dot beside its heading, never the only cue.
 const ELEMENT_DOTS = [
@@ -49,6 +50,8 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
   const t = useTranslations("buatSoal");
   const router = useRouter();
   const [, startTransition] = useTransition();
+  // One grade's topics are listed.
+  const grade = topics[0]?.grade ?? DEFAULT_GRADE;
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(selectedKey);
   // The URL is the source of truth: when the prop changes while mounted (nav link, back/forward),
@@ -125,7 +128,7 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
     setSelected(key);
     setFormTopic(key);
     startTransition(() => {
-      router.replace(pickerHref(8, key), { scroll: false });
+      router.replace(pickerHref(grade, key), { scroll: false });
     });
   }
 

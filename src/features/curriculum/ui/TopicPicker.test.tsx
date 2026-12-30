@@ -85,6 +85,21 @@ const card = (name: string) =>
   screen.getByRole("button", { name: new RegExp(`^${name}`) });
 
 describe("TopicPicker", () => {
+  it("keeps the grade of its topics in the URL", async () => {
+    renderWithIntl(
+      <TopicPicker
+        topics={topics.map((each) => ({ ...each, grade: 7 }))}
+        version={version}
+        selectedKey={null}
+      />,
+    );
+    await openElement("Aljabar");
+    await userEvent.click(screen.getByRole("radio", { name: /SPLDV/ }));
+    expect(replace).toHaveBeenCalledWith("/generate?grade=7&topic=spldv", {
+      scroll: false,
+    });
+  });
+
   it("shows the Elemen cards with their topic counts and no topic list yet", () => {
     renderPicker();
     expect(card("Bilangan").textContent).toBe("Bilangan1 topik");

@@ -50,7 +50,7 @@
       "8": "Kelas 8",
       "9": "Kelas 9"
     },
-    "gradeComingSoon": "Kelas ini segera hadir. Menampilkan topik Kelas 8.",
+    "gradeComingSoon": "Kelas ini segera hadir. Menampilkan topik Kelas {grade}.",
     "searchLabel": "Cari topik",
     "searchPlaceholder": "Ketik kata kunci, misalnya SPLDV",
     "topicsLegend": "Pilih topik",

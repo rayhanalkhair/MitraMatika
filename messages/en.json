@@ -50,7 +50,7 @@
       "8": "Grade 8",
       "9": "Grade 9"
     },
-    "gradeComingSoon": "This grade is coming soon. Showing grade 8 topics.",
+    "gradeComingSoon": "This grade is coming soon. Showing grade {grade} topics.",
     "searchLabel": "Search topics",
     "searchPlaceholder": "Type a keyword, for example SPLDV",
     "topicsLegend": "Choose a topic",

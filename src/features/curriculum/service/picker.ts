@@ -1,25 +1,32 @@
 // Pure helpers for the topic picker. No server imports: client components use this module, so it
 // may only import TYPES from the repository.
+import { DEFAULT_GRADE, GRADES, parseGrade, type Grade } from "@/lib/grades";
 import type { TopicWithObjectives } from "./repository";
-
-export type PickerGrade = 7 | 8 | 9;
 
 type ParamValue = string | string[] | undefined;
 
 const first = (value: ParamValue): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
+// A grade is available when the catalogue has topics for it. A URL without one, or naming an
+// unavailable one, shows grade 8, else the first available grade.
 export function parsePickerParams(
   raw: { grade?: ParamValue; topic?: ParamValue },
-  topics: readonly { stableKey: string }[],
-): { grade: 8; topicKey: string | null; requestedGrade: PickerGrade | null } {
-  const grade = first(raw.grade);
-  const requestedGrade: PickerGrade | null =
-    grade === "7" ? 7 : grade === "8" ? 8 : grade === "9" ? 9 : null;
+  topics: readonly { stableKey: string; grade: Grade }[],
+): { grade: Grade; topicKey: string | null; requestedGrade: Grade | null } {
+  const requestedGrade = parseGrade(first(raw.grade));
+  const available = GRADES.filter((grade) => topics.some((t) => t.grade === grade));
+  const grade =
+    [requestedGrade, DEFAULT_GRADE, ...available].find(
+      (candidate): candidate is Grade =>
+        candidate !== null && available.includes(candidate),
+    ) ?? DEFAULT_GRADE;
   const key = first(raw.topic);
   const topicKey =
-    key !== undefined && topics.some((t) => t.stableKey === key) ? key : null;
-  return { grade: 8, topicKey, requestedGrade };
+    key !== undefined && topics.some((t) => t.grade === grade && t.stableKey === key)
+      ? key
+      : null;
+  return { grade, topicKey, requestedGrade };
 }
 
 type Searchable = Pick<
@@ -75,7 +82,7 @@ export function groupByElement<T extends { element: { code: string; name: string
   return [...groups.values()];
 }
 
-export function pickerHref(grade: 8, topicKey: string | null): string {
+export function pickerHref(grade: Grade, topicKey: string | null): string {
   const base = `/generate?grade=${String(grade)}`;
   return topicKey === null ? base : `${base}&topic=${encodeURIComponent(topicKey)}`;
 }

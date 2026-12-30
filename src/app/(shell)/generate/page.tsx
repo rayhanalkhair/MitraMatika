@@ -9,6 +9,7 @@ import { UnavailableNotice } from "@/features/curriculum/ui/UnavailableNotice";
 import { assessmentReturnTo } from "@/lib/navigation/return-to";
 import { getCurriculum } from "@/features/curriculum";
 import { parsePickerParams } from "@/features/curriculum";
+import { GRADES } from "@/lib/grades";
 import { logger } from "@/lib/logger";
 import { requireAllowedUser } from "@/features/auth";
 import {
@@ -34,11 +35,11 @@ type SearchParams = Record<string, string | string[] | undefined>;
 async function loadCatalogue() {
   try {
     const curriculum = getCurriculum();
-    const [version, topics] = await Promise.all([
+    const [version, ...perGrade] = await Promise.all([
       curriculum.getActiveVersion(),
-      curriculum.listTopicsWithObjectives(8),
+      ...GRADES.map((grade) => curriculum.listTopicsWithObjectives(grade)),
     ]);
-    return { ok: true as const, version, topics };
+    return { ok: true as const, version, topics: perGrade.flat() };
   } catch (error) {
     // Logged server-side only; the teacher sees a generic message.
     logger.error(
@@ -102,14 +103,21 @@ export default async function BuatSoalPage({
   const params = parsePickerParams(raw, topics);
   // Opened from an assessment editor: the way back goes with the request to its status page.
   const returnTo = assessmentReturnTo(raw.returnTo) ?? undefined;
-  const comingSoonGrade = params.requestedGrade === 7 || params.requestedGrade === 9;
+  const gradeTopics = topics.filter((topic) => topic.grade === params.grade);
+  const available = GRADES.filter((grade) => topics.some((t) => t.grade === grade));
+  const comingSoonGrade =
+    params.requestedGrade !== null && params.requestedGrade !== params.grade;
 
   const gradeSlot = (
     <>
-      <GradeSelector selected={8} />
+      <GradeSelector
+        selected={params.grade}
+        // Without a catalogue the default stays: the notice below says what is wrong.
+        available={available.length > 0 ? available : undefined}
+      />
       {comingSoonGrade && (
         <p role="status" className="text-sm text-muted-foreground">
-          {t("buatSoal.gradeComingSoon")}
+          {t("buatSoal.gradeComingSoon", { grade: params.grade })}
         </p>
       )}
     </>
@@ -125,6 +133,7 @@ export default async function BuatSoalPage({
         </div>
       ) : (
         <GenerationForm
+          grade={params.grade}
           gradeSlot={gradeSlot}
           selectedTopic={params.topicKey}
           selectedCount={parseCountParam(raw.count)}
@@ -143,14 +152,16 @@ export default async function BuatSoalPage({
           materialsTruncated={materials.truncated}
           quota={quota}
           pictures={picturesAvailable()}
-          topics={catalogue.topics.map(({ stableKey, title, element }) => ({
+          topics={gradeTopics.map(({ stableKey, title, element }) => ({
             stableKey,
             title,
             element,
           }))}
         >
           <TopicPicker
-            topics={catalogue.topics}
+            // Another grade starts with no element, topic or search.
+            key={params.grade}
+            topics={gradeTopics}
             version={catalogue.version}
             selectedKey={params.topicKey}
           />

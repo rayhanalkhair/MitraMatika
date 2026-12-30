@@ -826,6 +826,106 @@ describe("GenerationForm with the real topic picker", () => {
     await chooseOption(screen.getByRole("combobox", { name: "Materi" }), "Buku SPLDV");
   };
 
+  describe("choosing another grade", () => {
+    const bilangan = {
+      ...topics[0],
+      id: "bilangan",
+      stableKey: "bilangan",
+      grade: 7 as const,
+      title: "Bilangan Bulat",
+      element: { code: "bilangan", name: "Bilangan" },
+    };
+    const catalogue = [bilangan, ...topics];
+
+    // Stands for the server page: the URL names the grade and the topic it renders.
+    function GradePage({ materials }: { materials?: GenerationMaterial[] }) {
+      const [url, setUrl] = useState<{ grade: 7 | 8; topic: string | null }>({
+        grade: 8,
+        topic: null,
+      });
+      routerMock.replace.mockImplementation((href: string) => {
+        const params = new URL(href, "http://x").searchParams;
+        setUrl({
+          grade: params.get("grade") === "7" ? 7 : 8,
+          topic: params.get("topic"),
+        });
+      });
+      const shown = catalogue.filter((topic) => topic.grade === url.grade);
+      return (
+        <GenerationForm
+          grade={url.grade}
+          gradeSlot={<GradeSelector selected={url.grade} available={[7, 8]} />}
+          selectedTopic={url.topic}
+          materials={materials}
+          topics={shown}
+        >
+          <TopicPicker
+            key={url.grade}
+            topics={shown}
+            version={version}
+            selectedKey={url.topic}
+          />
+        </GenerationForm>
+      );
+    }
+    const gradeRadio = (grade: number) =>
+      screen.getByRole<HTMLInputElement>("radio", {
+        name: `Kelas ${String(grade)}`,
+      });
+
+    it("clears the topic and element, and keeps the other steps' choices", async () => {
+      renderWithIntl(<GradePage />);
+      await chooseTopic();
+      await toQuestions();
+      await fewer(2);
+      await userEvent.click(screen.getByRole("radio", { name: "Sulit" }));
+      await press("Kembali ke Topik");
+
+      gradeRadio(8).focus();
+      await userEvent.keyboard("{ArrowLeft}");
+      expect(gradeRadio(7).checked).toBe(true);
+      expect(document.activeElement).toBe(gradeRadio(7));
+      expect(screen.queryByRole("radio", { name: /SPLDV/ })).toBeNull();
+      expect(
+        screen.getByRole("button", { name: /^Bilangan/ }).getAttribute("aria-pressed"),
+      ).toBe("false");
+      await press("Lanjut ke Soal");
+      expect(await screen.findByRole("alert")).toBeTruthy();
+
+      await userEvent.click(screen.getByRole("button", { name: /^Bilangan/ }));
+      await userEvent.click(screen.getByRole("radio", { name: /Bilangan Bulat/ }));
+      await toQuestions();
+      await toSummary();
+      expect(screen.getByText("Kelas 7", { selector: "dd" })).toBeTruthy();
+      await press("Buat soal");
+      const data = actionMock.fn.mock.calls[0][1];
+      expect(data.get("grade")).toBe("7");
+      expect(data.get("topic")).toBe("bilangan");
+      expect(data.get("count")).toBe("3");
+      expect(data.get("difficulty")).toBe("sulit");
+    });
+
+    it("looks for the material's topic again in the new grade", async () => {
+      renderWithIntl(<GradePage materials={MATERIALS} />);
+      await pickMaterial();
+      await waitFor(() => {
+        expect(lookupMock.fn).toHaveBeenLastCalledWith(
+          { materialId: MATERIAL, scope: "all" },
+          8,
+        );
+      });
+      lookupMock.fn.mockResolvedValue({ ok: false, reason: "none" });
+      await userEvent.click(screen.getByText("Kelas 7"));
+      await waitFor(() => {
+        expect(lookupMock.fn).toHaveBeenLastCalledWith(
+          { materialId: MATERIAL, scope: "all" },
+          7,
+        );
+      });
+      expect(await screen.findByRole("button", { name: /^Bilangan/ })).toBeTruthy();
+    });
+  });
+
   describe("what one submit posts", () => {
     const click = (name: string | RegExp) =>
       userEvent.click(screen.getByRole("button", { name }));
