@@ -73,6 +73,11 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
       "to",
     ] as const
   ).filter((key) => query[key] !== undefined).length;
+  // A bookmarked value may be gone from the facets: it still needs a name, and to be posted.
+  const offering = (options: { value: string; label: string }[], current = "") =>
+    current === "" || options.some((option) => option.value === current)
+      ? [any, ...options]
+      : [any, ...options, { value: current, label: t("unknown") }];
 
   useEffect(() => {
     if (open) {
@@ -190,13 +195,13 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
             id="bank-grade"
             name="grade"
             defaultValue={String(query.grade ?? "")}
-            options={[
-              any,
-              ...facets.grades.map((grade) => ({
+            options={offering(
+              facets.grades.map((grade) => ({
                 value: String(grade),
                 label: t("gradeOption", { grade }),
               })),
-            ]}
+              String(query.grade ?? ""),
+            )}
             className={CONTROL}
           />
         </Field>
@@ -205,10 +210,10 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
             id="bank-element"
             name="elementId"
             defaultValue={query.elementId ?? ""}
-            options={[
-              any,
-              ...facets.elements.map(({ id, name }) => ({ value: id, label: name })),
-            ]}
+            options={offering(
+              facets.elements.map(({ id, name }) => ({ value: id, label: name })),
+              query.elementId,
+            )}
             className={CONTROL}
           />
         </Field>
@@ -217,10 +222,10 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
             id="bank-topic"
             name="topicId"
             defaultValue={query.topicId ?? ""}
-            options={[
-              any,
-              ...facets.topics.map(({ id, title }) => ({ value: id, label: title })),
-            ]}
+            options={offering(
+              facets.topics.map(({ id, title }) => ({ value: id, label: title })),
+              query.topicId,
+            )}
             className={CONTROL}
           />
         </Field>

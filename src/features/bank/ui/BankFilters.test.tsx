@@ -70,6 +70,25 @@ describe("BankFilters", () => {
     expect(data.get("q")).toBe("luas");
   });
 
+  it("names a filter value that is no longer offered, and keeps posting it", () => {
+    const gone = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const query = bankQuerySchema.parse({ grade: "9", elementId: gone, topicId: gone });
+    renderWithIntl(<BankFilters query={query} facets={facets} />);
+    for (const label of ["Kelas", "Elemen", "Topik"]) {
+      expect(screen.getByLabelText(label).textContent, label).toBe("Tidak diketahui");
+    }
+
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Filter" });
+    fireEvent.submit(form);
+
+    expect(Object.fromEntries(new FormData(form))).toEqual({
+      grade: "9",
+      elementId: gone,
+      topicId: gone,
+      sort: "newest",
+    });
+  });
+
   it("posts what the teacher chooses under the query's names", async () => {
     renderWithIntl(<BankFilters query={bankQuerySchema.parse({})} facets={facets} />);
     const form = screen.getByRole<HTMLFormElement>("form", { name: "Filter" });
