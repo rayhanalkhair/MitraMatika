@@ -820,6 +820,28 @@ describe("generate_batch handler", () => {
     expect(await requestStatus(requestId)).toBe("failed");
   });
 
+  it("fails a call that can never fit the model's minute, instead of waiting", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      ...c,
+    });
+    await database.db
+      .update(topics)
+      .set({ scopeNotes: "x".repeat(30_000) })
+      .where(eq(topics.id, c.topicId));
+    const { handler, provider } = setup([]);
+
+    const error = await handler(
+      await buildContext(database.db, jobId, { now: NOW }),
+    ).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(PermanentJobError);
+    expect((error as PermanentJobError).code).toBe("request_too_large");
+    expect(await requestStatus(requestId)).toBe("failed");
+    expect(provider.calls).toHaveLength(0);
+  });
+
   it("does not call the model again when the drafts already exist", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedGenerationRequest(database.db, {

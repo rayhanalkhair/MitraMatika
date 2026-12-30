@@ -36,8 +36,12 @@ export const CROSS_CHECK_ESTIMATE_TOKENS = 2_500;
 export const CROSS_CHECK_MAX_OUTPUT_TOKENS = 1_200;
 
 // The generation prompt's own text (rules, schema example, topic) is up to about 2,250 tokens (two
-// tier; most types about 2,050). A repair note and passage headers can add some 300 over it.
+// tier; most types about 2,050).
 export const PROMPT_RESERVE_TOKENS = 2_250;
+// What a material prompt may carry beyond that and its passages (the data block, the citation rule,
+// passage headers, a repair note), and what a stimulus set's rules add. Taken off the material.
+export const MATERIAL_PROMPT_TOKENS = 150;
+export const STIMULUS_PROMPT_TOKENS = 200;
 // A full batch always leaves at least this much of the minute for the teacher's material.
 export const MATERIAL_FLOOR_TOKENS = 800;
 

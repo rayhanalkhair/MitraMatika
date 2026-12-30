@@ -126,7 +126,7 @@ describe("createGenerationRequest from a material", () => {
     expect(rest).toEqual([]);
     expect(
       materialContextBudget(batch.count, batch.type, params.figures === "auto"),
-    ).toBe(2_250);
+    ).toBe(2_100);
   });
 
   it("refuses a material whose chosen pages do not match the topic", async () => {

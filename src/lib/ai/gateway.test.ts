@@ -276,3 +276,28 @@ describe("defaultRouting privacy", () => {
     }
   });
 });
+
+describe("a call larger than the model may ever take", () => {
+  it("is refused as too large, not put off for quota", async () => {
+    const provider = createFakeProvider("groq", []);
+    const gateway = createGateway({
+      routing: {
+        generate_questions: [
+          { provider: "groq", model: "m", allowedDataClasses: ["C0"] },
+        ],
+      } as never,
+      providers: { groq: provider },
+      budget: new TokenBudget({ perMinute: 1_000, perDay: 100_000 }),
+    });
+    await expect(
+      gateway.generate({
+        task: "generate_questions",
+        dataClass: "C0",
+        system: "s",
+        prompt: "x".repeat(3_500),
+        parse: (value) => value,
+        maxOutputTokens: 500,
+      }),
+    ).rejects.toMatchObject({ name: "AiPolicyError", code: "request_too_large" });
+  });
+});

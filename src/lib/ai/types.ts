@@ -95,7 +95,8 @@ export interface GatewayResult<T> {
 
 export class AiPolicyError extends Error {
   constructor(
-    public readonly code: "student_data_blocked" | "no_eligible_route",
+    public readonly code:
+      "student_data_blocked" | "no_eligible_route" | "request_too_large",
     message: string,
   ) {
     super(message);

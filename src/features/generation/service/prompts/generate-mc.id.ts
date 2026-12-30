@@ -6,6 +6,8 @@ import {
   GENERATE_QUOTA,
   batchReservation,
   PROMPT_RESERVE_TOKENS,
+  MATERIAL_PROMPT_TOKENS,
+  STIMULUS_PROMPT_TOKENS,
 } from "../quota";
 import { FIGURE_RULES } from "./figure-rules.id";
 import { SCENE_WORDS_RULE } from "./scene-words.id";
@@ -31,7 +33,9 @@ export function materialContextBudget(
     GENERATE_QUOTA.perMinute -
       batchReservation({ type, count, stimulusSet }, figures) -
       PROMPT_RESERVE_TOKENS -
-      (figures ? FIGURE_PROMPT_TOKENS : 0),
+      (stimulusSet ? STIMULUS_PROMPT_TOKENS : 0) -
+      // A material request has no figures, so a call carries one of the two.
+      (figures ? FIGURE_PROMPT_TOKENS : MATERIAL_PROMPT_TOKENS),
   );
 }
 
@@ -108,7 +112,7 @@ export const QUESTION_RULES = `- Satuan pada jawaban harus diberikan oleh soal; 
 - Ukuran harus masuk akal untuk bendanya.
 - explanation_md dan steps memakai huruf dan nama yang sama dengan soal.
 - Selesaikan hanya dengan cara dalam cakupan topik dan kelas ini: tanpa trigonometri atau
-  persamaan kuadrat, kecuali cakupan topik memuatnya.`;
+  persamaan kuadrat selain x² = bilangan (Pythagoras, akar), kecuali cakupan topik memuatnya.`;
 
 function levelBlock(levels: CognitiveLevel[]): string {
   if (levels.length === 0) return "";

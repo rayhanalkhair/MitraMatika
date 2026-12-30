@@ -308,6 +308,10 @@ describe("failure reasons", () => {
     ["provider_busy", "Layanan AI masih membatasi permintaan. Coba lagi nanti."],
     ["invalid_output", "Jawaban AI belum bisa dipakai. Coba buat lagi."],
     [
+      "request_too_large",
+      "Permintaan ini terlalu besar untuk layanan AI. Buat lagi dengan lebih sedikit soal.",
+    ],
+    [
       "structural_failed",
       "Soal yang dibuat belum memenuhi pemeriksaan otomatis. Coba buat lagi.",
     ],

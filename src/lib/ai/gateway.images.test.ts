@@ -223,9 +223,9 @@ describe("gateway image input", () => {
       perMinute: 2_000,
       perDay: 1_000_000,
     });
-    await expect(gateway.generate({ ...ocr, images: [PNG] })).rejects.toBeInstanceOf(
-      AiQuotaError,
-    );
+    await expect(gateway.generate({ ...ocr, images: [PNG] })).rejects.toMatchObject({
+      code: "request_too_large",
+    });
     expect(groq.calls).toHaveLength(0);
   });
 });
