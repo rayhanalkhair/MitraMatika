@@ -13,21 +13,21 @@ import type { MaterialTopic } from "@/features/generation/service/material-topic
 const PAUSE_MS = 400;
 
 /**
- * The topic of the chosen material, looked up once the selection is complete. A topic the teacher
- * picks instead stays until the selection changes.
+ * The topic of the chosen material in the chosen grade, looked up once the selection is complete.
+ * A topic the teacher picks instead stays until the grade or the selection changes.
  */
 export function useMaterialTopic<TOut>(
   control: Control<GenerationFormValues, unknown, TOut>,
 ) {
-  const [source, materialId, materialScope, sectionIds, pages] = useWatch({
+  const [grade, source, materialId, materialScope, sectionIds, pages] = useWatch({
     control,
-    name: ["source", "materialId", "materialScope", "sectionIds", "pages"],
+    name: ["grade", "source", "materialId", "materialScope", "sectionIds", "pages"],
   });
   const fromMaterial = source === "material";
   const selection = fromMaterial
     ? materialSelectionOf({ materialId, materialScope, sectionIds, pages })
     : null;
-  const key = selection?.ok ? JSON.stringify(selection.value) : null;
+  const key = selection?.ok ? JSON.stringify([grade, selection.value]) : null;
 
   // `topic` is null when none was found: the teacher chooses then.
   const [answer, setAnswer] = useState<{
@@ -49,7 +49,8 @@ export function useMaterialTopic<TOut>(
     if (key === null || answer?.key === key || failed === key) return;
     let current = true;
     const ask = async () => {
-      const result = await findMaterialTopicAction(JSON.parse(key));
+      const [asked, chosen] = JSON.parse(key) as [string, unknown];
+      const result = await findMaterialTopicAction(chosen, Number(asked));
       if (result.ok) return result.topic;
       if (result.reason === "none" || result.reason === "invalid") return null;
       throw new Error(result.reason);
@@ -72,7 +73,7 @@ export function useMaterialTopic<TOut>(
 
   return {
     fromMaterial,
-    // Names the selection; null while it is incomplete.
+    // Names the grade and the selection; null while the selection is incomplete.
     key,
     complete: key !== null,
     pending: key !== null && answered === null && !lookupFailed && mine === null,

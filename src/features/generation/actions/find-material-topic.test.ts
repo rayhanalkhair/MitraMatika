@@ -55,32 +55,48 @@ const selection = () => ({ materialId, scope: "all" });
 
 describe("findMaterialTopicAction", () => {
   it("returns only the topic's key, title and elemen, read under the teacher's rules", async () => {
-    expect(await findMaterialTopicAction(selection())).toEqual({
+    expect(await findMaterialTopicAction(selection(), 8)).toEqual({
       ok: true,
       topic: { stableKey: "spldv", title: "SPLDV", element: "Aljabar" },
     });
   });
 
   it("answers another teacher's material like an unknown one", async () => {
-    const unknown = await findMaterialTopicAction({
-      materialId: "99999999-9999-4999-8999-999999999999",
-      scope: "all",
-    });
+    const unknown = await findMaterialTopicAction(
+      {
+        materialId: "99999999-9999-4999-8999-999999999999",
+        scope: "all",
+      },
+      8,
+    );
     signIn(USER_B);
-    expect(await findMaterialTopicAction(selection())).toEqual(unknown);
+    expect(await findMaterialTopicAction(selection(), 8)).toEqual(unknown);
     expect(unknown).toEqual({ ok: false, reason: "none" });
   });
 
   it("refuses a signed-out caller and a selection that is not one", async () => {
-    expect(await findMaterialTopicAction({ materialId: "x", scope: "all" })).toEqual({
+    expect(await findMaterialTopicAction({ materialId: "x", scope: "all" }, 8)).toEqual({
       ok: false,
       reason: "invalid",
     });
     mocks.authorizeAction.mockResolvedValue({ ok: false, error: "unauthenticated" });
-    expect(await findMaterialTopicAction(selection())).toEqual({
+    expect(await findMaterialTopicAction(selection(), 8)).toEqual({
       ok: false,
       reason: "signed_out",
     });
+  });
+
+  it("looks only in the grade it is given, and refuses one that is not a grade", async () => {
+    expect(await findMaterialTopicAction(selection(), 7)).toEqual({
+      ok: false,
+      reason: "none",
+    });
+    for (const grade of [6, undefined]) {
+      expect(await findMaterialTopicAction(selection(), grade)).toEqual({
+        ok: false,
+        reason: "invalid",
+      });
+    }
   });
 
   it("logs a failure without the page text", async () => {
@@ -88,7 +104,7 @@ describe("findMaterialTopicAction", () => {
     mocks.holder.db = {
       transaction: () => Promise.reject(new Error("rahasia isi halaman")),
     };
-    expect(await findMaterialTopicAction(selection())).toEqual({
+    expect(await findMaterialTopicAction(selection(), 8)).toEqual({
       ok: false,
       reason: "generic",
     });

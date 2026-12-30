@@ -1183,7 +1183,10 @@ describe("GenerationForm with the real topic picker", () => {
       expect(screen.getByText("Mencari topik…")).toBeTruthy();
       await foundLine();
       expect(searchBox()).toBeNull();
-      expect(lookupMock.fn).toHaveBeenCalledWith({ materialId: MATERIAL, scope: "all" });
+      expect(lookupMock.fn).toHaveBeenCalledWith(
+        { materialId: MATERIAL, scope: "all" },
+        8,
+      );
       await send();
       expect(posted().get("topic")).toBe("spldv");
       expect(routerMock.replaced).toBe(false);
@@ -1318,7 +1321,7 @@ describe("GenerationForm with the real topic picker", () => {
       await type("1-3");
       await foundLine();
       expect(lookupMock.fn.mock.calls).toEqual([
-        [{ materialId: MATERIAL, scope: "pages", pages: [1, 2, 3] }],
+        [{ materialId: MATERIAL, scope: "pages", pages: [1, 2, 3] }, 8],
       ]);
     });
 
