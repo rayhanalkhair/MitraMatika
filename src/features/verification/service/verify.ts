@@ -1,5 +1,5 @@
-import { evaluateClaim, type Claim, type ClaimResult } from "./claims";
-import type { PiContext } from "./stated-pi";
+import type { Claim, ClaimResult } from "./claims";
+import { evaluateUnderPi, type PiContext } from "./stated-pi";
 
 export type VerificationStatus =
   "terverifikasi" | "dicek_silang" | "belum_dapat_diverifikasi" | "ketidaksesuaian";
@@ -15,7 +15,7 @@ export function verifyClaims(
   status: VerificationStatus;
   results: ClaimResult[];
 } {
-  const results = claims.map((claim) => evaluateClaim(claim, context));
+  const results = claims.map((claim) => evaluateUnderPi(claim, context));
   if (results.some((r) => r.status === "fail")) {
     return { status: "ketidaksesuaian", results };
   }

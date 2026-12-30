@@ -11,12 +11,13 @@ export {
 } from "./service/number";
 export {
   differOnlyByPi,
-  fitsAt,
-  fitsFromFullPi,
+  evaluateUnderPi,
+  solverUnderPi,
   statedPi,
-  usesPi,
 } from "./service/stated-pi";
-export type { PiContext, StatedPi, WrittenNumber } from "./service/stated-pi";
+export type { PiContext, StatedPi } from "./service/stated-pi";
+export { fitsWritten } from "./service/number";
+export type { WrittenNumber } from "./service/number";
 export { verifyClaims } from "./service/verify";
 export type { VerificationStatus } from "./service/verify";
 export {

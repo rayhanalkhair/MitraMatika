@@ -615,7 +615,8 @@ export async function editQuestion(
               )
           ).at(0)
         : undefined;
-      const verdict = verifyClaims(claims, piContext(edit.question, shared?.bodyMd));
+      const pi = piContext(edit.question, shared?.bodyMd);
+      const verdict = verifyClaims(claims, pi);
 
       // The independent solver's verdict belongs to the math it solved: carried while the math is
       // unchanged (so a typo fix cannot turn a disagreement into "verified"), else unknown.
@@ -650,6 +651,7 @@ export async function editQuestion(
           : decideStatus(
               decidingClaims(stored.type, verdict.results, edit.machine),
               crossVerdict,
+              pi !== undefined,
             ).status,
       );
       const status: QuestionStatus = open.status;

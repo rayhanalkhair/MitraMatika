@@ -23,7 +23,7 @@ import {
   type MultipleChoiceQuestion,
   type OptionLabel,
 } from "@/features/question-types";
-import { evaluateClaim, verifyClaims } from "@/features/verification";
+import { evaluateUnderPi, verifyClaims } from "@/features/verification";
 import { plantError } from "./planted-errors";
 import type {
   GoldenGenerationSpec,
@@ -228,7 +228,7 @@ export async function scoreGenerationSpec(
   const pi = piContext(question, stimulus);
   const deciding = decidingClaims(
     type,
-    claims.map((claim) => evaluateClaim(claim, pi)),
+    claims.map((claim) => evaluateUnderPi(claim, pi)),
     answer.machine,
   ).map((result) => result.claim);
   const verification = verifyClaims(deciding, pi);

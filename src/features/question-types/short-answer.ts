@@ -6,7 +6,6 @@ import {
   shortAnswerQuestionSchema,
   type ShortAnswerQuestion,
 } from "./short-answer-schema";
-import { leftToClaims } from "./pi-context";
 import { compareValues, isEvaluable } from "./short-answer-value";
 import type { QuestionTypeDef, StoredVersion } from "./types";
 
@@ -85,18 +84,15 @@ function contentChecks(question: ShortAnswerQuestion): StructuralFinding[] {
 
   const against = { b: "machine", unit } as const;
 
-  // What differs by nothing but pi is for the claims to judge.
-  const byPiOnly = leftToClaims(question)(machine);
-  const differs = (written: string) =>
-    !byPiOnly && compareValues(written, machine, against) === "different";
-
-  if (differs(display)) {
+  if (compareValues(display, machine, against) === "different") {
     findings.push({
       code: "key_not_final_answer",
       message: "Jawaban yang ditampilkan tidak sama dengan jawaban akhir.",
     });
   }
-  const unequal = question.accepted.filter(differs);
+  const unequal = question.accepted.filter(
+    (form) => compareValues(form, machine, against) === "different",
+  );
   if (unequal.length > 0) {
     findings.push({
       code: "accepted_not_equal",

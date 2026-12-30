@@ -73,7 +73,7 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { typeDef, unmarkExtraInfo } from "@/features/question-types";
+import { refusingFindings, typeDef, unmarkExtraInfo } from "@/features/question-types";
 import { verifyVersion } from "./verify-batch";
 import type { FigureMode, GenerationStyle } from "../schema/quality";
 import { generationParamsSchema } from "./request-params";
@@ -922,8 +922,9 @@ async function generateVersion(
       // The first returned question that passes the structural checks.
       const candidate = result.value.questions.find(
         (item) =>
-          typeDef(previous.type).structuralChecks(item, {
+          refusingFindings(previous.type, item, {
             inSet: Boolean(pack.stimulus),
+            stimulusMd: pack.stimulus,
           }).length === 0,
       );
       if (!candidate) {

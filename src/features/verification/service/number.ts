@@ -75,6 +75,22 @@ export function sameNumber(x: number, y: number, relTol = 1e-9): boolean {
   return Math.abs(x - y) <= relTol * Math.max(1, Math.abs(x), Math.abs(y));
 }
 
+/** A number as a teacher reads it, with the decimals it is written in. */
+export interface WrittenNumber {
+  value: number;
+  decimals: number;
+}
+
+/**
+ * Whether `computed` may be what is written: only a number written with decimals may be a
+ * rounding, by half of its last one. A whole number or a fraction is exact.
+ */
+export function fitsWritten({ value, decimals }: WrittenNumber, computed: number) {
+  const rounding = decimals > 0 ? 0.5 * 10 ** -decimals : 0;
+  const residue = 1e-9 * Math.max(1, Math.abs(computed));
+  return Math.abs(computed - value) <= rounding + residue;
+}
+
 export function numbersEquivalent(a: string, b: string, relTol = 1e-9): boolean {
   const x = parseNumber(a);
   const y = parseNumber(b);

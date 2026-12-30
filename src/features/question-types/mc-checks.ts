@@ -5,7 +5,6 @@ import {
   sameNumber,
 } from "@/features/verification";
 import type { MultipleChoiceQuestion } from "./mc-schema";
-import { leftToClaims } from "./pi-context";
 import { parseQuantity } from "./quantity";
 
 export type StructuralFindingCode =
@@ -164,15 +163,12 @@ export function checkMultipleChoice(
 
   const answer = stripMath(question.answer.machine);
   const marked = options.find((option) => option.label === question.correctLabel);
-  const byPiOnly = leftToClaims(question)(answer);
   if (holdsTheOtherReading(question, answer)) {
     findings.push({
       code: "key_not_final_answer",
       message:
         "Jawaban akhir dapat dibaca sebagai dua bilangan, dan pilihan lain memuat salah satunya.",
     });
-  } else if (byPiOnly) {
-    // The claims judge it, and flag it rather than refuse it.
   } else if (marked && provenMismatch(marked.text, answer)) {
     findings.push({
       code: "key_not_final_answer",

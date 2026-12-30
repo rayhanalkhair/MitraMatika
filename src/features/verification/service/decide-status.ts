@@ -1,9 +1,9 @@
 import type { ClaimResult } from "./claims";
 import { compareAnswers } from "./compare-answers";
-import { machineReadings } from "./number";
+import { fitsWritten, machineReadings, type WrittenNumber } from "./number";
 
 // Recorded with every verification run.
-export const VERIFIER_VERSION = "p1-12.5";
+export const VERIFIER_VERSION = "p1-12.6";
 
 export const CROSS_CHECK_DISAGREES =
   "Model penyelesai independen memilih jawaban berbeda.";
@@ -14,20 +14,12 @@ export type QuestionStatus =
   "terverifikasi" | "dicek_silang" | "belum_dapat_diverifikasi" | "ketidaksesuaian";
 
 /** One of the results an option states, with the decimals it is written in. */
-export interface StatedResult {
-  value: number;
-  decimals: number;
-}
+export type StatedResult = WrittenNumber;
 
-// A result written with decimals may be a rounding of the machine value; a whole one is exact.
 // "2.566" is a decimal in machine syntax and a thousand as written: the option decides.
 function isStated(machine: string, results: readonly StatedResult[]): boolean {
   return machineReadings(machine).some((value) =>
-    results.some((result) => {
-      const rounding = result.decimals > 0 ? 0.5 * 10 ** -result.decimals : 0;
-      const residue = 1e-9 * Math.max(1, Math.abs(value));
-      return Math.abs(value - result.value) <= rounding + residue;
-    }),
+    results.some((result) => fitsWritten(result, value)),
   );
 }
 
@@ -85,11 +77,13 @@ export function crossCheckVerdict(input: {
 /**
  * D-007 / ADR-0011: any contradiction (a failing claim or a disagreeing solver) is
  * `ketidaksesuaian`; otherwise deterministic coverage gives `terverifikasi`, the solver alone gives
- * `dicek_silang`, and neither gives `belum_dapat_diverifikasi`.
+ * `dicek_silang`, and neither gives `belum_dapat_diverifikasi`. Where the question states a value
+ * of pi, the solver alone gives nothing: it cannot show which value its own came from.
  */
 export function decideStatus(
   claims: ClaimResult[],
   crossCheck: CrossCheckVerdict,
+  statedPi = false,
 ): { status: QuestionStatus; reasons: string[] } {
   const failed = claims.filter((claim) => claim.status === "fail");
   if (failed.length > 0) {
@@ -101,6 +95,6 @@ export function decideStatus(
   if (claims.some((claim) => claim.status === "pass")) {
     return { status: "terverifikasi", reasons: [] };
   }
-  if (crossCheck === "agree") return { status: "dicek_silang", reasons: [] };
+  if (crossCheck === "agree" && !statedPi) return { status: "dicek_silang", reasons: [] };
   return { status: "belum_dapat_diverifikasi", reasons: [] };
 }
