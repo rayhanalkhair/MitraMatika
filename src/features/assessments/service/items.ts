@@ -182,7 +182,7 @@ export async function writeSectionOrder(
  * Names the first section after what it holds, while its title is still one the app gave. A title
  * the teacher typed stays.
  */
-async function retitleFirstSection(
+export async function retitleFirstSection(
   tx: AssessmentDb,
   input: { ownerId: string; assessmentId: string; changed: ReadonlySet<string> },
 ): Promise<void> {
