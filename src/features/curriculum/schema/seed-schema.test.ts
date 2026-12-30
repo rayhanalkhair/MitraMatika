@@ -115,3 +115,49 @@ describe("validateSeed", () => {
     expect(validateSeed(seed).ok).toBe(false);
   });
 });
+
+describe("validateSeed: replaces", () => {
+  const old = { versionCode: "lama", grade: 8 as const, stableKey: "topik-lama" };
+  const withTopics = (...replaces: unknown[][]) => {
+    const seed = valid();
+    const [topic] = seed.topics;
+    return {
+      ...seed,
+      topics: replaces.map((list, index) => ({
+        ...topic,
+        stableKey: `topik-${String(index)}`,
+        objectives: [{ ...topic.objectives[0], code: `TP-${String(index)}` }],
+        replaces: list,
+      })),
+    };
+  };
+  const errorsOf = (input: unknown) => {
+    const result = validateSeed(input);
+    return result.ok ? "" : result.errors.join("; ");
+  };
+
+  it("keeps the old topics a topic succeeds", () => {
+    const result = validateSeed(withTopics([old]));
+    expect(result.ok && result.seed.topics[0].replaces).toEqual([old]);
+  });
+
+  it("refuses an entry naming this file's own version", () => {
+    expect(errorsOf(withTopics([{ ...old, versionCode: "fixture-v1" }]))).toMatch(
+      /topik-0.*fixture-v1/,
+    );
+  });
+
+  it("refuses an old topic claimed twice, by two topics or by one", () => {
+    expect(errorsOf(withTopics([old], [old]))).toMatch(/topik-lama/);
+    expect(errorsOf(withTopics([old, old]))).toMatch(/topik-lama/);
+  });
+
+  it("accepts the same old key under another grade or version", () => {
+    const seed = withTopics(
+      [old],
+      [{ ...old, grade: 7 }],
+      [{ ...old, versionCode: "lain" }],
+    );
+    expect(errorsOf(seed)).toBe("");
+  });
+});

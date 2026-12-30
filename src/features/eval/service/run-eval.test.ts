@@ -8,7 +8,12 @@ import type {
   GoldenGenerationSpec,
   GoldenSolverProblem,
 } from "../schema/golden-set-schema";
-import { runEval, scoreGenerationSpec, scoreSolverProblem } from "./run-eval";
+import {
+  runEval,
+  scopeNotesByTopic,
+  scoreGenerationSpec,
+  scoreSolverProblem,
+} from "./run-eval";
 
 function validBatchJson(): string {
   return JSON.stringify({
@@ -97,8 +102,12 @@ function spec(): GoldenGenerationSpec {
   };
 }
 
-const topicScopeNotes = new Map([
-  ["bilangan-berpangkat-dan-bentuk-akar", "Operasi bilangan berpangkat."],
+const topicScopeNotes = scopeNotesByTopic([
+  {
+    grade: 8,
+    stableKey: "bilangan-berpangkat-dan-bentuk-akar",
+    scopeNotes: "Operasi bilangan berpangkat.",
+  },
 ]);
 
 function gatewayWith(responses: string[]) {
@@ -178,6 +187,32 @@ describe("scoreGenerationSpec", () => {
     expect(result.plantedErrorCaught).toBeUndefined();
     expect(result.plantedErrorCheckError).toBeDefined();
     expect(result.crossCheckAgreed).toBeDefined();
+  });
+
+  it("takes the scope notes of the topic in the item's grade", async () => {
+    const fake = createFakeProvider("groq", []);
+    const gateway = createGateway({
+      routing: defaultRouting,
+      providers: { groq: fake },
+      budget: new TokenBudget({ perMinute: 100000, perDay: 1000000 }),
+    });
+    const notes = scopeNotesByTopic([
+      { grade: 8, stableKey: "statistika", scopeNotes: "Cakupan delapan." },
+      { grade: 9, stableKey: "statistika", scopeNotes: "Cakupan sembilan." },
+    ]);
+    const item = { ...spec(), grade: 9 as const, topicStableKey: "statistika" };
+
+    await scoreGenerationSpec(gateway, item, notes, []);
+    expect(fake.calls[0].prompt).toContain("Cakupan sembilan.");
+    expect(fake.calls[0].prompt).toContain("untuk kelas 9 SMP");
+
+    const missing = await scoreGenerationSpec(
+      gateway,
+      { ...item, grade: 7 as const },
+      notes,
+      [],
+    );
+    expect(missing.error).toContain("kelas 7");
   });
 
   it("reports an error when the topic's scope notes can't be found", async () => {
@@ -422,7 +457,12 @@ describe("scoring a stimulus set", () => {
       budget: new TokenBudget({ perMinute: 100000, perDay: 1000000 }),
     });
 
-    const result = await scoreGenerationSpec(gateway, spec, new Map([["t", "S"]]), []);
+    const result = await scoreGenerationSpec(
+      gateway,
+      spec,
+      scopeNotesByTopic([{ grade: 8, stableKey: "t", scopeNotes: "S" }]),
+      [],
+    );
 
     expect(result.schemaValid).toBe(true);
     expect(fake.calls[0].prompt).toContain("Soal berstimulus");

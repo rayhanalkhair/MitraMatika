@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadGrade8SeedV1, loadSeedFromFile } from "./load-seed";
+import { loadDefaultSeed, loadGrade8SeedV1, loadSeedFromFile } from "./load-seed";
 
 describe("loadGrade8SeedV1", () => {
   it("loads and validates the Grade 8 v1 curriculum seed", () => {
@@ -37,6 +37,35 @@ describe("loadGrade8SeedV1", () => {
         expect(objective.sourceRef.length).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe("the corrected catalogue, fase-d-v2.json", () => {
+  const load = () =>
+    loadSeedFromFile(join(process.cwd(), "data/curriculum/fase-d-v2.json"));
+
+  it("is valid and lists 7, 6 and 8 topics for grades 7, 8 and 9", () => {
+    const seed = load();
+    expect(
+      [7, 8, 9].map((grade) => seed.topics.filter((t) => t.grade === grade).length),
+    ).toEqual([7, 6, 8]);
+  });
+
+  it("gives every topic of the grade 8 catalogue exactly one successor", () => {
+    const before = loadGrade8SeedV1();
+    const claimed = load().topics.flatMap((topic) => topic.replaces ?? []);
+    expect(claimed.map((old) => `${String(old.grade)}:${old.stableKey}`).sort()).toEqual(
+      before.topics.map((t) => `${String(t.grade)}:${t.stableKey}`).sort(),
+    );
+    expect(new Set(claimed.map((old) => old.versionCode))).toEqual(
+      new Set([before.version.code]),
+    );
+  });
+});
+
+describe("loadDefaultSeed", () => {
+  it("loads the catalogue the seed script loads by default", () => {
+    expect(loadDefaultSeed().version.code).toBe("kurikulum-merdeka-fase-d-2025-v2");
   });
 });
 

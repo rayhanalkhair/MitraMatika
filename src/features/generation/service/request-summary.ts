@@ -1,8 +1,10 @@
+import { DEFAULT_GRADE, parseGrade, type Grade } from "@/lib/grades";
 import { answerRowOf } from "@/lib/question-types";
 import type { AnswerRows } from "@/lib/navigation/generate-href";
 import { DIFFICULTIES } from "../schema/request-input";
 
 export interface RequestSummary {
+  grade: Grade;
   // The curriculum topic's stable key, when stored (links back to Buat Soal use it).
   topicKey?: string;
   topicTitle: string;
@@ -42,6 +44,7 @@ export function parseRequestSummary(params: unknown): RequestSummary | null {
   if (!DIFFICULTIES.includes(difficulty as RequestSummary["difficulty"])) return null;
   const rows = answerRows(record.composition);
   return {
+    grade: parseGrade(record.grade) ?? DEFAULT_GRADE,
     ...(rows ? { rows } : {}),
     ...(typeof topicStableKey === "string" && topicStableKey !== ""
       ? { topicKey: topicStableKey }

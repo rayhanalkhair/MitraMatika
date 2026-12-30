@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { validateSeed, type CurriculumSeed } from "../schema/seed-schema";
+import { DEFAULT_SEED_FILE } from "./seed-cli";
 
 export function loadSeedFromFile(path: string): CurriculumSeed {
   let raw: unknown;
@@ -22,4 +23,8 @@ export function loadSeedFromFile(path: string): CurriculumSeed {
 
 export function loadGrade8SeedV1(): CurriculumSeed {
   return loadSeedFromFile(join(process.cwd(), "data/curriculum/grade-8-v1.json"));
+}
+
+export function loadDefaultSeed(): CurriculumSeed {
+  return loadSeedFromFile(join(process.cwd(), DEFAULT_SEED_FILE));
 }

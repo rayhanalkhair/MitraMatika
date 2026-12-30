@@ -11,4 +11,6 @@ Versioned JSON files that describe the Kurikulum Merdeka Mathematics catalogue f
 - The developer validates the list against the official sources before it is used, and the teacher confirms it during the pilot.
 - Never invent content. If a source is missing, leave the topic out and record the gap in `docs/research/curriculum-sources.md`.
 
+A topic of a new version may list in `replaces` the topics of earlier versions it succeeds, as `{ versionCode, grade, stableKey }`; each old topic is claimed once. Activating the version moves saved questions, material chapters and structure proposals to the successor, grade included; question versions, their sources, requests and assessments keep the old topic. Activation is refused when an old topic holds saved data and has no successor. `pnpm db:seed:curriculum --dry-run --with-activation` shows the counts without writing. `--activate` needs `--confirm-target <host/database>` with the target exactly as the command prints it, and running it again moves anything saved under an old topic since.
+
 Real seed files are added in Phase 0D (tasks P0-10 to P0-12).

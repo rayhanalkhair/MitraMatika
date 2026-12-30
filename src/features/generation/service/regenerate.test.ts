@@ -537,7 +537,7 @@ describe("regenerate one question", () => {
       // A regeneration uses the same allowance as a new request.
       const generation = await createGenerationRequest(db(), {
         ownerId: USER_A,
-        topic: { id: c.topicId, stableKey: "spldv", title: "SPLDV" },
+        topic: { id: c.topicId, stableKey: "spldv", title: "SPLDV", grade: 8 },
         curriculumVersionId: c.versionId,
         quantity: 1,
         difficulty: "sedang",

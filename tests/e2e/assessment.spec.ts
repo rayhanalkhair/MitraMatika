@@ -13,6 +13,7 @@ import {
   waitForReviewReady,
   withViewport,
   sendRequest,
+  showGrade,
 } from "./helpers";
 
 // One assessment travels through the whole file: a school template is made in Settings, three
@@ -125,6 +126,7 @@ test.describe("assessment builder and export", () => {
     await expect(page).toHaveURL(/\/generate\?returnTo=/, {
       timeout: NAVIGATION_TIMEOUT,
     });
+    await showGrade(page);
     const search = page.getByRole("searchbox", { name: T.topicSearch });
     await search.fill(T.topicQuery);
     await expect(page.getByText("1 topik ditemukan", { exact: true })).toBeVisible();

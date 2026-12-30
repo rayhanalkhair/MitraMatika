@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { GRADES } from "@/lib/grades";
 import { ENABLED_QUESTION_TYPES, isCompositionRowSize } from "@/lib/question-types";
 import { DEFAULT_LEVEL_MIX, GENERATION_STYLES, levelMixSchema } from "../schema/quality";
 
 // The shape createGenerationRequest writes into generation_requests.params. The handler re-validates
 // it because the row could have been written by an older version or by hand.
 const shared = {
-  grade: z.literal(8),
+  grade: z.literal(GRADES),
   topicId: z.guid(),
   topicStableKey: z.string().min(1),
   topicTitle: z.string().min(1),

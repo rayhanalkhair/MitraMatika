@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GRADES } from "@/lib/grades";
 import { OPTION_LABELS } from "@/lib/question-types";
 
 const difficultySchema = z.enum(["mudah", "sedang", "sulit"]);
@@ -19,7 +20,7 @@ export const GENERATION_SPEC_FILES = [
 
 export const goldenGenerationSpecSchema = z.object({
   id: idSchema,
-  grade: z.literal(8),
+  grade: z.literal(GRADES),
   topicStableKey: z.string().min(1),
   topicTitle: z.string().min(1),
   difficulty: difficultySchema,
@@ -61,7 +62,7 @@ const optionsSchema = z
 
 export const goldenSolverProblemSchema = z.object({
   id: idSchema,
-  grade: z.literal(8),
+  grade: z.literal(GRADES),
   topicStableKey: z.string().min(1),
   difficulty: difficultySchema,
   stem_md: z.string().min(1),

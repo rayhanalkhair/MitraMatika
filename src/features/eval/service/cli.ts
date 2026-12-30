@@ -7,7 +7,7 @@ import { createGroqProvider } from "@/lib/ai/providers/groq";
 import { defaultRouting } from "@/lib/ai/routing.config";
 import type { RoutingConfig } from "@/lib/ai/types";
 import { requireGroqApiKey } from "@/lib/env";
-import { loadGrade8SeedV1 } from "@/features/curriculum";
+import { loadDefaultSeed } from "@/features/curriculum";
 import {
   GENERATION_SPEC_FILES,
   validateGoldenGenerationSet,
@@ -15,7 +15,7 @@ import {
   type GoldenGenerationSpec,
 } from "../schema/golden-set-schema";
 import { formatJson, formatMarkdown } from "./report";
-import { InMemoryAiCallLog, runEval } from "./run-eval";
+import { InMemoryAiCallLog, runEval, scopeNotesByTopic } from "./run-eval";
 
 async function loadJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf-8"));
@@ -243,8 +243,8 @@ async function main() {
     return;
   }
 
-  const seed = loadGrade8SeedV1();
-  const topicScopeNotes = new Map(seed.topics.map((t) => [t.stableKey, t.scopeNotes]));
+  const seed = loadDefaultSeed();
+  const topicScopeNotes = scopeNotesByTopic(seed.topics);
 
   const callLog = new InMemoryAiCallLog();
   // In real mode, keep the same rate limit as ai:smoke (src/lib/ai/smoke.ts) to

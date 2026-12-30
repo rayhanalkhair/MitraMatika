@@ -95,9 +95,10 @@ async function chapter(
   return row.id;
 }
 
-const find = (selection: MaterialSelection, ownerId = USER_A) =>
-  findMaterialTopic(db, { ownerId, selection });
-const all = (materialId: string) => find({ materialId, scope: "all" });
+const find = (selection: MaterialSelection, ownerId = USER_A, grade: 7 | 8 | 9 = 8) =>
+  findMaterialTopic(db, { ownerId, selection, grade });
+const all = (materialId: string, grade: 7 | 8 | 9 = 8) =>
+  find({ materialId, scope: "all" }, USER_A, grade);
 
 describe("findMaterialTopic", () => {
   // Matching the text takes time on every page, so a long selection is read in even steps.
@@ -108,6 +109,13 @@ describe("findMaterialTopic", () => {
     );
     texts[198] = "Teorema Pythagoras.";
     expect((await all(await material(texts)))?.stableKey).toBe("pythagoras");
+  });
+
+  it("does not guess from the text when the linked chapters belong to another grade", async () => {
+    const id = await material(["Teorema Pythagoras pada segitiga siku-siku."]);
+    await chapter(id, 1, 1, "aritmetika");
+    expect(await all(id)).toBeNull();
+    expect((await all(id, 7))?.stableKey).toBe("aritmetika");
   });
 
   it("takes the topic most allowed pages are linked to", async () => {
@@ -143,11 +151,21 @@ describe("findMaterialTopic", () => {
     expect((await all(id))?.stableKey).toBe("peluang");
   });
 
-  it("ignores a linked topic outside the Kelas 8 catalogue", async () => {
+  it("ignores a linked topic outside the chosen grade", async () => {
     const id = await material([PLAIN, PLAIN, "Peluang sebuah kejadian."]);
     await chapter(id, 1, 2, "aritmetika");
     await chapter(id, 3, 3, "peluang");
     expect((await all(id))?.stableKey).toBe("peluang");
+  });
+
+  it("looks among the topics of the chosen grade, linked or matched", async () => {
+    const linked = await material([PLAIN, PLAIN, PLAIN]);
+    await chapter(linked, 1, 2, "peluang");
+    await chapter(linked, 3, 3, "aritmetika");
+    expect((await all(linked, 7))?.stableKey).toBe("aritmetika");
+    const text = await material(["Teorema Pythagoras dan aritmetika sosial."]);
+    expect((await all(text, 7))?.stableKey).toBe("aritmetika");
+    expect(await all(text, 9)).toBeNull();
   });
 
   it("without a link, takes the topic the pages' text matches best", async () => {

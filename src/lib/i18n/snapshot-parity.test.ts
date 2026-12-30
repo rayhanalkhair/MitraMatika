@@ -51,7 +51,7 @@ describe("Indonesian catalog matches the old copy exactly", () => {
   it("renders plain strings unchanged, including the long and the punctuated ones", () => {
     expect(t("nav.penyusunAsesmen")).toBe("Penyusun Asesmen");
     expect(t("buatSoal.grades.8")).toBe("Kelas 8");
-    expect(t("buatSoal.gradeComingSoon")).toBe(
+    expect(t("buatSoal.gradeComingSoon", { grade: 8 })).toBe(
       "Kelas ini segera hadir. Menampilkan topik Kelas 8.",
     );
     expect(t("buatSoal.unavailableEmpty")).toBe(

@@ -72,8 +72,19 @@ describe("goldenGenerationSetSchema", () => {
     expect(goldenGenerationSetSchema.safeParse(set).success).toBe(false);
   });
 
-  it("rejects a grade other than 8", () => {
-    const spec = { ...validGenerationSpec(), grade: 9 as never };
+  it.each([7, 8, 9])("accepts a spec and a problem of grade %i", (grade) => {
+    const spec = { ...validGenerationSpec(), grade };
+    expect(
+      goldenGenerationSetSchema.safeParse({ version: "v1", items: [spec] }).success,
+    ).toBe(true);
+    const problem = { ...validSolverProblem(), grade };
+    expect(
+      goldenSolverSetSchema.safeParse({ version: "v1", items: [problem] }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a grade outside 7 to 9", () => {
+    const spec = { ...validGenerationSpec(), grade: 6 as never };
     const set = { version: "v1", items: [spec] };
     expect(goldenGenerationSetSchema.safeParse(set).success).toBe(false);
   });

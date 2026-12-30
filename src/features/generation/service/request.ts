@@ -4,6 +4,7 @@ import type { AnyRelations } from "drizzle-orm/relations";
 import { generationRequests, jobs } from "@/lib/db/schema";
 import { createJobQueue } from "@/lib/jobs/queue";
 import { isCompositionRowSize } from "@/lib/question-types";
+import type { Grade } from "@/lib/grades";
 import { err, ok, type Result } from "@/lib/result";
 import type { MaterialSelection } from "../schema/material-selection";
 import {
@@ -36,7 +37,7 @@ export type GenerationDifficulty = "mudah" | "sedang" | "sulit";
 
 export interface CreateRequestInput {
   ownerId: string;
-  topic: { id: string; stableKey: string; title: string };
+  topic: { id: string; stableKey: string; title: string; grade: Grade };
   curriculumVersionId: string;
   quantity: number;
   difficulty: GenerationDifficulty;
@@ -225,7 +226,7 @@ export async function createGenerationRequest<
         inputKind: "form",
         status,
         params: {
-          grade: 8,
+          grade: input.topic.grade,
           topicId: input.topic.id,
           topicStableKey: input.topic.stableKey,
           topicTitle: input.topic.title,

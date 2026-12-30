@@ -19,6 +19,7 @@ import {
 } from "@/features/generation/schema/request-input";
 import { levelSlots } from "@/features/generation/service/level-slots";
 import type { GenerationMaterial } from "@/features/generation/service/material-selection";
+import { DEFAULT_GRADE, GRADE_KEY, parseGrade } from "@/lib/grades";
 import { ANSWER_ROWS, COMPOSITION_KINDS } from "@/lib/question-types";
 import { cn } from "@/lib/utils";
 import type { DailyQuota } from "./CompositionRows";
@@ -160,7 +161,9 @@ export function RequestSummary({
           })
         }
       >
-        <Line term={tSummary("grade")}>{tGrade("8")}</Line>
+        <Line term={tSummary("grade")}>
+          {tGrade(GRADE_KEY[parseGrade(values.grade) ?? DEFAULT_GRADE])}
+        </Line>
         <Line term={t("source.legend")}>{source}</Line>
         <Line term={tSummary("element")}>{topic?.element.name ?? missing}</Line>
         <Line term={tSummary("topic")}>{topic?.title ?? missing}</Line>

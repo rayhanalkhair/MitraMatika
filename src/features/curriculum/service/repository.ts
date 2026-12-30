@@ -7,8 +7,9 @@ import {
   learningObjectives,
   topics,
 } from "@/lib/db/schema";
+import type { Grade } from "@/lib/grades";
 
-export type Grade = 7 | 8 | 9;
+export type { Grade };
 
 export interface CurriculumVersion {
   id: string;

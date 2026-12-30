@@ -35,9 +35,10 @@ import {
   type JobContext,
   type JobHandler,
 } from "@/lib/jobs/handler";
+import { GRADES } from "@/lib/grades";
 import { createJobQueue } from "@/lib/jobs/queue";
 import { err, ok, type Result } from "@/lib/result";
-import { createCurriculumRepository, type Grade } from "@/features/curriculum";
+import { createCurriculumRepository } from "@/features/curriculum";
 import {
   aiErrorCode,
   createModelBudget,
@@ -90,7 +91,6 @@ export const RESERVED = "reserved";
 /** Longer than any model call: two 30 s provider timeouts plus a paced wait of up to 70 s. */
 const CLAIM_TTL_MS = 5 * 60_000;
 const ACTIVE = ["queued", "running", "deferred"];
-const GRADES: Grade[] = [7, 8, 9];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (value: unknown): value is string =>
   typeof value === "string" && UUID.test(value);

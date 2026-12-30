@@ -1,0 +1,502 @@
+{
+  "version": {
+    "code": "kurikulum-merdeka-fase-d-2025-v2",
+    "title": "Kurikulum Merdeka - Fase D, Kelas 7 sampai 9",
+    "sourceTitle": "Keputusan Kepala BSKAP Nomor 046/H/KR/2025 tentang Capaian Pembelajaran pada Pendidikan Anak Usia Dini, Jenjang Pendidikan Dasar, dan Jenjang Pendidikan Menengah pada Kurikulum Merdeka",
+    "sourceUrl": "https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/sd-sma/matematika/fase-d/",
+    "decreeRef": "BSKAP 046/H/KR/2025, ditetapkan 16 Juli 2025; tidak terdampak oleh perubahan BKPDM 020/2026 (hanya mengubah CP Pendidikan Agama dan Budi Pekerti)",
+    "publishedOn": "2025-07-16",
+    "retrievedOn": "2026-12-30"
+  },
+  "elements": [
+    {
+      "code": "bilangan",
+      "name": "Bilangan",
+      "outcomeText": "Membaca, menulis, membandingkan, dan mengoperasikan bilangan bulat, bilangan rasional dan irasional, bilangan desimal, bilangan berpangkat bulat dan bentuk akar, serta notasi ilmiah; menerapkan rasio, skala, proporsi, dan laju perubahan pada masalah kontekstual."
+    },
+    {
+      "code": "aljabar",
+      "name": "Aljabar",
+      "outcomeText": "Mengenali dan memperluas pola, menyatakan situasi ke dalam bentuk aljabar, memahami relasi dan fungsi (domain, kodomain, range) dalam berbagai representasi termasuk membedakan grafik linear dan non-linear, serta menyelesaikan persamaan/pertidaksamaan linear satu variabel dan sistem persamaan linear dua variabel."
+    },
+    {
+      "code": "pengukuran",
+      "name": "Pengukuran",
+      "outcomeText": "Menjelaskan dan menghitung keliling, luas, serta unsur sudut pusat/juring pada lingkaran, luas permukaan dan volume prisma, tabung, bola, limas, dan kerucut, serta pengaruh perubahan skala terhadap panjang, sudut, luas, dan volume."
+    },
+    {
+      "code": "geometri",
+      "name": "Geometri",
+      "outcomeText": "Membuat dan membaca jaring-jaring bangun ruang, menjelaskan hubungan sudut pada garis berpotongan dan garis sejajar dipotong garis transversal, kekongruenan dan kesebangunan segitiga dan segiempat, teorema Pythagoras, serta transformasi tunggal (refleksi, translasi, rotasi, dilatasi) pada bidang kartesius."
+    },
+    {
+      "code": "data-peluang",
+      "name": "Analisis Data dan Peluang",
+      "outcomeText": "Merumuskan pertanyaan, mengumpulkan dan menyajikan data melalui diagram batang dan lingkaran, memahami sampel yang representatif, menentukan mean/median/modus/jangkauan, serta menjelaskan peluang empirik dan teoretik."
+    }
+  ],
+  "topics": [
+    {
+      "stableKey": "bilangan-bulat",
+      "grade": 7,
+      "elementCode": "bilangan",
+      "title": "Bilangan Bulat",
+      "scopeNotes": "Memahami dan membandingkan bilangan bulat, operasi hitung bilangan bulat, serta faktor bilangan bulat.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VII (Kemendikbudristek, 2022, ISBN 978-602-244-883-9), Bab 1",
+      "sortOrder": 1,
+      "objectives": [
+        {
+          "code": "TP-07-BIL-01",
+          "text": "Peserta didik dapat membandingkan dan mengurutkan bilangan bulat.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir B.1"
+        },
+        {
+          "code": "TP-07-BIL-02",
+          "text": "Peserta didik dapat mengoperasikan bilangan bulat dan menentukan faktornya untuk menyelesaikan masalah.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir B.1"
+        }
+      ]
+    },
+    {
+      "stableKey": "bilangan-rasional",
+      "grade": 7,
+      "elementCode": "bilangan",
+      "title": "Bilangan Rasional",
+      "scopeNotes": "Pecahan dan desimal positif maupun negatif sebagai bilangan rasional: letaknya di antara dua bilangan bulat, membandingkan, dan operasi hitungnya.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VII (Kemendikbudristek, 2022, ISBN 978-602-244-883-9), Bab 2",
+      "sortOrder": 2,
+      "objectives": [
+        {
+          "code": "TP-07-BIL-03",
+          "text": "Peserta didik dapat membandingkan dan mengurutkan bilangan rasional.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir B.3"
+        },
+        {
+          "code": "TP-07-BIL-04",
+          "text": "Peserta didik dapat mengoperasikan bilangan rasional dan menaksir hasilnya dalam masalah sehari-hari.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir B.2 dan B.3"
+        }
+      ]
+    },
+    {
+      "stableKey": "rasio",
+      "grade": 7,
+      "elementCode": "bilangan",
+      "title": "Rasio",
+      "scopeNotes": "Konsep rasio, skala, dan laju perubahan satuan dalam masalah sehari-hari.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VII (Kemendikbudristek, 2022, ISBN 978-602-244-883-9), Bab 3",
+      "sortOrder": 3,
+      "objectives": [
+        {
+          "code": "TP-07-BIL-05",
+          "text": "Peserta didik dapat menentukan rasio dan skala serta menggunakannya untuk menyelesaikan masalah.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir B.4"
+        },
+        {
+          "code": "TP-07-BIL-06",
+          "text": "Peserta didik dapat menentukan laju perubahan satuan dan menggunakannya untuk menyelesaikan masalah.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir B.4"
+        }
+      ]
+    },
+    {
+      "stableKey": "bentuk-aljabar",
+      "grade": 7,
+      "elementCode": "aljabar",
+      "title": "Bentuk Aljabar",
+      "scopeNotes": "Unsur-unsur bentuk aljabar, sifat dan operasi bentuk aljabar, serta pemodelan masalah dengan bentuk aljabar. Belum mencakup penyelesaian persamaan.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VII (Kemendikbudristek, 2022, ISBN 978-602-244-883-9), Bab 4",
+      "sortOrder": 4,
+      "objectives": [
+        {
+          "code": "TP-07-ALJ-01",
+          "text": "Peserta didik dapat mengenali unsur bentuk aljabar dan mengoperasikannya.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir A.2"
+        },
+        {
+          "code": "TP-07-ALJ-02",
+          "text": "Peserta didik dapat memodelkan masalah ke dalam bentuk aljabar.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir A.2"
+        }
+      ]
+    },
+    {
+      "stableKey": "garis-dan-sudut",
+      "grade": 7,
+      "elementCode": "geometri",
+      "title": "Hubungan Antar Sudut",
+      "scopeNotes": "Hubungan antar sudut pada dua garis yang berpotongan dan pada dua garis sejajar yang dipotong garis transversal.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VII (Kemendikbudristek, 2022, ISBN 978-602-244-883-9), Bab 5, subbab A",
+      "sortOrder": 5,
+      "objectives": [
+        {
+          "code": "TP-07-GEO-01",
+          "text": "Peserta didik dapat menentukan besar sudut pada garis berpotongan dan garis sejajar yang dipotong garis transversal.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir G.1"
+        }
+      ],
+      "replaces": [
+        {
+          "versionCode": "kurikulum-merdeka-fase-d-2025",
+          "grade": 8,
+          "stableKey": "garis-dan-sudut"
+        }
+      ]
+    },
+    {
+      "stableKey": "kesebangunan",
+      "grade": 7,
+      "elementCode": "geometri",
+      "title": "Kesebangunan",
+      "scopeNotes": "Arti kesebangunan bangun datar, terutama kesebangunan segitiga, dan penerapannya. Kekongruenan tidak termasuk.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VII (Kemendikbudristek, 2022, ISBN 978-602-244-883-9), Bab 5, subbab B dan C",
+      "sortOrder": 6,
+      "objectives": [
+        {
+          "code": "TP-07-GEO-02",
+          "text": "Peserta didik dapat menjelaskan syarat dua bangun datar sebangun.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir G.2"
+        },
+        {
+          "code": "TP-07-GEO-03",
+          "text": "Peserta didik dapat menggunakan kesebangunan segitiga untuk menentukan panjang sisi dan menyelesaikan masalah.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir G.2"
+        }
+      ]
+    },
+    {
+      "stableKey": "data-dan-diagram",
+      "grade": 7,
+      "elementCode": "data-peluang",
+      "title": "Data dan Diagram",
+      "scopeNotes": "Investigasi statistika sederhana, macam-macam data, diagram batang, diagram lingkaran, dan memilih diagram yang tepat. Ukuran pemusatan data tidak termasuk.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VII (Kemendikbudristek, 2022, ISBN 978-602-244-883-9), Bab 6",
+      "sortOrder": 7,
+      "objectives": [
+        {
+          "code": "TP-07-STA-01",
+          "text": "Peserta didik dapat mengumpulkan data untuk menjawab pertanyaan dan memilih diagram yang tepat.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir D.1"
+        },
+        {
+          "code": "TP-07-STA-02",
+          "text": "Peserta didik dapat menyajikan dan membaca data dalam diagram batang dan diagram lingkaran.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir D.2"
+        }
+      ]
+    },
+    {
+      "stableKey": "bilangan-berpangkat-dan-bentuk-akar",
+      "grade": 8,
+      "elementCode": "bilangan",
+      "title": "Bilangan Berpangkat, Bentuk Akar, dan Bentuk Baku",
+      "scopeNotes": "Operasi bilangan berpangkat bulat, bentuk akar, dan penulisan bilangan sangat besar atau sangat kecil dalam bentuk baku (notasi ilmiah).",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VIII (Kemendikbudristek, 2022, ISBN 978-602-427-919-6), Bab 1",
+      "sortOrder": 1,
+      "objectives": [
+        {
+          "code": "TP-08-BIL-01",
+          "text": "Peserta didik dapat menyederhanakan dan mengoperasikan bilangan berpangkat bulat serta bentuk akar.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir B.5 dan B.6"
+        },
+        {
+          "code": "TP-08-BIL-02",
+          "text": "Peserta didik dapat menuliskan dan membandingkan bilangan dalam bentuk baku (notasi ilmiah).",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir B.7"
+        }
+      ],
+      "replaces": [
+        {
+          "versionCode": "kurikulum-merdeka-fase-d-2025",
+          "grade": 8,
+          "stableKey": "bilangan-berpangkat-dan-bentuk-akar"
+        }
+      ]
+    },
+    {
+      "stableKey": "teorema-pythagoras",
+      "grade": 8,
+      "elementCode": "geometri",
+      "title": "Teorema Pythagoras",
+      "scopeNotes": "Menemukan konsep teorema Pythagoras, tripel Pythagoras, perbandingan sisi segitiga istimewa, penerapannya pada segitiga siku-siku, serta jarak dua titik sebagai pengayaan.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VIII (Kemendikbudristek, 2022, ISBN 978-602-427-919-6), Bab 2",
+      "sortOrder": 2,
+      "objectives": [
+        {
+          "code": "TP-08-GEO-01",
+          "text": "Peserta didik dapat menjelaskan dan membuktikan teorema Pythagoras.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir G.3"
+        },
+        {
+          "code": "TP-08-GEO-02",
+          "text": "Peserta didik dapat menerapkan teorema Pythagoras untuk menghitung sisi segitiga siku-siku dan jarak dua titik.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir G.3"
+        }
+      ],
+      "replaces": [
+        {
+          "versionCode": "kurikulum-merdeka-fase-d-2025",
+          "grade": 8,
+          "stableKey": "teorema-pythagoras"
+        }
+      ]
+    },
+    {
+      "stableKey": "persamaan-dan-pertidaksamaan-linear-satu-variabel",
+      "grade": 8,
+      "elementCode": "aljabar",
+      "title": "Persamaan dan Pertidaksamaan Linear Satu Variabel",
+      "scopeNotes": "Konsep dan penyelesaian persamaan linear satu variabel dan pertidaksamaan linear satu variabel, serta masalah yang terkait.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VIII (Kemendikbudristek, 2022, ISBN 978-602-427-919-6), Bab 3",
+      "sortOrder": 3,
+      "objectives": [
+        {
+          "code": "TP-08-ALJ-05",
+          "text": "Peserta didik dapat memodelkan dan menyelesaikan persamaan linear satu variabel.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir A.3"
+        },
+        {
+          "code": "TP-08-ALJ-06",
+          "text": "Peserta didik dapat memodelkan dan menyelesaikan pertidaksamaan linear satu variabel.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir A.4"
+        }
+      ]
+    },
+    {
+      "stableKey": "relasi-dan-fungsi",
+      "grade": 8,
+      "elementCode": "aljabar",
+      "title": "Relasi dan Fungsi",
+      "scopeNotes": "Relasi antar dua himpunan, fungsi dengan domain, kodomain, dan range, serta penyajiannya dalam berbagai bentuk.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VIII (Kemendikbudristek, 2022, ISBN 978-602-427-919-6), Bab 4",
+      "sortOrder": 4,
+      "objectives": [
+        {
+          "code": "TP-08-ALJ-03",
+          "text": "Peserta didik dapat membedakan relasi yang merupakan fungsi dan menyatakannya dalam berbagai representasi.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir A.5"
+        }
+      ],
+      "replaces": [
+        {
+          "versionCode": "kurikulum-merdeka-fase-d-2025",
+          "grade": 8,
+          "stableKey": "relasi-fungsi-dan-persamaan-garis-lurus"
+        }
+      ]
+    },
+    {
+      "stableKey": "persamaan-garis-lurus",
+      "grade": 8,
+      "elementCode": "aljabar",
+      "title": "Persamaan Garis Lurus",
+      "scopeNotes": "Grafik persamaan garis lurus, kemiringan (gradien), dan menyusun persamaan garis lurus.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VIII (Kemendikbudristek, 2022, ISBN 978-602-427-919-6), Bab 5",
+      "sortOrder": 5,
+      "objectives": [
+        {
+          "code": "TP-08-ALJ-04",
+          "text": "Peserta didik dapat menentukan gradien dan menyusun persamaan garis lurus.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir A.6"
+        }
+      ]
+    },
+    {
+      "stableKey": "statistika",
+      "grade": 8,
+      "elementCode": "data-peluang",
+      "title": "Statistika",
+      "scopeNotes": "Ukuran pemusatan data (mean, median, modus) dan penyebaran data (jangkauan) serta penafsirannya.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas VIII (Kemendikbudristek, 2022, ISBN 978-602-427-919-6), Bab 6",
+      "sortOrder": 6,
+      "objectives": [
+        {
+          "code": "TP-08-STA-02",
+          "text": "Peserta didik dapat menentukan dan menafsirkan mean, median, dan modus suatu kumpulan data.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir D.4"
+        },
+        {
+          "code": "TP-08-STA-03",
+          "text": "Peserta didik dapat menentukan dan menafsirkan penyebaran suatu kumpulan data.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir D.4"
+        }
+      ],
+      "replaces": [
+        {
+          "versionCode": "kurikulum-merdeka-fase-d-2025",
+          "grade": 8,
+          "stableKey": "statistika"
+        }
+      ]
+    },
+    {
+      "stableKey": "sistem-persamaan-linear-dua-variabel",
+      "grade": 9,
+      "elementCode": "aljabar",
+      "title": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
+      "scopeNotes": "Persamaan linear dua variabel, serta menyusun dan menyelesaikan SPLDV dengan metode grafik, substitusi, eliminasi, dan campuran.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas IX (Kemendikbudristek, 2022, ISBN 978-602-427-918-9), Bab 1",
+      "sortOrder": 1,
+      "objectives": [
+        {
+          "code": "TP-09-ALJ-01",
+          "text": "Peserta didik dapat menyusun sistem persamaan linear dua variabel dari masalah kontekstual.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir A.7"
+        },
+        {
+          "code": "TP-09-ALJ-02",
+          "text": "Peserta didik dapat menyelesaikan sistem persamaan linear dua variabel dengan metode grafik, substitusi, eliminasi, dan campuran.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir A.7"
+        }
+      ],
+      "replaces": [
+        {
+          "versionCode": "kurikulum-merdeka-fase-d-2025",
+          "grade": 8,
+          "stableKey": "sistem-persamaan-linear-dua-variabel"
+        }
+      ]
+    },
+    {
+      "stableKey": "bangun-ruang-sisi-datar",
+      "grade": 9,
+      "elementCode": "pengukuran",
+      "title": "Bangun Ruang Sisi Datar",
+      "scopeNotes": "Jaring-jaring, luas permukaan, dan volume kubus, balok, prisma, dan limas, serta pengaruh perubahan skala.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas IX (Kemendikbudristek, 2022, ISBN 978-602-427-918-9), Bab 2, subbab A sampai C",
+      "sortOrder": 2,
+      "objectives": [
+        {
+          "code": "TP-09-PGK-01",
+          "text": "Peserta didik dapat membuat dan membaca jaring-jaring bangun ruang.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir G.4"
+        },
+        {
+          "code": "TP-09-PGK-02",
+          "text": "Peserta didik dapat menghitung luas permukaan dan volume kubus, balok, prisma, dan limas.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir P.1"
+        }
+      ]
+    },
+    {
+      "stableKey": "lingkaran",
+      "grade": 9,
+      "elementCode": "pengukuran",
+      "title": "Lingkaran",
+      "scopeNotes": "Keliling dan luas lingkaran, panjang busur, dan luas juring.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas IX (Kemendikbudristek, 2022, ISBN 978-602-427-918-9), Bab 2, subbab D",
+      "sortOrder": 3,
+      "objectives": [
+        {
+          "code": "TP-09-PGK-03",
+          "text": "Peserta didik dapat menghitung keliling dan luas lingkaran.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir P.2"
+        },
+        {
+          "code": "TP-09-PGK-04",
+          "text": "Peserta didik dapat menghitung panjang busur dan luas juring menggunakan sudut pusat.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir P.2"
+        }
+      ],
+      "replaces": [
+        {
+          "versionCode": "kurikulum-merdeka-fase-d-2025",
+          "grade": 8,
+          "stableKey": "lingkaran"
+        }
+      ]
+    },
+    {
+      "stableKey": "bangun-ruang-sisi-lengkung",
+      "grade": 9,
+      "elementCode": "pengukuran",
+      "title": "Bangun Ruang Sisi Lengkung",
+      "scopeNotes": "Luas permukaan dan volume tabung, kerucut, dan bola, serta pengaruh perubahan skala.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas IX (Kemendikbudristek, 2022, ISBN 978-602-427-918-9), Bab 2, subbab E dan F",
+      "sortOrder": 4,
+      "objectives": [
+        {
+          "code": "TP-09-PGK-05",
+          "text": "Peserta didik dapat menghitung luas permukaan dan volume tabung, kerucut, dan bola.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir P.3"
+        }
+      ]
+    },
+    {
+      "stableKey": "transformasi-geometri",
+      "grade": 9,
+      "elementCode": "geometri",
+      "title": "Transformasi Geometri",
+      "scopeNotes": "Translasi, refleksi, rotasi, dan dilatasi pada bidang Kartesius.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas IX (Kemendikbudristek, 2022, ISBN 978-602-427-918-9), Bab 3, subbab A, B, C, dan E",
+      "sortOrder": 5,
+      "objectives": [
+        {
+          "code": "TP-09-GEO-01",
+          "text": "Peserta didik dapat menentukan hasil translasi, refleksi, rotasi, dan dilatasi titik atau bangun pada bidang Kartesius.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir G.5"
+        }
+      ]
+    },
+    {
+      "stableKey": "kekongruenan",
+      "grade": 9,
+      "elementCode": "geometri",
+      "title": "Kekongruenan",
+      "scopeNotes": "Arti kekongruenan, kekongruenan pada segi banyak, dan syarat kekongruenan segitiga.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas IX (Kemendikbudristek, 2022, ISBN 978-602-427-918-9), Bab 3, subbab D",
+      "sortOrder": 6,
+      "objectives": [
+        {
+          "code": "TP-09-GEO-02",
+          "text": "Peserta didik dapat menjelaskan syarat kekongruenan bangun datar dan menerapkannya untuk menyelesaikan masalah.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir G.6"
+        }
+      ]
+    },
+    {
+      "stableKey": "peluang",
+      "grade": 9,
+      "elementCode": "data-peluang",
+      "title": "Peluang",
+      "scopeNotes": "Ruang sampel, nilai peluang, peluang empiris, dan frekuensi harapan pada percobaan sederhana.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas IX (Kemendikbudristek, 2022, ISBN 978-602-427-918-9), Bab 4, subbab A sampai C",
+      "sortOrder": 7,
+      "objectives": [
+        {
+          "code": "TP-09-PEL-01",
+          "text": "Peserta didik dapat menentukan ruang sampel dan nilai peluang suatu kejadian.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir D.5"
+        },
+        {
+          "code": "TP-09-PEL-02",
+          "text": "Peserta didik dapat menentukan peluang empiris dan frekuensi harapan suatu kejadian.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir D.6"
+        }
+      ],
+      "replaces": [
+        {
+          "versionCode": "kurikulum-merdeka-fase-d-2025",
+          "grade": 8,
+          "stableKey": "peluang"
+        }
+      ]
+    },
+    {
+      "stableKey": "pemilihan-sampel",
+      "grade": 9,
+      "elementCode": "data-peluang",
+      "title": "Pemilihan Sampel",
+      "scopeNotes": "Populasi, sampel, dan cara memilih sampel yang mewakili populasi.",
+      "sourceRef": "Buku Siswa Matematika untuk SMP/MTs Kelas IX (Kemendikbudristek, 2022, ISBN 978-602-427-918-9), Bab 4, subbab D",
+      "sortOrder": 8,
+      "objectives": [
+        {
+          "code": "TP-09-STA-01",
+          "text": "Peserta didik dapat membedakan populasi dan sampel serta menilai cara pengambilan sampel.",
+          "sourceRef": "Disarikan dari contoh ATP Matematika Fase D 2026 (Puskurjar), butir D.3"
+        }
+      ]
+    }
+  ]
+}

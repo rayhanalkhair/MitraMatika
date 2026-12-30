@@ -49,6 +49,7 @@ describe("parsePickerParams", () => {
       grade: 8,
       topicKey: null,
       requestedGrade: null,
+      missingTopic: false,
     });
   });
 
@@ -85,6 +86,70 @@ describe("parsePickerParams", () => {
     expect(parsePickerParams({ topic: ["garis", "spldv"] }, topics).topicKey).toBe(
       "garis",
     );
+  });
+});
+
+describe("parsePickerParams with several grades", () => {
+  const three = [
+    { stableKey: "bilangan", grade: 7 },
+    { stableKey: "statistika", grade: 7 },
+    { stableKey: "statistika", grade: 8 },
+    { stableKey: "spldv", grade: 9 },
+  ] as const;
+
+  it.each([
+    [{}, { grade: 8, topicKey: null, requestedGrade: null }],
+    [
+      { grade: "7", topic: "bilangan" },
+      { grade: 7, topicKey: "bilangan", requestedGrade: 7 },
+    ],
+    [
+      { grade: "9", topic: "spldv" },
+      { grade: 9, topicKey: "spldv", requestedGrade: 9 },
+    ],
+    // A topic of another grade is not chosen.
+    [
+      { grade: "8", topic: "spldv" },
+      { grade: 9, topicKey: "spldv" },
+    ],
+    [{ topic: "spldv" }, { grade: 9, topicKey: "spldv" }],
+  ])("reads %j within the chosen grade", (raw, expected) => {
+    expect(parsePickerParams(raw, three)).toMatchObject(expected);
+  });
+
+  it.each([
+    ["gone from the list", "8", "tidak-ada"],
+    ["in two other grades", "9", "statistika"],
+  ])("keeps the grade and says so for a topic that is %s", (_, grade, topic) => {
+    expect(parsePickerParams({ grade, topic }, three)).toMatchObject({
+      grade: Number(grade),
+      topicKey: null,
+      missingTopic: true,
+    });
+  });
+
+  it.each([
+    { grade: "8" },
+    { grade: "8", topic: "" },
+    { grade: "8", topic: "statistika" },
+    { grade: "8", topic: "spldv" },
+  ])("has nothing to say for %j", (raw) => {
+    expect(parsePickerParams(raw, three).missingTopic).toBe(false);
+  });
+
+  it("has nothing to say while the list is empty", () => {
+    expect(parsePickerParams({ topic: "spldv" }, []).missingTopic).toBe(false);
+  });
+
+  it("shows grade 8, else the first grade with topics, for an unavailable grade", () => {
+    expect(parsePickerParams({ grade: "9" }, three.slice(0, 3))).toMatchObject({
+      grade: 8,
+      requestedGrade: 9,
+    });
+    expect(parsePickerParams({ grade: "8" }, three.slice(3))).toMatchObject({
+      grade: 9,
+      requestedGrade: 8,
+    });
   });
 });
 
@@ -141,6 +206,7 @@ describe("groupByElement", () => {
 describe("pickerHref", () => {
   it("builds the base href without a topic", () => {
     expect(pickerHref(8, null)).toBe("/generate?grade=8");
+    expect(pickerHref(7, null)).toBe("/generate?grade=7");
   });
 
   it("appends and encodes the topic key", () => {

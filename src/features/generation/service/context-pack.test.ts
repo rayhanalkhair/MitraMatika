@@ -28,6 +28,14 @@ const topic: TopicDetail = {
 };
 
 describe("buildContextPack", () => {
+  it("asks for the topic's grade", () => {
+    const pack = buildContextPack(
+      { ...topic, grade: 7 },
+      { difficulty: "mudah", quantity: 1 },
+    );
+    expect(pack.grade).toBe(7);
+  });
+
   it("maps the topic and the request into the prompt parameters", () => {
     expect(buildContextPack(topic, { difficulty: "sulit", quantity: 3 })).toEqual({
       grade: 8,

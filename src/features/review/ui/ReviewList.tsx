@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_GRADE, type Grade } from "@/lib/grades";
 import { generateHref, type AnswerRows } from "@/lib/navigation/generate-href";
 import { ANSWER_ROWS, answerRowOf, HITUNGAN_VARIANT } from "@/lib/question-types";
 import type { RequestReview } from "../service/review";
@@ -136,12 +137,14 @@ function missingRows(asked: AnswerRows, written: RequestReview["questions"]): An
 export function ReviewList({
   requestId,
   jobId,
+  grade = DEFAULT_GRADE,
   topicKey,
   rows,
 }: {
   requestId: string;
   jobId: string | null;
-  // The request's topic, for "Buat n soal lagi" when fewer questions came than asked for.
+  // The request's grade and topic, for "Buat n soal lagi" when fewer questions came than asked for.
+  grade?: Grade | undefined;
   topicKey?: string;
   // The isian singkat rows asked for, so the missing questions keep their types.
   rows?: AnswerRows;
@@ -247,6 +250,7 @@ export function ReviewList({
               {topicKey && (
                 <Link
                   href={generateHref(
+                    grade,
                     topicKey,
                     review.requested - review.questions.length,
                     rows && missingRows(rows, review.questions),

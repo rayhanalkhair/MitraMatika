@@ -60,6 +60,15 @@ export function cleanPassageText(text: string): string {
     .trim();
 }
 
+const EXCLUSION = /tidak termasuk|belum mencakup/i;
+
+// A scope note's sentences about what the topic leaves out must not be searched for.
+const includedSentences = (notes: string) =>
+  notes
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !EXCLUSION.test(sentence))
+    .join(" ");
+
 // What the pages are ranked against: the topic's title, scope notes and learning objectives.
 export async function topicQuery(
   db: AnyDb,
@@ -80,7 +89,11 @@ export async function topicQuery(
     .orderBy(asc(learningObjectives.code));
   return {
     title: topic.title,
-    text: [topic.title, topic.scopeNotes, ...objectives.map((row) => row.text)]
+    text: [
+      topic.title,
+      includedSentences(topic.scopeNotes),
+      ...objectives.map((row) => row.text),
+    ]
       .join(" ")
       .slice(0, 2_000),
   };

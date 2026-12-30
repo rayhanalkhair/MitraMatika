@@ -6,6 +6,7 @@ import { FormProvider, type FieldError } from "react-hook-form";
 import { createGenerationRequestAction } from "@/features/generation/actions/create-request";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { formDataOf } from "@/lib/forms/form-data";
+import { DEFAULT_GRADE, GRADE_KEY, type Grade } from "@/lib/grades";
 import { ANSWER_ROWS, type AnswerRowKey, type AnswerRows } from "@/lib/question-types";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import {
@@ -83,6 +84,7 @@ const DEPENDENT_FIELDS = {
  */
 export function GenerationForm({
   children,
+  grade = DEFAULT_GRADE,
   gradeSlot,
   selectedTopic,
   selectedCount = null,
@@ -99,6 +101,8 @@ export function GenerationForm({
   // Whether decorative pictures are offered at all.
   pictures?: boolean;
   children: ReactNode;
+  // The grade in the URL; `topics` and the picker are of this grade.
+  grade?: Grade;
   gradeSlot?: ReactNode;
   // The topic in the URL when the page rendered (the picker keeps the form in step afterwards).
   selectedTopic: string | null;
@@ -128,7 +132,7 @@ export function GenerationForm({
   const startRows = fittedRows(selectedRows ?? {}, startCount);
   const { form, formRef, state, pending, onSubmit } = useActionForm({
     schema: generationFormSchema,
-    defaultValues: generationFormDefaults(selectedTopic, startCount, startRows),
+    defaultValues: generationFormDefaults(selectedTopic, startCount, startRows, grade),
     action: createGenerationRequestAction,
     initialState: initialGenerationState,
     // What the browser would post: the picker's hidden topic, returnTo and the visible branch only.
@@ -137,6 +141,9 @@ export function GenerationForm({
     dependentErrorPaths: DEPENDENT_FIELDS,
   });
   const { errors } = form.formState;
+  useEffect(() => {
+    form.setValue("grade", GRADE_KEY[grade]);
+  }, [form, grade]);
 
   // The composition: a count per row. The total is posted as `count`, the other rows as fields of
   // their own, and the rest is multiple choice.
@@ -273,7 +280,7 @@ export function GenerationForm({
         noValidate
         className="flex flex-col gap-4 sm:gap-6"
       >
-        <input type="hidden" name="grade" value="8" />
+        <input type="hidden" name="grade" value={GRADE_KEY[grade]} />
         {back ? <input type="hidden" name="returnTo" value={back} /> : null}
         <StepNav step={step} onOpen={open} />
 

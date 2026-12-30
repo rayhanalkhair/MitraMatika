@@ -24,7 +24,7 @@
     },
     {
       "id": "spldv-isian-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "sistem-persamaan-linear-dua-variabel",
       "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
       "difficulty": "sedang",
@@ -34,7 +34,7 @@
     },
     {
       "id": "spldv-hitungan-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "sistem-persamaan-linear-dua-variabel",
       "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
       "difficulty": "sedang",
@@ -46,8 +46,8 @@
     {
       "id": "relasi-fungsi-garis-lurus-isian-1",
       "grade": 8,
-      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
-      "topicTitle": "Relasi, Fungsi, dan Persamaan Garis Lurus",
+      "topicStableKey": "relasi-dan-fungsi",
+      "topicTitle": "Relasi dan Fungsi",
       "difficulty": "sedang",
       "count": 1,
       "type": "short_answer",
@@ -56,8 +56,8 @@
     {
       "id": "relasi-fungsi-garis-lurus-hitungan-1",
       "grade": 8,
-      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
-      "topicTitle": "Relasi, Fungsi, dan Persamaan Garis Lurus",
+      "topicStableKey": "relasi-dan-fungsi",
+      "topicTitle": "Relasi dan Fungsi",
       "difficulty": "sedang",
       "count": 1,
       "type": "short_answer",

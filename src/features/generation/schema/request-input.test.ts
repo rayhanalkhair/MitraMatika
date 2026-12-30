@@ -74,6 +74,7 @@ describe("parseGenerationInput", () => {
     ).toEqual({
       ok: true,
       value: {
+        grade: 8,
         topic: "spldv",
         count: 3,
         difficulty: "sulit",
@@ -87,6 +88,7 @@ describe("parseGenerationInput", () => {
     expect(parseGenerationInput(form({ grade: "8", topic: "spldv" }))).toEqual({
       ok: true,
       value: {
+        grade: 8,
         topic: "spldv",
         count: 5,
         difficulty: "sedang",
@@ -111,7 +113,7 @@ describe("parseGenerationInput", () => {
     ["a missing topic", { grade: "8" }, "topic"],
     ["a blank topic", { grade: "8", topic: "   " }, "topic"],
     ["an over-long topic", { grade: "8", topic: "x".repeat(101) }, "topic"],
-    ["another grade", { grade: "7", topic: "a" }, "grade"],
+    ["another grade", { grade: "6", topic: "a" }, "grade"],
     ["a missing grade", { topic: "a" }, "grade"],
     ["quantity 0", { grade: "8", topic: "a", count: "0" }, "count"],
     ["quantity 21", { grade: "8", topic: "a", count: "21" }, "count"],
@@ -236,7 +238,7 @@ describe("generationFormSchema: client and server agree", () => {
     };
     expect(generationFormSchema.safeParse(values)).toEqual({
       success: true,
-      data: { topic: "spldv", count: 2, difficulty: "mudah", ...QUALITY },
+      data: { grade: 8, topic: "spldv", count: 2, difficulty: "mudah", ...QUALITY },
     });
   });
 
@@ -287,6 +289,7 @@ describe("composition", () => {
     ).toMatchObject({
       ok: true,
       value: {
+        grade: 8,
         count: 10,
         composition: [
           { type: "multiple_choice", count: 5 },
@@ -347,6 +350,7 @@ describe("stimulus sets of a request", () => {
     ).toMatchObject({
       ok: true,
       value: {
+        grade: 8,
         count: 12,
         composition: [
           { type: "multiple_choice", count: 3 },
@@ -409,5 +413,27 @@ describe("PG kompleks rows of a request", () => {
       values({ multiSelect: "3", trueFalse: "3" }),
     );
     expect(parsed.error?.issues.map((issue) => issue.path.join("."))).toEqual(["count"]);
+  });
+});
+
+describe("parseGenerationInput grade", () => {
+  const post = (grade: string) => {
+    const data = new FormData();
+    data.append("grade", grade);
+    data.append("topic", "spldv");
+    return parseGenerationInput(data);
+  };
+
+  it.each([7, 8, 9])("carries grade %i in the parsed value", (grade) => {
+    expect(post(String(grade))).toMatchObject({ ok: true, value: { grade } });
+  });
+
+  it.each(["", "6", "10", "8.0"])("refuses the grade %j", (grade) => {
+    expect(post(grade)).toEqual({ ok: false, errors: { grade: "kelas" } });
+  });
+
+  it("starts the form at the given grade, grade 8 by default", () => {
+    expect(generationFormDefaults(null).grade).toBe("8");
+    expect(generationFormDefaults(null, null, {}, 7).grade).toBe("7");
   });
 });

@@ -17,15 +17,15 @@ import {
 } from "./helpers";
 
 test.describe("Buat Soal topic picker", () => {
-  test("renders the heading and the grade selector with Grades 7 and 9 disabled", async ({
+  test("renders the heading and the grade selector with all three grades", async ({
     page,
   }) => {
     await page.goto("/generate");
     await expect(page.locator("h1")).toHaveText("Buat Soal");
     await expect(page.getByRole("group", { name: "Kelas" })).toBeVisible();
     await expect(page.getByRole("radio", { name: /Kelas 8/ })).toBeChecked();
-    await expect(page.getByRole("radio", { name: /Kelas 7/ })).toBeDisabled();
-    await expect(page.getByRole("radio", { name: /Kelas 9/ })).toBeDisabled();
+    await expect(page.getByRole("radio", { name: /Kelas 7/ })).toBeEnabled();
+    await expect(page.getByRole("radio", { name: /Kelas 9/ })).toBeEnabled();
   });
 
   // Locally the dev server reads .env.local, so the list may load; otherwise the unavailable
@@ -78,7 +78,8 @@ test.describe("Buat Soal topic picker", () => {
     for (const width of [320, 360, 390]) {
       const viewport = { width, height: 800 };
       await withViewport(browser, { viewport }, async (page) => {
-        await page.goto("/generate");
+        // Kelas 9 has the Pengukuran element.
+        await page.goto("/generate?grade=9");
         const elements = page.getByRole("group", { name: "Elemen" });
         if (!(await elements.isVisible()))
           test.skip(true, "catalogue not available in this environment");
@@ -111,7 +112,7 @@ test.describe("Buat Soal topic picker", () => {
   test("shows the generation form controls when the catalogue is available", async ({
     page,
   }) => {
-    await page.goto("/generate");
+    await page.goto(`/generate?grade=${String(T.topicGrade)}`);
     const search = page.getByRole("searchbox", { name: "Cari topik" });
     if (!(await search.isVisible()))
       test.skip(true, "catalogue not available in this environment");

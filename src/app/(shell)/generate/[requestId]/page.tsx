@@ -49,9 +49,9 @@ export default async function RequestPage({
   const summary = parseRequestSummary(request.params);
   const t = await getTranslations("generate");
 
-  // Buat Soal again with the same topic and count, for "Coba lagi" after a failure.
+  // Buat Soal again with the same grade, topic and count, for "Coba lagi" after a failure.
   const retryHref = summary?.topicKey
-    ? generateHref(summary.topicKey, summary.quantity, summary.rows)
+    ? generateHref(summary.grade, summary.topicKey, summary.quantity, summary.rows)
     : undefined;
 
   return (
@@ -77,6 +77,7 @@ export default async function RequestPage({
         <ReviewList
           requestId={requestId}
           jobId={request.jobId}
+          grade={summary?.grade}
           topicKey={summary?.topicKey}
           rows={summary?.rows}
         />

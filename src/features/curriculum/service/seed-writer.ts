@@ -7,8 +7,14 @@ import {
   learningObjectives,
   topics,
 } from "@/lib/db/schema";
+import { safeErrorSummary } from "@/lib/db/error-summary";
 import { canonicalizeSeed, canonicalizeStored } from "./canonical";
+import { countWaitingRequests, moveSavedData, type TopicMove } from "./remap";
+import { SeedConflictError } from "./seed-error";
 import type { CurriculumSeed } from "../schema/seed-schema";
+
+export { SeedConflictError };
+export type { TopicMove };
 
 export interface Counts {
   versions: number;
@@ -20,6 +26,8 @@ export interface Counts {
 export interface WriteSeedOptions {
   activate: boolean;
   dryRun?: boolean;
+  // How many questions one statement moves; for tests.
+  batchSize?: number;
 }
 
 export interface WriteSeedResult {
@@ -30,16 +38,11 @@ export interface WriteSeedResult {
   deleted: Counts;
   activated: boolean;
   archivedVersions: string[];
+  // Saved data moved to successor topics; null when no activation was asked for.
+  moved: TopicMove[] | null;
+  // Unfinished requests of another version, counted when an activation was asked for.
+  waiting: number;
   unchanged: boolean;
-}
-
-// Raised for content the developer must resolve (an activated version that differs from the file,
-// activating an archived version). The message is Indonesian and shown by the CLI as is.
-export class SeedConflictError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "SeedConflictError";
-  }
 }
 
 class DryRunRollback extends Error {
@@ -152,7 +155,12 @@ async function apply(
 
   const result = (
     versionStatus: WriteSeedResult["versionStatus"],
-    extra: { activated: boolean; archivedVersions: string[] },
+    extra: {
+      activated: boolean;
+      archivedVersions: string[];
+      moved?: TopicMove[] | null;
+      waiting?: number;
+    },
   ): WriteSeedResult => ({
     versionCode: code,
     versionStatus,
@@ -161,11 +169,14 @@ async function apply(
     deleted,
     activated: extra.activated,
     archivedVersions: extra.archivedVersions,
+    moved: extra.moved ?? null,
+    waiting: extra.waiting ?? 0,
     unchanged:
       isEmpty(created) &&
       isEmpty(updated) &&
       isEmpty(deleted) &&
       !extra.activated &&
+      !extra.moved?.length &&
       extra.archivedVersions.length === 0,
   });
 
@@ -183,9 +194,19 @@ async function apply(
         `Versi kurikulum "${code}" sudah diarsipkan dan tidak dapat diaktifkan kembali. Muat versi baru dengan kode versi yang baru.`,
       );
     }
+    // Run again on the active version: a request still running during the switch may have saved
+    // under an old topic since.
     return result(existing.status as WriteSeedResult["versionStatus"], {
       activated: false,
       archivedVersions: [],
+      moved: options.activate
+        ? await moveSavedData(db, seed, {
+            versionId: existing.id,
+            archivedVersions: [],
+            batchSize: options.batchSize,
+          })
+        : null,
+      waiting: options.activate ? await countWaitingRequests(db, existing.id) : 0,
     });
   }
 
@@ -397,12 +418,19 @@ async function apply(
   let activated = false;
   let archivedVersions: string[] = [];
   let status: WriteSeedResult["versionStatus"] = "draft";
+  let moved: TopicMove[] | null = null;
   if (options.activate) {
     archivedVersions = await activate(db, versionId);
+    moved = await moveSavedData(db, seed, {
+      versionId,
+      archivedVersions,
+      batchSize: options.batchSize,
+    });
     activated = true;
     status = "active";
   }
-  return result(status, { activated, archivedVersions });
+  const waiting = options.activate ? await countWaitingRequests(db, versionId) : 0;
+  return result(status, { activated, archivedVersions, moved, waiting });
 }
 
 // Writes a validated seed in one transaction on the service connection. The seed must already have
@@ -424,6 +452,12 @@ export async function writeSeed<
     });
   } catch (error) {
     if (error instanceof DryRunRollback) return error.result;
+    // lock_not_available: the move waits only so long for rows a teacher or a job holds.
+    if (safeErrorSummary(error).code === "55P03") {
+      throw new SeedConflictError(
+        "Data sedang dipakai proses lain. Tidak ada yang diubah. Tunggu sebentar lalu coba lagi.",
+      );
+    }
     throw error;
   }
 }

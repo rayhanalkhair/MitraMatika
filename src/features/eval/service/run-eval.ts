@@ -1,4 +1,5 @@
 import type { createGateway } from "@/lib/ai/gateway";
+import type { Grade } from "@/lib/grades";
 import type { AiCallLogger, AiCallRecord } from "@/lib/ai/logging";
 import {
   decidingClaims,
@@ -158,13 +159,22 @@ export const isMultipleChoice = (
   question: GeneratedQuestion,
 ): question is MultipleChoiceQuestion => "options" in question;
 
+const topicKeyOf = (grade: Grade, stableKey: string) => `${String(grade)}:${stableKey}`;
+
+/** The curriculum's scope notes by grade and topic key: one key may exist in two grades. */
+export function scopeNotesByTopic(
+  topics: readonly { grade: Grade; stableKey: string; scopeNotes: string }[],
+): Map<string, string> {
+  return new Map(topics.map((t) => [topicKeyOf(t.grade, t.stableKey), t.scopeNotes]));
+}
+
 export async function scoreGenerationSpec(
   gateway: ReturnType<typeof createGateway>,
   spec: GoldenGenerationSpec,
   topicScopeNotes: Map<string, string>,
   callLog: AiCallRecord[],
 ): Promise<GenerationItemResult> {
-  const scopeNotes = topicScopeNotes.get(spec.topicStableKey);
+  const scopeNotes = topicScopeNotes.get(topicKeyOf(spec.grade, spec.topicStableKey));
   const type = spec.type;
   if (scopeNotes === undefined) {
     return {
@@ -172,7 +182,7 @@ export async function scoreGenerationSpec(
       type,
       ok: false,
       schemaValid: false,
-      error: `Tidak ditemukan cakupan topik untuk ${spec.topicStableKey}.`,
+      error: `Tidak ditemukan cakupan topik untuk ${spec.topicStableKey} kelas ${String(spec.grade)}.`,
     };
   }
 

@@ -35,7 +35,7 @@
     },
     {
       "id": "spldv-substitusi-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "sistem-persamaan-linear-dua-variabel",
       "difficulty": "sedang",
       "stem_md": "Diketahui sistem persamaan $x + y = 10$ dan $x - y = 2$. Tentukan nilai $x$ dan $y$.",
@@ -52,7 +52,7 @@
     {
       "id": "relasi-fungsi-nilai-1",
       "grade": 8,
-      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
+      "topicStableKey": "relasi-dan-fungsi",
       "difficulty": "mudah",
       "stem_md": "Diketahui fungsi $f(x) = 2x - 3$. Tentukan nilai $f(5)$.",
       "options": [
@@ -68,7 +68,7 @@
     {
       "id": "garis-lurus-gradien-1",
       "grade": 8,
-      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
+      "topicStableKey": "persamaan-garis-lurus",
       "difficulty": "sedang",
       "stem_md": "Tentukan gradien garis lurus yang melalui titik $(2, 3)$ dan $(6, 11)$.",
       "options": [
@@ -115,7 +115,7 @@
     },
     {
       "id": "garis-sudut-pelurus-1",
-      "grade": 8,
+      "grade": 7,
       "topicStableKey": "garis-dan-sudut",
       "difficulty": "mudah",
       "stem_md": "Dua garis sejajar dipotong oleh sebuah garis transversal. Salah satu sudut yang terbentuk besarnya $65°$. Tentukan besar sudut yang berpelurus (bersuplemen) dengan sudut tersebut.",
@@ -131,7 +131,7 @@
     },
     {
       "id": "lingkaran-luas-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "lingkaran",
       "difficulty": "mudah",
       "stem_md": "Sebuah lingkaran berjari-jari 7 cm. Tentukan luas lingkaran tersebut (gunakan $\\pi = \\frac{22}{7}$).",
