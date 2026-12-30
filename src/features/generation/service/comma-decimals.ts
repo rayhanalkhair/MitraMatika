@@ -1,15 +1,22 @@
-// A model sometimes writes a decimal point in text students read. It is turned into the
-// Indonesian comma where it can only be a decimal: three digits after the point are thousands.
+// A model sometimes writes a decimal point in text students read. Inside a formula, where the
+// number stands alone, it is turned into the Indonesian comma. Anything less certain stays as
+// written: a wrong comma changes what a question says.
 
 const DISPLAYED = /_md$|^steps$|^key_points$/;
-// Not part of a longer dotted number, and not a LaTeX length such as "0.5em".
-const DECIMAL = /(?<![\d.,])(\d+)\.(\d{1,2}|\d{4,})(?!\d|\.\d|em|ex|pt|mu)/g;
-// "Pukul 07.30" is a time.
-const TIME = /(?:pukul|jam)\s*$/i;
+const FORMULA = /\$\$[\s\S]+?\$\$|(?<!\\)\$(?:\\[\s\S]|[^$\\\n])+\$/g;
+// A comma or semicolon that separates: a point, set, list or interval. "{,}" is a decimal comma
+// and "\," a space.
+const SEPARATOR = /(?<!\\)[,;]/;
+// Three digits after a point are thousands. Not after a letter (a command such as \times is no
+// letter here) or inside a longer dotted number, and not a LaTeX length.
+const DECIMAL =
+  /(?<![\d.])(?<!(?<![\\A-Za-z])[A-Za-z]+)(\d+)\.(\d{1,2}|\d{4,})(?!\d|\.\d|\s*(?:cm|mm|in|em|ex|pt|mu)(?![A-Za-z]))/g;
 
 const convert = (text: string) =>
-  text.replace(DECIMAL, (found, whole: string, part: string, at: number) =>
-    TIME.test(text.slice(0, at)) ? found : `${whole},${part}`,
+  text.replace(FORMULA, (formula) =>
+    SEPARATOR.test(formula.replace(/\{,\}/g, ""))
+      ? formula
+      : formula.replace(DECIMAL, "$1{,}$2"),
   );
 
 /** A model's answer with its displayed fields converted; machine values and claims stay. */

@@ -42,6 +42,7 @@ export const LENGTH_LIMITS = {
 // \right, LaTeX spacing commands and all whitespace. Case is handled by compareAnswers.
 function stripMath(text: string): string {
   return text
+    .replace(/\{,\}/g, ",")
     .replace(/\\text\{([^}]*)\}/g, "$1")
     .replace(/\\(?:left|right)\b/g, "")
     .replace(/\\[,;:! ]/g, "")
