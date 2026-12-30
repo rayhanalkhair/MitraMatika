@@ -73,6 +73,7 @@ export function useMaterialTopic<TOut>(
 
   return {
     fromMaterial,
+    grade,
     // Names the grade and the selection; null while the selection is incomplete.
     key,
     complete: key !== null,

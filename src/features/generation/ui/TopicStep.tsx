@@ -96,7 +96,9 @@ export function TopicStep({
               ) : materialTopicTitle !== undefined ? (
                 t("materialTopic.found", { title: materialTopicTitle })
               ) : (
-                t(material.failed ? "materialTopic.failed" : "materialTopic.none")
+                t(material.failed ? "materialTopic.failed" : "materialTopic.none", {
+                  grade: material.grade,
+                })
               )}
             </p>
             {canRetry && (

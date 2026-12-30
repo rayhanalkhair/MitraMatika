@@ -34,7 +34,8 @@ import {
   type AnyDb,
 } from "@/features/generation";
 import { confirmStructure } from "@/features/materials/service/structure";
-import { seedMaterial } from "@/features/materials/fixtures/library";
+import { seedMaterial, seedPages } from "@/features/materials/fixtures/library";
+import { findMaterialTopic } from "@/features/generation/service/material-topic";
 import { resetE2eAi, setScenario } from "@/lib/ai/e2e/control";
 import { createRuntimeGateway } from "@/lib/ai/runtime";
 import type { TokenBudget } from "@/lib/ai";
@@ -448,6 +449,27 @@ describe("activating the corrected catalogue with saved data", () => {
       now: NOW,
     });
     expect(saved).toMatchObject({ ok: true });
+  });
+
+  it("finds a moved chapter's topic only in the grade that now has it", async () => {
+    await activate();
+    await seedPages(database, {
+      ownerId: USER_A,
+      materialId: data.material,
+      texts: ["Latihan di rumah.", "Latihan di kelas.", "Latihan akhir."],
+    });
+    const found = async (grade: Grade, page: number) =>
+      (
+        await findMaterialTopic(db(), {
+          ownerId: USER_A,
+          selection: { materialId: data.material, scope: "pages", pages: [page] },
+          grade,
+        })
+      )?.stableKey ?? null;
+
+    expect(await found(9, 1)).toBe("lingkaran");
+    expect(await found(8, 1)).toBeNull();
+    expect(await found(8, 2)).toBe("statistika");
   });
 
   it("changes nothing when run a second time", async () => {

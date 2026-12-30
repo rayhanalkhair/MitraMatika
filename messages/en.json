@@ -245,7 +245,7 @@
       "waiting": "The topic is found once you choose a material.",
       "searching": "Finding the topic…",
       "found": "Topic: {title}",
-      "none": "No topic was found in this material. Choose one below.",
+      "none": "None of the Grade {grade} topics matches this material. Choose one below, or change the grade.",
       "failed": "The topic could not be looked up. Try again, or choose one below.",
       "retry": "Try again",
       "change": "Change",

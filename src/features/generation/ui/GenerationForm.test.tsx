@@ -1353,7 +1353,7 @@ describe("GenerationForm with the real topic picker", () => {
       await pickMaterial();
       expect(
         await screen.findByText(
-          "Topik tidak ditemukan dari materi ini. Pilih topiknya di bawah.",
+          "Tidak ada topik Kelas 8 yang cocok dengan materi ini. Pilih topiknya di bawah, atau ganti kelas.",
         ),
       ).toBeTruthy();
       expect(searchBox()).not.toBeNull();
