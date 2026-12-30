@@ -1,8 +1,9 @@
 "use client";
 
+import { Menu } from "@base-ui/react/menu";
 import { useTranslations } from "next-intl";
+import { useRef, useState } from "react";
 import { Layers, Minus, Plus, X } from "lucide-react";
-import { inputClass } from "@/components/forms/field-styles";
 import {
   compositionKindOf,
   COMPOSITION_KINDS,
@@ -11,6 +12,7 @@ import {
   type CompositionKind,
 } from "@/lib/question-types";
 import { destructiveTextClass } from "@/components/ui/destructive";
+import { SearchableSelect } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 
 /** The most questions one request holds (D-050). */
@@ -39,19 +41,32 @@ export interface DailyQuota {
 }
 
 const addClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg border border-dashed border-input bg-card px-4 text-sm font-semibold transition-colors duration-150 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-lg border border-dashed border-input bg-card px-4 text-sm font-semibold transition-colors duration-150 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-popup-open:bg-secondary";
+
+const menuItemClass =
+  "flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium text-foreground select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-highlighted:bg-secondary data-disabled:cursor-not-allowed data-disabled:opacity-50";
+
+// The kinds listed before the teacher adds another one.
+const COMMON_KINDS: readonly CompositionKind[] = [
+  "multiple_choice",
+  "short_answer",
+  "essay",
+];
 
 const stepClass =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-input bg-card transition-colors duration-150 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 function Stepper({
   label,
+  countKey,
   count,
   canDecrease,
   canIncrease,
   onChange,
 }: {
   label: string;
+  // Finds this count again, to focus it once its row is added.
+  countKey: string;
   count: number;
   canDecrease: boolean;
   canIncrease: boolean;
@@ -73,7 +88,9 @@ function Stepper({
       </button>
       <span
         aria-live="polite"
-        className="min-w-10 text-center font-heading text-lg font-bold tabular-nums"
+        tabIndex={-1}
+        data-count={countKey}
+        className="min-w-10 rounded-md text-center font-heading text-lg font-bold tabular-nums focus-visible:ring-2 focus-visible:ring-ring"
       >
         {count}
       </span>
@@ -93,8 +110,8 @@ function Stepper({
 }
 
 /**
- * The composition of a request: one row per enabled type with a stepper, one per stimulus set, then
- * the total and what is left of today's limit. The total is the sum of the rows and the sets (1 to
+ * The composition of a request: a row with a stepper per kind shown, one per stimulus set, a menu
+ * that adds the other kinds, then the total and what is left of today's limit. The total is the sum of the rows and the sets (1 to
  * 20) and may not pass the remainder.
  */
 export function CompositionRows({
@@ -119,6 +136,41 @@ export function CompositionRows({
   const ceiling = Math.min(MAX_REQUEST_TOTAL, quota?.remaining ?? MAX_REQUEST_TOTAL);
   const noneLeft = quota !== null && quota.remaining <= 0;
   const over = quota !== null && !noneLeft && total > quota.remaining;
+  const [shown, setShown] = useState(
+    () =>
+      new Set(
+        rows
+          .map((row) => row.type)
+          .filter((type) => COMMON_KINDS.includes(type) || (counts[type] ?? 0) > 0),
+      ),
+  );
+  const addable = rows.filter((row) => !shown.has(row.type));
+  const root = useRef<HTMLDivElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  // The row just added from the menu: its count takes the focus when the menu closes.
+  const added = useRef<string | null>(null);
+  const addedCount = () => {
+    const key = added.current;
+    added.current = null;
+    return key
+      ? (root.current?.querySelector<HTMLElement>(`[data-count="${key}"]`) ?? true)
+      : true;
+  };
+  const addKind = (type: CompositionKind) => {
+    added.current = type;
+    setShown((current) => new Set(current).add(type));
+    onChange(type, 1);
+  };
+  const removeKind = (type: CompositionKind) => {
+    setShown((current) => new Set([...current].filter((kind) => kind !== type)));
+    onChange(type, 0);
+    addRef.current?.focus();
+  };
+  const addSet = () => {
+    const id = Math.max(0, ...sets.map((set) => set.id)) + 1;
+    added.current = `set-${String(id)}`;
+    onSetsChange?.([...sets, { id, kind: "multiple_choice", count: MIN_SET_SIZE }]);
+  };
   const changeSet = (id: number, patch: Partial<StimulusSetRow>) => {
     onSetsChange?.(
       sets.map((set) => {
@@ -130,113 +182,156 @@ export function CompositionRows({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={root} className="flex flex-col gap-3">
       <ul className="flex flex-col gap-2">
-        {rows.map((row) => {
-          const label = t(`types.${row.type}`);
-          const count = counts[row.type] ?? 0;
-          return (
-            <li key={row.type}>
-              <div
-                role="group"
-                aria-label={label}
-                className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-2 pl-4"
-              >
-                <span className="font-medium">{label}</span>
-                <Stepper
-                  label={label}
-                  count={count}
-                  canDecrease={count > 0}
-                  canIncrease={total < ceiling}
-                  onChange={(next) => {
-                    onChange(row.type, next);
-                  }}
-                />
-              </div>
-            </li>
-          );
-        })}
+        {rows
+          .filter((row) => shown.has(row.type))
+          .map((row) => {
+            const label = t(`types.${row.type}`);
+            const count = counts[row.type] ?? 0;
+            return (
+              <li key={row.type}>
+                <div
+                  role="group"
+                  aria-label={label}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-2 pl-4"
+                >
+                  <span className="min-w-0 flex-1 basis-36 font-medium">{label}</span>
+                  <div className="ml-auto flex items-center gap-2">
+                    <Stepper
+                      label={label}
+                      countKey={row.type}
+                      count={count}
+                      canDecrease={count > 0}
+                      canIncrease={total < ceiling}
+                      onChange={(next) => {
+                        onChange(row.type, next);
+                      }}
+                    />
+                    {row.type === "multiple_choice" ? (
+                      // Keeps its stepper in line with the removable rows.
+                      <span aria-hidden="true" className="size-11" />
+                    ) : (
+                      <button
+                        type="button"
+                        className={cn(stepClass, destructiveTextClass)}
+                        aria-label={t("composition.remove", { type: label })}
+                        onClick={() => {
+                          removeKind(row.type);
+                        }}
+                      >
+                        <X aria-hidden="true" className="size-5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
       </ul>
-      {onSetsChange && (
-        <>
-          {sets.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {sets.map((set, index) => {
-                const number = String(index + 1);
-                const label = t("sets.name", { number });
-                return (
-                  <li key={set.id}>
-                    <div
-                      role="group"
-                      aria-label={label}
-                      className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-accent/30 p-2"
+      {shown.has("hitungan") && (
+        <p className="text-sm text-muted-foreground">{t("composition.hitunganHint")}</p>
+      )}
+      {onSetsChange && sets.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {sets.map((set, index) => {
+            const number = String(index + 1);
+            const label = t("sets.name", { number });
+            return (
+              <li key={set.id}>
+                <div
+                  role="group"
+                  aria-label={label}
+                  className="flex flex-col gap-2 rounded-lg border border-primary/30 bg-accent/30 p-2"
+                >
+                  <div className="flex items-center justify-between gap-2 pl-2">
+                    <span className="font-medium">{label}</span>
+                    <button
+                      type="button"
+                      className={cn(stepClass, destructiveTextClass)}
+                      aria-label={t("sets.remove", { number })}
+                      onClick={() => {
+                        onSetsChange(sets.filter((other) => other.id !== set.id));
+                        addRef.current?.focus();
+                      }}
                     >
-                      <div className="flex items-center justify-between gap-2 pl-2">
-                        <span className="font-medium">{label}</span>
-                        <button
-                          type="button"
-                          className={cn(stepClass, destructiveTextClass)}
-                          aria-label={t("sets.remove", { number })}
-                          onClick={() => {
-                            onSetsChange(sets.filter((other) => other.id !== set.id));
-                          }}
-                        >
-                          <X aria-hidden="true" className="size-5" />
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <select
-                          aria-label={t("sets.kind", { number })}
-                          value={set.kind}
-                          onChange={(event) => {
-                            const kind = COMPOSITION_KINDS.find(
-                              (candidate) => candidate === event.target.value,
-                            );
-                            if (kind) changeSet(set.id, { kind });
-                          }}
-                          className={`${inputClass} w-auto min-w-0 flex-1`}
-                        >
-                          {COMPOSITION_KINDS.map((kind) => (
-                            <option key={kind} value={kind}>
-                              {t(`types.${kind}`)}
-                            </option>
-                          ))}
-                        </select>
-                        <Stepper
-                          label={label}
-                          count={set.count}
-                          canDecrease={set.count > MIN_SET_SIZE}
-                          canIncrease={set.count < maxOfKind(set.kind) && total < ceiling}
-                          onChange={(count) => {
-                            changeSet(set.id, { count });
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <button
-            type="button"
-            className={addClass}
-            disabled={total + MIN_SET_SIZE > ceiling}
-            onClick={() => {
-              const id = Math.max(0, ...sets.map((set) => set.id)) + 1;
-              onSetsChange([
-                ...sets,
-                { id, kind: "multiple_choice", count: MIN_SET_SIZE },
-              ]);
-            }}
-          >
-            <Layers aria-hidden="true" className="size-4" />
-            {t("sets.add")}
-          </button>
-          {sets.length > 0 && (
-            <p className="text-sm text-muted-foreground">{t("sets.hint")}</p>
-          )}
-        </>
+                      <X aria-hidden="true" className="size-5" />
+                    </button>
+                  </div>
+                  <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <SearchableSelect
+                      aria-label={t("sets.kind", { number })}
+                      value={set.kind}
+                      onValueChange={(value) => {
+                        const kind = COMPOSITION_KINDS.find(
+                          (candidate) => candidate === value,
+                        );
+                        if (kind) changeSet(set.id, { kind });
+                      }}
+                      options={COMPOSITION_KINDS.map((kind) => ({
+                        value: kind,
+                        label: t(`types.${kind}`),
+                      }))}
+                      className="w-full min-w-0 sm:w-auto sm:flex-1"
+                    />
+                    <Stepper
+                      label={label}
+                      countKey={`set-${String(set.id)}`}
+                      count={set.count}
+                      canDecrease={set.count > MIN_SET_SIZE}
+                      canIncrease={set.count < maxOfKind(set.kind) && total < ceiling}
+                      onChange={(count) => {
+                        changeSet(set.id, { count });
+                      }}
+                    />
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {(addable.length > 0 || onSetsChange) && (
+        <Menu.Root>
+          <Menu.Trigger ref={addRef} type="button" className={addClass}>
+            <Plus aria-hidden="true" className="size-4" />
+            {t("composition.addType")}
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner align="start" sideOffset={4} className="z-50">
+              <Menu.Popup
+                finalFocus={addedCount}
+                className="flex min-w-56 flex-col rounded-lg border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                {addable.map((row) => (
+                  <Menu.Item
+                    key={row.type}
+                    disabled={total >= ceiling}
+                    onClick={() => {
+                      addKind(row.type);
+                    }}
+                    className={menuItemClass}
+                  >
+                    {t(`types.${row.type}`)}
+                  </Menu.Item>
+                ))}
+                {onSetsChange && (
+                  <Menu.Item
+                    disabled={total + MIN_SET_SIZE > ceiling}
+                    onClick={addSet}
+                    className={menuItemClass}
+                  >
+                    <Layers aria-hidden="true" className="size-4 shrink-0" />
+                    {t("sets.item")}
+                  </Menu.Item>
+                )}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
+      {sets.length > 0 && (
+        <p className="text-sm text-muted-foreground">{t("sets.hint")}</p>
       )}
       <p className="text-sm font-medium">{t("composition.total", { total })}</p>
       {quota && (

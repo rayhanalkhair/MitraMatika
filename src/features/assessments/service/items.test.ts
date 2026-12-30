@@ -771,3 +771,158 @@ describe("a stimulus set", () => {
     expect(pinned[0].stimulusId).not.toBe(stimulus.id);
   });
 });
+
+describe("the title of the first section", () => {
+  const firstTitle = async (s: Seed) =>
+    (
+      await database.db
+        .select({ title: assessmentSections.title })
+        .from(assessmentSections)
+        .where(eq(assessmentSections.id, s.first))
+    )[0].title;
+  const setType = (questionId: string, type: string) =>
+    database.db.update(questions).set({ type }).where(eq(questions.id, questionId));
+
+  it("follows the one kind of its questions, and says Soal when they are mixed", async () => {
+    const s = await seed();
+    await setType(s.a[0], "short_answer");
+    await setType(s.a[1], "short_answer");
+    await add(s, s.first, [0, 1]);
+    expect(await firstTitle(s)).toBe("A. Isian singkat");
+    await add(s, s.first, [2]);
+    expect(await firstTitle(s)).toBe("A. Soal");
+  });
+
+  it("changes a draft that still holds the old default at the next add", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    expect(await firstTitle(s)).toBe("A. Pilihan ganda");
+    await add(s, s.first, [0]);
+    expect(await firstTitle(s)).toBe("A. Uraian");
+  });
+
+  it("never changes a title the teacher typed", async () => {
+    const s = await seed();
+    await database.db
+      .update(assessmentSections)
+      .set({ title: "A. Bagian pertama" })
+      .where(eq(assessmentSections.id, s.first));
+    await setType(s.a[0], "essay");
+    await add(s, s.first, [0]);
+    expect(await firstTitle(s)).toBe("A. Bagian pertama");
+  });
+
+  it("leaves it alone when the questions go to another section", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await add(s, s.second, [0]);
+    expect(await firstTitle(s)).toBe("A. Pilihan ganda");
+  });
+
+  const remove = async (s: Seed, index: number) => {
+    const { id } = await itemOf(s, index);
+    await asUser(USER_A, (tx) => removeItem(tx, { ownerId: USER_A, itemId: id }));
+  };
+  const move = async (s: Seed, index: number, toSectionId: string) => {
+    const { id } = await itemOf(s, index);
+    await asUser(USER_A, (tx) =>
+      moveItem(tx, { ownerId: USER_A, itemId: id, toSectionId, toIndex: 0 }),
+    );
+  };
+
+  it("follows what is left after a removal, and says Soal once it is empty", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await add(s, s.first, [0, 1]);
+    expect(await firstTitle(s)).toBe("A. Soal");
+    await remove(s, 1);
+    expect(await firstTitle(s)).toBe("A. Uraian");
+    await remove(s, 0);
+    expect(await firstTitle(s)).toBe("A. Soal");
+  });
+
+  it("follows a question moved out of it and into it", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await add(s, s.first, [0, 1]);
+    await move(s, 1, s.second);
+    expect(await firstTitle(s)).toBe("A. Uraian");
+    await move(s, 1, s.first);
+    expect(await firstTitle(s)).toBe("A. Soal");
+  });
+
+  it("keeps a typed title through a removal and a move", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await add(s, s.first, [0, 1]);
+    await database.db
+      .update(assessmentSections)
+      .set({ title: "A. Bagian pertama" })
+      .where(eq(assessmentSections.id, s.first));
+    await move(s, 1, s.second);
+    await remove(s, 0);
+    expect(await firstTitle(s)).toBe("A. Bagian pertama");
+  });
+
+  it("leaves a finalised assessment as it is", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await database.db
+      .update(assessments)
+      .set({ status: "approved", approvedAt: NOW, approvedSnapshotHash: "a".repeat(64) })
+      .where(eq(assessments.id, s.assessmentId));
+    const result = await asUser(USER_A, (tx) =>
+      addItems(tx, {
+        ownerId: USER_A,
+        assessmentId: s.assessmentId,
+        sectionId: s.first,
+        questionIds: [s.a[0]],
+      }),
+    );
+    expect(result).toMatchObject({ ok: false, error: "approved" });
+    expect(await firstTitle(s)).toBe("A. Pilihan ganda");
+  });
+});
+
+describe("a question with a picture in the editor", () => {
+  it("carries the address and the alt text of the pinned version", async () => {
+    const s = await seed();
+    const [version] = await database.db
+      .select()
+      .from(questionVersions)
+      .where(eq(questionVersions.questionId, s.a[0]));
+    const [pictured] = await database.db
+      .insert(questionVersions)
+      .values({
+        ...version,
+        id: undefined,
+        versionNo: version.versionNo + 1,
+        illustration: {
+          key: `illustrations/${USER_A}/${s.a[0]}/x.png`,
+          contentType: "image/png",
+          width: 768,
+          height: 512,
+          bytes: 10,
+          alt: "Gambar ilustrasi: pasar",
+          promptHash: "h",
+        },
+      })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: pictured.id, approvedVersionId: pictured.id })
+      .where(eq(questions.id, s.a[0]));
+    await add(s, s.first, [0, 1]);
+    const view = await asUser(USER_A, (tx) =>
+      getAssessmentEditor(tx, { ownerId: USER_A, assessmentId: s.assessmentId }),
+    );
+    const [first, second] = view?.sections[0].items ?? [];
+    expect(first.illustration).toEqual({
+      src: `/api/illustrations/${pictured.id}`,
+      alt: "Gambar ilustrasi: pasar",
+      width: 768,
+      height: 512,
+    });
+    expect(second.illustration).toBeUndefined();
+  });
+});

@@ -23,6 +23,7 @@ export type EditStimulusResult =
         | "not_ready"
         | "regenerating"
         | "invalid"
+        | "hourly_limit"
         | "generic";
     };
 
@@ -63,12 +64,15 @@ export async function editStimulusAction(raw: unknown): Promise<EditStimulusResu
       now: new Date(),
     });
     if (!result.ok) {
-      const { code } = result.error;
-      return {
-        ok: false,
-        reason:
-          code === "notFound" ? "not_found" : code === "notReady" ? "not_ready" : code,
-      };
+      const reasons = {
+        notFound: "not_found",
+        notReady: "not_ready",
+        hourlyLimit: "hourly_limit",
+        stale: "stale",
+        regenerating: "regenerating",
+        invalid: "invalid",
+      } as const;
+      return { ok: false, reason: reasons[result.error.code] };
     }
     // Ids only: never the text.
     for (const { questionId } of members) {

@@ -6,19 +6,14 @@ import { PageContainer } from "./PageContainer";
 afterEach(cleanup);
 
 describe("PageContainer", () => {
-  it("default width has max-w-7xl and narrow has max-w-3xl", () => {
-    const { container, rerender } = render(<PageContainer>x</PageContainer>);
+  it("fills the window: side padding only, no max width", () => {
+    const { container } = render(<PageContainer>x</PageContainer>);
     const el = container.firstElementChild as HTMLElement;
-    expect(el.className).toContain("max-w-7xl");
-    expect(el.className).toContain("mx-auto");
+    expect(el.className).not.toContain("max-w-");
     expect(el.className).toContain("w-full");
     expect(el.className).toContain("min-w-0");
     expect(el.className).toContain("px-4");
     expect(el.className).toContain("sm:px-8");
-    rerender(<PageContainer width="narrow">x</PageContainer>);
-    const narrow = container.firstElementChild as HTMLElement;
-    expect(narrow.className).toContain("max-w-3xl");
-    expect(narrow.className).not.toContain("max-w-7xl");
   });
 
   it("merges a className and adds no landmark", () => {

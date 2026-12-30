@@ -48,7 +48,7 @@ export default async function QuestionHistoryPage({
   const t = await getTranslations("bank.history");
   const { history, selected } = loaded;
   return (
-    <PageContainer width="narrow" className="flex flex-col">
+    <PageContainer className="flex flex-col">
       <div>
         <Link
           href={`/question-bank/${id}${history.banked ? "" : "/edit"}`}

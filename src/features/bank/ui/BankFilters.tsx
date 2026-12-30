@@ -7,6 +7,8 @@ import { ListFilter, X } from "lucide-react";
 import { formatBankDate } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { COGNITIVE_LEVELS, ENABLED_QUESTION_TYPES } from "@/lib/question-types";
+import { SearchableSelect } from "@/components/ui/combobox";
+import { Select } from "@/components/ui/select";
 import { BANK_SORTS, BANK_STATUSES, type BankQuery } from "../schema/bank-query";
 import {
   BANK_PATH,
@@ -46,8 +48,8 @@ function Field({
   );
 }
 
-// The facet controls, a GET form (works without JavaScript; the URL is the state). Wide screens show
-// it inline; on a phone it opens as a full-screen sheet from the "Filter" button.
+// The facet controls, a GET form (the URL is the state; the dropdowns need JavaScript). Wide screens
+// show it inline; on a phone it opens as a full-screen sheet from the "Filter" button.
 export function BankFilters({ query, facets }: { query: BankQuery; facets: BankFacets }) {
   const t = useTranslations("bank.filters");
   const tr = useTranslations("review");
@@ -56,6 +58,7 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
   const buttonRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const wasOpen = useRef(false);
+  const any = { value: "", label: t("all") };
   const active = (
     [
       "grade",
@@ -70,11 +73,18 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
       "to",
     ] as const
   ).filter((key) => query[key] !== undefined).length;
+  // A bookmarked value may be gone from the facets: it still needs a name, and to be posted.
+  const offering = (options: { value: string; label: string }[], current = "") =>
+    current === "" || options.some((option) => option.value === current)
+      ? [any, ...options]
+      : [any, ...options, { value: current, label: t("unknown") }];
 
   useEffect(() => {
     if (open) {
       formRef.current
-        ?.querySelector<HTMLElement>("select, input:not([type=hidden])")
+        ?.querySelector<HTMLElement>(
+          "[role=combobox], input:not([type=hidden]):not([aria-hidden])",
+        )
         ?.focus();
       const onKey = (event: KeyboardEvent) => {
         if (event.key === "Escape") {
@@ -103,13 +113,10 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
   // Empty controls stay out of the URL: a disabled field is not submitted.
   // They are enabled again right after, so a back navigation does not restore disabled controls.
   function dropEmpty(event: SyntheticEvent<HTMLFormElement>) {
-    const dropped: (HTMLSelectElement | HTMLInputElement)[] = [];
+    const dropped: HTMLInputElement[] = [];
     for (const el of event.currentTarget.elements) {
-      if (
-        (el instanceof HTMLSelectElement || el instanceof HTMLInputElement) &&
-        el.type !== "hidden" &&
-        el.value === ""
-      ) {
+      // A dropdown's value sits in an input of its own, so this covers the dropdowns too.
+      if (el instanceof HTMLInputElement && el.type !== "hidden" && el.value === "") {
         el.disabled = true;
         dropped.push(el);
       }
@@ -184,109 +191,103 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
           <input key={name} type="hidden" name={name} value={value} />
         ))}
         <Field label={t("grade")} htmlFor="bank-grade">
-          <select
+          <Select
             id="bank-grade"
             name="grade"
-            defaultValue={query.grade ?? ""}
+            defaultValue={String(query.grade ?? "")}
+            options={offering(
+              facets.grades.map((grade) => ({
+                value: String(grade),
+                label: t("gradeOption", { grade }),
+              })),
+              String(query.grade ?? ""),
+            )}
             className={CONTROL}
-          >
-            <option value="">{t("all")}</option>
-            {facets.grades.map((grade) => (
-              <option key={grade} value={grade}>
-                {t("gradeOption", { grade })}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <Field label={t("element")} htmlFor="bank-element">
-          <select
+          <Select
             id="bank-element"
             name="elementId"
             defaultValue={query.elementId ?? ""}
+            options={offering(
+              facets.elements.map(({ id, name }) => ({ value: id, label: name })),
+              query.elementId,
+            )}
             className={CONTROL}
-          >
-            <option value="">{t("all")}</option>
-            {facets.elements.map((element) => (
-              <option key={element.id} value={element.id}>
-                {element.name}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <Field label={t("topic")} htmlFor="bank-topic">
-          <select
+          <SearchableSelect
             id="bank-topic"
             name="topicId"
             defaultValue={query.topicId ?? ""}
+            options={offering(
+              facets.topics.map(({ id, title }) => ({ value: id, label: title })),
+              query.topicId,
+            )}
             className={CONTROL}
-          >
-            <option value="">{t("all")}</option>
-            {facets.topics.map((topic) => (
-              <option key={topic.id} value={topic.id}>
-                {topic.title}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <Field label={t("type")} htmlFor="bank-type">
-          <select
+          <Select
             id="bank-type"
             name="type"
             defaultValue={query.type ?? ""}
+            options={[
+              any,
+              ...ENABLED_QUESTION_TYPES.map((value) => ({
+                value,
+                label: tTypes(value),
+              })),
+            ]}
             className={CONTROL}
-          >
-            <option value="">{t("all")}</option>
-            {ENABLED_QUESTION_TYPES.map((value) => (
-              <option key={value} value={value}>
-                {tTypes(value)}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <Field label={t("level")} htmlFor="bank-level">
-          <select
+          <Select
             id="bank-level"
             name="level"
             defaultValue={query.level ?? ""}
+            options={[
+              any,
+              ...COGNITIVE_LEVELS.map((value) => ({
+                value,
+                label: value.toUpperCase(),
+              })),
+            ]}
             className={CONTROL}
-          >
-            <option value="">{t("all")}</option>
-            {COGNITIVE_LEVELS.map((value) => (
-              <option key={value} value={value}>
-                {value.toUpperCase()}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <Field label={t("difficulty")} htmlFor="bank-difficulty">
-          <select
+          <Select
             id="bank-difficulty"
             name="difficulty"
             defaultValue={query.difficulty ?? ""}
+            options={[
+              any,
+              ...(["mudah", "sedang", "sulit"] as const).map((value) => ({
+                value,
+                label: tr(`difficulty.${value}`),
+              })),
+            ]}
             className={CONTROL}
-          >
-            <option value="">{t("all")}</option>
-            {(["mudah", "sedang", "sulit"] as const).map((value) => (
-              <option key={value} value={value}>
-                {tr(`difficulty.${value}`)}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <Field label={t("status")} htmlFor="bank-status">
-          <select
+          <Select
             id="bank-status"
             name="status"
             defaultValue={query.status ?? ""}
+            options={[
+              any,
+              ...BANK_STATUSES.map((value) => ({
+                value,
+                label: tr(`statuses.${value}`),
+              })),
+            ]}
             className={CONTROL}
-          >
-            <option value="">{t("all")}</option>
-            {BANK_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {tr(`statuses.${value}`)}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
           <input
@@ -317,18 +318,16 @@ export function BankFilters({ query, facets }: { query: BankQuery; facets: BankF
           />
         </Field>
         <Field label={t("sort")} htmlFor="bank-sort">
-          <select
+          <Select
             id="bank-sort"
             name="sort"
             defaultValue={query.sort}
+            options={BANK_SORTS.map((value) => ({
+              value,
+              label: t(`sorts.${value}`),
+            }))}
             className={CONTROL}
-          >
-            {BANK_SORTS.map((value) => (
-              <option key={value} value={value}>
-                {t(`sorts.${value}`)}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <div className="flex flex-wrap gap-2 lg:col-span-4 lg:justify-end">
           <button

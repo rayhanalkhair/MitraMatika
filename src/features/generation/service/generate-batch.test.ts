@@ -149,6 +149,16 @@ const wrongKey = (n: number) => ({ ...questionJson(n), correctLabel: "A" });
 
 const batchOf = (items: unknown[]) => JSON.stringify({ questions: items });
 
+// A batch that comes out short is followed by one top-up call; here it gets nothing usable.
+const NO_TOP_UP = new Error("no answer");
+
+async function withTopUp(handler: ReturnType<typeof setup>["handler"], jobId: string) {
+  const first = await handler(await buildContext(database.db, jobId, { now: NOW }));
+  expect(first.kind).toBe("defer");
+  const context = await buildContext(database.db, jobId, { now: NOW });
+  return handler({ ...context, progress: first.progress ?? null });
+}
+
 const setOf = (count: number, stimulus: unknown) =>
   JSON.stringify({
     stimulus,
@@ -261,6 +271,22 @@ describe("generate_batch handler", () => {
     expect(versions.map((v) => v.stimulusId)).toEqual(Array(3).fill(rows[0].id));
     const [call] = await database.db.select().from(aiCalls);
     expect(call.promptVersion).toBe("generate-mc.id@6+stimulus-set.id@2");
+    expect(await requestStatus(requestId)).toBe("succeeded");
+  });
+
+  it("keeps a set question that points at a picture, which its stimulus may hold", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedSet(c);
+    const items = [1, 2, 3].map((n) => ({
+      ...questionJson(n),
+      stem_md: `Perhatikan gambar. Hitung $${String(n)} + ${String(n)}$.`,
+    }));
+    const { handler } = setup([
+      JSON.stringify({ stimulus: { body_md: "Denah taman." }, questions: items }),
+    ]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
     expect(await requestStatus(requestId)).toBe("succeeded");
   });
 
@@ -430,9 +456,9 @@ describe("generate_batch handler", () => {
       quantity: 5,
       ...c,
     });
-    const { handler } = setup([batchJson(3)]);
+    const { handler } = setup([batchJson(3), NO_TOP_UP]);
 
-    const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    const result = await withTopUp(handler, jobId);
 
     expect(result).toEqual({
       kind: "done",
@@ -462,9 +488,10 @@ describe("generate_batch handler", () => {
         questionJson(4),
         questionJson(5),
       ]),
+      NO_TOP_UP,
     ]);
 
-    const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    const result = await withTopUp(handler, jobId);
 
     expect(result).toEqual({
       kind: "done",
@@ -515,9 +542,9 @@ describe("generate_batch handler", () => {
       quantity: 2,
       ...c,
     });
-    const { handler } = setup([batchOf([questionJson(1), wrongKey(2)])]);
+    const { handler } = setup([batchOf([questionJson(1), wrongKey(2)]), NO_TOP_UP]);
 
-    await handler(await buildContext(database.db, jobId, { now: NOW }));
+    await withTopUp(handler, jobId);
 
     const versions = await database.db.select().from(questionVersions);
     expect(versions.map((v) => v.stemMd)).toEqual(["Hitung $1 + 1$."]);
@@ -555,6 +582,48 @@ describe("generate_batch handler", () => {
     expect(event).toMatchObject({
       metadata: { rejected: 1, findings: { key_not_final_answer: 1 } },
     });
+  });
+
+  it("says which figure fields could not be read when no question passes", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      ...c,
+      params: {
+        grade: 8,
+        topicId: c.topicId,
+        topicStableKey: "spldv",
+        topicTitle: "SPLDV",
+        curriculumVersionId: c.versionId,
+        quantity: 1,
+        difficulty: "sedang",
+        version: 2,
+        style: "kontekstual",
+        figures: "auto",
+        levels: { lots: 20, mots: 40, hots: 40 },
+        composition: [{ type: "multiple_choice", count: 1 }],
+      },
+    });
+    const { handler } = setup([
+      batchOf([
+        {
+          ...questionJson(1),
+          stem_md: "Perhatikan gambar berikut. Hitung $1 + 1$.",
+          figure: { kind: "circle", radius: { length: ["rahasia"] } },
+        },
+      ]),
+    ]);
+
+    await expect(
+      handler(await buildContext(database.db, jobId, { now: NOW, attempts: 2 })),
+    ).rejects.toMatchObject({ code: "structural_failed" });
+
+    const [event] = await database.db.select().from(usageEvents);
+    expect(event.metadata).toMatchObject({
+      findings: { figure_invalid: 1 },
+      figurePaths: { "circle.radius.length": 1 },
+    });
+    expect(JSON.stringify(event.metadata)).not.toContain("rahasia");
   });
 
   it("fails the attempt when no question passes, recording the spent tokens", async () => {

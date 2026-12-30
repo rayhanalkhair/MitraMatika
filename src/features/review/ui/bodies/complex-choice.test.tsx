@@ -73,3 +73,18 @@ describe("ComplexMistakes", () => {
     expect(container.innerHTML).toBe("");
   });
 });
+
+describe("ComplexStatements on a phone", () => {
+  // Widths are CSS: the classes are what a unit test can see. The browser run measures the result.
+  it("gives the tick columns less width, so numbers in a statement stay whole", () => {
+    renderWithIntl(
+      <ComplexStatements question={{ variant: "true_false", statements }} />,
+    );
+    for (const name of ["Benar", "Salah"]) {
+      const column = screen.getByRole("columnheader", { name });
+      expect(column.className).toContain("w-13");
+      expect(column.className).toContain("sm:w-18");
+    }
+    expect(screen.getAllByRole("rowheader")[0].className).toContain("px-1.5");
+  });
+});

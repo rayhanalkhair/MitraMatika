@@ -17,6 +17,7 @@ vi.mock("../actions/edit-question", () => ({
   editQuestionAction: mocks.editQuestionAction,
 }));
 
+import { chooseOption } from "@/test/select";
 import type { EditInput } from "../schema/edit-input";
 import { QuestionEditor } from "./QuestionEditor";
 
@@ -108,9 +109,9 @@ describe("QuestionEditor", () => {
   it("shows the thinking level and saves a changed one", async () => {
     const user = userEvent.setup();
     renderEditor({ initial: { ...initial, level: "mots" } });
-    const level = screen.getByLabelText<HTMLSelectElement>("Tingkat berpikir");
-    expect(level.value).toBe("mots");
-    await user.selectOptions(level, "HOTS");
+    const level = screen.getByLabelText("Tingkat berpikir");
+    expect(level.textContent).toBe("MOTS");
+    await chooseOption(level, "HOTS", user);
     await user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
     await waitFor(() => {
       expect(mocks.editQuestionAction).toHaveBeenCalled();
@@ -122,9 +123,9 @@ describe("QuestionEditor", () => {
 
   it("offers no level for a question that has none", () => {
     renderEditor();
-    const level = screen.getByLabelText<HTMLSelectElement>("Tingkat berpikir");
-    expect(level.value).toBe("");
-    expect(level.selectedOptions[0].textContent).toBe("Belum ditentukan");
+    expect(screen.getByLabelText("Tingkat berpikir").textContent).toBe(
+      "Belum ditentukan",
+    );
   });
 
   it("updates the preview while typing", async () => {

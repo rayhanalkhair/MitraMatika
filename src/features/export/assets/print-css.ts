@@ -133,6 +133,15 @@ table.matching th + th, table.matching td.pick { width: 54pt; text-align: center
 table.matching th + th + th { width: auto; text-align: left; }
 table.matching thead { display: table-header-group; }
 table.matching tr { break-inside: avoid; }
+table.statements .katex, table.matching .katex { display: inline-block; }
+@media screen and (max-width: 480px) {
+  .item { gap: 4pt; }
+  .item .num { min-width: 14pt; }
+  table.statements th, table.statements td, table.matching th, table.matching td { padding: 3pt; font-size: 10pt; }
+  table.statements th { overflow-wrap: normal; }
+  table.statements th + th, table.statements td.tick { width: 34pt; }
+  table.matching th + th, table.matching td.pick { width: 36pt; }
+}
 .stimulus { margin: 8pt 0 6pt; }
 .stimulus-heading { font-weight: bold; margin: 0 0 4pt; break-after: avoid; }
 .figure { margin: 4pt 0; break-inside: avoid; }

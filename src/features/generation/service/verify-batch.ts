@@ -663,7 +663,10 @@ async function regenerateQuestion(
 
       // The first replacement that passes the structural checks (a batch may carry a surplus).
       const replacement = result.value.questions.find(
-        (candidate) => typeDef(version.type).structuralChecks(candidate).length === 0,
+        (candidate) =>
+          typeDef(version.type).structuralChecks(candidate, {
+            inSet: Boolean(pack.stimulus),
+          }).length === 0,
       );
       // Shuffled like the first version (generate-batch.ts), before it is saved.
       const question = replacement

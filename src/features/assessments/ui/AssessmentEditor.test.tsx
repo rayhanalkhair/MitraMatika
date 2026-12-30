@@ -4,6 +4,7 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { renderWithIntl } from "@/test/intl";
+import { chooseOption } from "@/test/select";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -352,7 +353,7 @@ describe("AssessmentEditor picker", () => {
     expect(add.disabled).toBe(true);
 
     await userEvent.click(first);
-    await userEvent.selectOptions(
+    await chooseOption(
       within(panel).getByLabelText("Tambahkan ke bagian"),
       "A. Pilihan ganda",
     );
@@ -404,6 +405,23 @@ describe("AssessmentEditor picker", () => {
     expect(within(panel).getByRole("link", { name: "Tutup" }).getAttribute("href")).toBe(
       `/assessment-builder/${ASSESSMENT_ID}`,
     );
+  });
+
+  it("posts the filters chosen in its dropdowns with the search", async () => {
+    renderEditor({ picker });
+    const panel = screen.getByRole("region", { name: "Tambah soal ke B. Uraian" });
+    await chooseOption(within(panel).getByLabelText("Topik"), "SPLDV");
+    await chooseOption(within(panel).getByLabelText("Tingkat kesulitan"), "Sulit");
+
+    const form = within(panel).getByRole<HTMLFormElement>("search");
+
+    expect(Object.fromEntries(new FormData(form))).toEqual({
+      pick: S2,
+      q: "hitung",
+      grade: "",
+      topicId: "tt",
+      difficulty: "sulit",
+    });
   });
 
   it("says so when nothing matches or the bank is empty", () => {

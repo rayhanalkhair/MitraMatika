@@ -4,6 +4,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { renderWithIntl } from "@/test/intl";
+import { chooseOption } from "@/test/select";
 import type { TemplateFormState, TemplateView } from "../schema/template";
 
 const actions = vi.hoisted(() => ({
@@ -58,8 +59,8 @@ describe("TemplateForm", () => {
     await userEvent.type(subject, "Fisika");
     expect(within(preview).getByText(/Fisika/)).toBeTruthy();
 
-    await userEvent.selectOptions(screen.getByLabelText("Ukuran kertas"), "F4");
-    await userEvent.selectOptions(screen.getByLabelText("Huruf"), "arial");
+    await chooseOption(screen.getByLabelText("Ukuran kertas"), /^F4/);
+    await chooseOption(screen.getByLabelText("Huruf"), /^Arial/);
     expect(screen.getByText("F4 (215 × 330 mm) · Arial 12 pt")).toBeTruthy();
     expect(preview.getAttribute("style")).toContain("Arial");
   });

@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { T, expectNoAxeViolations, fillDailyUsage, resetScenario } from "./helpers";
+import {
+  T,
+  expectNoAxeViolations,
+  fillDailyUsage,
+  pickTopic,
+  resetScenario,
+  toQuestions,
+} from "./helpers";
 
 test.describe("daily question limit", () => {
   test.afterEach(async ({ request }) => {
@@ -16,13 +23,19 @@ test.describe("daily question limit", () => {
     await fillDailyUsage(request);
 
     await page.goto("/generate");
+    await pickTopic(page);
+    await toQuestions(page);
     await expect(page.getByText("Sisa hari ini: 0 dari 30 soal")).toBeVisible();
     await expect(
       page.getByRole("alert").filter({ hasText: "Batas harian sudah terpakai." }),
     ).toBeVisible();
+    // The summary, and so the request, cannot be reached.
     await expect(
-      page.getByRole("button", { name: T.submit, exact: true }),
+      page.getByRole("button", { name: "Lanjut ke Ringkasan", exact: true }),
     ).toBeDisabled();
+    await expect(page.getByRole("button", { name: T.submit, exact: true })).toHaveCount(
+      0,
+    );
     await expectNoAxeViolations(page, "/generate with nothing left today");
   });
 });

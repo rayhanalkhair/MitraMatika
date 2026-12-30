@@ -116,7 +116,7 @@ export default async function BuatSoalPage({
   );
 
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       <PageHeader title={t("nav.buatSoal")} description={t("generate.pageDescription")} />
       {!catalogue.ok || !catalogue.version || catalogue.topics.length === 0 ? (
         <div className="flex flex-col gap-4">
@@ -143,6 +143,11 @@ export default async function BuatSoalPage({
           materialsTruncated={materials.truncated}
           quota={quota}
           pictures={picturesAvailable()}
+          topics={catalogue.topics.map(({ stableKey, title, element }) => ({
+            stableKey,
+            title,
+            element,
+          }))}
         >
           <TopicPicker
             topics={catalogue.topics}

@@ -58,6 +58,21 @@ describe("AppShell", () => {
     expect(main.className).toContain("md:pb-0");
   });
 
+  it("keeps the bottom bar when the sidebar is hidden, and offers it back from md only", () => {
+    renderWithIntl(
+      <AppShell user={user} sidebar="hidden">
+        <p>isi</p>
+      </AppShell>,
+    );
+    const bottom = screen.getByRole("navigation", { name: "Menu bawah" });
+    expect(bottom.className).toContain("md:hidden");
+    expect(screen.queryByRole("navigation", { name: "Menu utama" })).toBeNull();
+    const show = screen.getByRole("button", { name: "Tampilkan menu" });
+    expect(show.className).toContain("hidden");
+    expect(show.className).toContain("md:inline-flex");
+    expect(show.className).toContain("size-11");
+  });
+
   it("renders the top bar banner above the content", () => {
     renderWithIntl(
       <AppShell user={user}>

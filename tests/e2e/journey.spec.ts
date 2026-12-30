@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  addKind,
+  sendRequest,
+  toQuestions,
   GENERATION_WAIT,
   NAVIGATION_TIMEOUT,
   T,
@@ -44,11 +47,12 @@ test.describe("happy path", () => {
 
     await page.goto("/generate");
     await pickTopic(page);
+    await toQuestions(page);
     await page.getByText("Opsi lain").click();
     const pictures = page.getByRole("group", { name: "Gambar ilustrasi" });
     await expect(pictures.getByRole("radio", { name: "Tidak" })).toBeChecked();
     await pictures.getByText("Ya", { exact: true }).click();
-    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await sendRequest(page);
     await waitForReviewReady(page, 5);
 
     // The pictures are drawn after the questions, and the list keeps reading until they are.
@@ -167,21 +171,22 @@ test.describe("every built type in one request", () => {
   test("a mixed request is reviewed, edited, banked and exported", async ({ page }) => {
     await page.goto("/generate");
     await pickTopic(page);
+    await toQuestions(page);
     const fewer = page.getByRole("button", {
       name: "Kurangi Pilihan ganda",
       exact: true,
     });
     for (let i = 0; i < 3; i += 1) await fewer.click();
     await page.getByRole("button", { name: "Tambah Isian singkat" }).click();
-    await page.getByRole("button", { name: "Tambah Hitungan" }).click();
-    await page.getByRole("button", { name: "Tambah PG kompleks: pilih semua" }).click();
-    await page.getByRole("button", { name: "Tambah PG kompleks: Benar/Salah" }).click();
+    await addKind(page, "Hitungan");
+    await addKind(page, "PG kompleks: pilih semua");
+    await addKind(page, "PG kompleks: Benar/Salah");
     await page.getByRole("button", { name: "Tambah Uraian" }).click();
-    await page.getByRole("button", { name: "Tambah Menjodohkan" }).click();
-    await page.getByRole("button", { name: "Tambah Pilihan ganda beralasan" }).click();
+    await addKind(page, "Menjodohkan");
+    await addKind(page, "Pilihan ganda beralasan");
     await expect(page.getByText("Total 9 soal")).toBeVisible();
     await expectNoAxeViolations(page, "the composition");
-    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await sendRequest(page);
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
 
     await waitForReviewReady(page, 9);
@@ -241,14 +246,19 @@ test.describe("every built type in one request", () => {
     await expect(pair).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await expectNoAxeViolations(page, "the menjodohkan editor");
     await expectNoHorizontalScroll(page, "the menjodohkan editor");
-    const keyed = await pair.inputValue();
-    await pair.focus();
-    const [away, back] =
-      keyed === "A" ? ["ArrowDown", "ArrowUp"] : ["ArrowUp", "ArrowDown"];
-    await pair.press(away);
-    await expect(pair).not.toHaveValue(keyed);
-    await pair.press(back);
-    await expect(pair).toHaveValue(keyed);
+    const keyed = (await pair.textContent()) ?? "";
+    const [away, back] = keyed.startsWith("A.")
+      ? ["ArrowDown", "ArrowUp"]
+      : ["ArrowUp", "ArrowDown"];
+    const chosen = page.getByRole("option", { selected: true });
+    for (const arrow of [away, back]) {
+      await pair.press("Enter");
+      await expect(chosen).toBeFocused();
+      await page.keyboard.press(arrow);
+      await page.keyboard.press("Enter");
+      await expect(pair).toBeFocused();
+    }
+    await expect(pair).toHaveText(keyed);
     const why = page.getByRole("textbox", { name: "Pembahasan" });
     await why.fill(`${await why.inputValue()} Cocokkan satu per satu.`);
     await page.getByRole("button", { name: "Simpan versi baru" }).click();
@@ -389,7 +399,7 @@ test.describe("figures", () => {
     // Figures are on without the teacher asking.
     await page.goto("/generate");
     await pickTopic(page);
-    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await sendRequest(page);
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
     await waitForReviewReady(page, 5);
 
@@ -506,16 +516,17 @@ test.describe("a stimulus set", () => {
     // Two questions of their own and one set of three.
     await page.goto("/generate");
     await pickTopic(page);
+    await toQuestions(page);
     for (let i = 0; i < 3; i += 1) {
       await page
         .getByRole("button", { name: "Kurangi Pilihan ganda", exact: true })
         .click();
     }
-    await page.getByRole("button", { name: "Tambah soal berstimulus" }).click();
+    await addKind(page, "Soal berstimulus");
     await expect(page.getByText("Total 5 soal", { exact: true })).toBeVisible();
     await expectNoAxeViolations(page, "the composition with a set");
     await expectNoHorizontalScroll(page, "the composition with a set");
-    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await sendRequest(page);
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
     await waitForReviewReady(page, 5);
 

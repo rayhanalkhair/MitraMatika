@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type SubmitEvent } from "react";
 import { ChevronDown, Folder, FolderOpen } from "lucide-react";
+import { SearchableSelect } from "@/components/ui/combobox";
 import { TrashFolderButton } from "@/features/trash/ui/TrashFolderButton";
 import { cn } from "@/lib/utils";
 import {
@@ -46,6 +47,7 @@ export function FolderTree({
   const id = useId();
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState(0);
 
   const top = folders.filter((folder) => folder.parentId === null);
   const childrenOf = (parentId: string) =>
@@ -54,6 +56,12 @@ export function FolderTree({
   // Kept here, not derived from `current`: going back to "all materials" must not close the block
   // under the teacher's pointer.
   const [open, setOpen] = useState(current !== null);
+
+  const insideOptions = (parents: FolderItem[]) =>
+    parents.map((folder) => ({
+      value: folder.id,
+      label: t("create.inside", { name: folder.name }),
+    }));
 
   async function run(
     action: () => Promise<FolderActionState>,
@@ -75,7 +83,10 @@ export function FolderTree({
       setNotice({ kind: "alert", text: t(`errors.${result.error}`) });
       return;
     }
-    form?.reset();
+    if (form) {
+      form.reset();
+      setCreated((count) => count + 1);
+    }
     setNotice({ kind: "status", text: success });
     router.refresh();
   }
@@ -203,23 +214,21 @@ export function FolderTree({
                 }}
                 className="flex min-w-0 flex-col gap-2"
               >
-                <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-                  {t("current.move")}
-                  <select
+                <div className="flex min-w-0 flex-col gap-1">
+                  <label htmlFor={`${id}-move`} className="text-sm font-medium">
+                    {t("current.move")}
+                  </label>
+                  <SearchableSelect
+                    id={`${id}-move`}
                     name="parentId"
                     defaultValue={current.parentId ?? TOP}
+                    options={[
+                      { value: TOP, label: t("create.topLevel") },
+                      ...insideOptions(top.filter((folder) => folder.id !== current.id)),
+                    ]}
                     className={control}
-                  >
-                    <option value={TOP}>{t("create.topLevel")}</option>
-                    {top
-                      .filter((folder) => folder.id !== current.id)
-                      .map((folder) => (
-                        <option key={folder.id} value={folder.id}>
-                          {t("create.inside", { name: folder.name })}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                  />
+                </div>
                 <button
                   type="submit"
                   disabled={busy}
@@ -243,21 +252,23 @@ export function FolderTree({
                 className={control}
               />
             </label>
-            <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-              {t("create.parent")}
-              <select
+            <div className="flex min-w-0 flex-col gap-1">
+              <label htmlFor={`${id}-parent`} className="text-sm font-medium">
+                {t("create.parent")}
+              </label>
+              <SearchableSelect
+                // A native form reset does not reach it: a new one starts at the default again.
+                key={created}
+                id={`${id}-parent`}
                 name="parentId"
                 defaultValue={current?.parentId ?? current?.id ?? TOP}
+                options={[
+                  { value: TOP, label: t("create.topLevel") },
+                  ...insideOptions(top),
+                ]}
                 className={control}
-              >
-                <option value={TOP}>{t("create.topLevel")}</option>
-                {top.map((folder) => (
-                  <option key={folder.id} value={folder.id}>
-                    {t("create.inside", { name: folder.name })}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
             <button
               type="submit"
               disabled={busy}

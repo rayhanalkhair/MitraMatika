@@ -2,9 +2,12 @@
 
 import { useTranslations } from "next-intl";
 import { useId } from "react";
+import { Controller } from "react-hook-form";
 import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
 import { SubmitButton } from "@/components/forms/SubmitButton";
+import { SearchableSelect } from "@/components/ui/combobox";
+import { Select } from "@/components/ui/select";
 import { formDataOf } from "@/lib/forms/form-data";
 import { useActionForm } from "@/lib/forms/use-action-form";
 import { createAssessmentAction } from "../actions/create-assessment";
@@ -150,38 +153,48 @@ export function AssessmentForm({
         </div>
         <Field id={`${id}-kind`} label={t("form.kind")} error={fieldError("kind")}>
           {(a11y) => (
-            <select
-              id={`${id}-kind`}
-              {...register("kind")}
-              defaultValue={initial.kind}
-              disabled={off}
-              {...a11y}
-              className={inputClass}
-            >
-              {ASSESSMENT_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {kinds(kind)}
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={form.control}
+              name="kind"
+              render={({ field }) => (
+                <Select
+                  id={`${id}-kind`}
+                  name={field.name}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  disabled={off}
+                  options={ASSESSMENT_KINDS.map((kind) => ({
+                    value: kind,
+                    label: kinds(kind),
+                  }))}
+                  {...a11y}
+                />
+              )}
+            />
           )}
         </Field>
         <Field id={`${id}-grade`} label={t("form.grade")} error={fieldError("grade")}>
           {(a11y) => (
-            <select
-              id={`${id}-grade`}
-              {...register("grade")}
-              defaultValue={initial.grade}
-              disabled={off}
-              {...a11y}
-              className={inputClass}
-            >
-              {ASSESSMENT_GRADES.map((grade) => (
-                <option key={grade} value={grade}>
-                  {t("form.gradeOption", { grade })}
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={form.control}
+              name="grade"
+              render={({ field }) => (
+                <Select
+                  id={`${id}-grade`}
+                  name={field.name}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  onBlur={field.onBlur}
+                  disabled={off}
+                  options={ASSESSMENT_GRADES.map((grade) => ({
+                    value: String(grade),
+                    label: t("form.gradeOption", { grade }),
+                  }))}
+                  {...a11y}
+                />
+              )}
+            />
           )}
         </Field>
         <div className="sm:col-span-2">
@@ -192,25 +205,34 @@ export function AssessmentForm({
             error={fieldError("templateId")}
           >
             {(a11y) => (
-              <select
-                id={`${id}-template`}
-                {...register("templateId")}
-                defaultValue={initial.templateId}
-                disabled={off}
-                {...a11y}
-                className={inputClass}
-              >
-                <option value="">
-                  {existing || !defaultTemplate
-                    ? t("form.templateNone")
-                    : t("form.templateDefault", { name: defaultTemplate.name })}
-                </option>
-                {templates.map((template) => (
-                  <option key={template.id} value={template.id}>
-                    {template.name}
-                  </option>
-                ))}
-              </select>
+              <Controller
+                control={form.control}
+                name="templateId"
+                render={({ field }) => (
+                  <SearchableSelect
+                    id={`${id}-template`}
+                    name={field.name}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    disabled={off}
+                    options={[
+                      {
+                        value: "",
+                        label:
+                          existing || !defaultTemplate
+                            ? t("form.templateNone")
+                            : t("form.templateDefault", { name: defaultTemplate.name }),
+                      },
+                      ...templates.map((template) => ({
+                        value: template.id,
+                        label: template.name,
+                      })),
+                    ]}
+                    {...a11y}
+                  />
+                )}
+              />
             )}
           </Field>
         </div>

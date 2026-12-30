@@ -1,7 +1,12 @@
 import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runAsUser } from "@/lib/db/client";
-import { assessmentItems, assessments, assessmentSections } from "@/lib/db/schema";
+import {
+  assessmentItems,
+  assessments,
+  assessmentSections,
+  questions,
+} from "@/lib/db/schema";
 import {
   createTestDatabase,
   DB_TEST_TIMEOUT,
@@ -200,6 +205,19 @@ describe("removeSection", () => {
     expect((await sections(s.assessmentId)).map((r) => [r.id, r.sortOrder])).toEqual([
       [second, 0],
     ]);
+  });
+
+  it("renames an app-given first section after the kinds it takes over", async () => {
+    const s = await seed();
+    const second = await mk(s, "B");
+    await addTo(s, s.first, [0]);
+    await addTo(s, second, [1]);
+    await database.db
+      .update(questions)
+      .set({ type: "essay" })
+      .where(eq(questions.id, s.questionIds[1]));
+    await remove(USER_A, second);
+    expect((await sections(s.assessmentId)).map((r) => r.title)).toEqual(["A. Soal"]);
   });
 
   it("refuses to remove the last section", async () => {

@@ -521,7 +521,13 @@ function rowParagraph(
     taller += Math.max(0, placed.heightPt - lineHeight);
     const lift = BASELINE_EM * fontSize - placed.depthPt;
     joinFirstLine(placed.widthPt, placed.heightPt + lift, piece.gap ? space : 0);
-    items.push(formulaSvg(piece.box, placed, lift, index));
+    // A line of short formulas alone would be lower than a text line, and what stands beside it
+    // (an option's letter) would sit below it: each formula takes a whole line at least.
+    items.push(
+      <View key={index} style={{ minHeight: lineHeight, justifyContent: "flex-end" }}>
+        {formulaSvg(piece.box, placed, lift, 0)}
+      </View>,
+    );
     if (piece.gap) {
       items.push(<View key={`${String(index)}g`} style={{ width: space, height: 0 }} />);
     }

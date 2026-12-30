@@ -2,6 +2,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState, type SubmitEvent } from "react";
 import { Plus } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
+import { ListSelect } from "@/components/ui/combobox";
 import { addItemsAction } from "../actions/edit-items";
 import { control, primaryButton } from "./styles";
 import type { RunEditorAction } from "./use-editor-run";
@@ -119,7 +120,7 @@ export function PickList({
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <MathText
                   text={item.stemExcerptMd}
-                  className="block min-w-0 overflow-x-auto text-sm break-words"
+                  className="block min-w-0 text-sm break-words"
                 />
                 <span className="text-sm text-muted-foreground">
                   {item.meta}
@@ -140,21 +141,17 @@ export function PickList({
             >
               {t("picker.targetLabel")}
             </label>
-            <select
+            <ListSelect
               id={`${id}-target`}
               value={target}
               disabled={off}
-              onChange={(event) => {
-                setTarget(event.target.value);
-              }}
+              onValueChange={setTarget}
+              options={sections.map((section) => ({
+                value: section.id,
+                label: section.title,
+              }))}
               className={control}
-            >
-              {sections.map((section) => (
-                <option key={section.id} value={section.id}>
-                  {section.title}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         )}
         <button

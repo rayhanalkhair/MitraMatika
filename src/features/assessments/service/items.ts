@@ -5,6 +5,7 @@
 import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { inBank } from "@/features/bank";
+import { builtQuestionType } from "@/features/question-types";
 import {
   assessmentItems,
   assessmentSections,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/db/schema";
 import { err, ok, type Result } from "@/lib/result";
 import { isUuid, lockAssessment, touchAssessment, type AssessmentDb } from "./lock";
+import { appSectionTitle, isAppSectionTitle } from "./section-title";
 import { setBlocks } from "./shuffle";
 
 export type ItemFailure =
@@ -177,6 +179,52 @@ export async function writeSectionOrder(
 }
 
 /**
+ * Names the first section after what it holds, while its title is still one the app gave. A title
+ * the teacher typed stays.
+ */
+export async function retitleFirstSection(
+  tx: AssessmentDb,
+  input: { ownerId: string; assessmentId: string; changed: ReadonlySet<string> },
+): Promise<void> {
+  const { ownerId, assessmentId } = input;
+  const first = (
+    await tx
+      .select({ id: assessmentSections.id, title: assessmentSections.title })
+      .from(assessmentSections)
+      .where(
+        and(
+          eq(assessmentSections.assessmentId, assessmentId),
+          eq(assessmentSections.ownerId, ownerId),
+        ),
+      )
+      .orderBy(asc(assessmentSections.sortOrder), asc(assessmentSections.id))
+      .limit(1)
+  ).at(0);
+  if (!first || !input.changed.has(first.id) || !isAppSectionTitle(first.title)) return;
+  const rows = await tx
+    .select({ type: questions.type })
+    .from(assessmentItems)
+    .innerJoin(
+      questions,
+      and(
+        eq(questions.id, assessmentItems.questionId),
+        eq(questions.ownerId, assessmentItems.ownerId),
+      ),
+    )
+    .where(
+      and(eq(assessmentItems.sectionId, first.id), eq(assessmentItems.ownerId, ownerId)),
+    );
+  const title = appSectionTitle(rows.flatMap((row) => builtQuestionType(row.type) ?? []));
+  if (title === first.title) return;
+  await tx
+    .update(assessmentSections)
+    .set({ title, updatedAt: sql`now()` })
+    .where(
+      and(eq(assessmentSections.id, first.id), eq(assessmentSections.ownerId, ownerId)),
+    );
+}
+
+/**
  * Adds the questions at the end of the section, in the given order, each pinned to its current
  * version. A question of a stimulus set brings the rest of its banked set, in the set's order; one
  * whose set is already in the assessment joins it there. A question already in the assessment (in
@@ -310,9 +358,11 @@ export async function addItems(
       await writeSectionOrder(tx, { ownerId, sectionId, itemIds: source });
     }
   }
-  for (const section of new Set([sectionId, ...home.values()])) {
+  const changed = new Set([sectionId, ...home.values()]);
+  for (const section of changed) {
     await gatherSets(tx, { ownerId, sectionId: section });
   }
+  await retitleFirstSection(tx, { ownerId, assessmentId, changed });
   await touchAssessment(tx, { ownerId, assessmentId });
   return ok({ added: toAdd.length, skipped });
 }
@@ -382,6 +432,11 @@ export async function removeItem(
     );
   const rest = await sectionItemIds(tx, { ownerId, sectionId: item.data.sectionId });
   await writeSectionOrder(tx, { ownerId, sectionId: item.data.sectionId, itemIds: rest });
+  await retitleFirstSection(tx, {
+    ownerId,
+    assessmentId: item.data.assessmentId,
+    changed: new Set([item.data.sectionId]),
+  });
   await touchAssessment(tx, { ownerId, assessmentId: item.data.assessmentId });
   return ok();
 }
@@ -439,6 +494,11 @@ export async function moveItem(
   if (!same) {
     const left = await sectionItemIds(tx, { ownerId, sectionId: item.sectionId });
     await writeSectionOrder(tx, { ownerId, sectionId: item.sectionId, itemIds: left });
+    await retitleFirstSection(tx, {
+      ownerId,
+      assessmentId: item.assessmentId,
+      changed: new Set([item.sectionId, input.toSectionId]),
+    });
   }
   await touchAssessment(tx, { ownerId, assessmentId: item.assessmentId });
   return ok();

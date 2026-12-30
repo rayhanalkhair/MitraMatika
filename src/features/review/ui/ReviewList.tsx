@@ -223,7 +223,7 @@ export function ReviewList({
       {hasQuestions && (
         <section
           aria-labelledby="review-heading"
-          className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-4"
+          className="flex w-full min-w-0 flex-col gap-4"
         >
           <h2 id="review-heading" className="font-heading text-xl font-bold">
             {t("heading")}
@@ -273,6 +273,16 @@ export function ReviewList({
           {review.pictureSkips?.unavailable && (
             <p className="text-sm text-muted-foreground">
               {t("picture.skipped.unavailable")}
+            </p>
+          )}
+          {review.pictureSkips?.noScene && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.noScene")}
+            </p>
+          )}
+          {review.pictureSkips?.decided && (
+            <p className="text-sm text-muted-foreground">
+              {t("picture.skipped.decided")}
             </p>
           )}
           {query.isError && (

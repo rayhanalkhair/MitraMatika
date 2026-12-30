@@ -13,6 +13,10 @@
   "shell": {
     "skipToContent": "Lewati ke konten utama",
     "sidebarNavLabel": "Menu utama",
+    "collapseMenu": "Ciutkan menu",
+    "expandMenu": "Lebarkan menu",
+    "hideMenu": "Sembunyikan menu",
+    "showMenu": "Tampilkan menu",
     "bottomNavLabel": "Menu bawah",
     "groupMain": "Menu utama",
     "groupSoon": "Segera hadir",
@@ -34,7 +38,9 @@
   },
   "common": {
     "comingSoon": "Segera hadir",
-    "soonBadge": "Segera"
+    "soonBadge": "Segera",
+    "selectSearch": "Cari pilihan",
+    "selectEmpty": "Tidak ada yang cocok"
   },
   "buatSoal": {
     "gradeLegend": "Kelas",
@@ -60,7 +66,10 @@
     "openSource": "Buka sumber",
     "opensInNewTab": "(tab baru)",
     "unavailableEmpty": "Daftar topik belum tersedia. Kurikulum belum diaktifkan; hubungi pengembang.",
-    "unavailableError": "Daftar topik belum dapat dimuat. Coba muat ulang halaman."
+    "unavailableError": "Daftar topik belum dapat dimuat. Coba muat ulang halaman.",
+    "elementsLegend": "Elemen",
+    "topicCount": "{count, number} topik",
+    "changeElement": "Ganti elemen"
   },
   "generate": {
     "pageDescription": "Pilih kelas dan topik, lalu atur jumlah dan tingkat kesulitan soal.",
@@ -128,7 +137,9 @@
       "remainder": "Sisa hari ini: {remaining, number} dari {limit, number} soal",
       "overRemainder": "Sisa Anda hari ini hanya {remaining, number} soal. Kurangi jumlahnya.",
       "noneLeft": "Batas harian sudah terpakai. Coba lagi besok.",
-      "hitunganHint": "Hitungan: siswa menuliskan cara pengerjaannya."
+      "hitunganHint": "Hitungan: siswa menuliskan cara pengerjaannya.",
+      "addType": "Tambah jenis soal",
+      "remove": "Hapus {type}"
     },
     "submit": "Buat soal",
     "submitting": "Membuat…",
@@ -196,7 +207,7 @@
       "legend": "Sumber soal",
       "topic": "Topik kurikulum",
       "material": "Dari materi",
-      "materialHint": "Soal dibuat dari halaman materi yang Anda pilih dan mencantumkan halaman sumbernya. Topik tetap dipilih di langkah berikutnya: dipakai untuk memilih halaman yang paling relevan.",
+      "materialHint": "Soal dibuat dari halaman materi yang Anda pilih dan mencantumkan halaman sumbernya. Topik dicari otomatis dari halaman itu; Anda bisa mengubahnya.",
       "pick": "Materi",
       "pickPlaceholder": "Pilih materi",
       "scopeLegend": "Bagian yang dipakai",
@@ -214,11 +225,47 @@
       "truncated": "Hanya 100 materi terbaru yang ditampilkan."
     },
     "sets": {
-      "add": "Tambah soal berstimulus",
       "name": "Soal berstimulus {number}",
       "kind": "Jenis soal berstimulus {number}",
       "remove": "Hapus Soal berstimulus {number}",
-      "hint": "Satu bacaan, tabel, atau gambar untuk 3 soal atau lebih."
+      "hint": "Satu bacaan, tabel, atau gambar untuk 3 soal atau lebih.",
+      "item": "Soal berstimulus"
+    },
+    "stepper": {
+      "label": "Langkah",
+      "topic": "Topik",
+      "questions": "Soal",
+      "summary": "Ringkasan",
+      "toQuestions": "Lanjut ke Soal",
+      "toSummary": "Lanjut ke Ringkasan",
+      "backToTopic": "Kembali ke Topik",
+      "backToQuestions": "Kembali ke Soal"
+    },
+    "materialTopic": {
+      "waiting": "Topik dicari otomatis setelah materi dipilih.",
+      "searching": "Mencari topik…",
+      "found": "Topik: {title}",
+      "none": "Topik tidak ditemukan dari materi ini. Pilih topiknya di bawah.",
+      "failed": "Topik belum bisa dicari. Coba lagi, atau pilih topiknya di bawah.",
+      "retry": "Coba lagi",
+      "change": "Ubah",
+      "changeLabel": "Ubah topik"
+    },
+    "summary": {
+      "topicSection": "Topik",
+      "questionSection": "Soal",
+      "grade": "Kelas",
+      "element": "Elemen",
+      "topic": "Topik",
+      "count": "Jumlah soal",
+      "countValue": "{count, number} soal",
+      "none": "Belum dipilih",
+      "notFromMaterial": "Tidak dipakai bila soal dibuat dari materi",
+      "remainderAfter": "Sisa hari ini setelah permintaan ini: {remaining, number} dari {limit, number} soal",
+      "edit": "Ubah",
+      "editTopic": "Ubah bagian Topik",
+      "editQuestions": "Ubah bagian Soal",
+      "panel": "Ringkasan pilihan"
     }
   },
   "bank": {
@@ -809,6 +856,13 @@
       },
       "textLabel": "Petunjuk Anda",
       "textCount": "{count} dari {max} karakter",
+      "confirm": {
+        "title": "Buat ulang soal yang sudah disimpan?",
+        "checked": "Bila versi baru tidak lolos pemeriksaan, soal ini keluar dari Bank Soal dan kembali ke peninjauan. Bila lolos, versi baru menggantikan versi di Bank Soal.",
+        "unchecked": "Jenis soal ini punya bagian yang tidak bisa diperiksa mesin. Setelah versi baru dibuat, soal akan keluar dari Bank Soal dan kembali ke peninjauan.",
+        "cancel": "Batal",
+        "submit": "Ya, buat ulang"
+      },
       "note": "Soal yang sekarang tetap tersimpan sebagai versi sebelumnya. Membuat ulang dihitung 1 soal dari batas harian.",
       "submit": "Buat ulang soal",
       "submitting": "Mengirim…",
@@ -858,6 +912,8 @@
       "addedReapprove": "Gambar ditambahkan. Soal perlu disetujui lagi.",
       "removed": "Gambar dihapus.",
       "skipped": {
+        "noScene": "Gambar tidak dibuat untuk sebagian soal: ceritanya tidak menyebut tempat atau benda yang bisa digambar.",
+        "decided": "Gambar tidak dibuat untuk sebagian soal: sudah Anda setujui sebelum gambarnya dibuat.",
         "appFull": "Gambar tidak tersedia hari ini. Coba lagi besok.",
         "limit": "Gambar tidak dibuat: batas harian ({limit}) sudah tercapai. Coba lagi besok.",
         "unavailable": "Gambar tidak tersedia saat ini."
@@ -960,6 +1016,7 @@
       "errors": {
         "stale": "Soal dalam kelompok ini sudah berubah. Muat ulang halaman, lalu coba lagi.",
         "not_ready": "Soal masih dikerjakan. Coba lagi setelah selesai.",
+        "hourly_limit": "Batas 30 perubahan stimulus dalam satu jam sudah tercapai. Perubahan ini belum disimpan. Coba lagi nanti.",
         "regenerating": "Salah satu soal sedang dibuat ulang. Coba lagi setelah selesai.",
         "invalid": "Teks atau gambar tidak dapat dipakai. Periksa rumus dan isian gambar.",
         "signed_out": "Anda sudah keluar. Masuk lagi, lalu coba lagi.",

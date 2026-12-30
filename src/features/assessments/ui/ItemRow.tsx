@@ -1,7 +1,9 @@
 import { useTranslations } from "next-intl";
 import { AlertTriangle, ArrowDown, ArrowUp, RefreshCw, Trash2 } from "lucide-react";
+import { QuestionPicture } from "@/components/figure/QuestionPicture";
 import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
+import { ListSelect } from "@/components/ui/combobox";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
   moveItemAction,
@@ -109,10 +111,10 @@ export function ItemRow({
         )}
       </div>
 
-      <MathText
-        text={item.stemMd}
-        className="block min-w-0 overflow-x-auto text-sm break-words"
-      />
+      <MathText text={item.stemMd} className="block min-w-0 text-sm break-words" />
+      {item.illustration && (
+        <QuestionPicture picture={item.illustration} className="max-w-32" />
+      )}
       {item.figure && <FigureView figure={item.figure} />}
       {item.shortAnswerMd !== null && (
         <p className="min-w-0 text-sm break-words text-muted-foreground">
@@ -252,13 +254,12 @@ export function ItemRow({
           <ArrowDown aria-hidden="true" className="size-5" />
         </button>
         {sections.length > 1 && (
-          <select
+          <ListSelect
             id={id("move")}
             aria-label={t("item.moveTo", { n: number })}
             value={item.sectionId}
             disabled={off}
-            onChange={(event) => {
-              const toSectionId = event.target.value;
+            onValueChange={(toSectionId) => {
               if (toSectionId === item.sectionId) return;
               run(
                 () =>
@@ -274,14 +275,12 @@ export function ItemRow({
                 },
               );
             }}
+            options={sections.map((section) => ({
+              value: section.id,
+              label: section.title,
+            }))}
             className={`${control} w-auto max-w-56`}
-          >
-            {sections.map((section) => (
-              <option key={section.id} value={section.id}>
-                {section.title}
-              </option>
-            ))}
-          </select>
+          />
         )}
         {item.canUpdate && (
           <button

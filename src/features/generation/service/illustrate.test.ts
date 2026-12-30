@@ -684,13 +684,59 @@ describe("skipped pictures are noted on the request", () => {
     expect(await skipsOf(requestId)).toEqual({ unavailable: true });
   });
 
-  it("notes nothing when everything fits, or no question could have one", async () => {
+  it("notes nothing when every picture fits", async () => {
     const fits = await seed();
     await enqueue(fits.requestId);
     expect(await skipsOf(fits.requestId)).toBeNull();
-    const plain = await seed(["Hitunglah $1 + 1$."]);
-    await enqueue(plain.requestId, false);
-    expect(await skipsOf(plain.requestId)).toBeNull();
+  });
+
+  const approveAll = async () => {
+    for (const { id } of await database.db.select().from(questions)) {
+      const [current] = await versionsOf(id);
+      await database.db
+        .update(questions)
+        .set({ status: "approved", approvedVersionId: current.id, approvedAt: NOW })
+        .where(eq(questions.id, id));
+    }
+  };
+
+  it.each([true, false])(
+    "notes a story with nothing to draw (pictures available: %s)",
+    async (available) => {
+      const { requestId } = await seed(["Hitunglah $1 + 1$."]);
+      expect(await enqueue(requestId, available)).toBe(0);
+      expect(await skipsOf(requestId)).toEqual({ noScene: true });
+    },
+  );
+
+  it("notes a question approved before its picture was queued", async () => {
+    const { requestId } = await seed();
+    await approveAll();
+    expect(await enqueue(requestId)).toBe(0);
+    expect(await skipsOf(requestId)).toEqual({ decided: true });
+  });
+
+  it("notes a question approved before its picture was drawn", async () => {
+    const { requestId } = await seed();
+    const jobId = await queued(requestId);
+    await approveAll();
+    const { draw, run } = setup();
+    expect(await run(jobId)).toBe("skipped");
+    expect(draw).not.toHaveBeenCalled();
+    expect(await skipsOf(requestId)).toEqual({ decided: true });
+  });
+
+  it("notes a question approved while its picture was being drawn", async () => {
+    const { requestId } = await seed();
+    const jobId = await queued(requestId);
+    const { run } = setup(
+      vi.fn(async () => {
+        await approveAll();
+        return { ok: true as const, data: picture };
+      }),
+    );
+    expect(await run(jobId)).toBe("skipped");
+    expect(await skipsOf(requestId)).toEqual({ decided: true });
   });
 
   const queued = async (requestId: string) => {
@@ -711,6 +757,24 @@ describe("skipped pictures are noted on the request", () => {
     },
   );
 
+  // postgres.js JSON-encodes a string bound straight to jsonb, which stores the note as a string
+  // inside an array that nothing can read. PGlite does not, so the binding itself is checked.
+  it("binds the note as text before making it jsonb", async () => {
+    const { requestId } = await seed();
+    const jobId = await queued(requestId);
+    const statements = vi.spyOn(database.client, "query");
+    await setup(
+      vi.fn(() =>
+        Promise.resolve({ ok: false as const, error: "failed" as const }),
+      ) as never,
+    ).run(jobId);
+    const update = statements.mock.calls
+      .map(([statement]) => statement)
+      .find((statement) => statement.startsWith('update "generation_requests"'));
+    statements.mockRestore();
+    expect(update).toMatch(/\|\| \$\d+::text::jsonb/);
+  });
+
   it("notes a job that found the cap full, keeping an earlier note", async () => {
     const { requestId } = await seed();
     const jobId = await queued(requestId);
@@ -726,6 +790,18 @@ describe("skipped pictures are noted on the request", () => {
     });
   });
 
+  it("replaces a note that was stored as something other than an object", async () => {
+    const { requestId } = await seed();
+    const jobId = await queued(requestId);
+    await database.db
+      .update(generationRequests)
+      .set({ pictureSkips: ['{"unavailable":true}'] as never })
+      .where(eq(generationRequests.id, requestId));
+    await spend(USER_A, TEACHER_DAILY_PICTURES);
+    await setup().run(jobId);
+    expect(await skipsOf(requestId)).toEqual({ limit: TEACHER_DAILY_PICTURES });
+  });
+
   it("notes a picture that could not be stored, on the last attempt only", async () => {
     const { requestId } = await seed();
     const jobId = await queued(requestId);
@@ -738,7 +814,7 @@ describe("skipped pictures are noted on the request", () => {
     expect(await skipsOf(requestId)).toEqual({ unavailable: true });
   });
 
-  it("notes nothing for a picture the teacher asked for, or one approved first", async () => {
+  it("notes nothing for a picture the teacher asked for, or a rejected question", async () => {
     const { requestId, ids } = await seed();
     const failing = () =>
       setup(
@@ -750,7 +826,7 @@ describe("skipped pictures are noted on the request", () => {
     expect(await skipsOf(requestId)).toBeNull();
 
     const jobId = await queued(requestId);
-    await database.db.update(questions).set({ status: "approved" });
+    await database.db.update(questions).set({ status: "archived" });
     await failing().run(jobId);
     expect(await skipsOf(requestId)).toBeNull();
   });

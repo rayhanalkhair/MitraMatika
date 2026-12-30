@@ -69,8 +69,7 @@ describe("Settings", () => {
     const controls = container.querySelectorAll("a, button, summary, input, select");
     expect(controls[controls.length - 1].textContent).toBe("Hapus akun");
     expect(container.textContent).not.toMatch(/verifikasi/i);
-    // The narrow container keeps the form-width frame.
-    expect(container.firstElementChild?.className).toContain("max-w-3xl");
+    expect(container.firstElementChild?.className).not.toContain("max-w-");
   });
 
   it("reads the account and templates of the signed-in user only", async () => {

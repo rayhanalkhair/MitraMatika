@@ -3,6 +3,7 @@
 import { useFormatter, useLocale, useTimeZone, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useId, useState, type SubmitEvent } from "react";
+import { SearchableSelect } from "@/components/ui/combobox";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TrashMaterialButton } from "@/features/trash/ui/TrashMaterialButton";
 import { formatBankDate } from "@/lib/format-date";
@@ -120,30 +121,26 @@ export function MaterialDetail({
           onSubmit={(event) => void move(event)}
           className="flex min-w-0 flex-col gap-2"
         >
-          {/* A label of its own, not one around the select: the name stays "Pindahkan ke folder"
-              instead of also holding every option's text. */}
           <div className="flex min-w-0 flex-col gap-1">
             <label htmlFor={`${id}-folder`} className="text-sm font-medium">
               {t("detail.move.label")}
             </label>
-            <select
+            <SearchableSelect
               id={`${id}-folder`}
               name="folderId"
               defaultValue={detail.folderId ?? TOP}
+              options={[
+                { value: TOP, label: t("detail.noFolder") },
+                ...top.flatMap((folder) => [
+                  { value: folder.id, label: folder.name },
+                  ...childrenOf(folder.id).map((child) => ({
+                    value: child.id,
+                    label: `${folder.name} / ${child.name}`,
+                  })),
+                ]),
+              ]}
               className={control}
-            >
-              <option value={TOP}>{t("detail.noFolder")}</option>
-              {top.map((folder) => (
-                <optgroup key={folder.id} label={folder.name}>
-                  <option value={folder.id}>{folder.name}</option>
-                  {childrenOf(folder.id).map((child) => (
-                    <option key={child.id} value={child.id}>
-                      {`${folder.name} / ${child.name}`}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            />
           </div>
           <button
             type="submit"

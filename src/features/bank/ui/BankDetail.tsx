@@ -14,7 +14,7 @@ export function BankDetail({ bankQuestion }: { bankQuestion: BankQuestion }) {
   const t = useTranslations("bank");
   const view = { locale: useLocale(), timeZone: useTimeZone() ?? DEFAULT_TIMEZONE };
   return (
-    <PageContainer width="narrow" className="flex flex-col">
+    <PageContainer className="flex flex-col">
       <div>
         <Link
           href="/question-bank"

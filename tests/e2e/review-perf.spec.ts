@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   PHONE,
-  T,
   pickTopic,
   questionCards,
   resetScenario,
   setScenario,
   waitForReviewReady,
+  sendRequest,
+  toQuestions,
 } from "./helpers";
 
 // Local only (E2E_PERF=1): a 20-question review on a phone-sized page with the CPU slowed 4x.
@@ -49,9 +50,10 @@ test.describe("review page performance", () => {
     await page.setViewportSize(PHONE);
     await page.goto("/generate");
     await pickTopic(page);
+    await toQuestions(page);
     const more = page.getByRole("button", { name: "Tambah Pilihan ganda", exact: true });
     for (let i = 0; i < 15; i += 1) await more.click();
-    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await sendRequest(page);
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: 120_000 });
     await waitForReviewReady(page, 20);
 

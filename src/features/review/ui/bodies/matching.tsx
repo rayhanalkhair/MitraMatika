@@ -51,10 +51,7 @@ export function MatchingColumns({
                   className={`flex min-w-0 gap-2 rounded-lg border px-2 py-2 ${compact ? "text-sm" : ""}`}
                 >
                   <span className="font-semibold text-primary">{entry.label}.</span>
-                  <MathText
-                    text={entry.textMd}
-                    className="min-w-0 overflow-x-auto break-words"
-                  />
+                  <MathText text={entry.textMd} className="min-w-0 break-words" />
                 </li>
               ))}
             </ol>

@@ -104,6 +104,22 @@ describe("renderHtml structure", () => {
       /@media screen and \(max-width: 480px\) \{\s*\.sheet \{ padding: 18mm 5mm; \}\s*\}/,
     );
   });
+
+  it("keeps numbers and short formulas whole in the tables of a narrow preview", () => {
+    const html = renderHtml(build(), "paper", opts);
+    // A formula moves to the next line as one box; only one wider than its cell wraps inside.
+    expect(html).toContain(
+      "table.statements .katex, table.matching .katex { display: inline-block; }",
+    );
+    // A phone gets narrow tick and answer columns, so the text column has room.
+    expect(html).toMatch(
+      /table\.statements th \+ th, table\.statements td\.tick \{ width: 34pt; \}/,
+    );
+    expect(html).toMatch(
+      /table\.matching th \+ th, table\.matching td\.pick \{ width: 36pt; \}/,
+    );
+    expect(html).toContain("table.statements th { overflow-wrap: normal; }");
+  });
 });
 
 describe("key and solutions", () => {

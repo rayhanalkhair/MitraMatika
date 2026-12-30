@@ -17,7 +17,7 @@ export function ComingSoon({
 }) {
   const t = useTranslations("common");
   return (
-    <PageContainer width="narrow" className="py-12 sm:py-20">
+    <PageContainer className="py-12 sm:py-20">
       <div className="flex flex-col items-center gap-4 rounded-lg border border-border bg-card px-6 py-12 text-center shadow-card">
         <span
           aria-hidden="true"

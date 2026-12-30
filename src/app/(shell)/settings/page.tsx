@@ -50,7 +50,7 @@ export default async function PengaturanPage() {
     loadTemplates(user.userId),
   ]);
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       <PageHeader title={t("heading")} />
       <div className="flex flex-col gap-6">
         {account ? <AccountCard account={account} /> : <AccountCardUnavailable />}

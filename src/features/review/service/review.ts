@@ -31,7 +31,7 @@ import {
 } from "@/features/generation";
 import { picturesAvailable } from "@/lib/ai/illustration";
 import { sceneWordsFor } from "@/lib/scene-words";
-import { readPicture, readPictureSkips, type PictureSkips } from "@/lib/illustration";
+import { pictureView, readPictureSkips, type PictureSkips } from "@/lib/illustration";
 import { generationParamsSchema } from "@/features/generation";
 import { getRequestTraces, type QuestionTrace } from "@/features/generation";
 
@@ -370,15 +370,6 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
   });
 }
 
-function pictureProp(versionId: string, stored: unknown) {
-  const picture = readPicture(stored);
-  if (!picture) return {};
-  const { alt, width, height } = picture;
-  return {
-    illustration: { src: `/api/illustrations/${versionId}`, alt, width, height },
-  };
-}
-
 /**
  * The one place a stored version becomes what the teacher may see. Nothing about models, providers,
  * tokens, prompts or the machine answer leaves this function. Returns null for malformed stored
@@ -420,7 +411,7 @@ export function projectReviewQuestion(
     level: COGNITIVE_LEVELS.find((level) => level === row.cognitiveLevel) ?? null,
     stemMd: row.stemMd,
     ...figureProp(row.figure),
-    ...pictureProp(row.id, row.illustration),
+    ...pictureView(row.id, row.illustration),
     ...(trace.pictureRemoved ? { pictureRemoved: true as const } : {}),
     ...(row.stimulusId === null
       ? {}

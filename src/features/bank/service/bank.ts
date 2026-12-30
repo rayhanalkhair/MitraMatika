@@ -14,6 +14,7 @@ import {
   lt,
   or,
   sql,
+  type AnyColumn,
   type SQL,
 } from "drizzle-orm";
 import {
@@ -202,6 +203,22 @@ const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 const isFuzzy = (search: string) =>
   search.split(" ").every((word) => /^[a-z]{4,}$/.test(word));
 
+function textMatches(text: AnyColumn | SQL, search: string) {
+  const like = ilike(text, `%${escapeLike(search)}%`);
+  return isFuzzy(search) ? or(like, sql`${search} <% ${text}`) : like;
+}
+
+// A set's shared text is not part of `search_text`, so it is read here, cut down the way
+// `normaliseSearch` cuts the query (accents aside). An EXISTS adds no rows to the count or page.
+function stimulusMatches(search: string): SQL {
+  const commands = "\\\\[a-z]+|[$\\\\{}]";
+  const body = sql`regexp_replace(regexp_replace(lower(${stimuli.bodyMd}), ${commands}, ' ', 'g'), ${"\\s+"}, ' ', 'g')`;
+  return sql`exists (select 1 from ${stimuli}
+    where ${stimuli.id} = ${questionVersions.stimulusId}
+      and ${stimuli.ownerId} = ${questions.ownerId}
+      and ${textMatches(body, search)})`;
+}
+
 function bankFilters(query: BankQuery, search: string): SQL[] {
   const filters: SQL[] = [];
   if (query.grade !== undefined) filters.push(eq(questions.grade, query.grade));
@@ -218,10 +235,7 @@ function bankFilters(query: BankQuery, search: string): SQL[] {
   const until = query.to ? jakartaDay(query.to, 1) : null;
   if (until) filters.push(lt(questions.bankedAt, until));
   if (search) {
-    const like = ilike(questions.searchText, `%${escapeLike(search)}%`);
-    const match = isFuzzy(search)
-      ? or(like, sql`${search} <% ${questions.searchText}`)
-      : like;
+    const match = or(textMatches(questions.searchText, search), stimulusMatches(search));
     if (match) filters.push(match);
   }
   return filters;

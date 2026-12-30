@@ -846,3 +846,60 @@ describe("getBankList with stimulus sets", () => {
     ).toBeUndefined();
   });
 });
+
+describe("bank search in a set's stimulus", () => {
+  async function seedSet(ownerId: string, bodyMd: string) {
+    const c = await seedCurriculum(database.db, `set-${ownerId}`);
+    const { requestId } = await seedGenerationRequest(database.db, {
+      ownerId,
+      quantity: 2,
+      ...c,
+    });
+    const saved = await persistDrafts(database.db, {
+      ownerId,
+      requestId,
+      topicId: c.topicId,
+      sourceRef: c.sourceRef,
+      grade: 8,
+      difficulty: "sedang",
+      run: RUN(c),
+      questions: [1, 2].map((n) => multipleChoiceQuestionSchema.parse(questionJson(n))),
+      stimulus: { bodyMd },
+      now: NOW,
+    });
+    for (const id of saved.questionIds) {
+      await approve(id);
+      await setBanked([id], NOW);
+    }
+    return saved.questionIds;
+  }
+  const search = (q: string, page = "1") =>
+    getBankList(database.db, {
+      ownerId: USER_A,
+      query: parse({ q, page }),
+    });
+
+  it("finds the set's questions by a word only the stimulus has, each once", async () => {
+    await seedBank();
+    const ids = await seedSet(USER_A, "Tarif parkir di Pasar\n**Beringharjo** $x^2$.");
+    await seedSet(USER_B, "Harga karcis Beringharjo.");
+
+    for (const q of ["beringharjo", "pasar beringharjo", "Beringharja"]) {
+      const found = await search(q === "pasar beringharjo" ? "parkir di pasar" : q);
+      expect(found.items.map((item) => item.questionId)).toEqual(ids);
+      expect(found.total).toBe(2);
+      expect(found.pageCount).toBe(1);
+    }
+  });
+
+  it("matches nothing extra for a word no stimulus or question has", async () => {
+    await seedSet(USER_A, "Tarif parkir di pasar.");
+    expect((await search("perpustakaan")).total).toBe(0);
+  });
+
+  it("reads the stimulus as the query is read: no line breaks or math commands", async () => {
+    await seedSet(USER_A, "Luas tanah\nwarga $\\times$ harga");
+    expect((await search("tanah warga")).total).toBe(2);
+    expect((await search("times")).total).toBe(0);
+  });
+});

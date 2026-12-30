@@ -4,7 +4,7 @@ import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { assessmentItems, assessmentSections } from "@/lib/db/schema";
 import { err, ok, type Result } from "@/lib/result";
-import { writeSectionOrder } from "./items";
+import { retitleFirstSection, writeSectionOrder } from "./items";
 import { isUuid, lockAssessment, touchAssessment, type AssessmentDb } from "./lock";
 
 export const MAX_SECTIONS = 10;
@@ -121,9 +121,9 @@ export async function removeSection(
         .orderBy(asc(assessmentItems.sortOrder), asc(assessmentItems.id))
     ).map((row) => row.id);
   const moving = await idsOf(sectionId);
+  const previous: { id: string } | undefined = index > 0 ? all[index - 1] : undefined;
+  const heir = previous ?? all[index + 1];
   if (moving.length > 0) {
-    const previous: { id: string } | undefined = index > 0 ? all[index - 1] : undefined;
-    const heir = previous ?? all[index + 1];
     const own = await idsOf(heir.id);
     await writeSectionOrder(tx, {
       ownerId,
@@ -148,6 +148,13 @@ export async function removeSection(
       from (values ${rows}) as v(id, position)
       where s.id = v.id and s.owner_id = ${ownerId}::uuid
     `);
+  }
+  if (moving.length > 0) {
+    await retitleFirstSection(tx, {
+      ownerId,
+      assessmentId,
+      changed: new Set([heir.id]),
+    });
   }
   await touchAssessment(tx, { ownerId, assessmentId });
   return ok();

@@ -10,6 +10,7 @@ import {
   type OptionLabel,
   type QuestionBody,
 } from "@/features/question-types";
+import { pictureView } from "@/lib/illustration";
 import { matchType } from "@/lib/match-type";
 import { assessmentItems, questions, questionVersions, stimuli } from "@/lib/db/schema";
 import type { AssessmentDb } from "./lock";
@@ -26,6 +27,8 @@ export interface EditorItem {
   difficulty: "mudah" | "sedang" | "sulit";
   stemMd: string;
   figure?: FigureSpec;
+  // A decorative picture, read through the app's own route.
+  illustration?: { src: string; alt: string; width: number; height: number };
   // The stimulus of the pinned version: its set is shown, moved and printed as one block.
   stimulus?: { id: string; bodyMd: string; figure: FigureSpec | null };
   options: { label: OptionLabel; textMd: string }[];
@@ -157,6 +160,7 @@ export async function loadItems(
       answer: questionVersions.answer,
       parts: questionVersions.parts,
       figure: questionVersions.figure,
+      illustration: questionVersions.illustration,
       stimulusId: stimuli.id,
       stimulusBodyMd: stimuli.bodyMd,
       stimulusFigure: stimuli.figure,
@@ -221,6 +225,7 @@ export async function loadItems(
       difficulty: DIFFICULTIES.find((value) => value === row.difficulty) ?? "sedang",
       stemMd: row.stemMd,
       ...figureProp(row.figure),
+      ...pictureView(row.versionId, row.illustration),
       ...(row.stimulusId === null
         ? {}
         : {

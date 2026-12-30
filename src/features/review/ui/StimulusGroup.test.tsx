@@ -97,4 +97,14 @@ describe("StimulusGroup", () => {
     view({ editable: false });
     expect(screen.queryByRole("button", { name: "Ubah stimulus" })).toBeNull();
   });
+
+  it("says so when the hour's edits are used up", async () => {
+    save.mockResolvedValue({ ok: false, reason: "hourly_limit" });
+    view();
+    await userEvent.click(screen.getByRole("button", { name: "Ubah stimulus" }));
+    await userEvent.click(screen.getByRole("button", { name: "Simpan stimulus" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "30 perubahan stimulus",
+    );
+  });
 });

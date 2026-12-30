@@ -146,7 +146,7 @@ export function BankList({
                   </p>
                   <MathText
                     text={stimulus.excerptMd}
-                    className="block min-w-0 overflow-x-auto text-sm break-words"
+                    className="block min-w-0 text-sm break-words"
                   />
                   <ul className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
                     {cards}

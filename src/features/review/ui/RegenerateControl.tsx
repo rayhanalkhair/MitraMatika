@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import { useFormatter, useLocale, useTimeZone, useTranslations } from "next-intl";
 import { RefreshCw } from "lucide-react";
 import { restoreVersionAction } from "@/features/bank/actions/restore-version";
+import { typeDef } from "@/features/question-types";
 import {
   describeJobStatus,
   HINT_TEXT_MAX,
@@ -16,6 +17,7 @@ import {
   type RegenerateQuestionResult,
 } from "../actions/regenerate-question";
 import type { ReviewQuestion } from "../service/review";
+import { RegenerateConfirmDialog } from "./RegenerateConfirmDialog";
 import { VersionCompare } from "./VersionCompare";
 
 const BUTTON =
@@ -69,6 +71,7 @@ export function useRegenerateControl({
   const countId = useId();
 
   const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [choice, setChoice] = useState<Choice>("none");
   const [text, setText] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
@@ -243,7 +246,8 @@ export function useRegenerateControl({
           aria-label={t("heading")}
           onSubmit={(event) => {
             event.preventDefault();
-            submit();
+            if (question.banked) setConfirming(true);
+            else submit();
           }}
           className="flex min-w-0 flex-col gap-3 rounded-lg border bg-background p-3 sm:p-4"
         >
@@ -312,6 +316,13 @@ export function useRegenerateControl({
           </div>
         </form>
       )}
+
+      <RegenerateConfirmDialog
+        open={confirming}
+        unchecked={typeDef(question.type).uncheckedPart !== undefined}
+        onOpenChange={setConfirming}
+        onConfirm={submit}
+      />
 
       {/* One persistent polite region, so each change of the job is announced from the same node. */}
       <div

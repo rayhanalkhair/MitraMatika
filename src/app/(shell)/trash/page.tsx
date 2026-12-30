@@ -41,7 +41,7 @@ export default async function SampahPage() {
       };
     });
   return (
-    <PageContainer width="narrow">
+    <PageContainer>
       <PageHeader title={t("heading")} description={t("description")} />
       <TrashList
         items={items}

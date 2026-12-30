@@ -32,7 +32,8 @@ export function ComplexStatements({
           { value: true, label: t("true") },
           { value: false, label: t("false") },
         ];
-  const cell = `border px-2 py-2 ${compact ? "text-sm" : ""}`;
+  // A phone gives the statement the width, so its numbers and short formulas stay whole.
+  const cell = `border px-1.5 py-2 sm:px-2 ${compact ? "text-sm" : ""}`;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {multi && <p className="text-sm text-muted-foreground">{t("instruction")}</p>}
@@ -46,7 +47,7 @@ export function ComplexStatements({
               <th
                 key={column.label}
                 scope="col"
-                className={`${cell} w-18 text-center text-xs font-medium break-words`}
+                className={`${cell} w-13 text-center text-xs font-medium break-words sm:w-18`}
               >
                 {column.label}
               </th>
@@ -57,14 +58,11 @@ export function ComplexStatements({
           {statements.map((statement, index) => (
             <tr key={index}>
               <th scope="row" className={`${cell} align-top font-normal`}>
-                <span className="flex min-w-0 gap-2">
+                <span className="flex min-w-0 gap-1 sm:gap-2">
                   <span className="font-semibold text-primary">
                     {statementLabel(variant, index)}.
                   </span>
-                  <MathText
-                    text={statement.textMd}
-                    className="min-w-0 overflow-x-auto break-words"
-                  />
+                  <MathText text={statement.textMd} className="min-w-0 break-words" />
                 </span>
               </th>
               {columns.map((column) => {

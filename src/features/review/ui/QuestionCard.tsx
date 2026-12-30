@@ -4,6 +4,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { ChevronDown, Pencil } from "lucide-react";
+import { QuestionPicture } from "@/components/figure/QuestionPicture";
 import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
 import { StimulusBox } from "@/components/stimulus/StimulusBox";
@@ -162,21 +163,9 @@ export function QuestionCard({
               figure={question.stimulus.figure}
             />
           )}
-          <MathText
-            text={question.stemMd}
-            className="block min-w-0 overflow-x-auto break-words"
-          />
+          <MathText text={question.stemMd} className="block min-w-0 break-words" />
           {question.illustration && (
-            // The app's own owner-checked route: the image optimiser cannot sign in to it.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={question.illustration.src}
-              alt={question.illustration.alt}
-              width={question.illustration.width}
-              height={question.illustration.height}
-              loading="lazy"
-              className="h-auto w-full max-w-60 rounded-lg border"
-            />
+            <QuestionPicture picture={question.illustration} className="max-w-60" />
           )}
           {question.pictureRemoved && (
             <p className="text-sm text-muted-foreground">{t("picture.storyChanged")}</p>

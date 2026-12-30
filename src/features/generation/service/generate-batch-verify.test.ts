@@ -375,6 +375,53 @@ describe("generate_batch with verification", () => {
     ]);
   });
 
+  it("records which field of a figure was unreadable, and no value of it", async () => {
+    const c = await seedCurriculum(database.db);
+    const { jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      ...c,
+      params: {
+        grade: 8,
+        topicId: c.topicId,
+        topicStableKey: "spldv",
+        topicTitle: "SPLDV",
+        curriculumVersionId: c.versionId,
+        quantity: 2,
+        difficulty: "sedang",
+        version: 2,
+        style: "kontekstual",
+        figures: "auto",
+        levels: { lots: 20, mots: 40, hots: 40 },
+        composition: [{ type: "multiple_choice", count: 2 }],
+      },
+    });
+    const drawn = (n: number) => ({
+      ...questionJson(n),
+      figure: {
+        kind: "triangle",
+        points: ["A", "B", "C"],
+        sides: [{ length: ["rahasia"] }],
+      },
+    });
+    const { handler } = setup([
+      batchOf([drawn(1), drawn(2)]),
+      solver("B", "2"),
+      solver("B", "4"),
+    ]);
+
+    await handler(await buildContext(database.db, jobId, { now: NOW }));
+
+    const [saved] = await database.db
+      .select()
+      .from(usageEvents)
+      .where(eq(usageEvents.event, "generation_drafts_saved"));
+    expect(saved.metadata).toMatchObject({
+      returned: 2,
+      figurePaths: { "triangle.sides.0.length": 2 },
+    });
+    expect(JSON.stringify(saved.metadata)).not.toContain("rahasia");
+  });
+
   it("shows a deferred request as running again while its drafts are verified", async () => {
     const c = await seedCurriculum(database.db);
     const { requestId, jobId } = await seedGenerationRequest(database.db, {
@@ -415,8 +462,16 @@ describe("generate_batch with verification", () => {
       quantity: 3,
       ...c,
     });
-    const { handler } = setup([batchJson(2), solver("B", "2"), solver("B", "4")]);
+    // The third call is the top-up, which gets nothing.
+    const { handler } = setup([
+      batchJson(2),
+      solver("B", "2"),
+      solver("B", "4"),
+      new Error("no answer"),
+    ]);
 
+    const first = await handler(await buildContext(database.db, jobId, { now: NOW }));
+    expect(first).toMatchObject({ kind: "defer", progress: { done: 2, total: 3 } });
     const result = await handler(await buildContext(database.db, jobId, { now: NOW }));
 
     expect(result).toEqual({
@@ -739,7 +794,8 @@ describe("verifying a stimulus set", () => {
         solver("B", "2"),
         solver("B", "4"),
         solver("B", "6"),
-        batchOf([questionJson(9)]),
+        // A set's replacement may point at a picture: the stimulus may hold it.
+        batchOf([{ ...questionJson(9), stem_md: "Perhatikan gambar. Hitung $9 + 9$." }]),
         solver("B", "18"),
       ]);
 

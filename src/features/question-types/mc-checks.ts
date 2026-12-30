@@ -16,7 +16,8 @@ export type StructuralFindingCode =
   | "response_count"
   | "pairing_not_one_to_one"
   | "figure_invalid"
-  | "figure_inconsistent";
+  | "figure_inconsistent"
+  | "figure_missing";
 
 export interface StructuralFinding {
   code: StructuralFindingCode;

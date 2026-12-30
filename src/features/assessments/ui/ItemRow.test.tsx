@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
+import { chooseOption } from "@/test/select";
 
 const actions = vi.hoisted(() => ({
   moveItemAction: vi.fn(() => Promise.resolve({ ok: true })),
@@ -199,7 +200,7 @@ describe("ItemRow", () => {
 
   it("moves the item to the end of another section with the select", async () => {
     renderRow();
-    await userEvent.selectOptions(
+    await chooseOption(
       screen.getByRole("combobox", { name: "Pindahkan soal 3 ke bagian" }),
       "B. Uraian",
     );
@@ -267,5 +268,23 @@ describe("ItemRow with a figure", () => {
   it("shows the figure under the stem", () => {
     renderRow({ figure: { kind: "circle", radius: { label: "7 cm" } } });
     expect(screen.getByRole("img", { name: "Lingkaran, jari-jari 7 cm." })).toBeTruthy();
+  });
+});
+
+describe("ItemRow with a picture", () => {
+  it("shows the picture small, from the app's own address, with its alt text", () => {
+    renderRow({
+      illustration: {
+        src: "/api/illustrations/dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+        alt: "Gambar ilustrasi: pasar",
+        width: 768,
+        height: 768,
+      },
+    });
+    const picture = screen.getByRole("img", { name: "Gambar ilustrasi: pasar" });
+    expect(picture.getAttribute("src")).toBe(
+      "/api/illustrations/dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+    );
+    expect(picture.className).toContain("max-w-32");
   });
 });

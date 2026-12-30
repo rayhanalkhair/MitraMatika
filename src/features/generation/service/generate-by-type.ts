@@ -4,10 +4,13 @@ import {
   compareValues,
   complexChoiceBatchSchema,
   essayBatchSchema,
+  figureFindings,
+  mentionsFigure,
   matchingBatchSchema,
   twoTierBatchSchema,
   readStoredBody,
   shortAnswerBatchSchema,
+  type AiFigure,
   type BuiltQuestionType,
   type ComplexChoiceBatch,
   type EssayBatch,
@@ -224,6 +227,16 @@ const withoutFigure = <T extends { figure?: unknown }>(item: T): T => ({
   figure: undefined,
 });
 
+// A figure that cannot be used does not cost a question whose text stands without it.
+const withoutUnusableFigure = (question: GeneratedQuestion): GeneratedQuestion =>
+  figureFindings(question).length > 0 && !mentionsFigure(question.stem_md)
+    ? withoutFigure(question)
+    : question;
+
+/** The fields of the answer's figures that could not be read, one per figure and field. */
+const unreadableIn = (items: readonly { figure?: AiFigure }[]) =>
+  items.flatMap(({ figure }) => (figure && "paths" in figure ? figure.paths : []));
+
 interface GenerationCall {
   system: string;
   prompt: string;
@@ -269,7 +282,12 @@ export async function generateBatchOf(
 ): Promise<{
   provider: string;
   model: string;
-  value: { questions: GeneratedQuestion[]; stimulus?: GeneratedStimulus };
+  value: {
+    questions: GeneratedQuestion[];
+    stimulus?: GeneratedStimulus;
+    /** Schema paths of figures the model sent that could not be read. */
+    unreadable?: string[];
+  };
 }> {
   const call = generationOf(type, params);
   const set = params.stimulusSet === true;
@@ -290,14 +308,18 @@ export async function generateBatchOf(
   });
   const { stimulus } = result.value;
   // A set's figure belongs to its stimulus; a figure the teacher did not ask for is dropped.
-  if (params.figures && !set) return result;
+  const own = params.figures === true && !set;
+  const unreadable = params.figures
+    ? unreadableIn(set ? (stimulus ? [stimulus] : []) : result.value.questions)
+    : [];
   return {
     ...result,
     value: {
-      questions: result.value.questions.map(withoutFigure),
+      questions: result.value.questions.map(own ? withoutUnusableFigure : withoutFigure),
       ...(stimulus
         ? { stimulus: params.figures ? stimulus : withoutFigure(stimulus) }
         : {}),
+      unreadable,
     },
   };
 }
@@ -377,8 +399,10 @@ export function regenerationOf(
   return {
     ...regeneration,
     promptVersion: withFigureRules(regeneration.promptVersion, figures),
-    parse: figures
-      ? regeneration.parse
-      : (raw) => ({ questions: regeneration.parse(raw).questions.map(withoutFigure) }),
+    parse: (raw) => ({
+      questions: regeneration
+        .parse(raw)
+        .questions.map(figures ? withoutUnusableFigure : withoutFigure),
+    }),
   };
 }

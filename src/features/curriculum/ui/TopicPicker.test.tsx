@@ -78,34 +78,88 @@ const renderPicker = (selectedKey: string | null = null) =>
     <TopicPicker topics={topics} version={version} selectedKey={selectedKey} />,
   );
 
+// Opens an Elemen's topics, as the teacher does before picking one.
+const openElement = (name: "Bilangan" | "Aljabar") =>
+  userEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
+const card = (name: string) =>
+  screen.getByRole("button", { name: new RegExp(`^${name}`) });
+
 describe("TopicPicker", () => {
-  it("groups the topics under their CP element headings", () => {
+  it("shows the Elemen cards with their topic counts and no topic list yet", () => {
     renderPicker();
-    const headings = screen
-      .getAllByRole("heading", { level: 3 })
-      .map((h) => h.textContent);
-    expect(headings).toEqual(expect.arrayContaining(["Bilangan", "Aljabar"]));
-    const aljabar = screen.getByRole("heading", {
-      name: "Aljabar",
-      level: 3,
-    }).parentElement;
-    expect(within(aljabar!).getAllByRole("radio")).toHaveLength(2);
+    expect(card("Bilangan").textContent).toBe("Bilangan1 topik");
+    expect(card("Aljabar").textContent).toBe("Aljabar2 topik");
+    expect(card("Aljabar").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+  });
+
+  it("shows only the chosen Elemen's topics, and marks its card with more than colour", async () => {
+    renderPicker();
+    await openElement("Aljabar");
+    expect(card("Aljabar").getAttribute("aria-pressed")).toBe("true");
+    expect(card("Aljabar").querySelector("svg")).not.toBeNull();
+    expect(card("Bilangan").querySelector("svg")).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.queryByRole("radio", { name: /Bilangan Berpangkat/ })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the Elemen cards with Ganti elemen", async () => {
+    renderPicker();
+    await openElement("Aljabar");
+    await userEvent.click(screen.getByRole("button", { name: "Ganti elemen" }));
+    expect(document.activeElement).toBe(card("Aljabar"));
+  });
+
+  it("searches across every Elemen, grouped, and restores the cascade when cleared", async () => {
+    renderPicker();
+    await openElement("Aljabar");
+    const search = screen.getByRole("searchbox");
+    await userEvent.type(search, "an");
+    expect(
+      screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent),
+    ).toEqual(expect.arrayContaining(["Bilangan", "Aljabar"]));
+    expect(screen.queryByRole("button", { name: /^Aljabar/ })).toBeNull();
+    await userEvent.clear(search);
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(card("Aljabar").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("keeps the Elemen of a topic picked from the search", async () => {
+    renderPicker();
+    await userEvent.type(screen.getByRole("searchbox"), "eksponen");
+    await userEvent.click(screen.getByRole("radio", { name: /Bilangan Berpangkat/ }));
+    await userEvent.clear(screen.getByRole("searchbox"));
+    expect(card("Bilangan").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("opens a URL topic with its Elemen chosen", () => {
+    renderPicker("pangkat");
+    expect(card("Bilangan").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+  });
+
+  it("does not take the Elemen back from the URL after the teacher chose another", async () => {
+    const { rerender } = renderPicker("pangkat");
+    await openElement("Aljabar");
+    rerender(<TopicPicker topics={topics} version={version} selectedKey="pangkat" />);
+    expect(card("Aljabar").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows each topic as a compact row: title and scope notes, nothing more", () => {
-    renderPicker();
+    renderPicker("pangkat");
     const radio = screen.getByRole("radio", { name: /Bilangan Berpangkat/ });
     expect(radio).toBeTruthy();
     expect(screen.getByText("Eksponen dan akar")).toBeTruthy();
     // The learning objectives of a topic are shown once it is chosen, not on every row.
-    expect(screen.queryByText("Tujuan pembelajaran (2)")).toBeNull();
-    expect(screen.queryByText("Menyederhanakan bentuk akar")).toBeNull();
-    expect(screen.queryByText("TP-1")).toBeNull();
+    const row = radio.closest("li")!;
+    expect(within(row).queryByText("Menyederhanakan bentuk akar")).toBeNull();
+    expect(within(row).queryByText("TP-1")).toBeNull();
     expect(document.querySelector("details")).toBeNull();
   });
 
   it("keeps the rows small enough for a phone: tight padding and a two-line note", () => {
-    renderPicker();
+    renderPicker("pangkat");
     const row = screen.getByRole("radio", { name: /Bilangan Berpangkat/ }).closest("li")!;
     expect(row.className).toContain("p-3");
     expect(row.className).not.toContain("p-3.5");
@@ -130,11 +184,13 @@ describe("TopicPicker", () => {
       "Tidak ada topik yang cocok",
     );
     await userEvent.click(screen.getByRole("button", { name: "Hapus pencarian" }));
-    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(card("Bilangan")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("selecting a topic updates the URL without scrolling and shows a summary", async () => {
     renderPicker();
+    await openElement("Aljabar");
     await userEvent.click(screen.getByRole("radio", { name: /SPLDV/ }));
     expect(replace).toHaveBeenCalledWith("/generate?grade=8&topic=spldv", {
       scroll: false,
@@ -143,14 +199,15 @@ describe("TopicPicker", () => {
     expect(within(summary).getByText("SPLDV")).toBeTruthy();
     expect(within(summary).getByText("Menyelesaikan SPLDV")).toBeTruthy();
     expect(within(summary).getByText("TP-3")).toBeTruthy();
-    expect(within(summary).getByRole("heading", { level: 3 }).textContent).toBe(
+    expect(within(summary).getByRole("heading", { level: 4 }).textContent).toBe(
       "Topik dipilih",
     );
-    expect(within(summary).getByRole("heading", { level: 4 }).textContent).toBe("SPLDV");
+    expect(within(summary).getByRole("heading", { level: 5 }).textContent).toBe("SPLDV");
   });
 
   it("shows the optimistic selection immediately even before the URL prop catches up", async () => {
     renderPicker();
+    await openElement("Aljabar");
     await userEvent.click(screen.getByRole("radio", { name: /Persamaan Garis Lurus/ }));
     expect(
       screen.getByRole<HTMLInputElement>("radio", { name: /Persamaan Garis Lurus/ })
@@ -166,14 +223,11 @@ describe("TopicPicker", () => {
   it("follows the URL when the selectedKey prop changes while mounted", () => {
     const { rerender } = renderPicker("pangkat");
     rerender(<TopicPicker topics={topics} version={version} selectedKey="garis" />);
+    expect(card("Aljabar").getAttribute("aria-pressed")).toBe("true");
     expect(
       screen.getByRole<HTMLInputElement>("radio", { name: /Persamaan Garis Lurus/ })
         .checked,
     ).toBe(true);
-    expect(
-      screen.getByRole<HTMLInputElement>("radio", { name: /Bilangan Berpangkat/ })
-        .checked,
-    ).toBe(false);
     rerender(<TopicPicker topics={topics} version={version} selectedKey={null} />);
     expect(screen.getByText("Belum ada topik dipilih.")).toBeTruthy();
   });
@@ -217,6 +271,7 @@ describe("TopicPicker", () => {
 
   it("ArrowDown moves the selection across element groups (one radio group)", async () => {
     renderPicker("pangkat");
+    await userEvent.type(screen.getByRole("searchbox"), "an");
     screen.getByRole("radio", { name: /Bilangan Berpangkat/ }).focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(replace).toHaveBeenCalledTimes(1);
@@ -228,11 +283,11 @@ describe("TopicPicker", () => {
     );
   });
 
-  it("Tab from the search box reaches the first topic radio when nothing is selected", async () => {
+  it("Tab from the search box reaches the first Elemen card when nothing is selected", async () => {
     renderPicker();
     screen.getByRole("searchbox").focus();
     await userEvent.tab();
-    expect(document.activeElement).toBe(screen.getAllByRole("radio")[0]);
+    expect(document.activeElement).toBe(card("Bilangan"));
   });
 
   it("Tab from the search box reaches the checked radio when a topic is preselected", async () => {
@@ -278,6 +333,7 @@ describe("TopicPicker", () => {
         <button type="submit">Kirim</button>
       </form>,
     );
+    await openElement("Aljabar");
     await userEvent.click(screen.getByRole("radio", { name: /SPLDV/ }));
     await userEvent.type(screen.getByRole("searchbox"), "pangkat");
     expect(screen.queryByRole("radio", { name: /SPLDV/ })).toBeNull();
@@ -338,7 +394,7 @@ describe("TopicPicker", () => {
     const radio = screen.getByRole<HTMLInputElement>("radio", { name: /SPLDV/ });
     expect(radio.checked).toBe(true);
     expect(radio.closest("li")!.className).toContain("ring-2");
-    const other = screen.getByRole("radio", { name: /Bilangan Berpangkat/ });
+    const other = screen.getByRole("radio", { name: /Persamaan Garis Lurus/ });
     expect(other.closest("li")!.className).not.toContain("ring-2");
   });
 
@@ -366,6 +422,7 @@ describe("TopicPicker", () => {
     it("sets the form's topic on a choice, on clearing it and when the URL changes", async () => {
       const { rerender } = renderWithIntl(<Harness selectedKey={null} />);
       const value = () => screen.getByTestId("value").textContent;
+      await openElement("Aljabar");
       await userEvent.click(screen.getByRole("radio", { name: /SPLDV/ }));
       expect(value()).toBe("spldv");
       await userEvent.click(screen.getByRole("button", { name: "Hapus pilihan" }));

@@ -138,6 +138,8 @@ const reviewSchema = z.object({
       limit: z.number().optional(),
       appFull: z.literal(true).optional(),
       unavailable: z.literal(true).optional(),
+      noScene: z.literal(true).optional(),
+      decided: z.literal(true).optional(),
     })
     .optional(),
 });

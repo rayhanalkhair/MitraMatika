@@ -9,9 +9,12 @@ import { useEffect, type RefObject } from "react";
  * group with no radio (a stepper) hands the focus to its first enabled button.
  */
 export function focusFirstInvalid(root: HTMLElement | null): void {
-  const target = root?.querySelector<HTMLElement>(
-    "[aria-invalid='true'], [data-invalid='true']",
-  );
+  // A field inside a hidden part (another step of a form) cannot take the focus.
+  const target = [
+    ...(root?.querySelectorAll<HTMLElement>(
+      "[aria-invalid='true'], [data-invalid='true']",
+    ) ?? []),
+  ].find((element) => !element.closest("[hidden]"));
   if (!target) return;
   if (target.dataset.invalid !== "true") {
     target.focus();

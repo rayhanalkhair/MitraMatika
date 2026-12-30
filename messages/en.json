@@ -13,6 +13,10 @@
   "shell": {
     "skipToContent": "Skip to main content",
     "sidebarNavLabel": "Main menu",
+    "collapseMenu": "Collapse menu",
+    "expandMenu": "Expand menu",
+    "hideMenu": "Hide menu",
+    "showMenu": "Show menu",
     "bottomNavLabel": "Bottom menu",
     "groupMain": "Main menu",
     "groupSoon": "Coming soon",
@@ -34,7 +38,9 @@
   },
   "common": {
     "comingSoon": "Coming soon",
-    "soonBadge": "Soon"
+    "soonBadge": "Soon",
+    "selectSearch": "Search options",
+    "selectEmpty": "Nothing matches"
   },
   "buatSoal": {
     "gradeLegend": "Grade",
@@ -60,7 +66,10 @@
     "openSource": "Open source",
     "opensInNewTab": "(new tab)",
     "unavailableEmpty": "The topic list is not available yet. The curriculum has not been activated; contact the developer.",
-    "unavailableError": "The topic list could not be loaded. Try reloading the page."
+    "unavailableError": "The topic list could not be loaded. Try reloading the page.",
+    "elementsLegend": "Element",
+    "topicCount": "{count, plural, one {# topic} other {# topics}}",
+    "changeElement": "Change element"
   },
   "generate": {
     "pageDescription": "Choose a grade and a topic, then set the number and difficulty of the questions.",
@@ -128,7 +137,9 @@
       "remainder": "Left today: {remaining, number} of {limit, number} questions",
       "overRemainder": "You only have {remaining, number} questions left today. Lower the number.",
       "noneLeft": "Today's limit is used up. Try again tomorrow.",
-      "hitunganHint": "Calculation: students show their working."
+      "hitunganHint": "Calculation: students show their working.",
+      "addType": "Add question type",
+      "remove": "Remove {type}"
     },
     "submit": "Create questions",
     "submitting": "Creating…",
@@ -196,7 +207,7 @@
       "legend": "Question source",
       "topic": "Curriculum topic",
       "material": "From material",
-      "materialHint": "Questions are written from the material pages you choose and name their source page. You still choose a topic in the next step: it is used to pick the most relevant pages.",
+      "materialHint": "Questions are written from the material pages you choose and cite their source page. The topic is found from those pages; you can change it.",
       "pick": "Material",
       "pickPlaceholder": "Choose a material",
       "scopeLegend": "Part to use",
@@ -214,11 +225,47 @@
       "truncated": "Only the newest 100 materials are listed."
     },
     "sets": {
-      "add": "Add a stimulus set",
       "name": "Stimulus set {number}",
       "kind": "Question type of stimulus set {number}",
       "remove": "Remove stimulus set {number}",
-      "hint": "One text, table or figure for 3 or more questions."
+      "hint": "One text, table or figure for 3 or more questions.",
+      "item": "Stimulus set"
+    },
+    "stepper": {
+      "label": "Steps",
+      "topic": "Topic",
+      "questions": "Questions",
+      "summary": "Summary",
+      "toQuestions": "Continue to Questions",
+      "toSummary": "Continue to Summary",
+      "backToTopic": "Back to Topic",
+      "backToQuestions": "Back to Questions"
+    },
+    "materialTopic": {
+      "waiting": "The topic is found once you choose a material.",
+      "searching": "Finding the topic…",
+      "found": "Topic: {title}",
+      "none": "No topic was found in this material. Choose one below.",
+      "failed": "The topic could not be looked up. Try again, or choose one below.",
+      "retry": "Try again",
+      "change": "Change",
+      "changeLabel": "Change topic"
+    },
+    "summary": {
+      "topicSection": "Topic",
+      "questionSection": "Questions",
+      "grade": "Grade",
+      "element": "Element",
+      "topic": "Topic",
+      "count": "Number of questions",
+      "countValue": "{count, plural, one {# question} other {# questions}}",
+      "none": "Not chosen yet",
+      "notFromMaterial": "Not used when questions come from a material",
+      "remainderAfter": "Left today after this request: {remaining, number} of {limit, number} questions",
+      "edit": "Change",
+      "editTopic": "Change the Topic section",
+      "editQuestions": "Change the Questions section",
+      "panel": "Your choices"
     }
   },
   "bank": {
@@ -809,6 +856,13 @@
       },
       "textLabel": "Your hint",
       "textCount": "{count} of {max} characters",
+      "confirm": {
+        "title": "Regenerate a saved question?",
+        "checked": "If the new version does not pass the checks, this question leaves the question bank and goes back to review. If it passes, it replaces the version in the question bank.",
+        "unchecked": "Part of this question type cannot be checked by machine. Once the new version is made, the question will leave the question bank and go back to review.",
+        "cancel": "Cancel",
+        "submit": "Yes, regenerate"
+      },
       "note": "The current question stays as the previous version. Regenerating counts as 1 question toward your daily limit.",
       "submit": "Regenerate question",
       "submitting": "Sending…",
@@ -858,6 +912,8 @@
       "addedReapprove": "Picture added. Approve the question again.",
       "removed": "Picture removed.",
       "skipped": {
+        "noScene": "No picture for some questions: their story names no place or thing that can be drawn.",
+        "decided": "No picture for some questions: you approved them before the picture was drawn.",
         "appFull": "Pictures are not available today. Try again tomorrow.",
         "limit": "Pictures not made: the daily limit ({limit}) is reached. Try again tomorrow.",
         "unavailable": "Pictures are not available right now."
@@ -960,6 +1016,7 @@
       "errors": {
         "stale": "A question of this set has changed. Reload the page and try again.",
         "not_ready": "The questions are still being worked on. Try again once they are done.",
+        "hourly_limit": "The limit of 30 stimulus edits in one hour is reached. This change is not saved. Try again later.",
         "regenerating": "One of the questions is being regenerated. Try again once it is done.",
         "invalid": "The text or figure cannot be used. Check the formulas and the figure values.",
         "signed_out": "You are signed out. Sign in again and retry.",

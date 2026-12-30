@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, like, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import type { AiUsage } from "@/lib/ai";
@@ -89,6 +89,114 @@ export async function finishedBatchNumbers(
       ),
     );
   return rows.map((row) => row.batchNo).sort((a, b) => a - b);
+}
+
+/** The batch and level of every draft of the request. */
+export async function listDraftLevels(
+  db: AnyDb,
+  input: { requestId: string; ownerId: string },
+): Promise<{ batchNo: number; level: string | null }[]> {
+  return db
+    .select({
+      batchNo: sql<number>`coalesce(${questions.batchNo}, 1)`,
+      level: questions.cognitiveLevel,
+    })
+    .from(questions)
+    .where(
+      and(
+        eq(questions.generationRequestId, input.requestId),
+        eq(questions.ownerId, input.ownerId),
+      ),
+    );
+}
+
+/**
+ * The stems of the request's saved questions of one type, as the model last wrote them (a
+ * teacher's edit is not sent back to it). Those of batch `first` come before the others.
+ */
+export async function listDraftStems(
+  db: AnyDb,
+  input: { requestId: string; ownerId: string; type: string; first: number },
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinctOn([questions.id], {
+      stemMd: questionVersions.stemMd,
+      batchNo: sql<number>`coalesce(${questions.batchNo}, 1)`,
+    })
+    .from(questions)
+    .innerJoin(questionVersions, eq(questionVersions.questionId, questions.id))
+    .where(
+      and(
+        eq(questions.generationRequestId, input.requestId),
+        eq(questions.ownerId, input.ownerId),
+        eq(questions.type, input.type),
+        eq(questionVersions.ownerId, input.ownerId),
+        eq(questionVersions.author, "ai"),
+      ),
+    )
+    .orderBy(questions.id, desc(questionVersions.versionNo));
+  const rank = (row: { batchNo: number }) => (row.batchNo === input.first ? 0 : 1);
+  return rows.sort((a, b) => rank(a) - rank(b)).map((row) => row.stemMd);
+}
+
+// A top-up is written at most once. What remembers that is its ai_calls row, told apart by the end
+// of its prompt version: a top-up that saved nothing leaves no draft behind.
+export const topUpVersion = (promptVersion: string, batchNo: number) =>
+  `${promptVersion}+top-up.${String(batchNo)}`;
+
+export async function topUpTried(
+  db: AnyDb,
+  input: { ownerId: string; jobId: string; batchNo: number },
+): Promise<boolean> {
+  const row = (
+    await db
+      .select({ n: count() })
+      .from(aiCalls)
+      .where(
+        and(
+          eq(aiCalls.jobId, input.jobId),
+          eq(aiCalls.ownerId, input.ownerId),
+          like(aiCalls.promptVersion, topUpVersion("%", input.batchNo)),
+        ),
+      )
+  ).at(0);
+  return (row?.n ?? 0) > 0;
+}
+
+// Written before the call and outside its transaction, so a run that dies during the call leaves
+// the mark. The call's own row replaces it.
+export async function claimTopUp(
+  db: AnyDb,
+  input: {
+    ownerId: string;
+    jobId: string;
+    provider: string;
+    model: string;
+    promptVersion: string;
+    createdAt: Date;
+  },
+): Promise<string> {
+  const [row] = await db
+    .insert(aiCalls)
+    .values({
+      ...input,
+      task: TASK,
+      inputTokens: 0,
+      outputTokens: 0,
+      outcome: "error",
+      errorCode: "top_up_interrupted",
+    })
+    .returning({ id: aiCalls.id });
+  return row.id;
+}
+
+export async function releaseTopUp(
+  db: AnyDb,
+  input: { id: string; ownerId: string },
+): Promise<void> {
+  await db
+    .delete(aiCalls)
+    .where(and(eq(aiCalls.id, input.id), eq(aiCalls.ownerId, input.ownerId)));
 }
 
 // Earlier attempts of this job whose repair was refused by the per-minute budget after tokens had

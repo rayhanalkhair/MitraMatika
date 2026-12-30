@@ -6,12 +6,16 @@ import {
   NAVIGATION_TIMEOUT,
   PHONE,
   T,
+  chooseOption,
   expectNoAxeViolations,
   expectNoHorizontalScroll,
   pickTopic,
   reloadUntil,
   resetAiAndDailyUsage,
   resetScenario,
+  sendRequest,
+  toQuestions,
+  toSummary,
   saveButton,
   setScenario,
   waitForReviewReady,
@@ -132,18 +136,22 @@ function questionCard(page: Page, n: number) {
   return page.getByRole("article").filter({ hasText: sum });
 }
 
-/** On /generate: topic SPLDV, source "Dari materi", the PDF, pages 2-3; then submits. */
+const SPLDV = "Sistem Persamaan Linear Dua Variabel (SPLDV)";
+const FOUND = `Topik: ${SPLDV}`;
+
+/** On /generate: source "Dari materi", the PDF, pages 2-3 (topic found: SPLDV); then submits. */
 async function generateFromPages(page: Page) {
   await page.goto("/generate");
   // Picking the topic first also waits for hydration (the source choice is client state).
   await pickTopic(page);
   await chooseRadio(page, "Dari materi");
-  await page
-    .getByRole("combobox", { name: "Materi", exact: true })
-    .selectOption({ label: TITLE });
+  await chooseOption(page, "Materi", TITLE);
   await chooseRadio(page, "Halaman");
   await page.getByRole("textbox", { name: "Halaman", exact: true }).fill("2-3");
-  await page.getByRole("button", { name: T.submit, exact: true }).click();
+  await expect(page.getByText(FOUND, { exact: true })).toBeVisible({
+    timeout: NAVIGATION_TIMEOUT,
+  });
+  await sendRequest(page);
   await page.waitForURL(REQUEST_URL, { timeout: GENERATION_WAIT });
 }
 
@@ -242,9 +250,7 @@ test.describe("learning materials, OCR and cited generation", () => {
 
     // The material moves into it from its detail page.
     await openMaterial(page, materialPath, TITLE);
-    await page
-      .getByLabel("Pindahkan ke folder", { exact: true })
-      .selectOption({ label: FOLDER });
+    await chooseOption(page, "Pindahkan ke folder", FOLDER);
     await page.getByRole("button", { name: "Pindahkan", exact: true }).click();
     await expect(status(page, "Materi dipindahkan.")).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
@@ -260,6 +266,24 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(page).toHaveURL(/folder=/, { timeout: NAVIGATION_TIMEOUT });
     await expect(materialCard(page, TITLE)).toBeVisible();
     await expect(folderLink).toHaveAttribute("aria-current", "page");
+  });
+
+  test("the status filter applies the chosen value", async ({ page }) => {
+    await openLibrary(page);
+    await chooseOption(page, "Status", "Gagal dibaca");
+    await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+    await expect(page).toHaveURL(/status=failed/, { timeout: NAVIGATION_TIMEOUT });
+    await expect(
+      page.getByText("Tidak ada materi yang cocok.", { exact: true }),
+    ).toBeVisible();
+
+    await chooseOption(page, "Status", "Siap dipakai");
+    await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+    await expect(page).toHaveURL(/status=ready/, { timeout: NAVIGATION_TIMEOUT });
+    await expect(materialCard(page, TITLE)).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveText(
+      "Siap dipakai",
+    );
   });
 
   test("trash a material, see it in /trash (axe at 1280 and 390 px), restore it", async ({
@@ -334,6 +358,61 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(page.getByText(`Sumber: ${TITLE}, hal. 2`)).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
+  });
+
+  test("a chapter fills in the topic; Ubah changes it until the selection changes", async ({
+    page,
+    request,
+  }) => {
+    await setScenario(request, "valid");
+    await openMaterial(page, materialPath, TITLE);
+    const editor = page.getByRole("region", { name: "Struktur materi" });
+    const chapter = editor.getByLabel("Judul bab 1", { exact: true });
+    // A click before React hydrates adds no row, so repeat it until the row shows.
+    await expect(async () => {
+      await editor.getByRole("button", { name: "Tambah bab", exact: true }).click();
+      await expect(chapter).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: NAVIGATION_TIMEOUT });
+    await chapter.fill("Bab SPLDV");
+    await editor.getByLabel("Halaman awal bab 1", { exact: true }).fill("2");
+    await editor.getByLabel("Halaman akhir bab 1", { exact: true }).fill("3");
+    await chooseOption(page, "Topik kurikulum bab 1", SPLDV);
+    await editor.getByRole("button", { name: "Simpan struktur" }).click();
+    await expect(editor.getByText(/^Dikonfirmasi /)).toBeVisible();
+
+    await page.goto("/generate");
+    await pickTopic(page);
+    await chooseRadio(page, "Dari materi");
+    await chooseOption(page, "Materi", TITLE);
+    await chooseRadio(page, "Bab");
+    await page.getByRole("checkbox", { name: /Bab SPLDV/ }).check();
+    const found = page.getByText(FOUND, { exact: true });
+    await expect(found).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    const search = page.getByRole("searchbox", { name: T.topicSearch });
+    await expect(search).toBeHidden();
+    await expectNoAxeViolations(page, "the found topic");
+
+    await page.getByRole("button", { name: "Ubah topik", exact: true }).click();
+    await expect(search).toBeFocused();
+    await search.fill("Pythagoras");
+    await page.getByRole("radio", { name: /Teorema Pythagoras/ }).check();
+    await expect(
+      page.getByText("Topik: Teorema Pythagoras", { exact: true }),
+    ).toBeVisible();
+
+    // Another selection of the same material: the topic is found again.
+    await chooseRadio(page, "Seluruh dokumen");
+    await expect(found).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await expect(search).toBeHidden();
+
+    await toQuestions(page);
+    await toSummary(page);
+    const summary = page.getByRole("region", { name: "Ringkasan", exact: true });
+    await expect(summary).toContainText(SPLDV);
+    await expect(summary).toContainText(`${TITLE} · Seluruh dokumen`);
+    await page.getByRole("button", { name: T.submit, exact: true }).click();
+    await page.waitForURL(REQUEST_URL, { timeout: GENERATION_WAIT });
+    await waitForReviewReady(page, 5);
   });
 
   test("an invented citation is rejected: the question cannot be verified", async ({

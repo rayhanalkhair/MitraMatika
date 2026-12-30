@@ -345,3 +345,56 @@ describe("RegenerateControl", () => {
     });
   });
 });
+
+describe("regenerating a question saved to the bank", () => {
+  const saved = question(1, { banked: true, decision: "approved" });
+  const dialog = () => screen.queryByRole("dialog");
+
+  async function ask(subject: Parameters<typeof RegenerateControl>[0]["question"]) {
+    const user = userEvent.setup();
+    renderWithIntl(<RegenerateControl question={subject} onSettled={vi.fn()} />);
+    await startRegeneration(user, /lebih mudah/i);
+    return user;
+  }
+
+  it("asks first, saying what happens when the new version does not pass", async () => {
+    const user = await ask(saved);
+    const box = screen.getByRole("dialog");
+    expect(box.textContent).toContain("Bila versi baru tidak lolos pemeriksaan");
+    expect(mocks.regenerateQuestionAction).not.toHaveBeenCalled();
+    await user.click(within(box).getByRole("button", { name: "Ya, buat ulang" }));
+    expect(mocks.regenerateQuestionAction).toHaveBeenCalledWith({
+      questionId: "q1",
+      hint: "easier",
+    });
+    expect(dialog()).toBeNull();
+  });
+
+  it("changes nothing on cancel", async () => {
+    const user = await ask(saved);
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Batal" }),
+    );
+    expect(dialog()).toBeNull();
+    expect(mocks.regenerateQuestionAction).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole<HTMLInputElement>("radio", { name: /lebih mudah/i }).checked,
+    ).toBe(true);
+  });
+
+  it.each(["essay", "two_tier"])(
+    "says an %s question does leave the bank, as its check never passes",
+    async (type) => {
+      await ask({ ...saved, type } as unknown as typeof saved);
+      const text = screen.getByRole("dialog").textContent;
+      expect(text).toContain("akan keluar dari Bank Soal");
+      expect(text).not.toContain("Bila versi baru");
+    },
+  );
+
+  it("does not ask for a question that is not saved", async () => {
+    await ask(question(1, { decision: "approved" }));
+    expect(dialog()).toBeNull();
+    expect(mocks.regenerateQuestionAction).toHaveBeenCalledTimes(1);
+  });
+});

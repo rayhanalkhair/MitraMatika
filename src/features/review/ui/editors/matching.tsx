@@ -1,14 +1,19 @@
 // The fields of a menjodohkan: each premise with the letter it is paired with, then the responses.
-// The pair is a native select, so it works from the keyboard. The answer follows from the pairs.
+// The answer follows from the pairs.
 import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
-import type { UseFormRegister } from "react-hook-form";
+import { Controller, type Control, type UseFormRegister } from "react-hook-form";
 import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
+import { Select } from "@/components/ui/select";
 import { responseLabel } from "@/lib/question-types";
-import { EDIT_LIMITS, type EditFormValues } from "../../schema/edit-input";
+import {
+  EDIT_LIMITS,
+  type EditFormValues,
+  type EditInput,
+} from "../../schema/edit-input";
 
-// A select shows plain text only: the common LaTeX of an SMP answer is written out.
+// A dropdown option is plain text: the common LaTeX of an SMP answer is written out.
 const plainOption = (text: string) =>
   text
     .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "$1/$2")
@@ -19,6 +24,7 @@ const plainOption = (text: string) =>
 
 export function MatchingFields({
   register,
+  control,
   saved,
   errorText,
   pairError,
@@ -26,6 +32,7 @@ export function MatchingFields({
   texts,
 }: {
   register: UseFormRegister<EditFormValues>;
+  control: Control<EditFormValues, unknown, EditInput>;
   saved: EditFormValues;
   errorText: (name: string, limit: number, required?: string) => string | undefined;
   // Two premises share a response.
@@ -80,22 +87,30 @@ export function MatchingFields({
                 )}
               </Field>
               {preview("premises", index)}
-              <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-                {t("pairLabel", { number })}
-                <select
-                  {...register(`${path}.response`)}
-                  defaultValue={premise.response}
-                  aria-invalid={pairError ? true : undefined}
-                  aria-describedby={pairError ? errorId : undefined}
-                  className={inputClass}
-                >
-                  {responses.map((_, option) => (
-                    <option key={option} value={responseLabel(option)}>
-                      {`${responseLabel(option)}. ${plainOption(texts[option]?.textMd ?? "")}`}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="flex min-w-0 flex-col gap-1">
+                <label htmlFor={`${id}-pair`} className="text-sm font-medium">
+                  {t("pairLabel", { number })}
+                </label>
+                <Controller
+                  control={control}
+                  name={`${path}.response`}
+                  render={({ field }) => (
+                    <Select
+                      id={`${id}-pair`}
+                      name={field.name}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      aria-invalid={pairError ? true : undefined}
+                      aria-describedby={pairError ? errorId : undefined}
+                      options={responses.map((_, option) => ({
+                        value: responseLabel(option),
+                        label: `${responseLabel(option)}. ${plainOption(texts[option]?.textMd ?? "")}`,
+                      }))}
+                    />
+                  )}
+                />
+              </div>
             </div>
           );
         })}

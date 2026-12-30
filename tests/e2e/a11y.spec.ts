@@ -4,10 +4,12 @@ import {
   DESKTOP,
   NAVIGATION_TIMEOUT,
   PHONE,
-  T,
   createRequest,
   expectNoAxeViolations,
   expectNoHorizontalScroll,
+  pickTopic,
+  toQuestions,
+  toSummary,
   questionCards,
   resetScenario,
   saveButton,
@@ -29,7 +31,7 @@ test.describe("accessibility after a failed submit", () => {
   test("axe is clean on /generate after a submit without a topic", async ({ page }) => {
     await page.goto("/generate");
     const form = page.getByRole("main");
-    await submitUntil(form.getByRole("button", { name: T.submit, exact: true }), () =>
+    await submitUntil(form.getByRole("button", { name: "Lanjut ke Soal" }), () =>
       expect(form.getByText("Pilih satu topik terlebih dahulu.").first()).toBeVisible({
         timeout: 2_000,
       }),
@@ -56,6 +58,50 @@ test.describe("accessibility after a failed submit", () => {
     );
     await expectNoAxeViolations(page, "/settings templates card after a failed submit");
   });
+});
+
+test.describe("accessibility of the Buat Soal steps", () => {
+  for (const viewport of [PHONE, DESKTOP]) {
+    test(`axe is clean on each step at ${String(viewport.width)} px`, async ({
+      browser,
+    }) => {
+      await withViewport(browser, { viewport }, async (page) => {
+        const check = async (label: string) => {
+          await expectNoAxeViolations(page, label);
+          await expectNoHorizontalScroll(page, label);
+        };
+        await page.goto("/generate");
+        await pickTopic(page);
+        await check("the topic step");
+        await toQuestions(page);
+        await check("the questions step");
+        await page.getByRole("button", { name: "Tambah jenis soal" }).click();
+        await expect(page.getByRole("menu")).toBeVisible();
+        await expectNoAxeViolations(page, "the question kinds menu", "[role=menu]");
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+        await toSummary(page);
+        await check("the summary step");
+      });
+    });
+  }
+});
+
+test.describe("accessibility of the sidebar states", () => {
+  for (const state of ["full", "icons", "hidden"]) {
+    test(`axe is clean with the sidebar ${state}`, async ({ browser }) => {
+      await withViewport(browser, { viewport: DESKTOP }, async (page) => {
+        await page
+          .context()
+          .addCookies([
+            { name: "mm_sidebar", value: state, url: "http://localhost:3000" },
+          ]);
+        await page.goto("/home");
+        await expect(page.locator("h1")).toBeVisible();
+        await expectNoAxeViolations(page, `/home with the sidebar ${state}`);
+      });
+    });
+  }
 });
 
 test.describe("accessibility with real data", () => {
@@ -103,6 +149,20 @@ test.describe("accessibility with real data", () => {
         clientWidth: document.documentElement.clientWidth,
       }));
       expect(scrollWidth, `width=${String(width)}`).toBeLessThanOrEqual(clientWidth + 1);
+      // No box around a formula is cut or scrolls up and down.
+      const tall = await narrow.locator("main .katex").evaluateAll((formulas) =>
+        formulas.flatMap((formula) => {
+          const found: string[] = [];
+          for (let el = formula.parentElement; el; el = el.parentElement) {
+            if (el.tagName === "MAIN") break;
+            const scrolls = getComputedStyle(el).overflowY !== "visible";
+            if (scrolls && el.scrollHeight > el.clientHeight + 1)
+              found.push(el.className);
+          }
+          return found;
+        }),
+      );
+      expect(tall, `width=${String(width)}`).toEqual([]);
       await context.close();
     }
   });

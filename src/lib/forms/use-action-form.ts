@@ -122,21 +122,26 @@ export function useActionForm<TIn extends FieldValues, TOut, S, P>({
     focusFirstInvalid(formRef.current);
   }, [errors]);
 
-  // Every change of a field: after a submit, re-validate the fields that depend on it; before
-  // one, drop a server error the field carries (a post made before JavaScript loaded), since
-  // nothing else re-validates until the next submit.
+  // Every change of a field: after a submit, re-validate the fields that depend on it. Before
+  // one, drop a server error the field carries (a post made before JavaScript loaded) and
+  // re-check an error a step check set, since nothing else re-validates until the next submit.
   const { subscribe, trigger, clearErrors, getFieldState } = form;
   const onFieldChange = useEffectEvent((name: FieldPath<TIn>, isSubmitted: boolean) => {
+    const dependents = [
+      ...(dependentFields?.[name] ?? []),
+      ...(dependentErrorPaths?.[name] ?? []),
+    ] as FieldPath<TIn>[];
+    // trigger takes any path: the resolver's errors are copied or cleared for each name given.
     if (isSubmitted) {
-      const dependents = [
-        ...(dependentFields?.[name] ?? []),
-        ...(dependentErrorPaths?.[name] ?? []),
-      ];
-      // trigger takes any path: the resolver's errors are copied or cleared for each name given.
-      if (dependents.length > 0) void trigger(dependents as FieldPath<TIn>[]);
-    } else if (getFieldState(name).error?.type === "server") {
-      clearErrors(name);
+      if (dependents.length > 0) void trigger(dependents);
+      return;
     }
+    if (getFieldState(name).error?.type === "server") clearErrors(name);
+    const flagged = [name, ...dependents].filter((path) => {
+      const type = getFieldState(path).error?.type;
+      return type !== undefined && type !== "server";
+    });
+    if (flagged.length > 0) void trigger(flagged);
   });
   useEffect(
     () =>

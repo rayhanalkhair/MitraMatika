@@ -139,6 +139,18 @@ describe("ReviewList", () => {
         "Gambar tidak tersedia saat ini.",
       ],
     ],
+    [
+      { noScene: true },
+      [
+        "Gambar tidak dibuat untuk sebagian soal: ceritanya tidak menyebut tempat atau benda yang bisa digambar.",
+      ],
+    ],
+    [
+      { decided: true },
+      [
+        "Gambar tidak dibuat untuk sebagian soal: sudah Anda setujui sebelum gambarnya dibuat.",
+      ],
+    ],
     [undefined, []],
   ])("says which pictures were skipped (%j)", (pictureSkips, lines) => {
     hooks.useJobStatus.mockReturnValue(job("succeeded"));
@@ -516,13 +528,12 @@ describe("ReviewList", () => {
     });
   });
 
-  it("keeps the list and save bar in one readable column with the bar in normal flow", () => {
+  it("keeps the list and save bar in one full-width column with the bar in normal flow", () => {
     hooks.useJobStatus.mockReturnValue(job("succeeded"));
     hooks.useRequestReview.mockReturnValue(review([q(1), q(2)]));
     const { container } = renderWithIntl(<ReviewList requestId="r" jobId="j" />);
     const section = container.querySelector("section[aria-labelledby='review-heading']")!;
-    expect(section.className).toContain("max-w-4xl");
-    expect(section.className).toContain("mx-auto");
+    expect(section.className).not.toContain("max-w-");
     expect(section.className).not.toContain("pb-28");
     const bar = screen
       .getByRole("button", { name: "Simpan ke Bank Soal" })
