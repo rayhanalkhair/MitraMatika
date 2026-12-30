@@ -36,6 +36,9 @@ describe("a question that sends the reader to a picture that is not there", () =
     "Seperti gambar di atas, jari-jarinya $7$ cm.",
     "Gambar di samping berjari-jari $7$ cm.",
     "Lingkaran pada gambar berjari-jari $7$ cm.",
+    "Perhatikan gambar di atas karton. Jari-jarinya $7$ cm.",
+    "Seperti gambar di atas. Jari-jarinya $7$ cm.",
+    "Lingkaran pada gambar berjari-jari $7$ cm. Perbandingan umur Ani dan Budi $2:3$.",
   ])("fails the structural checks: %s", (stem) => {
     expect(codes(stem)).toContain("figure_missing");
   });
@@ -45,6 +48,11 @@ describe("a question that sends the reader to a picture that is not there", () =
     "Rina menggambar di atas kertas sebuah lingkaran berjari-jari $7$ cm.",
     "Perhatikan pernyataan berikut tentang lingkaran.",
     "Tinggi rumah pada gambar denah $7$ cm dengan skala $1:100$.",
+    "Tinggi rumah pada gambar berskala $1:100$ adalah $7$ cm.",
+    "Tinggi rumah pada gambar $7$ cm dengan perbandingan $1 : 100$.",
+    "Tinggi rumah pada gambar 7 cm dengan perbandingan 1:100.",
+    "Sebuah foto berukuran $3$ cm diletakkan pada karton, sehingga gambar di atas karton itu dikelilingi sisa $2$ cm.",
+    "Lebar gambar di atas selembar kertas adalah $7$ cm.",
     "Perhatikan gambar berikut.\n\n| r | K |\n|---|---|\n| 7 | ? |",
   ])("is not found in: %s", (stem) => {
     expect(codes(stem)).not.toContain("figure_missing");

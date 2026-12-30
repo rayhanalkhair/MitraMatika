@@ -117,11 +117,12 @@ export const mentionsFigure = (stem: string) =>
 
 // Far narrower than mentionsFigure: it refuses a question, so only words that mean a drawing is
 // on the paper.
+// "gambar di atas karton" is a photo or drawing laid on something, not one printed above.
 const SENDS_TO_PICTURE =
-  /\bperhatikan\s+gambar|\bgambar\s+(?:berikut|di\s+(?:bawah|atas|samping))/i;
+  /\bperhatikan\s+gambar|\bgambar\s+(?:berikut|di\s+(?:bawah|samping|atas(?!\s+(?:(?:selembar|sebuah|sehelai)\s+)?(?:karton|kertas|kanvas|tripleks|papan))))/i;
 // "Pada gambar denah 7 cm, skala 1:100" is a scale problem, which needs no picture.
 const ON_THE_PICTURE = /\bpada\s+gambar\b/i;
-const SCALE = /\bskala\b/i;
+const SCALE = /\b(?:ber)?skala(?:nya)?\b|\bperbandingan\s*\$?\s*1\s*:\s*\d/i;
 
 /** A stem that sends the reader to a picture the question does not have. */
 export function missingFigureFindings(question: {
