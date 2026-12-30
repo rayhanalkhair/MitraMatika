@@ -25,6 +25,7 @@ import {
   effectiveDataClass,
   type GenerateMcOptions,
 } from "./generate-mc";
+import { commaDecimals } from "./comma-decimals";
 import { findInvalidMathSpans } from "./katex-check";
 import { parseStimulusSet, type GeneratedStimulus } from "../schema/stimulus-set";
 import {
@@ -304,7 +305,10 @@ export async function generateBatchOf(
     prompt,
     maxOutputTokens: options.maxOutputTokens,
     onUsage: options.onUsage,
-    parse: set ? (raw) => parseStimulusSet(raw, call.parse) : call.parse,
+    parse: (raw) => {
+      const read = commaDecimals(raw);
+      return set ? parseStimulusSet(read, call.parse) : call.parse(read);
+    },
   });
   const { stimulus } = result.value;
   // A set's figure belongs to its stimulus; a figure the teacher did not ask for is dropped.
@@ -356,6 +360,14 @@ interface Regeneration {
 
 /** A teacher's regeneration of one question: its prompt, parser and recorded version. */
 export function regenerationOf(
+  type: BuiltQuestionType,
+  input: RegenerationInput,
+): Regeneration {
+  const { parse, ...call } = regenerationCall(type, input);
+  return { ...call, parse: (raw) => parse(commaDecimals(raw)) };
+}
+
+function regenerationCall(
   type: BuiltQuestionType,
   input: RegenerationInput,
 ): Regeneration {

@@ -207,6 +207,18 @@ export function createGateway({ routing, providers, budget }: GatewayOptions) {
 
       const inputCost = budget.estimate(request.system + request.prompt, images.length);
 
+      // Waiting would not help, so the job must not be put off.
+      const tooLarge = eligible.every(
+        (route) =>
+          !budget.canEverSpend(inputCost + outputCapFor(route, request.maxOutputTokens)),
+      );
+      if (tooLarge) {
+        throw new AiPolicyError(
+          "request_too_large",
+          "Permintaan terlalu besar untuk satu panggilan AI.",
+        );
+      }
+
       for (const route of eligible) {
         const maxOutputTokens = outputCapFor(route, request.maxOutputTokens);
         const cost = inputCost + maxOutputTokens;

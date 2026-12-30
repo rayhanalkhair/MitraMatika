@@ -1,6 +1,6 @@
 import { parse, type MathNode } from "mathjs";
 import { compareAnswers } from "./compare-answers";
-import { parseNumber } from "./number";
+import { machineReadings, parseNumber } from "./number";
 
 export type Claim =
   | { type: "numeric_eval"; expression: string; expected: string }
@@ -177,12 +177,12 @@ function close(x: number, y: number, relTol = 1e-9): boolean {
 }
 
 function evaluateNumericEval(claim: Extract<Claim, { type: "numeric_eval" }>) {
-  const expected = parseNumber(claim.expected);
-  if (expected === null) {
+  const expected = machineReadings(claim.expected);
+  if (expected.length === 0) {
     throw new UnsupportedError(`Nilai yang diharapkan bukan bilangan: ${claim.expected}`);
   }
   const value = evalNumber(safeParse(claim.expression));
-  return close(value, expected)
+  return expected.some((reading) => close(value, reading))
     ? { status: "pass" as const, detail: `${claim.expression} = ${String(value)}` }
     : {
         status: "fail" as const,
@@ -242,14 +242,19 @@ function evaluateEquationSolution(claim: Extract<Claim, { type: "equation_soluti
   const lhsNode = safeParse(sides[0], [claim.variable]);
   const rhsNode = safeParse(sides[1], [claim.variable]);
   for (const raw of claim.solutions) {
-    const solution = parseNumber(raw);
-    if (solution === null) {
+    const readings = machineReadings(raw);
+    if (readings.length === 0) {
       throw new UnsupportedError(`Penyelesaian bukan bilangan: ${raw}`);
     }
-    const scope = { [claim.variable]: solution };
-    const lhs = evalNumber(lhsNode, scope);
-    const rhs = evalNumber(rhsNode, scope);
-    if (Math.abs(lhs - rhs) > 1e-9 * Math.max(1, Math.abs(solution))) {
+    const tried = readings.map((solution) => {
+      const scope = { [claim.variable]: solution };
+      const lhs = evalNumber(lhsNode, scope);
+      const rhs = evalNumber(rhsNode, scope);
+      const holds = Math.abs(lhs - rhs) <= 1e-9 * Math.max(1, Math.abs(solution));
+      return { lhs, rhs, holds };
+    });
+    if (!tried.some((attempt) => attempt.holds)) {
+      const [{ lhs, rhs }] = tried;
       return {
         status: "fail" as const,
         detail: `${claim.variable} = ${raw} tidak memenuhi persamaan (${String(lhs)} vs ${String(rhs)}).`,
@@ -264,7 +269,7 @@ function evaluateChoice(claim: Extract<Claim, { type: "choice_matches_answer" }>
   if (marked === undefined) {
     return { status: "fail" as const, detail: "Indeks pilihan di luar rentang." };
   }
-  const verdict = compareAnswers(marked, claim.answer);
+  const verdict = compareAnswers(marked, claim.answer, { b: "machine" });
   if (verdict === "incomparable") {
     throw new UnsupportedError(
       "Pilihan dan jawaban tidak dapat dibandingkan secara otomatis (satu berupa angka, satu bukan).",

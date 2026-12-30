@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import {
   crossCheckPromptVersion,
   crossCheckVersion,
+  versionPi,
+  claimResultsOf,
   decidingClaims,
 } from "./cross-check";
 import { z } from "zod";
@@ -17,7 +19,6 @@ import { recordAudit } from "@/lib/events/recorders";
 import {
   CROSS_CHECK_DISAGREES,
   decideStatus,
-  evaluateClaim,
   VERIFIER_VERSION,
   type CrossCheckVerdict,
   type QuestionStatus,
@@ -50,7 +51,7 @@ import {
   readRecentSpends,
   SOLVE_QUOTA,
 } from "./quota";
-import { claimSchema } from "@/features/question-types";
+import { refusingFindings } from "@/features/question-types";
 import { hashSeed } from "@/lib/seeded-shuffle";
 import {
   lockWaitMs,
@@ -301,8 +302,7 @@ export async function verifyVersion(
 ): Promise<UnitOutcome> {
   const now = deps.now;
   const { ownerId, jobId } = input;
-  const parsedClaims = z.array(claimSchema).safeParse(version.claims);
-  const claimResults = (parsedClaims.success ? parsedClaims.data : []).map(evaluateClaim);
+  const claimResults = claimResultsOf(version);
   const waitMs = lockWaitMs(input.deadline, now().getTime());
 
   type Tx =
@@ -452,6 +452,7 @@ export async function verifyVersion(
       const decision = decideStatus(
         decidingClaims(version.type, claimResults, version.answer.machine),
         verdict,
+        versionPi(version) !== undefined,
       );
       const citationsRejected =
         input.requireCitations === true && version.materialSources === 0;
@@ -664,8 +665,9 @@ async function regenerateQuestion(
       // The first replacement that passes the structural checks (a batch may carry a surplus).
       const replacement = result.value.questions.find(
         (candidate) =>
-          typeDef(version.type).structuralChecks(candidate, {
+          refusingFindings(version.type, candidate, {
             inSet: Boolean(pack.stimulus),
+            stimulusMd: pack.stimulus,
           }).length === 0,
       );
       // Shuffled like the first version (generate-batch.ts), before it is saved.

@@ -297,6 +297,22 @@ describe("editQuestion", () => {
     expect(versions[2].answer).toMatchObject({ display_md: "4", machine: "4" });
   });
 
+  it("keeps a key written with thousands as one number", async () => {
+    const { questionId } = await seed();
+    await edit(questionId, {
+      stemMd: "1,5 km sama dengan ... m.",
+      options: [
+        { label: "A", textMd: "1,5" },
+        { label: "B", textMd: "$1.500$" },
+        { label: "C", textMd: "150" },
+        { label: "D", textMd: "15" },
+      ],
+      answerDisplayMd: "1.500",
+    });
+    const versions = await versionsOf(questionId);
+    expect(versions[1].answer).toMatchObject({ machine: "$1500$" });
+  });
+
   it("refuses a stale row version and writes nothing", async () => {
     const { questionId } = await seed();
     const q = await loadQuestion(questionId);

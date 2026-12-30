@@ -44,6 +44,11 @@ export class TokenBudget {
       .reduce((sum, s) => sum + s.tokens, 0);
   }
 
+  /** Whether `tokens` fit a window at all, however long the call waits. */
+  canEverSpend(tokens: number): boolean {
+    return tokens <= this.limits.perMinute && tokens <= this.limits.perDay;
+  }
+
   canSpend(model: string, tokens: number): boolean {
     return (
       this.used(model, MINUTE_MS) + tokens <= this.limits.perMinute &&

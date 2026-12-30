@@ -89,6 +89,8 @@ function failureDetail(
       return t("failedProviderBusy");
     case "invalid_output":
       return t("failedInvalidOutput");
+    case "request_too_large":
+      return t("failedTooLarge");
     case "structural_failed":
       return t("failedStructural");
     case "persist_failed":

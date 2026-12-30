@@ -13,6 +13,7 @@ import {
   type Stroke,
 } from "../scene";
 import type { FigureOf, Measure } from "../spec";
+import { inOrder, ratioBetween } from "./proportion";
 import {
   add,
   dashed,
@@ -31,11 +32,9 @@ const BOX = { left: 58, top: 28, width: WIDTH - 116, height: HEIGHT - 60 };
 
 const bounded = (ratio: number) => Math.min(2.5, Math.max(0.4, ratio));
 
-/** Ratio of two measures, when both say how long they are. */
+/** Ratio of two measures, when they say how long they are. */
 function ratio(a: Measure | undefined, b: Measure | undefined, fallback: number) {
-  return a?.length !== undefined && b?.length !== undefined
-    ? bounded(a.length / b.length)
-    : fallback;
+  return bounded(ratioBetween(a, b, fallback));
 }
 
 // Where a unit of depth goes on the page.
@@ -50,13 +49,21 @@ const edge = (a: Point, b: Point, hidden: boolean): SceneNode =>
 
 function cuboid(figure: Figure): SceneNode[] {
   const cube = figure.shape === "cube";
-  const w = cube ? 1 : ratio(figure.length, figure.height, 1.5);
-  const d = cube ? 1 : ratio(figure.width, figure.height, 0.8);
+  const [w, h, d] = cube
+    ? [1, 1, 1]
+    : inOrder(
+        [figure.length, figure.height, figure.width],
+        [
+          ratio(figure.length, figure.height, 1.5),
+          1,
+          ratio(figure.width, figure.height, 0.8),
+        ],
+      );
   const front: Point[] = [
     { x: 0, y: 0 },
     { x: w, y: 0 },
-    { x: w, y: 1 },
-    { x: 0, y: 1 },
+    { x: w, y: h },
+    { x: 0, y: h },
   ];
   const model = [...front, ...front.map((p) => add(p, depth(d)))];
   const points = model.map(fit(model, BOX));
@@ -84,15 +91,17 @@ function cuboid(figure: Figure): SceneNode[] {
 
 // A triangular prism: the triangle in front (isosceles, `side` wide, `height` tall), `length` deep.
 function prism(figure: Figure): SceneNode[] {
-  const h = ratio(figure.height, figure.side, 0.85);
-  const d = ratio(figure.length, figure.side, 1.6);
+  const [side, h, d] = inOrder(
+    [figure.side, figure.height, figure.length],
+    [1, ratio(figure.height, figure.side, 0.85), ratio(figure.length, figure.side, 1.6)],
+  );
   const front: Point[] = [
     { x: 0, y: 0 },
-    { x: 1, y: 0 },
-    { x: 0.5, y: h },
+    { x: side, y: 0 },
+    { x: side / 2, y: h },
   ];
   const back = front.map((p) => add(p, depth(d)));
-  const foot = { x: 0.5, y: 0 };
+  const foot = { x: side / 2, y: 0 };
   const model = [...front, ...back];
   const place = fit(model, BOX);
   const points = model.map(place);
@@ -191,9 +200,10 @@ function acrossCircle(figure: Figure, centre: Point, rx: number): SceneNode[] {
 }
 
 function sizes(figure: Figure, fallback: number) {
-  const r = figure.radius?.length ?? (figure.diameter?.length ?? 0) / 2;
-  const h = figure.height?.length;
-  const aspect = r > 0 && h !== undefined ? bounded(h / (2 * r)) : fallback;
+  // The height against the radius, or else the diameter.
+  const across = figure.radius ?? figure.diameter;
+  const per = figure.radius ? 2 : 1;
+  const aspect = bounded(ratioBetween(figure.height, across, fallback * per) / per);
   const ry = 0.28;
   // Half the width, in pixels, that keeps height and ellipses inside the box.
   const rx = Math.min(78, BOX.height / (2 * aspect + 2 * ry));

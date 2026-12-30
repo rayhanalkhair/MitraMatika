@@ -127,9 +127,46 @@ describe("workflow files", () => {
     expect(steps).toBeGreaterThan(0);
   });
 
-  it("prints the Node version in its own step of the verify job", () => {
-    const verify = jobsOf(read("ci.yml")).find((j) => j.name === "verify")?.text ?? "";
-    expect(verify).toMatch(/- name: Node version\n {8}run: node --version\n/);
+  const ciJob = (name: string) =>
+    jobsOf(read("ci.yml")).find((j) => j.name === name)?.text ?? "";
+  const PARTS = ["checks", "unit", "build"];
+
+  it("prints the Node version in its own step of the checks job", () => {
+    expect(ciJob("checks")).toMatch(/- name: Node version\n {8}run: node --version\n/);
+  });
+
+  it("splits verification into side-by-side jobs that drop no step", () => {
+    const commands: Record<string, string[]> = {
+      checks: [
+        "pnpm typecheck",
+        "pnpm lint",
+        "pnpm format:check",
+        "pnpm audit --prod --audit-level=high",
+      ],
+      unit: ["pnpm test --shard=${{ matrix.shard }}/3"],
+      build: ["pnpm build"],
+    };
+    for (const part of PARTS) {
+      const job = ciJob(part);
+      expect(job, part).not.toMatch(/^ {4}(?:needs|if):/m);
+      expect(job, part).toContain("pnpm install --frozen-lockfile");
+      for (const command of commands[part]) {
+        expect(job, part).toMatch(
+          new RegExp(`run: ${command.replace(/[${}*+?.|()]/g, "\\$&")}$`, "m"),
+        );
+      }
+    }
+    expect(ciJob("unit")).toContain("shard: [1, 2, 3]");
+    expect(ciJob("unit")).toContain("fail-fast: false");
+  });
+
+  it("reports them as one verify check that only success passes", () => {
+    const verify = ciJob("verify");
+    expect(verify).toContain(`needs: [${PARTS.join(", ")}]`);
+    expect(verify).toMatch(/^ {4}if: always\(\)$/m);
+    expect(verify).toContain("RESULTS: ${{ join(needs.*.result, ' ') }}");
+    expect(verify).toContain('[ "$result" = success ] || exit 1');
+    expect(verify).not.toContain("continue-on-error");
   });
 
   it("runs e2e on pull requests only and migrations on main pushes only", () => {
@@ -154,7 +191,7 @@ describe("workflow files", () => {
     const jobs = jobsOf(read("ci.yml")).filter((j) =>
       /\bpnpm (?:typecheck|lint|test|build)(?![\w:-])/.test(j.text),
     );
-    expect(jobs.map((j) => j.name)).toContain("verify");
+    expect(jobs.map((j) => j.name)).toEqual(expect.arrayContaining(PARTS));
     for (const job of jobs) {
       expect(job.text, `job ${job.name}`).toMatch(
         /^ {4}env:\n(?: {6}\w+: .*\n)*? {6}SKIP_ENV_VALIDATION: "1"$/m,

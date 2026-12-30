@@ -82,6 +82,7 @@ import {
   liftMarkdownTable,
   unmarkExtraInfo,
   stimulusFindings,
+  refusingFindings,
   typeDef,
 } from "@/features/question-types";
 import { planBatches, planTopUps, type BatchPlan } from "./plan-batches";
@@ -783,8 +784,9 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
           question,
           target: pack.levels?.[slot],
           findings: [
-            ...typeDef(batch.type).structuralChecks(question, {
+            ...refusingFindings(batch.type, question, {
               inSet: batch.stimulusSet,
+              stimulusMd: stimulus?.body_md,
             }),
             ...setFindings,
           ],

@@ -6,14 +6,16 @@ import {
   GENERATE_QUOTA,
   batchReservation,
   PROMPT_RESERVE_TOKENS,
+  MATERIAL_PROMPT_TOKENS,
+  STIMULUS_PROMPT_TOKENS,
 } from "../quota";
 import { FIGURE_RULES } from "./figure-rules.id";
 import { SCENE_WORDS_RULE } from "./scene-words.id";
 
-export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@6";
+export const GENERATE_MC_PROMPT_VERSION = "generate-mc.id@10";
 // The material variant (plan decision 8): passages of the teacher's material as untrusted data,
 // and a `citations` array of passage ids in every question.
-export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@7";
+export const GENERATE_MC_MATERIAL_PROMPT_VERSION = "generate-mc.id@11";
 
 /**
  * The material tokens a call of `count` questions may carry: 3,500 (decision 8) when that fits,
@@ -31,7 +33,9 @@ export function materialContextBudget(
     GENERATE_QUOTA.perMinute -
       batchReservation({ type, count, stimulusSet }, figures) -
       PROMPT_RESERVE_TOKENS -
-      (figures ? FIGURE_PROMPT_TOKENS : 0),
+      (stimulusSet ? STIMULUS_PROMPT_TOKENS : 0) -
+      // A material request has no figures, so a call carries one of the two.
+      (figures ? FIGURE_PROMPT_TOKENS : MATERIAL_PROMPT_TOKENS),
   );
 }
 
@@ -101,6 +105,15 @@ const STYLE_RULES: Record<GenerationStyle, string> = {
   langsung:
     "- Gaya soal langsung: tulis pertanyaan matematika yang ringkas, tanpa cerita atau konteks.",
 };
+
+/** What keeps a question usable without repairs, in every generation prompt. */
+export const QUESTION_RULES = `- Satuan pada jawaban harus diberikan oleh soal; soal koordinat, peta, atau denah menyatakan
+  skalanya (misalnya "1 satuan = 1 km").
+- Ukuran harus masuk akal untuk bendanya.
+- explanation_md dan steps memakai huruf dan nama yang sama dengan soal.
+- Selesaikan hanya dengan cara dalam cakupan topik dan kelas ini: tanpa trigonometri atau
+  persamaan kuadrat selain x² = bilangan (Pythagoras, akar), kecuali cakupan topik memuatnya.
+- Sudut dalam derajat, bukan radian; pakai istilah buku (juring, busur).`;
 
 function levelBlock(levels: CognitiveLevel[]): string {
   if (levels.length === 0) return "";
@@ -175,15 +188,13 @@ export const TEXT_RULES = `- Gunakan Markdown dengan notasi matematika LaTeX dia
 `;
 
 /** Machine syntax and precision of the verification claims. */
-export const CLAIM_SYNTAX_RULES = `- PENTING (verification_claims): field "expression", "equation", "a", dan "b" di dalam
-  verification_claims BUKAN notasi LaTeX — gunakan sintaks matematika polos yang bisa dihitung
-  mesin: operator +, -, *, /, ^ (pangkat), tanda kurung, dan fungsi seperti sqrt(...), bukan
-  \\sqrt{...} atau notasi LaTeX lain. Contoh benar: "sqrt(81)", "2^3", "pi*7^2". Contoh SALAH:
-  "\\sqrt{81}".
-- PENTING (presisi verification_claims): field "expected" dan "solutions" HARUS berisi nilai
-  presisi penuh (bukan dibulatkan), karena dipakai untuk verifikasi otomatis yang ketat. Untuk
-  hasil dari 7*pi/3, gunakan "7.330382858" (presisi penuh), BUKAN "7,33" (dibulatkan). Pembulatan
-  hanya boleh dilakukan pada field yang berakhiran "_md", yang ditampilkan ke guru.
+export const CLAIM_SYNTAX_RULES = `- PENTING (verification_claims): "expression", "equation", "a", dan "b" memakai sintaks
+  matematika polos yang bisa dihitung mesin (+, -, *, /, ^, kurung, sqrt(...)), BUKAN LaTeX.
+  Benar: "sqrt(81)", "pi*7^2". SALAH: "\\sqrt{81}".
+- PENTING (presisi): "expected" dan "solutions" presisi penuh, karena diverifikasi ketat: untuk
+  7*pi/3 tulis "7.330382858", BUKAN "7,33". Pembulatan hanya pada field "_md".
+- Bila soal menyebut nilai π, semua pilihan, jawaban, langkah, dan klaim memakai nilai itu: di
+  klaim tulis 3.14 atau 22/7, bukan pi.
 `;
 
 /** The parts every generation prompt shares, whatever the question type. */
@@ -243,6 +254,7 @@ export function promptBlocks(params: GenerateMcParams) {
     // Every prompt lists its style rule among the required rules: the figure rule goes with it.
     styleRule: [
       STYLE_RULES[params.style ?? "kontekstual"],
+      QUESTION_RULES,
       ...(params.figures ? [FIGURE_RULES] : []),
       ...(params.pictures ? [SCENE_WORDS_RULE] : []),
     ].join("\n"),

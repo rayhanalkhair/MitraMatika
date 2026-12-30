@@ -15,7 +15,7 @@ export function parsed<K extends FigureKind>(_kind: K, input: unknown): FigureOf
   return figureSchema.parse(input) as FigureOf<K>;
 }
 
-function expectInside(scene: FigureScene) {
+export function expectInside(scene: FigureScene) {
   assertPdfSafe(scene);
   expect(scene.width).toBe(320);
   for (const node of flatten(scene.nodes)) {

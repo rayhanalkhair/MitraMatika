@@ -14,6 +14,7 @@ import { z } from "zod";
 import {
   claimSchema,
   compareValues,
+  piContext,
   responseLabel,
   stimulusText,
   typeDef,
@@ -22,7 +23,7 @@ import {
   type MultipleChoiceQuestion,
   type OptionLabel,
 } from "@/features/question-types";
-import { evaluateClaim, verifyClaims } from "@/features/verification";
+import { evaluateUnderPi, verifyClaims } from "@/features/verification";
 import { plantError } from "./planted-errors";
 import type {
   GoldenGenerationSpec,
@@ -224,10 +225,13 @@ export async function scoreGenerationSpec(
     .map((finding) => finding.code);
   // The claims that decide this type's status (a short answer's must be about its answer).
   const { claims, answer } = storedKey(type, question);
-  const deciding = decidingClaims(type, claims.map(evaluateClaim), answer.machine).map(
-    (result) => result.claim,
-  );
-  const verification = verifyClaims(deciding);
+  const pi = piContext(question, stimulus);
+  const deciding = decidingClaims(
+    type,
+    claims.map((claim) => evaluateUnderPi(claim, pi)),
+    answer.machine,
+  ).map((result) => result.claim);
+  const verification = verifyClaims(deciding, pi);
   const keyAccuracyVerified = verification.status === "terverifikasi";
 
   // A planted-error check failure (no corruption offset makes the claim fail,

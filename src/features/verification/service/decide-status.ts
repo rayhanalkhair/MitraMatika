@@ -1,9 +1,9 @@
 import type { ClaimResult } from "./claims";
 import { compareAnswers } from "./compare-answers";
-import { parseNumber } from "./number";
+import { fitsWritten, machineReadings, type WrittenNumber } from "./number";
 
 // Recorded with every verification run.
-export const VERIFIER_VERSION = "p1-12.3";
+export const VERIFIER_VERSION = "p1-12.7";
 
 export const CROSS_CHECK_DISAGREES =
   "Model penyelesai independen memilih jawaban berbeda.";
@@ -14,23 +14,12 @@ export type QuestionStatus =
   "terverifikasi" | "dicek_silang" | "belum_dapat_diverifikasi" | "ketidaksesuaian";
 
 /** One of the results an option states, with the decimals it is written in. */
-export interface StatedResult {
-  value: number;
-  decimals: number;
-}
+export type StatedResult = WrittenNumber;
 
-// A result written with decimals may be a rounding of the machine value; a whole one is exact.
 // "2.566" is a decimal in machine syntax and a thousand as written: the option decides.
 function isStated(machine: string, results: readonly StatedResult[]): boolean {
-  const readings = [parseNumber(machine), Number(machine.trim() || NaN)].filter(
-    (value): value is number => value !== null && Number.isFinite(value),
-  );
-  return readings.some((value) =>
-    results.some((result) => {
-      const rounding = result.decimals > 0 ? 0.5 * 10 ** -result.decimals : 0;
-      const residue = 1e-9 * Math.max(1, Math.abs(value));
-      return Math.abs(value - result.value) <= rounding + residue;
-    }),
+  return machineReadings(machine).some((value) =>
+    results.some((result) => fitsWritten(result, value)),
   );
 }
 
@@ -42,6 +31,8 @@ function isStated(machine: string, results: readonly StatedResult[]): boolean {
  * A solver that found no option holding its answer (`null`) disagrees, and so does one that
  * named the key while its own worked value is a different number (a forced pick of the nearest
  * option).
+ *
+ * A machine value that may be two numbers ("1.200") rescues nothing: another option never agrees.
  *
  * A keyed option that states several results (`questionResults`) is compared as a whole: the two
  * machine answers may name different ones of them, and another option is a contradiction even when
@@ -66,11 +57,18 @@ export function crossCheckVerdict(input: {
       return "agree";
     }
   }
-  const values = compareAnswers(input.solverMachine, input.questionMachine);
+  const twoNumbers = [input.solverMachine, input.questionMachine].some(
+    (machine) => machineReadings(machine).length > 1,
+  );
+  if (!sameLabel && twoNumbers) return "disagree";
+  const values = compareAnswers(input.solverMachine, input.questionMachine, {
+    a: "machine",
+    b: "machine",
+  });
   if (sameLabel) {
     const bothNumbers =
-      parseNumber(input.solverMachine) !== null &&
-      parseNumber(input.questionMachine) !== null;
+      machineReadings(input.solverMachine).length > 0 &&
+      machineReadings(input.questionMachine).length > 0;
     return bothNumbers && values === "mismatch" ? "disagree" : "agree";
   }
   return values === "match" ? "agree" : "disagree";
@@ -79,11 +77,13 @@ export function crossCheckVerdict(input: {
 /**
  * D-007 / ADR-0011: any contradiction (a failing claim or a disagreeing solver) is
  * `ketidaksesuaian`; otherwise deterministic coverage gives `terverifikasi`, the solver alone gives
- * `dicek_silang`, and neither gives `belum_dapat_diverifikasi`.
+ * `dicek_silang`, and neither gives `belum_dapat_diverifikasi`. Where the question states a value
+ * of pi, the solver alone gives nothing: it cannot show which value its own came from.
  */
 export function decideStatus(
   claims: ClaimResult[],
   crossCheck: CrossCheckVerdict,
+  statedPi = false,
 ): { status: QuestionStatus; reasons: string[] } {
   const failed = claims.filter((claim) => claim.status === "fail");
   if (failed.length > 0) {
@@ -95,6 +95,6 @@ export function decideStatus(
   if (claims.some((claim) => claim.status === "pass")) {
     return { status: "terverifikasi", reasons: [] };
   }
-  if (crossCheck === "agree") return { status: "dicek_silang", reasons: [] };
+  if (crossCheck === "agree" && !statedPi) return { status: "dicek_silang", reasons: [] };
   return { status: "belum_dapat_diverifikasi", reasons: [] };
 }

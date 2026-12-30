@@ -28,6 +28,7 @@ import {
   isReviewableShortAnswerBody,
   isReviewableTwoTierBody,
   machineValueOf,
+  piContext,
   readStoredBody,
   typeDef,
   versionSearchTexts,
@@ -130,6 +131,8 @@ interface DraftedEdit {
 type CurrentRow = typeof questionVersions.$inferSelect;
 type Difficulty = "mudah" | "sedang" | "sulit";
 
+const THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])/g;
+
 const storedClaims = (raw: unknown): Claim[] =>
   (Array.isArray(raw) ? raw : []).flatMap((claim: unknown) => {
     const parsed = claimSchema.safeParse(claim);
@@ -150,8 +153,11 @@ function draftMc(
     content.answerDisplayMd !== stored.answerDisplayMd.trim() ||
     newKeyText !== keyText(stored.options, stored.correctLabel);
 
-  // The machine answer is never typed: it stays while the math stays, else it follows the key.
-  const machine = mathChanged ? (newKeyText ?? "") : stored.answerMachine;
+  // The machine answer is never typed: it stays while the math stays, else it follows the key,
+  // without the thousands dots a machine would read as a decimal point.
+  const machine = mathChanged
+    ? (newKeyText ?? "").replace(THOUSANDS, (number) => number.replace(/\./g, ""))
+    : stored.answerMachine;
   const keyIndex = content.options.findIndex(
     (option) => option.label === content.correctLabel,
   );
@@ -598,7 +604,19 @@ export async function editQuestion(
         ...type.contentChecks(edit.question),
         ...(figure ? figureFindings({ ...edit.question, figure: { spec: figure } }) : []),
       ];
-      const verdict = verifyClaims(claims);
+      // A question of a set may state the value of pi in its stimulus.
+      const shared = current.stimulusId
+        ? (
+            await tx
+              .select({ bodyMd: stimuli.bodyMd })
+              .from(stimuli)
+              .where(
+                and(eq(stimuli.id, current.stimulusId), eq(stimuli.ownerId, ownerId)),
+              )
+          ).at(0)
+        : undefined;
+      const pi = piContext(edit.question, shared?.bodyMd);
+      const verdict = verifyClaims(claims, pi);
 
       // The independent solver's verdict belongs to the math it solved: carried while the math is
       // unchanged (so a typo fix cannot turn a disagreement into "verified"), else unknown.
@@ -633,6 +651,7 @@ export async function editQuestion(
           : decideStatus(
               decidingClaims(stored.type, verdict.results, edit.machine),
               crossVerdict,
+              pi !== undefined,
             ).status,
       );
       const status: QuestionStatus = open.status;

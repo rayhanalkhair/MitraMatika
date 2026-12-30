@@ -2,7 +2,12 @@
 // fractions, mixed numbers, percent, with a unit) and plain expressions. It says "different" only
 // when that is proven.
 import { parse } from "mathjs";
-import { evaluateClaim, evaluateNumber, parseNumber } from "@/features/verification";
+import {
+  evaluateClaim,
+  evaluateNumber,
+  parseMachineNumber,
+  parseNumber,
+} from "@/features/verification";
 import { MAX_VALUE_LENGTH, plain } from "./quantity";
 
 export type ValueComparison = "equal" | "different" | "unknown";
@@ -115,8 +120,7 @@ function numberOf(text: string, format: ValueFormat): number | null {
   }
   // "1 000", "2 3" and "2, 3" are not one number.
   if (/\d \d|[,;] /.test(text)) return null;
-  if (format === "machine" && /^-?\d+(\.\d+)?$/.test(text)) return Number(text);
-  return parseNumber(text);
+  return format === "machine" ? parseMachineNumber(text) : parseNumber(text);
 }
 
 const askedUnit = (unit?: string | null) =>
@@ -208,11 +212,7 @@ const sameWords = (a: string, b: string) =>
       .trim()
       .toLowerCase();
 
-export function compareValues(
-  a: string,
-  b: string,
-  options: CompareOptions = {},
-): ValueComparison {
+function compareAs(a: string, b: string, options: CompareOptions): ValueComparison {
   const x = read(a, options.a ?? "written", options.unit);
   const y = read(b, options.b ?? "written", options.unit);
   if (!x || !y) return sameWords(a, b) ? "equal" : "unknown";
@@ -242,6 +242,26 @@ export function compareValues(
     if (close(p.number, q.number, p.places, q.places)) return "equal";
   }
   return "different";
+}
+
+// "12.000" in a machine field may be twelve thousand written a teacher's way.
+const thousands = (text: string) => /\d\.\d{3}(?!\d)/.test(text);
+
+export function compareValues(
+  a: string,
+  b: string,
+  options: CompareOptions = {},
+): ValueComparison {
+  const result = compareAs(a, b, options);
+  if (result !== "different") return result;
+  // What the counterpart decides: a machine side is read again as written.
+  const again = (["a", "b"] as const).some(
+    (side) =>
+      options[side] === "machine" &&
+      thousands(side === "a" ? a : b) &&
+      compareAs(a, b, { ...options, [side]: "written" }) === "equal",
+  );
+  return again ? "equal" : result;
 }
 
 /** Whether a machine answer is a value the app can work with: a number or an expression. */

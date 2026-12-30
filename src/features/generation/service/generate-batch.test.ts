@@ -270,7 +270,7 @@ describe("generate_batch handler", () => {
     const versions = await database.db.select().from(questionVersions);
     expect(versions.map((v) => v.stimulusId)).toEqual(Array(3).fill(rows[0].id));
     const [call] = await database.db.select().from(aiCalls);
-    expect(call.promptVersion).toBe("generate-mc.id@6+stimulus-set.id@2");
+    expect(call.promptVersion).toBe("generate-mc.id@10+stimulus-set.id@2");
     expect(await requestStatus(requestId)).toBe("succeeded");
   });
 
@@ -376,7 +376,7 @@ describe("generate_batch handler", () => {
       outcome: "ok",
       provider: "groq",
       model: GENERATE_QUOTA.model,
-      promptVersion: "generate-mc.id@6",
+      promptVersion: "generate-mc.id@10",
       inputTokens: 100,
       outputTokens: 50,
     });
@@ -818,6 +818,28 @@ describe("generate_batch handler", () => {
     expect(error).toBeInstanceOf(PermanentJobError);
     expect((error as PermanentJobError).code).toBe("no_eligible_route");
     expect(await requestStatus(requestId)).toBe("failed");
+  });
+
+  it("fails a call that can never fit the model's minute, instead of waiting", async () => {
+    const c = await seedCurriculum(database.db);
+    const { requestId, jobId } = await seedGenerationRequest(database.db, {
+      ownerId: USER_A,
+      ...c,
+    });
+    await database.db
+      .update(topics)
+      .set({ scopeNotes: "x".repeat(30_000) })
+      .where(eq(topics.id, c.topicId));
+    const { handler, provider } = setup([]);
+
+    const error = await handler(
+      await buildContext(database.db, jobId, { now: NOW }),
+    ).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(PermanentJobError);
+    expect((error as PermanentJobError).code).toBe("request_too_large");
+    expect(await requestStatus(requestId)).toBe("failed");
+    expect(provider.calls).toHaveLength(0);
   });
 
   it("does not call the model again when the drafts already exist", async () => {

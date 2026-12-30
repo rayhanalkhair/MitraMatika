@@ -2,7 +2,9 @@
 // check its answer.
 import type { createGateway, DataClass } from "@/lib/ai";
 import {
+  claimSchema,
   compareValues,
+  piContext,
   OPTION_LABELS,
   readStoredBody,
   statedResults,
@@ -12,11 +14,16 @@ import {
 } from "@/features/question-types";
 import {
   crossCheckVerdict,
+  differOnlyByPi,
+  evaluateUnderPi,
+  parseMachineNumber,
+  solverUnderPi,
   type ClaimResult,
   type CrossCheckVerdict,
 } from "@/features/verification";
 import { figureAlt } from "@/features/figures/alt";
 import { matchType } from "@/lib/match-type";
+import { z } from "zod";
 import {
   SOLVE_COMPLEX_CHOICE_PROMPT_VERSION,
   SOLVE_ESSAY_PROMPT_VERSION,
@@ -106,6 +113,46 @@ export function stemWithFigure(version: Pick<CurrentVersion, "stemMd" | "figure"
     : version.stemMd;
 }
 
+/** The value of pi a stored version states, in its stem or its stimulus. */
+export const versionPi = (version: CurrentVersion) =>
+  piContext(
+    {
+      stem_md: version.stemMd,
+      options: version.options,
+      correctLabel: version.answer.correctLabel,
+      answer: version.answer,
+    },
+    version.stimulus ? stimulusText(version.stimulus) : undefined,
+  );
+
+const claimsOf = (version: CurrentVersion) => {
+  const parsed = z.array(claimSchema).safeParse(version.claims);
+  return parsed.success ? parsed.data : [];
+};
+
+/** The results of a stored version's claims, under the value of pi it states. */
+export function claimResultsOf(version: CurrentVersion): ClaimResult[] {
+  const context = versionPi(version);
+  const results = claimsOf(version).map((claim) => evaluateUnderPi(claim, context));
+  const machine = parseMachineNumber(version.answer.machine);
+  if (!context?.key || machine === null || !differOnlyByPi(context, machine)) {
+    return results;
+  }
+  // The structural check let this pass so it could be flagged here (see refusingFindings).
+  return [
+    ...results,
+    {
+      claim: {
+        type: "numeric_eval",
+        expression: version.answer.machine,
+        expected: String(context.key.value),
+      },
+      status: "fail",
+      detail: "Kunci dan jawaban akhir memakai nilai π yang berbeda.",
+    },
+  ];
+}
+
 export async function crossCheckVersion(
   gateway: ReturnType<typeof createGateway>,
   stored: CurrentVersion,
@@ -118,6 +165,19 @@ export async function crossCheckVersion(
     ...stored,
     stemMd: stored.stimulus ? `${stimulusText(stored.stimulus)}\n\n${stem}` : stem,
   };
+  const pi = versionPi(stored);
+  const claims = claimsOf(stored);
+  const underPi = (
+    verdict: CrossCheckVerdict,
+    machine: string,
+    label = version.answer.correctLabel,
+  ) =>
+    solverUnderPi(
+      verdict,
+      { machine, sameOption: label === version.answer.correctLabel },
+      claims,
+      pi,
+    );
   return matchType<TypeTag, Promise<CrossCheckResult>>(
     { type: version.type },
     {
@@ -135,13 +195,17 @@ export async function crossCheckVersion(
         return {
           provider: result.provider,
           model: result.model,
-          verdict: crossCheckVerdict({
-            solverLabel: correctLabel,
-            solverMachine: answer.machine,
-            questionLabel: version.answer.correctLabel ?? "",
-            questionMachine: version.answer.machine,
-            questionResults: keyedResults(version),
-          }),
+          verdict: underPi(
+            crossCheckVerdict({
+              solverLabel: correctLabel,
+              solverMachine: answer.machine,
+              questionLabel: version.answer.correctLabel ?? "",
+              questionMachine: version.answer.machine,
+              questionResults: keyedResults(version),
+            }),
+            answer.machine,
+            correctLabel ?? "",
+          ),
           details: { correctLabel, machine: clampText(answer.machine, 100) },
         };
       },
@@ -169,13 +233,17 @@ export async function crossCheckVersion(
           call,
         );
         const { correctLabel, reasonLabel, answer } = result.value;
-        const verdict = crossCheckVerdict({
-          solverLabel: correctLabel,
-          solverMachine: answer.machine,
-          questionLabel: version.answer.correctLabel ?? "",
-          questionMachine: version.answer.machine,
-          questionResults: keyedResults(version),
-        });
+        const verdict = underPi(
+          crossCheckVerdict({
+            solverLabel: correctLabel,
+            solverMachine: answer.machine,
+            questionLabel: version.answer.correctLabel ?? "",
+            questionMachine: version.answer.machine,
+            questionResults: keyedResults(version),
+          }),
+          answer.machine,
+          correctLabel ?? "",
+        );
         return {
           provider: result.provider,
           model: result.model,
@@ -239,7 +307,10 @@ export async function crossCheckVersion(
         return {
           provider: result.provider,
           model: result.model,
-          verdict: shortAnswerVerdict(machine, version.answer.machine, [], unit),
+          verdict: underPi(
+            shortAnswerVerdict(machine, version.answer.machine, [], unit),
+            machine,
+          ),
           details: { machine: clampText(machine, 100) },
         };
       },
@@ -259,15 +330,21 @@ export async function crossCheckVersion(
           call,
         );
         const { machine } = result.value.answer;
+        const unit = body?.unit ?? null;
+        const verdict = shortAnswerVerdict(
+          machine,
+          version.answer.machine,
+          body?.accepted ?? [],
+          unit,
+        );
+        // An accepted form is an answer the teacher allows, whatever the shown one says.
+        const accepted = (body?.accepted ?? []).some(
+          (form) => compareValues(machine, form, { a: "machine", unit }) === "equal",
+        );
         return {
           provider: result.provider,
           model: result.model,
-          verdict: shortAnswerVerdict(
-            machine,
-            version.answer.machine,
-            body?.accepted ?? [],
-            body?.unit ?? null,
-          ),
+          verdict: accepted ? verdict : underPi(verdict, machine),
           details: { machine: clampText(machine, 100) },
         };
       },

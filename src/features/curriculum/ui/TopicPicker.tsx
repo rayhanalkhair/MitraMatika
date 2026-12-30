@@ -27,14 +27,16 @@ import type {
 import { useGradeSwitch } from "@/features/curriculum/ui/grade-switch";
 import { DEFAULT_GRADE } from "@/lib/grades";
 
-// One quiet colour per curriculum element: a dot beside its heading, never the only cue.
-const ELEMENT_DOTS = [
-  "bg-chart-1",
-  "bg-chart-2",
-  "bg-chart-3",
-  "bg-chart-4",
-  "bg-chart-5",
-] as const;
+// One quiet colour per curriculum element, the same in every grade: a dot beside its heading,
+// never the only cue.
+const ELEMENT_DOTS: Partial<Record<string, string>> = {
+  bilangan: "bg-chart-1",
+  aljabar: "bg-chart-2",
+  pengukuran: "bg-chart-3",
+  geometri: "bg-chart-4",
+  "data-peluang": "bg-chart-5",
+};
+const dotOf = (code: string) => ELEMENT_DOTS[code] ?? "bg-muted-foreground";
 
 // The part of an enclosing form this picker fills in.
 interface TopicFormValues {
@@ -97,16 +99,19 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
   const visible = useMemo(() => filterTopics(topics, query), [topics, query]);
   const elements = useMemo(() => groupByElement(topics), [topics]);
   const selectedTopic = topics.find((t) => t.stableKey === shown) ?? null;
+  // The shortest title of this grade, so the hint fits the box.
+  const example = topics
+    .map((topic) => topic.title)
+    .reduce(
+      (short, title) => (title.length < short.length ? title : short),
+      topics[0]?.title ?? "",
+    );
   const trimmed = query.trim();
   const searching = trimmed !== "";
   // A search looks across every Elemen; without one, only the chosen Elemen's topics show.
   const groups = searching
     ? groupByElement(visible)
     : elements.filter((group) => group.element.code === element);
-  const dotOf = (code: string) =>
-    ELEMENT_DOTS[
-      elements.findIndex((group) => group.element.code === code) % ELEMENT_DOTS.length
-    ];
 
   function clearSelection() {
     select(null);
@@ -163,7 +168,7 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                 // The picker sits inside the generation form: Enter must not submit it.
                 if (event.key === "Enter") event.preventDefault();
               }}
-              placeholder={t("searchPlaceholder")}
+              placeholder={t("searchPlaceholder", { example })}
               autoComplete="off"
               className="min-h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base transition-colors duration-150 placeholder:text-muted-foreground"
             />

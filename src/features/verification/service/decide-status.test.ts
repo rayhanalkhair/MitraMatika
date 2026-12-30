@@ -192,6 +192,6 @@ describe("crossCheckVerdict on an option that states several results", () => {
 
 describe("VERIFIER_VERSION", () => {
   it("is a stable string recorded with every run", () => {
-    expect(VERIFIER_VERSION).toBe("p1-12.3");
+    expect(VERIFIER_VERSION).toBe("p1-12.7");
   });
 });
