@@ -7,7 +7,7 @@ import {
   type Point,
   type SceneNode,
 } from "../scene";
-import { degreesOf, type FigureOf } from "../spec";
+import { degreesOf, lengthOf, type FigureOf } from "../spec";
 import { compareSizes, drawnLengths, sizesOf, type Size } from "./proportion";
 import {
   bearing,
@@ -38,6 +38,10 @@ function anglesOfSides([ab, bc, ca]: [number, number, number]): number[] | null 
 // A shape to draw when the numbers do not fix one.
 function defaultAngles(right: number, equal: readonly number[]): number[] {
   if (right >= 0) {
+    // The two legs marked equal.
+    if (equal.includes(right) && equal.includes((right + 2) % 3)) {
+      return [0, 1, 2].map((i) => (i === right ? 90 : 45));
+    }
     return [0, 1, 2].map((i) => (i === right ? 90 : i === (right + 1) % 3 ? 37 : 53));
   }
   if (equal.length === 3) return [60, 60, 60];
@@ -179,15 +183,31 @@ export function layoutTriangle(figure: FigureOf<"triangle">): FigureScene {
   const angleSpec = [0, 1, 2].map((i) => figure.angles?.[i]);
   const right = figure.rightAngleAt ? figure.points.indexOf(figure.rightAngleAt) : -1;
   const equal = [...new Set(figure.equalSides ?? [])];
+  // A side marked equal with no size of its own has its partner's.
+  const says = (i: number) =>
+    sizesOf([sideSpec[i]])[0] !== undefined || lengthOf(sideSpec[i]) !== undefined;
+  const sides = sideSpec.map((side, i) => {
+    const partner = equal.includes(i) ? equal.find(says) : undefined;
+    return partner === undefined || says(i) ? side : sideSpec[partner];
+  });
+  const sizes = sizesOf(sides);
+  const marked = equal.flatMap((i, at) =>
+    equal.slice(at + 1).map((j): Order => [i, j, 0]),
+  );
+  // Labels that differ on sides marked equal cannot both be drawn: the shape is left plain.
+  const contradicted = marked.some(([i, j]) => compareSizes(sizes[i], sizes[j]));
   let angles = solveAngles(
-    drawnLengths(sideSpec) as Triple,
+    drawnLengths(sides) as Triple,
     angleSpec.map(degreesOf) as Triple,
     right,
     equal,
   );
-  const orders = ordersOf(sizesOf(sideSpec));
-  // A sliver cannot be labelled, and a side labelled longer is not drawn shorter.
-  if (!readable(angles) || !keeps(angles, orders, 1.001)) {
+  const orders = [...ordersOf(sizes), ...marked];
+  const square = right < 0 || Math.abs(angles[right] - 90) < 0.5;
+  // A sliver cannot be labelled, a side labelled longer is not drawn shorter, and the marks hold.
+  if (contradicted) {
+    angles = defaultAngles(right, equal);
+  } else if (!square || !readable(angles) || !keeps(angles, orders, 1.001)) {
     const near = orders.length > 0 ? nearestShape(angles, orders, right) : null;
     angles = near ?? defaultAngles(right, equal);
   }

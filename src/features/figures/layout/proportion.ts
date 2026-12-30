@@ -33,8 +33,10 @@ function coefficient(text: string): number {
 }
 
 function readLabel(label: string): { size: Size; unit?: string } | undefined {
-  const written = label.replace(/[()\s]/g, "");
-  const [, body = written, unit] = UNIT.exec(written) ?? [];
+  const written = label.replace(/\s/g, "");
+  const [, measured = written, unit] = UNIT.exec(written) ?? [];
+  // Only a bracket round the whole length is dropped: "2(x+3)" is not "2x+3".
+  const body = measured.replace(/^\(([^()]*)\)$/, "$1");
   const constant = CONSTANT.exec(body);
   if (constant) return { size: { a: 0, b: numberOf(constant[1]) }, unit };
   const term = TERM.exec(body);
@@ -69,9 +71,21 @@ export function compareSizes(a: Size | undefined, b: Size | undefined) {
   return undefined;
 }
 
+// The multiples of the first variable that at least two parts are written in.
+function sharedMultiples(sizes: readonly (Size | undefined)[]) {
+  const multiple = (s: Size | undefined) => (s?.b === 0 ? s.variable : undefined);
+  const shared = sizes
+    .map(multiple)
+    .find((v, i, all) => v !== undefined && all.indexOf(v) !== i);
+  return shared === undefined
+    ? null
+    : sizes.map((s) => (multiple(s) === shared ? s?.a : undefined));
+}
+
 /**
  * The lengths to draw from. When every part that says a size is a number, or a multiple of one
- * variable, they are in that ratio; otherwise each is what `lengthOf` reads.
+ * variable, they are in that ratio. Else parts written as multiples of one variable keep theirs
+ * and the others are left out; else each is what `lengthOf` reads.
  */
 export function drawnLengths(
   measures: readonly (Measure | undefined)[],
@@ -87,7 +101,27 @@ export function drawnLengths(
     variables.size === 1 && (variables.has(undefined) || known.every((s) => s.b === 0));
   return oneRatio
     ? sizes.map((s) => (s ? (s.variable ? s.a : s.b) : undefined))
-    : measures.map(lengthOf);
+    : (sharedMultiples(sizes) ?? measures.map(lengthOf));
+}
+
+/** `drawn`, with what the labels put in order made so: the longer one is lengthened. */
+export function inOrder(
+  measures: readonly (Measure | undefined)[],
+  drawn: readonly number[],
+): number[] {
+  const sizes = sizesOf(measures);
+  const lengths = [...drawn];
+  // Once per part is enough for a change to reach every part it bears on.
+  drawn.forEach(() => {
+    lengths.forEach((_, i) => {
+      lengths.forEach((other, j) => {
+        const order = compareSizes(sizes[i], sizes[j]);
+        if (order === 0) lengths[i] = Math.max(lengths[i], other);
+        if (order === 1 && lengths[i] < other * 1.05) lengths[i] = other * 1.25;
+      });
+    });
+  });
+  return lengths;
 }
 
 /** How long `a` is drawn against `b`, never against what their labels say. */

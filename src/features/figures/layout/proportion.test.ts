@@ -5,6 +5,7 @@ import { flatten, parsed } from "./test-support";
 import { layoutQuadrilateral } from "./quadrilateral";
 import { layoutSolid } from "./solid";
 import { layoutTriangle } from "./triangle";
+import { sizesOf } from "./proportion";
 
 type Side = string | { length?: number; label?: string } | null;
 
@@ -207,5 +208,84 @@ describe("solids in proportion to their labels", () => {
     });
     const [radius, height] = [edges[2] ?? 0, edges[0]];
     expect(height / radius).toBeLessThan(1);
+  });
+});
+
+describe("brackets in a label", () => {
+  it.each(["2(x+3)", "1/2(x+4)", "(x+1)(x+2)", "(x)+(1)"])(
+    "reads no size from %s",
+    (label) => {
+      expect(sizesOf([{ label }])).toEqual([undefined]);
+    },
+  );
+
+  it.each(["(2x)", "(2x) cm", "(x+4)cm"])("reads through a bracket round %s", (label) => {
+    expect(sizesOf([{ label }])[0]).toBeDefined();
+  });
+
+  it("keeps the plain drawing, not a shorter side", () => {
+    const drawn = quadrilateral("rectangle", sides("2(x+3)", "2x+4"));
+    expect(corners(drawn)).toEqual(
+      corners(quadrilateral("rectangle", sides(null, null))),
+    );
+  });
+});
+
+describe("sides marked equal", () => {
+  it.each<[string, Side[], object]>([
+    ["6 cm and 10 cm", ["6 cm", "10 cm"], {}],
+    ["12 cm and 13 cm", ["12 cm", "13 cm"], {}],
+    ["x and 2x", ["x", "2x"], {}],
+    ["5 and 1", ["5", "1"], {}],
+    ["no labels beside a right angle", [], { rightAngleAt: "C" }],
+  ])("are drawn equal with %s", (_name, list, extra) => {
+    const [, bc, ca] = sidesOf(triangle(list, { equalSides: [1, 2], ...extra }));
+    expect(bc / ca).toBeCloseTo(1, 2);
+  });
+
+  it("draws the plain shape when their labels differ", () => {
+    const extra = { equalSides: [1, 2] };
+    expect(corners(triangle(["x", "12 cm", "13 cm"], extra))).toEqual(
+      corners(triangle([], extra)),
+    );
+  });
+});
+
+describe("the ladder", () => {
+  it.each<[string, Side[]]>([
+    ["labels only", ["x", "2x", "10 m"]],
+    [
+      "lengths the model made up",
+      [
+        { label: "x", length: 5 },
+        { label: "2x", length: 8 },
+        { label: "10 m", length: 10 },
+      ],
+    ],
+  ])("keeps the legs in their ratio beside another length, %s", (_name, list) => {
+    const scene = triangle(list, { rightAngleAt: "B" });
+    const [ab, bc] = sidesOf(scene);
+    expect(bc / ab).toBeCloseTo(2, 1);
+    expect(anglesOf(scene)[1]).toBeCloseTo(90, 0);
+  });
+
+  it("keeps a right angle when three numbers do not make one", () => {
+    const scene = triangle(["6 cm", "8 cm", "12 cm"], { rightAngleAt: "B" });
+    expect(anglesOf(scene)[1]).toBeCloseTo(90, 0);
+  });
+});
+
+describe("order in the other shapes", () => {
+  it("draws the longer diagonal of a rhombus longer", () => {
+    const [a, b, c, d] = corners(
+      quadrilateral("rhombus", { diagonals: [{ label: "x" }, { label: "x + 5" }] }),
+    );
+    expect(Math.abs(d.y - b.y)).toBeGreaterThan(Math.abs(c.x - a.x) * 1.05);
+  });
+
+  it("bounds the parallel sides of a trapezoid", () => {
+    const [bottom, , top] = sidesOf(quadrilateral("trapezoid", sides("x", null, "12x")));
+    expect(top / bottom).toBeGreaterThan(1.5);
+    expect(top / bottom).toBeLessThanOrEqual(3.01);
   });
 });

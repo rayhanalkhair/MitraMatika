@@ -37,7 +37,6 @@ function corners(figure: Figure): Point[] {
     ...[0, 1, 2, 3].map(sideMeasure),
     figure.height,
   ]);
-  const [ac, bd] = drawnLengths([0, 1].map((i) => figure.diagonals?.[i]));
   // Opposite sides are equal: whichever of the two is measured.
   const either = (i: number) => {
     const own = sideMeasure(i);
@@ -48,13 +47,14 @@ function corners(figure: Figure): Point[] {
       return box(1, 1);
     case "rectangle":
       return box(ratioOf(either(0), either(1), 1.6), 1);
-    case "parallelogram":
-      return (
-        standing(figure, ab ?? cd, bc ?? da, height) ??
-        slanted(ratioOf(either(0), either(1), 1.5), 1, figure.angle ?? 65)
-      );
+    case "parallelogram": {
+      const shape = standing(figure, ab ?? cd, bc ?? da, height);
+      return shape && keepsOrder(shape, either(0), either(1))
+        ? shape
+        : slanted(ratioOf(either(0), either(1), 1.5), 1, figure.angle ?? 65);
+    }
     case "rhombus": {
-      if (ac === undefined && bd === undefined) {
+      if (!hasDiagonals(figure)) {
         return (
           standing(figure, ab ?? cd, ab, height) ?? slanted(1, 1, figure.angle ?? 60)
         );
@@ -68,17 +68,18 @@ function corners(figure: Figure): Point[] {
       const shortBelow =
         compareSizes(lower, upper) === -1 ||
         (ab !== undefined && cd !== undefined && ab < cd);
+      const cross = compareSizes(lower, upper) === 0 ? 0.5 : shortBelow ? 0.67 : 0.33;
       return diamond(
         ratioOf(figure.diagonals?.[0], figure.diagonals?.[1], 0.65),
         1,
-        shortBelow ? 0.67 : 0.33,
+        cross,
       );
     }
     case "trapezoid": {
       const bottom = ab ?? 1.7 * (cd ?? 1);
       const top = cd ?? bottom * 0.6;
       const w = bounded(bottom / (height ?? Math.min(top, bottom) * 0.75));
-      const t = ratioBetween(sideMeasure(2), sideMeasure(0), top / bottom) * w;
+      const t = ratioOf(sideMeasure(2), sideMeasure(0), top / bottom) * w;
       return [
         { x: 0, y: 0 },
         { x: w, y: 0 },
@@ -87,6 +88,17 @@ function corners(figure: Figure): Point[] {
       ];
     }
   }
+}
+
+// Whether the drawn AB and BC keep the order of what their labels say.
+function keepsOrder(points: Point[], ab: Measure | undefined, bc: Measure | undefined) {
+  const [first, second] = sizesOf([ab, bc]);
+  const order = compareSizes(first, second);
+  if (order === undefined) return true;
+  const [a, b, c] = points;
+  const ratio = Math.hypot(b.x - a.x, b.y - a.y) / Math.hypot(c.x - b.x, c.y - b.y);
+  if (order === 0) return Math.abs(ratio - 1) < 0.01;
+  return order === 1 ? ratio > 1 : ratio < 1;
 }
 
 // A slanted shape drawn as high as its height says, on a base of 1; null when no height or base
@@ -146,10 +158,17 @@ function diamond(across: number, down: number, cross: number): Point[] {
   ];
 }
 
+// Whether a diagonal says a length, or the labels put the two in order.
+function hasDiagonals(figure: Figure) {
+  const [first, second] = sizesOf([0, 1].map((i) => figure.diagonals?.[i]));
+  return (
+    compareSizes(first, second) !== undefined ||
+    drawnLengths(figure.diagonals ?? []).some((d) => d !== undefined)
+  );
+}
+
 const isDiamond = (figure: Figure) =>
-  figure.shape === "kite" ||
-  (figure.shape === "rhombus" &&
-    drawnLengths(figure.diagonals ?? []).some((d) => d !== undefined));
+  figure.shape === "kite" || (figure.shape === "rhombus" && hasDiagonals(figure));
 
 export function layoutQuadrilateral(figure: Figure): FigureScene {
   const model = corners(figure);
