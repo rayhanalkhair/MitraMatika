@@ -100,6 +100,18 @@ export function sameValue(a: string, b: string): boolean {
   return compareAnswers(stripMath(a), stripMath(b)) === "match" || sameQuantity(a, b);
 }
 
+// Whether "1.200" as the machine answer may also be what an option that is not the key holds.
+function holdsTheOtherReading(question: MultipleChoiceQuestion, answer: string) {
+  const readings = machineReadings(answer);
+  if (readings.length < 2) return false;
+  return question.options.some((option) => {
+    if (option.label === question.correctLabel) return false;
+    const value =
+      parseNumber(stripMath(option.text_md)) ?? parseQuantity(option.text_md)?.value;
+    return value !== undefined && readings.some((r) => sameNumber(r, value));
+  });
+}
+
 // The rules for a freshly generated question (D-052). A teacher's edit and the rows written before
 // them are held to checkMultipleChoice only.
 export function checkGeneratedMultipleChoice(
@@ -151,7 +163,13 @@ export function checkMultipleChoice(
 
   const answer = stripMath(question.answer.machine);
   const marked = options.find((option) => option.label === question.correctLabel);
-  if (marked && provenMismatch(marked.text, answer)) {
+  if (holdsTheOtherReading(question, answer)) {
+    findings.push({
+      code: "key_not_final_answer",
+      message:
+        "Jawaban akhir dapat dibaca sebagai dua bilangan, dan pilihan lain memuat salah satunya.",
+    });
+  } else if (marked && provenMismatch(marked.text, answer)) {
     findings.push({
       code: "key_not_final_answer",
       message: `Pilihan yang ditandai (${question.correctLabel}) tidak sama dengan jawaban akhir.`,

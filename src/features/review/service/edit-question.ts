@@ -130,6 +130,8 @@ interface DraftedEdit {
 type CurrentRow = typeof questionVersions.$inferSelect;
 type Difficulty = "mudah" | "sedang" | "sulit";
 
+const THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])/g;
+
 const storedClaims = (raw: unknown): Claim[] =>
   (Array.isArray(raw) ? raw : []).flatMap((claim: unknown) => {
     const parsed = claimSchema.safeParse(claim);
@@ -150,8 +152,11 @@ function draftMc(
     content.answerDisplayMd !== stored.answerDisplayMd.trim() ||
     newKeyText !== keyText(stored.options, stored.correctLabel);
 
-  // The machine answer is never typed: it stays while the math stays, else it follows the key.
-  const machine = mathChanged ? (newKeyText ?? "") : stored.answerMachine;
+  // The machine answer is never typed: it stays while the math stays, else it follows the key,
+  // without the thousands dots a machine would read as a decimal point.
+  const machine = mathChanged
+    ? (newKeyText ?? "").replace(THOUSANDS, (number) => number.replace(/\./g, ""))
+    : stored.answerMachine;
   const keyIndex = content.options.findIndex(
     (option) => option.label === content.correctLabel,
   );

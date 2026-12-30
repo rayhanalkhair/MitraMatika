@@ -64,3 +64,26 @@ describe("a short answer against a machine value", () => {
     expect(isEvaluable("1.125/2")).toBe(true);
   });
 });
+
+describe("a machine value that may be two numbers", () => {
+  it.each<[string[], string]>([
+    // The key is 1,2; "1.200" is also the thousand another option holds.
+    [["1,2", "1.200", "120", "12"], "1.200"],
+    [["12", "12.000", "120", "1,2"], "12.000"],
+    [["12", "12000", "120", "1,2"], "12.000"],
+    [["1.200", "1,2", "120", "12"], "1.200"],
+    [["1,125", "1125", "3", "4"], "1.125"],
+  ])(
+    "is a finding when another option holds one reading: %s for %s",
+    (options, machine) => {
+      expect(codes(options, machine)).toContain("key_not_final_answer");
+    },
+  );
+
+  it.each<[string[], string]>([
+    [["1.200", "1.300", "120", "12"], "1.200"],
+    [["1.200", "1,5", "120", "12"], "1200"],
+  ])("is none when no other option does: %s for %s", (options, machine) => {
+    expect(codes(options, machine)).toEqual([]);
+  });
+});

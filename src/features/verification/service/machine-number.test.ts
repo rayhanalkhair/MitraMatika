@@ -99,3 +99,21 @@ describe("machine values in comparisons", () => {
     expect(evaluateClaim(claim).status).toBe("pass");
   });
 });
+
+describe("a cross-check across different options", () => {
+  it.each<[string, string]>([
+    ["1.2", "1.200"],
+    ["1200", "1.200"],
+    ["1.200", "1,2"],
+    ["12", "12.000"],
+  ])("never agrees on a value with two readings: %s against %s", (solver, answer) => {
+    expect(
+      crossCheckVerdict({
+        solverLabel: "B",
+        solverMachine: solver,
+        questionLabel: "A",
+        questionMachine: answer,
+      }),
+    ).toBe("disagree");
+  });
+});

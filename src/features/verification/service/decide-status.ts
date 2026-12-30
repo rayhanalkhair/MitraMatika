@@ -40,6 +40,8 @@ function isStated(machine: string, results: readonly StatedResult[]): boolean {
  * named the key while its own worked value is a different number (a forced pick of the nearest
  * option).
  *
+ * A machine value that may be two numbers ("1.200") rescues nothing: another option never agrees.
+ *
  * A keyed option that states several results (`questionResults`) is compared as a whole: the two
  * machine answers may name different ones of them, and another option is a contradiction even when
  * it shares the one they name.
@@ -63,6 +65,10 @@ export function crossCheckVerdict(input: {
       return "agree";
     }
   }
+  const twoNumbers = [input.solverMachine, input.questionMachine].some(
+    (machine) => machineReadings(machine).length > 1,
+  );
+  if (!sameLabel && twoNumbers) return "disagree";
   const values = compareAnswers(input.solverMachine, input.questionMachine, {
     a: "machine",
     b: "machine",
