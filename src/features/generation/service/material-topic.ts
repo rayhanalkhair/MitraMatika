@@ -60,8 +60,8 @@ async function linkedTopicIds(
 }
 
 /**
- * The active topic of the chosen grade a material selection is about, or null. First the topic most of the
- * allowed pages are linked to (a tie goes to the earliest page). Without a link, the topic whose
+ * The active topic of the chosen grade a material selection is about, or null. First the topic most
+ * of the allowed pages are linked to (a tie goes to the earliest page). Without a link, the topic whose
  * text matches the pages (a sample of a long selection) best among those passing the generator's relevance floor, so a topic
  * suggested here is not refused as unrelated when the request is made. Owner-scoped like
  * `resolveMaterialSelection`: an unknown, trashed or foreign material gives null.

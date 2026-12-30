@@ -4,8 +4,8 @@ import { ANSWER_ROWS, type AnswerRows } from "@/lib/question-types";
 export type { AnswerRows };
 
 /**
- * Buat Soal with the grade, the topic and the questions already chosen ("Coba lagi", "Buat n soal lagi"):
- * the answer rows go with the total, so a retry asks for the same types.
+ * Buat Soal with the grade, the topic and the questions already chosen ("Coba lagi",
+ * "Buat n soal lagi"): the answer rows go with the total, so a retry asks for the same types.
  */
 export function generateHref(
   grade: Grade,
