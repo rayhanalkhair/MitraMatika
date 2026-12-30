@@ -432,6 +432,11 @@ export async function removeItem(
     );
   const rest = await sectionItemIds(tx, { ownerId, sectionId: item.data.sectionId });
   await writeSectionOrder(tx, { ownerId, sectionId: item.data.sectionId, itemIds: rest });
+  await retitleFirstSection(tx, {
+    ownerId,
+    assessmentId: item.data.assessmentId,
+    changed: new Set([item.data.sectionId]),
+  });
   await touchAssessment(tx, { ownerId, assessmentId: item.data.assessmentId });
   return ok();
 }
@@ -489,6 +494,11 @@ export async function moveItem(
   if (!same) {
     const left = await sectionItemIds(tx, { ownerId, sectionId: item.sectionId });
     await writeSectionOrder(tx, { ownerId, sectionId: item.sectionId, itemIds: left });
+    await retitleFirstSection(tx, {
+      ownerId,
+      assessmentId: item.assessmentId,
+      changed: new Set([item.sectionId, input.toSectionId]),
+    });
   }
   await touchAssessment(tx, { ownerId, assessmentId: item.assessmentId });
   return ok();

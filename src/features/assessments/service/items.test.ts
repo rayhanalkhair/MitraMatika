@@ -819,6 +819,51 @@ describe("the title of the first section", () => {
     expect(await firstTitle(s)).toBe("A. Pilihan ganda");
   });
 
+  const remove = async (s: Seed, index: number) => {
+    const { id } = await itemOf(s, index);
+    await asUser(USER_A, (tx) => removeItem(tx, { ownerId: USER_A, itemId: id }));
+  };
+  const move = async (s: Seed, index: number, toSectionId: string) => {
+    const { id } = await itemOf(s, index);
+    await asUser(USER_A, (tx) =>
+      moveItem(tx, { ownerId: USER_A, itemId: id, toSectionId, toIndex: 0 }),
+    );
+  };
+
+  it("follows what is left after a removal, and says Soal once it is empty", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await add(s, s.first, [0, 1]);
+    expect(await firstTitle(s)).toBe("A. Soal");
+    await remove(s, 1);
+    expect(await firstTitle(s)).toBe("A. Uraian");
+    await remove(s, 0);
+    expect(await firstTitle(s)).toBe("A. Soal");
+  });
+
+  it("follows a question moved out of it and into it", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await add(s, s.first, [0, 1]);
+    await move(s, 1, s.second);
+    expect(await firstTitle(s)).toBe("A. Uraian");
+    await move(s, 1, s.first);
+    expect(await firstTitle(s)).toBe("A. Soal");
+  });
+
+  it("keeps a typed title through a removal and a move", async () => {
+    const s = await seed();
+    await setType(s.a[0], "essay");
+    await add(s, s.first, [0, 1]);
+    await database.db
+      .update(assessmentSections)
+      .set({ title: "A. Bagian pertama" })
+      .where(eq(assessmentSections.id, s.first));
+    await move(s, 1, s.second);
+    await remove(s, 0);
+    expect(await firstTitle(s)).toBe("A. Bagian pertama");
+  });
+
   it("leaves a finalised assessment as it is", async () => {
     const s = await seed();
     await setType(s.a[0], "essay");
