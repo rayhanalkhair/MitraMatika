@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+const gradeSchema = z.union([z.literal(7), z.literal(8), z.literal(9)]);
+const stableKeySchema = z
+  .string()
+  .regex(/^[a-z0-9-]+$/, "hanya huruf kecil, angka, dan tanda hubung");
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "harus berformat YYYY-MM-DD");
 
 export const seedSchema = z.object({
@@ -26,10 +31,8 @@ export const seedSchema = z.object({
   topics: z
     .array(
       z.object({
-        stableKey: z
-          .string()
-          .regex(/^[a-z0-9-]+$/, "hanya huruf kecil, angka, dan tanda hubung"),
-        grade: z.union([z.literal(7), z.literal(8), z.literal(9)]),
+        stableKey: stableKeySchema,
+        grade: gradeSchema,
         elementCode: z.string().min(1),
         title: z.string().min(1),
         scopeNotes: z.string().min(1),
@@ -44,6 +47,17 @@ export const seedSchema = z.object({
             }),
           )
           .min(1),
+        // The topics of earlier versions this one succeeds: saved data moves to it when the
+        // version is activated. Not stored.
+        replaces: z
+          .array(
+            z.object({
+              versionCode: z.string().min(1),
+              grade: gradeSchema,
+              stableKey: stableKeySchema,
+            }),
+          )
+          .optional(),
       }),
     )
     .min(1),
@@ -76,7 +90,20 @@ export function validateSeed(input: unknown): SeedValidation {
 
   const topicKeys = new Set<string>();
   const objectiveCodes = new Set<string>();
+  const claimed = new Set<string>();
   for (const topic of seed.topics) {
+    for (const old of topic.replaces ?? []) {
+      const oldKey = `${old.versionCode}, kelas ${String(old.grade)}: ${old.stableKey}`;
+      if (old.versionCode === seed.version.code) {
+        errors.push(
+          `Topik ${topic.stableKey} menggantikan topik dari versinya sendiri (${oldKey})`,
+        );
+      }
+      if (claimed.has(oldKey)) {
+        errors.push(`Topik lama digantikan dua kali (${oldKey})`);
+      }
+      claimed.add(oldKey);
+    }
     if (!elementCodes.has(topic.elementCode)) {
       errors.push(
         `Topik ${topic.stableKey} merujuk ke elemen yang tidak ada: ${topic.elementCode}`,

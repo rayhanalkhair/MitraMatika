@@ -91,6 +91,14 @@ describe("canonicalize", () => {
     expect(canonicalizeSeed(seed())).toBe(canonicalizeStored(stored()));
   });
 
+  it("ignores which old topics a topic succeeds: that is not stored", () => {
+    const withReplaces = seed();
+    withReplaces.topics[0].replaces = [
+      { versionCode: "lama", grade: 8, stableKey: "topik-lama" },
+    ];
+    expect(canonicalizeSeed(withReplaces)).toBe(canonicalizeStored(stored()));
+  });
+
   it("treats a missing decreeRef like a null one", () => {
     const withUndefined = seed();
     withUndefined.version.decreeRef = undefined;
