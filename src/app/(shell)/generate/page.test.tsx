@@ -4,10 +4,10 @@ import { cleanup, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderWithIntl } from "@/test/intl";
 
-const state = vi.hoisted(() => ({
-  grades: [8] as number[],
-  form: {},
-}));
+const state = vi.hoisted<{
+  grades: number[];
+  form: { grade?: number; topics?: { stableKey: string }[] };
+}>(() => ({ grades: [8], form: {} }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/features/auth", () => ({
