@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { questionTypes, typeDef, type BuiltQuestionType } from "./index";
+import { mentionsFigure, questionTypes, typeDef, type BuiltQuestionType } from "./index";
 
 const mc = (figure: unknown) => ({
   stem_md: "Jari-jari sebuah lingkaran $7$ cm. Kelilingnya adalah ....",
@@ -86,5 +86,27 @@ describe("a figure on a generated question", () => {
         expect(probe.error.issues.map((issue) => issue.path[0])).not.toContain("figure");
       }
     }
+  });
+});
+
+describe("a stem that points back at a shape", () => {
+  it.each([
+    "Tentukan nilai $x$ pada segitiga ABC tersebut.",
+    "Luas bangun datar tersebut adalah ....",
+    "Besar sudut tersebut adalah ....",
+    "Jika $x = 3$, hitung keliling persegi panjang tersebut.",
+    "Sebuah segitiga siku-siku diketahui. Tentukan $x$ pada segitiga tersebut.",
+    "Sebuah segitiga beralas $8$ cm. Hitung luas trapesium tersebut.",
+  ])("needs its figure: %s", (stem) => {
+    expect(mentionsFigure(stem)).toBe(true);
+  });
+
+  it.each([
+    "Sebuah segitiga beralas $8$ cm dan tingginya $6$ cm. Luas segitiga tersebut adalah ....",
+    "Sebuah tabung berjari-jari $7$ cm. Volume tabung tersebut adalah ....",
+    "Diketahui segitiga ABC dengan $AB = 6$. Keliling segitiga ABC tersebut adalah ....",
+    "Uang Rina $5.000$ rupiah. Sisa uang tersebut adalah ....",
+  ])("stands without one: %s", (stem) => {
+    expect(mentionsFigure(stem)).toBe(false);
   });
 });

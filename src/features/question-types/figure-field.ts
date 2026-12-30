@@ -111,9 +111,23 @@ const SHAPE_HERE = new RegExp(
   "i",
 );
 
+const SHAPE_REFERRED = new RegExp(
+  `\\b(${SHAPES})(?:nya)?\\b[^.?!]{0,25}?\\btersebut\\b`,
+  "gi",
+);
+
+// "segitiga tersebut" stands alone only when the stem has already spoken of that shape and gives
+// numbers for it; otherwise it can only mean one that is drawn.
+const pointsAtShape = (stem: string) =>
+  [...stem.matchAll(SHAPE_REFERRED)].some(
+    (match) =>
+      !/\d/.test(stem) ||
+      !new RegExp(`\\b${match[1]}`, "i").test(stem.slice(0, match.index)),
+  );
+
 /** Whether a stem cannot do without a figure. */
 export const mentionsFigure = (stem: string) =>
-  FIGURE_WORDS.test(stem) || SHAPE_HERE.test(stem);
+  FIGURE_WORDS.test(stem) || SHAPE_HERE.test(stem) || pointsAtShape(stem);
 
 // Far narrower than mentionsFigure: it refuses a question, so only words that mean a drawing is
 // on the paper.
