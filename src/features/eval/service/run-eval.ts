@@ -161,28 +161,11 @@ export const isMultipleChoice = (
 
 const topicKeyOf = (grade: Grade, stableKey: string) => `${String(grade)}:${stableKey}`;
 
-/**
- * The curriculum's scope notes by grade and topic key: one key may exist in two grades. A golden
- * item written for a topic the catalogue has since replaced gets its successor's notes.
- */
+/** The curriculum's scope notes by grade and topic key: one key may exist in two grades. */
 export function scopeNotesByTopic(
-  topics: readonly {
-    grade: Grade;
-    stableKey: string;
-    scopeNotes: string;
-    replaces?: readonly { grade: Grade; stableKey: string }[] | undefined;
-  }[],
+  topics: readonly { grade: Grade; stableKey: string; scopeNotes: string }[],
 ): Map<string, string> {
-  const replaced = topics.flatMap((t) =>
-    (t.replaces ?? []).map(
-      (old) => [topicKeyOf(old.grade, old.stableKey), t.scopeNotes] as const,
-    ),
-  );
-  const current = topics.map(
-    (t) => [topicKeyOf(t.grade, t.stableKey), t.scopeNotes] as const,
-  );
-  // A current topic wins over a replaced one with the same grade and key.
-  return new Map([...replaced, ...current]);
+  return new Map(topics.map((t) => [topicKeyOf(t.grade, t.stableKey), t.scopeNotes]));
 }
 
 export async function scoreGenerationSpec(

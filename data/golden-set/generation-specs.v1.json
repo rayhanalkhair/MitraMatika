@@ -30,7 +30,7 @@
     },
     {
       "id": "spldv-mudah-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "sistem-persamaan-linear-dua-variabel",
       "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
       "difficulty": "mudah",
@@ -39,7 +39,7 @@
     },
     {
       "id": "spldv-sedang-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "sistem-persamaan-linear-dua-variabel",
       "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
       "difficulty": "sedang",
@@ -48,7 +48,7 @@
     },
     {
       "id": "spldv-sulit-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "sistem-persamaan-linear-dua-variabel",
       "topicTitle": "Sistem Persamaan Linear Dua Variabel (SPLDV)",
       "difficulty": "sulit",
@@ -58,8 +58,8 @@
     {
       "id": "relasi-fungsi-garis-lurus-mudah-1",
       "grade": 8,
-      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
-      "topicTitle": "Relasi, Fungsi, dan Persamaan Garis Lurus",
+      "topicStableKey": "relasi-dan-fungsi",
+      "topicTitle": "Relasi dan Fungsi",
       "difficulty": "mudah",
       "count": 1,
       "sourceRef": "data/curriculum/grade-8-v1.json, topik relasi-fungsi-dan-persamaan-garis-lurus"
@@ -67,8 +67,8 @@
     {
       "id": "relasi-fungsi-garis-lurus-sedang-1",
       "grade": 8,
-      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
-      "topicTitle": "Relasi, Fungsi, dan Persamaan Garis Lurus",
+      "topicStableKey": "relasi-dan-fungsi",
+      "topicTitle": "Relasi dan Fungsi",
       "difficulty": "sedang",
       "count": 1,
       "sourceRef": "data/curriculum/grade-8-v1.json, topik relasi-fungsi-dan-persamaan-garis-lurus"
@@ -76,8 +76,8 @@
     {
       "id": "relasi-fungsi-garis-lurus-sulit-1",
       "grade": 8,
-      "topicStableKey": "relasi-fungsi-dan-persamaan-garis-lurus",
-      "topicTitle": "Relasi, Fungsi, dan Persamaan Garis Lurus",
+      "topicStableKey": "relasi-dan-fungsi",
+      "topicTitle": "Relasi dan Fungsi",
       "difficulty": "sulit",
       "count": 1,
       "sourceRef": "data/curriculum/grade-8-v1.json, topik relasi-fungsi-dan-persamaan-garis-lurus"
@@ -111,25 +111,25 @@
     },
     {
       "id": "garis-sudut-mudah-1",
-      "grade": 8,
+      "grade": 7,
       "topicStableKey": "garis-dan-sudut",
-      "topicTitle": "Garis dan Sudut",
+      "topicTitle": "Hubungan Antar Sudut",
       "difficulty": "mudah",
       "count": 1,
       "sourceRef": "data/curriculum/grade-8-v1.json, topik garis-dan-sudut"
     },
     {
       "id": "garis-sudut-sedang-1",
-      "grade": 8,
+      "grade": 7,
       "topicStableKey": "garis-dan-sudut",
-      "topicTitle": "Garis dan Sudut",
+      "topicTitle": "Hubungan Antar Sudut",
       "difficulty": "sedang",
       "count": 1,
       "sourceRef": "data/curriculum/grade-8-v1.json, topik garis-dan-sudut"
     },
     {
       "id": "lingkaran-mudah-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "lingkaran",
       "topicTitle": "Lingkaran",
       "difficulty": "mudah",
@@ -138,7 +138,7 @@
     },
     {
       "id": "lingkaran-sedang-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "lingkaran",
       "topicTitle": "Lingkaran",
       "difficulty": "sedang",
@@ -165,7 +165,7 @@
     },
     {
       "id": "peluang-mudah-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "peluang",
       "topicTitle": "Peluang",
       "difficulty": "mudah",
@@ -174,7 +174,7 @@
     },
     {
       "id": "peluang-sedang-1",
-      "grade": 8,
+      "grade": 9,
       "topicStableKey": "peluang",
       "topicTitle": "Peluang",
       "difficulty": "sedang",
