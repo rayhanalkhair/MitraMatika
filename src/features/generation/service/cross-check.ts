@@ -330,18 +330,21 @@ export async function crossCheckVersion(
           call,
         );
         const { machine } = result.value.answer;
+        const unit = body?.unit ?? null;
+        const verdict = shortAnswerVerdict(
+          machine,
+          version.answer.machine,
+          body?.accepted ?? [],
+          unit,
+        );
+        // An accepted form is an answer the teacher allows, whatever the shown one says.
+        const accepted = (body?.accepted ?? []).some(
+          (form) => compareValues(machine, form, { a: "machine", unit }) === "equal",
+        );
         return {
           provider: result.provider,
           model: result.model,
-          verdict: underPi(
-            shortAnswerVerdict(
-              machine,
-              version.answer.machine,
-              body?.accepted ?? [],
-              body?.unit ?? null,
-            ),
-            machine,
-          ),
+          verdict: accepted ? verdict : underPi(verdict, machine),
           details: { machine: clampText(machine, 100) },
         };
       },

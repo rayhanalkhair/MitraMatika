@@ -3,7 +3,7 @@ import { compareAnswers } from "./compare-answers";
 import { fitsWritten, machineReadings, type WrittenNumber } from "./number";
 
 // Recorded with every verification run.
-export const VERIFIER_VERSION = "p1-12.6";
+export const VERIFIER_VERSION = "p1-12.7";
 
 export const CROSS_CHECK_DISAGREES =
   "Model penyelesai independen memilih jawaban berbeda.";

@@ -1,7 +1,13 @@
 // A question that says "gunakan π ≈ 3,14" is checked with that value.
 import { describe, expect, it } from "vitest";
 import type { Claim } from "./claims";
-import { evaluateUnderPi, solverUnderPi, statedPi, type PiContext } from "./stated-pi";
+import {
+  evaluateUnderPi,
+  piStatement,
+  solverUnderPi,
+  statedPi,
+  type PiContext,
+} from "./stated-pi";
 
 describe("statedPi", () => {
   it.each<[string, "3.14" | "22/7" | null]>([
@@ -19,7 +25,14 @@ describe("statedPi", () => {
     ["Gunakan 22/7 sebagai nilai π.", "22/7"],
     ["Nilai π yang dipakai adalah 3,14.", "3.14"],
     ["π dibulatkan menjadi 3,14.", "3.14"],
+    // A negation about something else says nothing about pi.
+    ["Luas daerah yang tidak diarsir pada lingkaran (π = 3,14) adalah", "3.14"],
+    ["Bagian yang tidak ditanami rumput, dengan π = 3,14 luasnya adalah", "3.14"],
+    ["Luas permukaan tabung tanpa tutup berjari-jari 10 cm (π = 3,14).", "3.14"],
+    ["Bangun yang bukan persegi, yaitu lingkaran berjari-jari 7 (π = 22/7)", "22/7"],
     ["Jangan gunakan π = 3,14.", null],
+    ["Hitung tanpa menggunakan nilai π = 3,14.", null],
+    ["Jawab tidak perlu memakai $\\pi = 3{,}14$.", null],
     ["Jangan gunakan 3,14.", null],
     ["Panjang tali 3,14 m.", null],
     ["Gunakan π = 22/7 atau 3,14.", null],
@@ -28,6 +41,20 @@ describe("statedPi", () => {
     ["Luas lingkaran adalah $\\pi r^2$; hitung 3,14 + 1.", null],
   ])("reads %s as %s", (text, expected) => {
     expect(statedPi(text)).toBe(expected);
+  });
+});
+
+describe("piStatement", () => {
+  it.each<[string, string | null]>([
+    ["Gunakan π ≈ 3,14.", "3.14"],
+    ["Gunakan π ≈ 3,1416.", "unclear"],
+    ["Gunakan π = 22/7 atau 3,14.", "unclear"],
+    ["Untuk π pakailah angka pecahan 22/7.", "unclear"],
+    ["Jangan gunakan π = 3,14.", null],
+    ["Nyatakan jawaban dalam π.", null],
+    ["Panjang tali 3,14 m.", null],
+  ])("reads %s as %s", (text, expected) => {
+    expect(piStatement(text)).toBe(expected);
   });
 });
 

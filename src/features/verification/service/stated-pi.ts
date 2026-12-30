@@ -9,9 +9,12 @@ import { fitsWritten, machineReadings, sameNumber, type WrittenNumber } from "./
 export type StatedPi = "3.14" | "22/7";
 
 export interface PiContext {
-  pi: StatedPi;
+  /** Unclear: pi is given some value that is not read for certain, so nothing counts as proof. */
+  pi: StatedPi | "unclear";
   /** The key, when it is one number that can be read for certain. */
   key?: WrittenNumber;
+  /** The question asks for a rounded answer: a whole key may then be a rounding too. */
+  rounded?: boolean;
 }
 
 const VALUES: Record<StatedPi, number> = { "3.14": 3.14, "22/7": 22 / 7 };
@@ -27,13 +30,21 @@ const BEFORE = new RegExp(
   `${VALUE}\\s*(?:sebagai|untuk)\\s*(?:nilai|pendekatan)?\\s*${PI}`,
   "gi",
 );
-// "Jangan gunakan π = 3,14" states no value to use.
-const DENIED = /\b(?:jangan|tanpa|bukan|tidak)\b[^.;!?]*$/i;
+// "Jangan gunakan π = 3,14" states no value to use. Only a negation of using pi itself counts:
+// "daerah yang tidak diarsir (π = 3,14)" does state one.
+const DENIED =
+  /\b(?:jangan|tanpa|bukan|tidak)(?:\s+(?:boleh|perlu|usah|lagi|dengan|menggunakan|memakai|mengambil|gunakan|pakai|ambil|nilai|pendekatan|besar))*[\s(\\]*$/i;
+// Any value of pi beside its name, also one that is not read above ("3,1416").
+const NAMED = new RegExp(PI, "i");
+const SOME_VALUE = /3[.,]14|22\s*\/\s*7/;
 
 const named = (value: string): StatedPi => (value.startsWith("22") ? "22/7" : "3.14");
 
-/** The one value of pi the text tells students to use; null for none or for two. */
-export function statedPi(text: string): StatedPi | null {
+/**
+ * What the text says about the value of pi: the one value students must use, "unclear" when pi
+ * and a value of it are named in a way that is not read for certain, or null for neither.
+ */
+export function piStatement(text: string): StatedPi | "unclear" | null {
   const plain = text
     .replace(/\{([,.=])\}/g, "$1")
     .replace(/\\(?:text|mathrm)\s*\{([^{}]*)\}/g, "$1")
@@ -41,8 +52,12 @@ export function statedPi(text: string): StatedPi | null {
     .replace(/\\[dt]?frac\s*\{\s*22\s*\}\s*\{\s*7\s*\}/g, "22/7")
     .replace(/\$|\\[,;:! ]|~/g, " ");
   const found = new Set<StatedPi>();
+  let denied = false;
   for (const match of plain.matchAll(AFTER)) {
-    if (DENIED.test(plain.slice(0, match.index))) continue;
+    if (DENIED.test(plain.slice(0, match.index))) {
+      denied = true;
+      continue;
+    }
     found.add(named(match[1]));
     const other = match[3] as string | undefined;
     if (other !== undefined) found.add(named(other));
@@ -50,7 +65,15 @@ export function statedPi(text: string): StatedPi | null {
   for (const match of plain.matchAll(BEFORE)) {
     if (!DENIED.test(plain.slice(0, match.index))) found.add(named(match[1]));
   }
-  return found.size === 1 ? [...found][0] : null;
+  if (found.size === 1) return [...found][0];
+  if (found.size === 0 && denied) return null;
+  return NAMED.test(plain) && SOME_VALUE.test(plain) ? "unclear" : null;
+}
+
+/** The one value of pi the text tells students to use; null for none or for two. */
+export function statedPi(text: string): StatedPi | null {
+  const statement = piStatement(text);
+  return statement === "unclear" ? null : statement;
 }
 
 const SYMBOL = /(?<![A-Za-z_])pi(?![A-Za-z_0-9])/g;
@@ -133,19 +156,23 @@ function computes(claim: Numeric, base: ClaimResult, pi: StatedPi): boolean {
 }
 
 // A pass that is no evidence for the key is taken back; a failure stays.
-const withoutProof = (base: ClaimResult, pi: StatedPi): ClaimResult =>
+const withoutProof = (base: ClaimResult, pi: PiContext["pi"]): ClaimResult =>
   base.status === "pass"
     ? {
         claim: base.claim,
         status: "unsupported",
-        detail: `Klaim ini tidak membuktikan kunci dengan π ≈ ${pi.replace(".", ",")}.`,
+        detail:
+          pi === "unclear"
+            ? "Nilai π yang dipakai soal tidak terbaca dengan pasti."
+            : `Klaim ini tidak membuktikan kunci dengan π ≈ ${pi.replace(".", ",")}.`,
       }
     : base;
 
 function judgeNumeric(
   claim: Numeric,
   base: ClaimResult,
-  { pi, key }: PiContext,
+  pi: StatedPi,
+  key: WrittenNumber | undefined,
 ): ClaimResult {
   if (!expressionsOf(claim).some((e) => holdsPi(e, pi))) return withoutProof(base, pi);
   if (!computes(claim, base, pi)) return withoutProof(base, pi);
@@ -193,16 +220,18 @@ function judgeStatement(
 export function evaluateUnderPi(claim: Claim, context?: PiContext): ClaimResult {
   const base = evaluateClaim(claim);
   if (!context) return base;
+  const { pi, key } = context;
+  if (pi === "unclear") return withoutProof(base, pi);
   switch (claim.type) {
     // It compares the key with the model's own answer: no computation behind it.
     case "choice_matches_answer":
-      return withoutProof(base, context.pi);
+      return withoutProof(base, pi);
     case "statement_truth":
-      return judgeStatement(claim, base, context.pi);
+      return judgeStatement(claim, base, pi);
     case "numeric_eval":
     case "equation_solution":
     case "expression_equivalent":
-      return judgeNumeric(claim, base, context);
+      return judgeNumeric(claim, base, pi, key);
   }
 }
 
@@ -218,7 +247,10 @@ export function solverUnderPi(
   context?: PiContext,
 ): CrossCheckVerdict {
   const key = context?.key;
-  if (!context || !key) return verdict;
+  if (!context || !key || context.pi === "unclear") return verdict;
+  const { pi } = context;
+  // The verdict stands: whether a whole key is the rounding asked for is not judged here.
+  if (context.rounded && key.decimals === 0) return verdict;
   const readings = machineReadings(solver.machine);
   if (readings.length === 0 || readings.some((v) => fitsWritten(key, v))) return verdict;
   const proven =
@@ -228,7 +260,7 @@ export function solverUnderPi(
         return false;
       }
       if (evaluateUnderPi(claim, context).status !== "pass") return false;
-      const full = quantitiesOf(claim, context.pi)?.full ?? null;
+      const full = quantitiesOf(claim, pi)?.full ?? null;
       return full !== null && readings.some((v) => sameNumber(v, full));
     });
   return proven ? "agree" : "disagree";
@@ -239,7 +271,7 @@ export function solverUnderPi(
  * the key: what a structural check would refuse a question for, and pi alone explains.
  */
 export function differOnlyByPi({ pi, key }: PiContext, machine: number): boolean {
-  if (!key) return false;
+  if (!key || pi === "unclear") return false;
   const rounding = 0.5 * 10 ** -key.decimals + 1e-9 * Math.max(1, Math.abs(machine));
   if (Math.abs(machine - key.value) <= rounding) return false;
   return [VALUES[pi] / Math.PI, Math.PI / VALUES[pi]].some((factor) =>

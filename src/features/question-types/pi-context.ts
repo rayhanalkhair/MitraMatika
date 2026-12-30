@@ -2,7 +2,7 @@
 import {
   differOnlyByPi,
   parseMachineNumber,
-  statedPi,
+  piStatement,
   type PiContext,
   type WrittenNumber,
 } from "@/features/verification";
@@ -42,16 +42,23 @@ function writtenNumber(text: string): WrittenNumber | undefined {
   };
 }
 
+const ROUNDED = /bulatkan|pembulatan|\bterdekat\b/i;
+
 export function piContext(
   question: PiQuestion,
   stimulusMd?: string,
 ): PiContext | undefined {
-  const pi = statedPi(`${question.stem_md}\n${stimulusMd ?? ""}`);
+  const text = `${question.stem_md}\n${stimulusMd ?? ""}`;
+  const pi = piStatement(text);
   if (!pi) return undefined;
   const keyed =
     question.options?.find((option) => option.label === question.correctLabel)?.text_md ??
     question.answer?.display_md;
-  return { pi, key: keyed === undefined ? undefined : writtenNumber(keyed) };
+  return {
+    pi,
+    key: keyed === undefined ? undefined : writtenNumber(keyed),
+    rounded: ROUNDED.test(text),
+  };
 }
 
 // The findings that compare the key with the machine value.

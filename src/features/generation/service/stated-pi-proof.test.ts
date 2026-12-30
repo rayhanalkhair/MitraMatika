@@ -18,6 +18,7 @@ const CASES = 6_000;
 interface Judged {
   type: "multiple_choice" | "short_answer";
   stem: string;
+  accepted?: string[];
   keyText: string;
   machine: string;
   solver: string;
@@ -31,7 +32,9 @@ function versionOf(question: Judged): CurrentVersion {
     stemMd: question.stem,
     figure: null,
     stimulus: null,
-    parts: options ? null : { accepted: [], unit: null, hitungan: false },
+    parts: options
+      ? null
+      : { accepted: question.accepted ?? [], unit: null, hitungan: false },
     options: options
       ? [question.keyText, "1", "2", "3"].map((text_md, i) => ({
           label: "ABCD"[i],
@@ -95,6 +98,15 @@ const PIS = {
   "3.14": { value: 3.14, stem: "(gunakan π ≈ 3,14)" },
   "22/7": { value: 22 / 7, stem: "($\\pi = \\frac{22}{7}$)" },
 } as const;
+
+// Everyday wordings around the statement, some with a negation about something else.
+const STEMS: ((radius: string, statement: string) => string)[] = [
+  (r, pi) => `Hitung ukuran lingkaran berjari-jari ${r} cm ${pi}.`,
+  (r, pi) => `Luas daerah yang tidak diarsir, jari-jari ${r} cm ${pi} adalah`,
+  (r, pi) => `Tabung tanpa tutup berjari-jari ${r} cm ${pi}.`,
+  (r, pi) => `Bangun ini bukan persegi, melainkan lingkaran berjari-jari ${r} cm ${pi}.`,
+  (r, pi) => `Kolam berjari-jari ${r} m tidak bertepi, hitunglah ${pi}.`,
+];
 
 const QUANTITIES = {
   circumference: { of: () => "2*R*PI", inner: "2*R" },
@@ -265,7 +277,7 @@ function generate() {
       String(key.value ?? stated),
     ]);
     const type = pick(["multiple_choice", "multiple_choice", "short_answer"] as const);
-    const stem = `Hitung ukuran lingkaran berjari-jari ${String(radius)} cm ${PIS[pi].stem}.`;
+    const stem = pick(STEMS)(String(radius), PIS[pi].stem);
     cases.push({
       type,
       stem,
@@ -325,6 +337,16 @@ describe("a stated value of pi over generated circle questions", () => {
       if (status === "terverifikasi") verified += 1;
     }
     expect(failures.slice(0, 5)).toEqual([]);
+    // The solver agreeing with a right key never makes it a contradiction either.
+    const doubted: string[] = [];
+    for (const c of cases) {
+      if (c.wrong || c.form !== "stated") continue;
+      const { stem, claims, keyText, type } = c;
+      const right = (claims[0] as { expected: string }).expected;
+      const again = { type, stem, claims, keyText, machine: right, solver: right };
+      if ((await judge(again)).status === "ketidaksesuaian") doubted.push(c.what);
+    }
+    expect(doubted.slice(0, 5)).toEqual([]);
     // Right keys are still verified, so the rule above is not met by verifying nothing.
     expect(verified).toBeGreaterThan(150);
   }, 60_000);
@@ -384,6 +406,20 @@ describe("the cases of the review", () => {
       "key 13 cm for 12,56 cm",
       circle("13 cm", "13", [numeric("2*pi*2", "12.566370614359172")]),
     ],
+    [
+      "a stem with an unrelated negation",
+      {
+        ...circle("314,16 cm²", "314.16", [numeric("pi*10^2", "314.1592653589793")]),
+        stem: "Luas daerah yang tidak diarsir pada lingkaran berjari-jari 10 cm (π = 3,14)",
+      },
+    ],
+    [
+      "a value of pi that is not one of the two",
+      {
+        ...circle("314,16 cm²", "314.16", [numeric("pi*10^2", "314.1592653589793")]),
+        stem: "Luas lingkaran berjari-jari 10 cm (gunakan π = 22/7 atau 3,14)",
+      },
+    ],
     ["a key left in pi that is wrong", circle("5π cm", "12.56")],
     ["a key in words", circle("tiga belas cm", "13")],
     [
@@ -413,6 +449,32 @@ describe("the cases of the review", () => {
     expect((await judge(question)).status).toBe(
       solver === "12.56" || keyText.startsWith("$") ? "terverifikasi" : "ketidaksesuaian",
     );
+  });
+
+  it("does not contradict a whole key the question asks to round", async () => {
+    const question = {
+      ...circle("79 cm²", "78.5", [numeric("pi*5^2", "78.5")]),
+      machine: "78.5",
+      stem: "Luas lingkaran berjari-jari 5 cm (π = 3,14), dibulatkan ke satuan terdekat",
+    };
+    expect((await judge(question)).status).toBe("belum_dapat_diverifikasi");
+    // Without that request a whole key is exact.
+    expect((await judge({ ...question, stem: "Luas (π = 3,14)" })).status).toBe(
+      "ketidaksesuaian",
+    );
+  });
+
+  it("does not contradict an accepted form of a short answer", async () => {
+    const question = {
+      type: "short_answer" as const,
+      stem: "Keliling lingkaran berjari-jari 2 cm (π = 22/7)",
+      accepted: ["12,57"],
+      keyText: "88/7 cm",
+      machine: "88/7",
+      solver: "12.57",
+      claims: [numeric("2*pi*2", "12.571428571428571")],
+    };
+    expect((await judge(question)).status).not.toBe("ketidaksesuaian");
   });
 
   it("keeps a two-type check: a mismatch that only pi explains flags, never refuses", () => {

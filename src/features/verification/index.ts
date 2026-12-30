@@ -13,7 +13,7 @@ export {
   differOnlyByPi,
   evaluateUnderPi,
   solverUnderPi,
-  statedPi,
+  piStatement,
 } from "./service/stated-pi";
 export type { PiContext, StatedPi } from "./service/stated-pi";
 export { fitsWritten } from "./service/number";
