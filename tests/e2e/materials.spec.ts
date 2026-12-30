@@ -394,10 +394,10 @@ test.describe("learning materials, OCR and cited generation", () => {
 
     await page.getByRole("button", { name: "Ubah topik", exact: true }).click();
     await expect(search).toBeFocused();
-    await search.fill("Pythagoras");
-    await page.getByRole("radio", { name: /Teorema Pythagoras/ }).check();
+    await search.fill("Transformasi");
+    await page.getByRole("radio", { name: /Transformasi Geometri/ }).check();
     await expect(
-      page.getByText("Topik: Teorema Pythagoras", { exact: true }),
+      page.getByText("Topik: Transformasi Geometri", { exact: true }),
     ).toBeVisible();
 
     // Another selection of the same material: the topic is found again.

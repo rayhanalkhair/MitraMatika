@@ -124,7 +124,8 @@ export const NAVIGATION_TIMEOUT = 30_000;
 // Real UI strings (the Indonesian catalog, messages/id.json). Kept here so every spec reads the same text.
 export const T = {
   topicSearch: "Cari topik",
-  // "Sistem Persamaan Linear Dua Variabel (SPLDV)" in data/curriculum/grade-8-v1.json.
+  // "Sistem Persamaan Linear Dua Variabel (SPLDV)", Kelas 9 in data/curriculum/fase-d-v2.json.
+  topicGrade: 9,
   topicQuery: "SPLDV",
   topicTitle: /Sistem Persamaan Linear Dua Variabel/,
   submit: "Buat soal",
@@ -241,17 +242,30 @@ export async function addKind(page: Page, name: string) {
   await page.getByRole("menuitem", { name, exact: true }).click();
 }
 
+// On /generate: shows that grade's topics, keeping the rest of the address (the way back).
+export async function showGrade(page: Page, grade: number = T.topicGrade) {
+  const url = new URL(page.url());
+  if (url.searchParams.get("grade") === String(grade)) return;
+  url.searchParams.set("grade", String(grade));
+  await page.goto(url.toString());
+}
+
 // On /generate: picks the topic by searching (the form is not submitted).
-export async function pickTopic(page: Page, topicQuery: string = T.topicQuery) {
+export async function pickTopic(
+  page: Page,
+  topicQuery: string = T.topicQuery,
+  { grade = T.topicGrade, title = T.topicTitle }: { grade?: number; title?: RegExp } = {},
+) {
+  await showGrade(page, grade);
   const search = page.getByRole("searchbox", { name: T.topicSearch });
   await search.fill(topicQuery);
-  // The count only changes from "8 topik ditemukan" once the page is hydrated and filtered.
+  // The count only changes to one topic once the page is hydrated and filtered.
   await expect(page.getByText("1 topik ditemukan", { exact: true })).toBeVisible();
-  const topic = page.getByRole("radio", { name: T.topicTitle });
+  const topic = page.getByRole("radio", { name: title });
   await topic.check();
   await expect(topic).toBeChecked();
   // The selected-topic summary: the title is an h5 under the "Topik dipilih" h4.
-  await expect(page.getByRole("heading", { name: T.topicTitle, level: 5 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, level: 5 })).toBeVisible();
 }
 
 // Opens the dropdown with that label and picks the option with that text; a searchable one is

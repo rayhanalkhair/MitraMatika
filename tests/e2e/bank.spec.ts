@@ -9,8 +9,10 @@ import {
   expectNoAxeViolations,
   expectNoHorizontalScroll,
   fillDailyUsage,
+  pickTopic,
   resetScenario,
   saveButton,
+  sendRequest,
   setScenario,
   waitForReviewReady,
   withViewport,
@@ -119,14 +121,14 @@ test.describe("question bank, editing and trash", () => {
     await expect(bankLink(page)).toBeVisible();
 
     // Grade and difficulty that the question has: still listed.
-    await applyFilters(page, { grade: "Kelas 8", difficulty: "Sedang" });
-    await expect(page).toHaveURL(/grade=8/);
+    await applyFilters(page, { grade: "Kelas 9", difficulty: "Sedang" });
+    await expect(page).toHaveURL(/grade=9/);
     await expect(page).toHaveURL(/difficulty=sedang/);
     // The dropdowns that were left alone are not in the address.
     expect(page.url()).not.toMatch(/[?&](topicId|elementId|type|level|status)=/);
     await expect(bankLink(page)).toBeVisible();
     // On a phone the form is closed again, so the control is read while hidden.
-    await expect(page.locator("#bank-grade")).toHaveText("Kelas 8");
+    await expect(page.locator("#bank-grade")).toHaveText("Kelas 9");
 
     // Another difficulty: nothing matches, with a way back.
     await applyFilters(page, { difficulty: "Sulit" });
@@ -246,7 +248,7 @@ test.describe("question bank, editing and trash", () => {
     browser,
   }) => {
     const paths = [
-      `/question-bank?grade=8&difficulty=sedang&q=${TOKEN}`,
+      `/question-bank?grade=9&difficulty=sedang&q=${TOKEN}`,
       `/question-bank?grade=8&q=zzzzzzzz`,
       `${questionPath}/edit`,
       `${questionPath}/history`,
@@ -392,5 +394,44 @@ test.describe("question bank, editing and trash", () => {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
     }
+  });
+});
+
+test.describe("a grade other than the default", () => {
+  test.afterEach(async ({ request }) => {
+    await resetScenario(request);
+  });
+
+  test("a Kelas 7 topic is generated, banked and listed under Kelas 7", async ({
+    page,
+    request,
+  }) => {
+    await resetScenario(request);
+    await setScenario(request, "valid");
+    // A click before React hydrates checks the radio without changing the address.
+    await expect(async () => {
+      await page.goto("/generate");
+      await page.getByText("Kelas 7", { exact: true }).click();
+      await expect(page).toHaveURL(/grade=7/, { timeout: 2_000 });
+    }).toPass({ timeout: NAVIGATION_TIMEOUT });
+    await pickTopic(page, "Kesebangunan", { grade: 7, title: /Kesebangunan/ });
+    await sendRequest(page);
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
+    await waitForReviewReady(page, 5);
+
+    const first = page.getByRole("article", { name: "Soal 1", exact: true });
+    await first.getByRole("button", { name: "Setujui", exact: true }).click();
+    await expect(first.getByText("Disetujui", { exact: true })).toBeVisible();
+    await saveButton(page).click();
+    await expect(page.getByText("1 soal tersimpan", { exact: true })).toBeVisible();
+
+    await page.goto("/question-bank");
+    await applyFilters(page, { grade: "Kelas 7" });
+    await expect(page).toHaveURL(/grade=7/);
+    await page.locator('a[href^="/question-bank/"]').first().click();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Soal tersimpan" }),
+    ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await expect(page.getByText("Kesebangunan").first()).toBeVisible();
   });
 });
