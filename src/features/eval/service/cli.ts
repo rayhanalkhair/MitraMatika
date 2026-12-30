@@ -7,7 +7,7 @@ import { createGroqProvider } from "@/lib/ai/providers/groq";
 import { defaultRouting } from "@/lib/ai/routing.config";
 import type { RoutingConfig } from "@/lib/ai/types";
 import { requireGroqApiKey } from "@/lib/env";
-import { loadGrade8SeedV1 } from "@/features/curriculum";
+import { loadDefaultSeed } from "@/features/curriculum";
 import {
   GENERATION_SPEC_FILES,
   validateGoldenGenerationSet,
@@ -243,7 +243,7 @@ async function main() {
     return;
   }
 
-  const seed = loadGrade8SeedV1();
+  const seed = loadDefaultSeed();
   const topicScopeNotes = scopeNotesByTopic(seed.topics);
 
   const callLog = new InMemoryAiCallLog();

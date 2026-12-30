@@ -469,3 +469,31 @@ describe("scoring a stimulus set", () => {
     expect(fake.calls[1].prompt).toContain("Tarif parkir Rp2.000.");
   });
 });
+
+describe("scopeNotesByTopic with a catalogue that replaces older topics", () => {
+  it("resolves an item written for an old grade or key to the successor", () => {
+    const notes = scopeNotesByTopic([
+      {
+        grade: 9,
+        stableKey: "lingkaran",
+        scopeNotes: "Keliling dan luas.",
+        replaces: [{ grade: 8, stableKey: "lingkaran" }],
+      },
+    ]);
+    expect(notes.get("9:lingkaran")).toBe("Keliling dan luas.");
+    expect(notes.get("8:lingkaran")).toBe("Keliling dan luas.");
+  });
+
+  it("keeps the new topic where the old key is still in use", () => {
+    const notes = scopeNotesByTopic([
+      { grade: 8, stableKey: "statistika", scopeNotes: "Baru." },
+      {
+        grade: 9,
+        stableKey: "sampel",
+        scopeNotes: "Lain.",
+        replaces: [{ grade: 8, stableKey: "statistika" }],
+      },
+    ]);
+    expect(notes.get("8:statistika")).toBe("Baru.");
+  });
+});
