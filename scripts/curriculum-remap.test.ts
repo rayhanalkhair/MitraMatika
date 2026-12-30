@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { asc, eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ holder: { db: {} } }));
@@ -31,8 +32,13 @@ import {
   seedGenerationRequest,
 } from "@/features/generation/service/test-support";
 import { persistRegeneratedVersion } from "@/features/generation/service/verify-persist";
+import { essayQuestionSchema, matchingQuestionSchema } from "@/features/question-types";
+import { relations } from "@/lib/db/relations";
 import {
+  essayQuestionJson,
+  matchingQuestionJson,
   multipleChoiceQuestionSchema,
+  persistDrafts,
   questionJson,
   type AnyDb,
 } from "@/features/generation";
@@ -75,6 +81,17 @@ const OLD = loadGrade8SeedV1();
 const NEW = loadSeedFromFile(join(process.cwd(), "data/curriculum/fase-d-v2.json"));
 const NOW = new Date("2026-11-20T03:00:00.000Z");
 const PROPOSED_AT = "2026-11-20T02:00:00.000Z";
+
+// The same database, with every statement recorded.
+function loggedDb() {
+  const statements: string[] = [];
+  const db = drizzle({
+    client: database.client,
+    relations,
+    logger: { logQuery: (query) => void statements.push(query) },
+  });
+  return { db, statements };
+}
 
 const activate = (seed: CurriculumSeed = NEW, dryRun = false) =>
   writeSeed(database.db, seed, { activate: true, dryRun });
@@ -264,6 +281,117 @@ describe("activating the corrected catalogue with saved data", () => {
       expect(row.searchText).not.toContain("tp-08");
     }
     expect(await history()).toEqual(before.history);
+  });
+
+  it(
+    "changes only the objective codes of the search text, for every type, over many batches",
+    async () => {
+      const topic = await topicOf(8, "lingkaran");
+      const curriculum = {
+        versionId: topic.version.id,
+        topicId: topic.id,
+        sourceRef: topic.sourceRef,
+      };
+      await seedBankedQuestions(database, {
+        ownerId: USER_A,
+        count: 2,
+        curriculum,
+        stimulus: { bodyMd: "Sebuah taman berbentuk lingkaran." },
+      });
+      const drafts = [
+        ["essay", essayQuestionSchema.parse(essayQuestionJson(1))],
+        ["matching", matchingQuestionSchema.parse(matchingQuestionJson(1))],
+      ] as const;
+      for (const [type, question] of drafts) {
+        const { requestId } = await seedGenerationRequest(database.db, {
+          ownerId: USER_B,
+          ...curriculum,
+        });
+        await database.db.transaction(async (tx) =>
+          persistDrafts(tx as unknown as AnyDb, {
+            ownerId: USER_B,
+            requestId,
+            topicId: topic.id,
+            sourceRef: topic.sourceRef,
+            grade: 8,
+            difficulty: "sedang",
+            run: {
+              provider: "groq",
+              model: "openai/gpt-oss-120b",
+              promptVersion: "generate@1",
+              curriculumVersionId: topic.version.id,
+              usage: { inputTokens: 1, outputTokens: 1 },
+              latencyMs: 1,
+            },
+            type,
+            questions: [question],
+            now: NOW,
+          }),
+        );
+      }
+      const rows = async () =>
+        database.db.select().from(questions).orderBy(asc(questions.id));
+      const before = (await rows()).filter((row) => row.topicId === topic.id);
+      expect(before).toHaveLength(5);
+      const codes = (list: { code: string }[]) =>
+        list.map((o) => o.code.toLowerCase()).join(" ");
+
+      const { db: logged, statements } = loggedDb();
+      await writeSeed(logged, NEW, { activate: true, batchSize: 2 });
+
+      const next = await topicOf(9, "lingkaran");
+      const after = new Map((await rows()).map((row) => [row.id, row]));
+      for (const row of before) {
+        expect(row.searchText.endsWith(codes(topic.objectives))).toBe(true);
+        expect(after.get(row.id)?.searchText).toBe(
+          row.searchText.replace(codes(topic.objectives), codes(next.objectives)),
+        );
+      }
+      // Eight questions move (with the three of the fixture), two at a time.
+      expect(
+        statements.filter((text) => text.trim().startsWith('update "questions"')),
+      ).toHaveLength(4);
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  // The race itself (an edit that commits between the lock and the read) needs two connections,
+  // which PGlite has not: only the order of the statements is checked.
+  it("locks the question ids first and reads their versions in a later statement", async () => {
+    const { db: logged, statements } = loggedDb();
+
+    await writeSeed(logged, NEW, { activate: true });
+
+    const lock = statements.findIndex(
+      (text) => text.includes('from "questions"') && text.endsWith("for update"),
+    );
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(statements[lock]).not.toContain("question_versions");
+    expect(
+      statements.slice(lock + 1).some((text) => text.includes('"question_versions"')),
+    ).toBe(true);
+  });
+
+  it("waits 10 seconds for a lock, then says nothing changed and to try again", async () => {
+    await database.db.execute(
+      sql.raw(`create function busy() returns trigger language plpgsql as $$ begin
+        if current_setting('lock_timeout') = '10s' then
+          raise exception using errcode = '55P03', message = 'canceling statement';
+        end if;
+        raise exception 'no lock timeout set'; end $$`),
+    );
+    await database.db.execute(
+      sql.raw(`create trigger busy before update on material_sections
+        for each row execute function busy()`),
+    );
+    const before = await everything();
+
+    try {
+      await expect(activate()).rejects.toThrow(/Tidak ada yang diubah[\s\S]*coba lagi/i);
+      expect(await everything()).toEqual(before);
+    } finally {
+      await database.db.execute(sql.raw("drop function busy() cascade"));
+    }
   });
 
   it("reports how much moved, per old topic and its successor", async () => {

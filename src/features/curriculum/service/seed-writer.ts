@@ -7,6 +7,7 @@ import {
   learningObjectives,
   topics,
 } from "@/lib/db/schema";
+import { safeErrorSummary } from "@/lib/db/error-summary";
 import { canonicalizeSeed, canonicalizeStored } from "./canonical";
 import { countWaitingRequests, moveSavedData, type TopicMove } from "./remap";
 import { SeedConflictError } from "./seed-error";
@@ -25,6 +26,8 @@ export interface Counts {
 export interface WriteSeedOptions {
   activate: boolean;
   dryRun?: boolean;
+  // How many questions one statement moves; for tests.
+  batchSize?: number;
 }
 
 export interface WriteSeedResult {
@@ -200,6 +203,7 @@ async function apply(
         ? await moveSavedData(db, seed, {
             versionId: existing.id,
             archivedVersions: [],
+            batchSize: options.batchSize,
           })
         : null,
       waiting: options.activate ? await countWaitingRequests(db, existing.id) : 0,
@@ -417,7 +421,11 @@ async function apply(
   let moved: TopicMove[] | null = null;
   if (options.activate) {
     archivedVersions = await activate(db, versionId);
-    moved = await moveSavedData(db, seed, { versionId, archivedVersions });
+    moved = await moveSavedData(db, seed, {
+      versionId,
+      archivedVersions,
+      batchSize: options.batchSize,
+    });
     activated = true;
     status = "active";
   }
@@ -444,6 +452,12 @@ export async function writeSeed<
     });
   } catch (error) {
     if (error instanceof DryRunRollback) return error.result;
+    // lock_not_available: the move waits only so long for rows a teacher or a job holds.
+    if (safeErrorSummary(error).code === "55P03") {
+      throw new SeedConflictError(
+        "Data sedang dipakai proses lain. Tidak ada yang diubah. Tunggu sebentar lalu coba lagi.",
+      );
+    }
     throw error;
   }
 }

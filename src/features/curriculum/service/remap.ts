@@ -31,6 +31,7 @@ import { SeedConflictError } from "./seed-error";
 type AnyDb = PgAsyncDatabase<PgQueryResultHKT, AnyRelations>;
 
 const BATCH_SIZE = 200;
+const LOCK_TIMEOUT = "10s";
 
 export interface TopicMove {
   from: { versionCode: string; grade: Grade; stableKey: string };
@@ -82,9 +83,12 @@ async function countProposals(db: AnyDb): Promise<Map<string, number>> {
   return counts;
 }
 
-// The search text holds the topic's objective codes, so it is rebuilt with the successor's. The
-// rows are locked, so an edit cannot slip in between reading a version and writing its text.
-async function moveQuestions(db: AnyDb, successors: Map<string, Successor>) {
+// The search text holds the topic's objective codes, so it is rebuilt with the successor's.
+async function moveQuestions(
+  db: AnyDb,
+  successors: Map<string, Successor>,
+  batchSize: number,
+) {
   const objectives = await db
     .select({ topicId: learningObjectives.topicId, code: learningObjectives.code })
     .from(learningObjectives)
@@ -98,6 +102,16 @@ async function moveQuestions(db: AnyDb, successors: Map<string, Successor>) {
 
   // A moved row no longer matches, so each pass reads the next batch.
   for (;;) {
+    // Locked first and read in a second statement: an edit that committed while this waited for
+    // its row is then read as it is now.
+    const locked = await db
+      .select({ id: questions.id })
+      .from(questions)
+      .where(inArray(questions.topicId, [...successors.keys()]))
+      .orderBy(asc(questions.id))
+      .limit(batchSize)
+      .for("update");
+    if (locked.length === 0) return;
     const rows = await db
       .select({
         id: questions.id,
@@ -118,11 +132,12 @@ async function moveQuestions(db: AnyDb, successors: Map<string, Successor>) {
           eq(questionVersions.ownerId, questions.ownerId),
         ),
       )
-      .where(inArray(questions.topicId, [...successors.keys()]))
-      .orderBy(asc(questions.id))
-      .limit(BATCH_SIZE)
-      .for("update", { of: questions });
-    if (rows.length === 0) return;
+      .where(
+        inArray(
+          questions.id,
+          locked.map((row) => row.id),
+        ),
+      );
 
     const values: SQL[] = rows.flatMap((row) => {
       const next = successors.get(row.topicId);
@@ -222,7 +237,11 @@ export async function countWaitingRequests(
 export async function moveSavedData(
   db: AnyDb,
   seed: CurriculumSeed,
-  input: { versionId: string; archivedVersions: readonly string[] },
+  input: {
+    versionId: string;
+    archivedVersions: readonly string[];
+    batchSize?: number | undefined;
+  },
 ): Promise<TopicMove[]> {
   const codes = new Set([
     ...input.archivedVersions,
@@ -230,6 +249,7 @@ export async function moveSavedData(
   ]);
   codes.delete(seed.version.code);
   if (codes.size === 0) return [];
+  await db.execute(sql.raw(`set local lock_timeout = '${LOCK_TIMEOUT}'`));
   const oldTopics = await db
     .select({
       id: topics.id,
@@ -306,7 +326,7 @@ export async function moveSavedData(
   }
   if (moves.length === 0) return [];
 
-  await moveQuestions(db, successors);
+  await moveQuestions(db, successors, input.batchSize ?? BATCH_SIZE);
   await moveChapters(db, successors);
   await moveProposals(db, successors);
   return moves;
