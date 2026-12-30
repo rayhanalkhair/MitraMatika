@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { filterTopics, groupByElement, parsePickerParams, pickerHref } from "./picker";
+import {
+  filterTopics,
+  groupByElement,
+  parsePickerParams,
+  pickerHref,
+  topicGradeNow,
+} from "./picker";
 import type { TopicWithObjectives } from "./repository";
 
 type T = TopicWithObjectives;
@@ -184,5 +190,27 @@ describe("pickerHref", () => {
   it("appends and encodes the topic key", () => {
     expect(pickerHref(8, "spldv")).toBe("/generate?grade=8&topic=spldv");
     expect(pickerHref(8, "a b&c")).toBe("/generate?grade=8&topic=a%20b%26c");
+  });
+});
+
+describe("topicGradeNow", () => {
+  const list = [
+    { stableKey: "lingkaran", grade: 9 },
+    { stableKey: "statistika", grade: 7 },
+    { stableKey: "statistika", grade: 8 },
+    { stableKey: "peluang", grade: 7 },
+    { stableKey: "peluang", grade: 9 },
+  ] as const;
+
+  it("follows a topic that moved to another grade", () => {
+    expect(topicGradeNow(8, "lingkaran", list)).toBe(9);
+  });
+
+  it.each([
+    ["still there", 8, "statistika"],
+    ["gone", 8, "tidak-ada"],
+    ["in two other grades", 8, "peluang"],
+  ] as const)("keeps the grade of a topic that is %s", (_, grade, key) => {
+    expect(topicGradeNow(grade, key, list)).toBe(grade);
   });
 });

@@ -11,14 +11,23 @@ import { assessmentReturnTo } from "@/lib/navigation/return-to";
 import { parseRequestSummary } from "@/features/generation";
 import { generateHref } from "@/lib/navigation/generate-href";
 import { requireAllowedUser } from "@/features/auth";
+import { getCurriculum, topicGradeNow } from "@/features/curriculum";
 import { runAsUser } from "@/lib/db/client";
 import { getDb } from "@/lib/db/runtime";
 import { generationRequests } from "@/lib/db/schema";
+import { GRADES, type Grade } from "@/lib/grades";
 import { isUuid } from "@/lib/jobs/status";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("generate");
   return { title: t("status.pageHeading") };
+}
+
+// The grade that has the request's topic in the catalogue now.
+async function linkGrade(grade: Grade, topicKey: string): Promise<Grade> {
+  const curriculum = getCurriculum();
+  const topics = await Promise.all(GRADES.map((g) => curriculum.listTopics(g)));
+  return topicGradeNow(grade, topicKey, topics.flat());
 }
 
 export default async function RequestPage({
@@ -49,10 +58,15 @@ export default async function RequestPage({
   const summary = parseRequestSummary(request.params);
   const t = await getTranslations("generate");
 
+  const grade = summary?.topicKey
+    ? await linkGrade(summary.grade, summary.topicKey)
+    : summary?.grade;
+
   // Buat Soal again with the same grade, topic and count, for "Coba lagi" after a failure.
-  const retryHref = summary?.topicKey
-    ? generateHref(summary.grade, summary.topicKey, summary.quantity, summary.rows)
-    : undefined;
+  const retryHref =
+    summary?.topicKey && grade
+      ? generateHref(grade, summary.topicKey, summary.quantity, summary.rows)
+      : undefined;
 
   return (
     <PageContainer>
@@ -77,7 +91,7 @@ export default async function RequestPage({
         <ReviewList
           requestId={requestId}
           jobId={request.jobId}
-          grade={summary?.grade}
+          grade={grade}
           topicKey={summary?.topicKey}
           rows={summary?.rows}
         />

@@ -10,6 +10,6 @@ export function getCurriculum() {
 export { seedSchema } from "./schema/seed-schema";
 export type { CurriculumSeed } from "./schema/seed-schema";
 export { loadGrade8SeedV1 } from "./service/load-seed";
-export { parsePickerParams } from "./service/picker";
+export { parsePickerParams, topicGradeNow } from "./service/picker";
 export { writeSeed } from "./service/seed-writer";
 export { teacherSourceAnchor } from "./service/teacher-anchor";

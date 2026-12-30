@@ -29,6 +29,17 @@ export function parsePickerParams(
   return { grade, topicKey, requestedGrade };
 }
 
+// A request stored before the catalogue moved its topic to another grade names the old grade: a
+// link built from it must open the grade that has the topic now.
+export function topicGradeNow(
+  grade: Grade,
+  stableKey: string,
+  topics: readonly { stableKey: string; grade: Grade }[],
+): Grade {
+  const grades = topics.filter((t) => t.stableKey === stableKey).map((t) => t.grade);
+  return grades.length === 1 ? grades[0] : grade;
+}
+
 type Searchable = Pick<
   TopicWithObjectives,
   "title" | "scopeNotes" | "element" | "objectives"
