@@ -38,6 +38,14 @@ describe("statedResults", () => {
         { value: 6, decimals: 0 },
       ],
     ],
+    // A percentage is held as a fraction, so its written decimals sit two places further on.
+    [
+      "50,5% dan 25%",
+      [
+        { value: 0.505, decimals: 3 },
+        { value: 0.25, decimals: 2 },
+      ],
+    ],
     [
       "Rp12.000 dan Rp7.500",
       [

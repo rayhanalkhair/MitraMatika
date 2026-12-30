@@ -19,7 +19,9 @@ export function statedResults(text: string): StatedResult[] {
     const written = part.trim().replace(NAME, "");
     const quantity = parseQuantity(COUNTED.exec(written)?.[1] ?? written);
     if (quantity === null) return [];
-    const decimals = /\d,(\d+)/.exec(written)?.[1].length ?? 0;
+    const places = /\d,(\d+)/.exec(written)?.[1].length ?? 0;
+    // A percentage is held as a fraction: two more places.
+    const decimals = quantity.unit === "%" ? places + 2 : places;
     results.push({ value: quantity.value, decimals });
   }
   return results;
