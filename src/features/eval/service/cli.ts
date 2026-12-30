@@ -15,7 +15,7 @@ import {
   type GoldenGenerationSpec,
 } from "../schema/golden-set-schema";
 import { formatJson, formatMarkdown } from "./report";
-import { InMemoryAiCallLog, runEval } from "./run-eval";
+import { InMemoryAiCallLog, runEval, scopeNotesByTopic } from "./run-eval";
 
 async function loadJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf-8"));
@@ -244,7 +244,7 @@ async function main() {
   }
 
   const seed = loadGrade8SeedV1();
-  const topicScopeNotes = new Map(seed.topics.map((t) => [t.stableKey, t.scopeNotes]));
+  const topicScopeNotes = scopeNotesByTopic(seed.topics);
 
   const callLog = new InMemoryAiCallLog();
   // In real mode, keep the same rate limit as ai:smoke (src/lib/ai/smoke.ts) to
