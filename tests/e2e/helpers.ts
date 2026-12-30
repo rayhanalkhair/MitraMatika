@@ -266,6 +266,10 @@ export async function pickTopic(
   await expect(topic).toBeChecked();
   // The selected-topic summary: the title is an h5 under the "Topik dipilih" h4.
   await expect(page.getByRole("heading", { name: title, level: 5 })).toBeVisible();
+  // The choice is also written to the address, and the document has no title for a moment while
+  // that loads: an accessibility scan right after would report it.
+  await expect(page).toHaveURL(/[?&]topic=/);
+  await expect(page).toHaveTitle(/\S/);
 }
 
 // Opens the dropdown with that label and picks the option with that text; a searchable one is
