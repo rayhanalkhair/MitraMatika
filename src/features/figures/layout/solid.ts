@@ -13,6 +13,7 @@ import {
   type Stroke,
 } from "../scene";
 import type { FigureOf, Measure } from "../spec";
+import { drawnLengths, ratioBetween } from "./proportion";
 import {
   add,
   dashed,
@@ -33,9 +34,8 @@ const bounded = (ratio: number) => Math.min(2.5, Math.max(0.4, ratio));
 
 /** Ratio of two measures, when both say how long they are. */
 function ratio(a: Measure | undefined, b: Measure | undefined, fallback: number) {
-  return a?.length !== undefined && b?.length !== undefined
-    ? bounded(a.length / b.length)
-    : fallback;
+  const known = drawnLengths([a, b]).every((length) => length !== undefined);
+  return known ? bounded(ratioBetween(a, b, fallback)) : fallback;
 }
 
 // Where a unit of depth goes on the page.
@@ -191,9 +191,12 @@ function acrossCircle(figure: Figure, centre: Point, rx: number): SceneNode[] {
 }
 
 function sizes(figure: Figure, fallback: number) {
-  const r = figure.radius?.length ?? (figure.diameter?.length ?? 0) / 2;
-  const h = figure.height?.length;
-  const aspect = r > 0 && h !== undefined ? bounded(h / (2 * r)) : fallback;
+  // The height against the radius, or else the diameter.
+  const across = figure.radius ?? figure.diameter;
+  const both = drawnLengths([figure.height, across]);
+  const aspect = both.every((length) => length !== undefined)
+    ? bounded(ratioBetween(figure.height, across, fallback) / (figure.radius ? 2 : 1))
+    : fallback;
   const ry = 0.28;
   // Half the width, in pixels, that keeps height and ellipses inside the box.
   const rx = Math.min(78, BOX.height / (2 * aspect + 2 * ry));

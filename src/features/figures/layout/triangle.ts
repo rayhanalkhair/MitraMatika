@@ -7,7 +7,8 @@ import {
   type Point,
   type SceneNode,
 } from "../scene";
-import { degreesOf, lengthOf, type FigureOf } from "../spec";
+import { degreesOf, type FigureOf } from "../spec";
+import { compareSizes, drawnLengths, sizesOf, type Size } from "./proportion";
 import {
   bearing,
   centroid,
@@ -67,6 +68,12 @@ function solveAngles(
   if (missing === 0) return known as number[];
   if (missing === 1 && sum < 180) return known.map((a) => a ?? 180 - sum);
 
+  // Two sides and no angle: an angle between them is chosen, so they keep their ratio.
+  if (!known.some((a) => a !== undefined) && sides.filter(Boolean).length === 2) {
+    const v = [0, 1, 2].findIndex((i) => sides[i] && sides[(i + 2) % 3]);
+    known[v] = sides[v] === sides[(v + 2) % 3] ? 44 : 70;
+  }
+
   for (let v = 0; v < 3; v += 1) {
     const next = sides[v];
     const previous = sides[(v + 2) % 3];
@@ -117,20 +124,72 @@ function loneAngle(known: Triple, equal: readonly number[]): number[] | null {
   });
 }
 
+// Sides i and j that the labels put in order.
+type Order = [i: number, j: number, order: -1 | 0 | 1];
+
+function ordersOf(sizes: (Size | undefined)[]): Order[] {
+  return [
+    [0, 1],
+    [1, 2],
+    [2, 0],
+  ].flatMap(([i, j]): Order[] => {
+    const order = compareSizes(sizes[i], sizes[j]);
+    return order === undefined ? [] : [[i, j, order]];
+  });
+}
+
+// Whether a drawing with these angles keeps the order, a longer side at least `margin` times as long.
+function keeps(angles: readonly number[], orders: readonly Order[], margin: number) {
+  // Side i is opposite the angle at point i + 2.
+  const side = (i: number) => Math.sin(rad(angles[(i + 2) % 3]));
+  return orders.every(([i, j, order]) => {
+    const ratio = side(i) / side(j);
+    if (order === 0) return Math.abs(ratio - 1) < 0.01;
+    return order === 1 ? ratio > margin : 1 / ratio > margin;
+  });
+}
+
+const readable = (angles: readonly number[]) =>
+  angles.every((a) => Number.isFinite(a) && a >= 12 - 1e-9);
+
+/** The readable shape closest to `target` that keeps the order, in whole degrees. */
+function nearestShape(
+  target: readonly number[],
+  orders: readonly Order[],
+  right: number,
+): number[] | null {
+  let best: number[] | null = null;
+  let least = Infinity;
+  for (let a = 12; a <= 156; a += 1) {
+    for (let b = 12; a + b <= 168; b += 1) {
+      const angles = [a, b, 180 - a - b];
+      if (right >= 0 && angles[right] !== 90) continue;
+      const far = angles.reduce((sum, x, i) => sum + (x - target[i]) ** 2, 0);
+      if (far < least && keeps(angles, orders, 1.15)) {
+        best = angles;
+        least = far;
+      }
+    }
+  }
+  return best;
+}
+
 export function layoutTriangle(figure: FigureOf<"triangle">): FigureScene {
   const sideSpec = [0, 1, 2].map((i) => figure.sides?.[i]);
   const angleSpec = [0, 1, 2].map((i) => figure.angles?.[i]);
   const right = figure.rightAngleAt ? figure.points.indexOf(figure.rightAngleAt) : -1;
   const equal = [...new Set(figure.equalSides ?? [])];
   let angles = solveAngles(
-    sideSpec.map(lengthOf) as Triple,
+    drawnLengths(sideSpec) as Triple,
     angleSpec.map(degreesOf) as Triple,
     right,
     equal,
   );
-  // A sliver cannot be labelled.
-  if (angles.some((a) => !Number.isFinite(a) || a < 12)) {
-    angles = defaultAngles(right, equal);
+  const orders = ordersOf(sizesOf(sideSpec));
+  // A sliver cannot be labelled, and a side labelled longer is not drawn shorter.
+  if (!readable(angles) || !keeps(angles, orders, 1.001)) {
+    const near = orders.length > 0 ? nearestShape(angles, orders, right) : null;
+    angles = near ?? defaultAngles(right, equal);
   }
 
   const [a, b, c] = angles;

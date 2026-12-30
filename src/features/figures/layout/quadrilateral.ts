@@ -6,6 +6,7 @@ import {
   type SceneNode,
 } from "../scene";
 import { lengthOf, type FigureOf, type Measure } from "../spec";
+import { compareSizes, drawnLengths, ratioBetween, sizesOf } from "./proportion";
 import {
   add,
   centroid,
@@ -26,51 +27,58 @@ type Figure = FigureOf<"quadrilateral">;
 // Keeps a ratio drawable: a very long shape would leave no room for its labels.
 const bounded = (ratio: number) => Math.min(3, Math.max(1 / 3, ratio));
 
-const ratioOf = (a: number | undefined, b: number | undefined, fallback: number) =>
-  a !== undefined && b !== undefined ? bounded(a / b) : fallback;
+const ratioOf = (a: Measure | undefined, b: Measure | undefined, fallback: number) =>
+  bounded(ratioBetween(a, b, fallback));
 
 /** The corners A to D, anticlockwise from the bottom left (A at the left for a diamond). */
 function corners(figure: Figure): Point[] {
-  const side = (i: number) => lengthOf(figure.sides?.[i]);
-  const diagonal = (i: number) => lengthOf(figure.diagonals?.[i]);
+  const sideMeasure = (i: number) => figure.sides?.[i];
+  const [ab, bc, cd, da, height] = drawnLengths([
+    ...[0, 1, 2, 3].map(sideMeasure),
+    figure.height,
+  ]);
+  const [ac, bd] = drawnLengths([0, 1].map((i) => figure.diagonals?.[i]));
+  // Opposite sides are equal: whichever of the two is measured.
+  const either = (i: number) => {
+    const own = sideMeasure(i);
+    return sizesOf([own])[0] || lengthOf(own) !== undefined ? own : sideMeasure(i + 2);
+  };
   switch (figure.shape) {
     case "square":
       return box(1, 1);
     case "rectangle":
-      return box(ratioOf(side(0) ?? side(2), side(1) ?? side(3), 1.6), 1);
+      return box(ratioOf(either(0), either(1), 1.6), 1);
     case "parallelogram":
       return (
-        standing(figure, side(1) ?? side(3)) ??
-        slanted(
-          ratioOf(side(0) ?? side(2), side(1) ?? side(3), 1.5),
-          1,
-          figure.angle ?? 65,
-        )
+        standing(figure, ab ?? cd, bc ?? da, height) ??
+        slanted(ratioOf(either(0), either(1), 1.5), 1, figure.angle ?? 65)
       );
     case "rhombus": {
-      if (diagonal(0) === undefined && diagonal(1) === undefined) {
-        return standing(figure, side(0)) ?? slanted(1, 1, figure.angle ?? 60);
+      if (ac === undefined && bd === undefined) {
+        return (
+          standing(figure, ab ?? cd, ab, height) ?? slanted(1, 1, figure.angle ?? 60)
+        );
       }
-      const across = ratioOf(diagonal(0), diagonal(1), 1.4);
+      const across = ratioOf(figure.diagonals?.[0], figure.diagonals?.[1], 1.4);
       return diamond(across, 1, 0.5);
     }
     case "kite": {
       // AB = BC and CD = DA: the shorter pair sits on the shorter side of the crossing.
-      const lower = lengthOf(figure.sides?.[0]);
-      const upper = lengthOf(figure.sides?.[2]);
-      const shortBelow = lower !== undefined && upper !== undefined && lower < upper;
+      const [lower, upper] = sizesOf([sideMeasure(0), sideMeasure(2)]);
+      const shortBelow =
+        compareSizes(lower, upper) === -1 ||
+        (ab !== undefined && cd !== undefined && ab < cd);
       return diamond(
-        ratioOf(diagonal(0), diagonal(1), 0.65),
+        ratioOf(figure.diagonals?.[0], figure.diagonals?.[1], 0.65),
         1,
         shortBelow ? 0.67 : 0.33,
       );
     }
     case "trapezoid": {
-      const bottom = side(0) ?? 1.7 * (side(2) ?? 1);
-      const top = side(2) ?? bottom * 0.6;
-      const height = figure.height?.length ?? Math.min(top, bottom) * 0.75;
-      const w = bounded(bottom / height);
-      const t = (top / bottom) * w;
+      const bottom = ab ?? 1.7 * (cd ?? 1);
+      const top = cd ?? bottom * 0.6;
+      const w = bounded(bottom / (height ?? Math.min(top, bottom) * 0.75));
+      const t = ratioBetween(sideMeasure(2), sideMeasure(0), top / bottom) * w;
       return [
         { x: 0, y: 0 },
         { x: w, y: 0 },
@@ -83,9 +91,13 @@ function corners(figure: Figure): Point[] {
 
 // A slanted shape drawn as high as its height says, on a base of 1; null when no height or base
 // is known, or the height cannot fit the slanted side.
-function standing(figure: Figure, slant: number | undefined): Point[] | null {
-  const base = lengthOf(figure.sides?.[0]) ?? lengthOf(figure.sides?.[2]) ?? slant;
-  const height = lengthOf(figure.height);
+function standing(
+  figure: Figure,
+  measured: number | undefined,
+  slant: number | undefined,
+  height: number | undefined,
+): Point[] | null {
+  const base = measured ?? slant;
   if (base === undefined || height === undefined) return null;
   if (slant !== undefined && height > slant) return null;
   const rise = Math.min(2, Math.max(0.15, height / base));
@@ -136,7 +148,8 @@ function diamond(across: number, down: number, cross: number): Point[] {
 
 const isDiamond = (figure: Figure) =>
   figure.shape === "kite" ||
-  (figure.shape === "rhombus" && figure.diagonals?.some((d) => d.length !== undefined));
+  (figure.shape === "rhombus" &&
+    drawnLengths(figure.diagonals ?? []).some((d) => d !== undefined));
 
 export function layoutQuadrilateral(figure: Figure): FigureScene {
   const model = corners(figure);
