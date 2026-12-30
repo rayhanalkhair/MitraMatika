@@ -246,6 +246,7 @@
       "searching": "Finding the topic…",
       "found": "Topic: {title}",
       "none": "None of the Grade {grade} topics matches this material. Choose one below, or change the grade.",
+      "elsewhere": "The topic of this material is in Grade {grade}: {title}. Change the grade, or choose a topic below.",
       "failed": "The topic could not be looked up. Try again, or choose one below.",
       "retry": "Try again",
       "change": "Change",

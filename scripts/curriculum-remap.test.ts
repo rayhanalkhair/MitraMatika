@@ -44,7 +44,10 @@ import {
 } from "@/features/generation";
 import { confirmStructure } from "@/features/materials/service/structure";
 import { seedMaterial, seedPages } from "@/features/materials/fixtures/library";
-import { findMaterialTopic } from "@/features/generation/service/material-topic";
+import {
+  findMaterialTopic,
+  matchMaterialTopic,
+} from "@/features/generation/service/material-topic";
 import { resetE2eAi, setScenario } from "@/lib/ai/e2e/control";
 import { createRuntimeGateway } from "@/lib/ai/runtime";
 import type { TokenBudget } from "@/lib/ai";
@@ -588,7 +591,12 @@ describe("activating the corrected catalogue with saved data", () => {
     await seedPages(database, {
       ownerId: USER_A,
       materialId: data.material,
-      texts: ["Latihan di rumah.", "Latihan di kelas.", "Latihan akhir."],
+      texts: [
+        "Lingkaran. Hitung keliling dan luas lingkaran berjari-jari 7 cm, lalu panjang busur " +
+          "dan luas juring dengan sudut pusat 90 derajat. Gambarlah diagram lingkaran.",
+        "Latihan di kelas.",
+        "Latihan akhir.",
+      ],
     });
     const found = async (grade: Grade, page: number) =>
       (
@@ -602,6 +610,13 @@ describe("activating the corrected catalogue with saved data", () => {
     expect(await found(9, 1)).toBe("lingkaran");
     expect(await found(8, 1)).toBeNull();
     expect(await found(8, 2)).toBe("statistika");
+    expect(
+      await matchMaterialTopic(db(), {
+        ownerId: USER_A,
+        selection: { materialId: data.material, scope: "pages", pages: [1] },
+        grade: 8,
+      }),
+    ).toEqual({ topic: null, elsewhere: { grade: 9, title: "Lingkaran" } });
   });
 
   it("counts the unfinished requests of the old list, on a dry run too", async () => {

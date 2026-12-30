@@ -7,7 +7,7 @@ import {
   materialSelectionOf,
   type GenerationFormValues,
 } from "@/features/generation/schema/request-input";
-import type { MaterialTopic } from "@/features/generation/service/material-topic";
+import type { MaterialTopicMatch } from "@/features/generation/service/material-topic";
 
 // The page list is typed: wait for a pause before asking.
 const PAUSE_MS = 400;
@@ -30,10 +30,9 @@ export function useMaterialTopic<TOut>(
   const key = selection?.ok ? JSON.stringify([grade, selection.value]) : null;
 
   // `topic` is null when none was found: the teacher chooses then.
-  const [answer, setAnswer] = useState<{
-    key: string;
-    topic: MaterialTopic | null;
-  } | null>(null);
+  const [answer, setAnswer] = useState<({ key: string } & MaterialTopicMatch) | null>(
+    null,
+  );
   // The selection whose lookup failed. Not an answer: it is asked again once chosen again.
   const [failed, setFailed] = useState<string | null>(null);
   // Present once the teacher opened the cascade; `picked` once they chose in it.
@@ -51,14 +50,17 @@ export function useMaterialTopic<TOut>(
     const ask = async () => {
       const [asked, chosen] = JSON.parse(key) as [string, unknown];
       const result = await findMaterialTopicAction(chosen, Number(asked));
-      if (result.ok) return result.topic;
-      if (result.reason === "none" || result.reason === "invalid") return null;
+      if (result.ok) return { topic: result.topic, elsewhere: null };
+      if (result.reason === "none") {
+        return { topic: null, elsewhere: result.elsewhere ?? null };
+      }
+      if (result.reason === "invalid") return { topic: null, elsewhere: null };
       throw new Error(result.reason);
     };
     const timer = setTimeout(() => {
       void ask().then(
-        (topic) => {
-          if (current) setAnswer({ key, topic });
+        (match) => {
+          if (current) setAnswer({ key, ...match });
         },
         () => {
           if (current) setFailed(key);
@@ -80,6 +82,7 @@ export function useMaterialTopic<TOut>(
     pending: key !== null && answered === null && !lookupFailed && mine === null,
     failed: lookupFailed,
     found: answered?.topic ?? null,
+    elsewhere: answered?.elsewhere ?? null,
     topicKey:
       mine?.picked !== undefined ? mine.picked : (answered?.topic?.stableKey ?? null),
     cascadeOpen:

@@ -111,6 +111,13 @@ describe("findMaterialTopic", () => {
     expect((await all(await material(texts)))?.stableKey).toBe("pythagoras");
   });
 
+  it("does not guess from the text when the linked chapters belong to another grade", async () => {
+    const id = await material(["Teorema Pythagoras pada segitiga siku-siku."]);
+    await chapter(id, 1, 1, "aritmetika");
+    expect(await all(id)).toBeNull();
+    expect((await all(id, 7))?.stableKey).toBe("aritmetika");
+  });
+
   it("takes the topic most allowed pages are linked to", async () => {
     const id = await material([PLAIN, PLAIN, PLAIN]);
     await chapter(id, 1, 1, "spldv");

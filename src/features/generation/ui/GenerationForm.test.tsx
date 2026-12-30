@@ -1363,6 +1363,22 @@ describe("GenerationForm with the real topic picker", () => {
       expect(posted().get("topic")).toBe("pythagoras");
     });
 
+    it("names the grade that has the material's topic", async () => {
+      lookupMock.fn.mockResolvedValue({
+        ok: false,
+        reason: "none",
+        elsewhere: { grade: 9, title: "Lingkaran" },
+      });
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      expect(
+        await screen.findByText(
+          "Topik materi ini ada di Kelas 9: Lingkaran. Ganti kelas, atau pilih topik di bawah.",
+        ),
+      ).toBeTruthy();
+      expect(searchBox()).not.toBeNull();
+    });
+
     const FAILED = "Topik belum bisa dicari. Coba lagi, atau pilih topiknya di bawah.";
 
     it.each([

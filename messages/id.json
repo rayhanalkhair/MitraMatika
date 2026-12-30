@@ -246,6 +246,7 @@
       "searching": "Mencari topik…",
       "found": "Topik: {title}",
       "none": "Tidak ada topik Kelas {grade} yang cocok dengan materi ini. Pilih topiknya di bawah, atau ganti kelas.",
+      "elsewhere": "Topik materi ini ada di Kelas {grade}: {title}. Ganti kelas, atau pilih topik di bawah.",
       "failed": "Topik belum bisa dicari. Coba lagi, atau pilih topiknya di bawah.",
       "retry": "Coba lagi",
       "change": "Ubah",

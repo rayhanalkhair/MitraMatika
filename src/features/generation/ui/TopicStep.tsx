@@ -95,6 +95,11 @@ export function TopicStep({
                 </>
               ) : materialTopicTitle !== undefined ? (
                 t("materialTopic.found", { title: materialTopicTitle })
+              ) : material.elsewhere ? (
+                t("materialTopic.elsewhere", {
+                  grade: String(material.elsewhere.grade),
+                  title: material.elsewhere.title,
+                })
               ) : (
                 t(material.failed ? "materialTopic.failed" : "materialTopic.none", {
                   grade: material.grade,
