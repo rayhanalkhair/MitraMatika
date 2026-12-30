@@ -66,6 +66,13 @@ function measuresOf(figure: FigureSpec): Measure[] {
 const readable = (text: string) =>
   text.replace(/\{,\}/g, ",").replace(/(\d)\\[,;:! ]\s*(?=\d{3})/g, "$1");
 
+// The words of a formula without its marks: "$9\\,\\text{m}$" is "9 m".
+const plainSpaces = (text: string) =>
+  text
+    .replace(/\\(?:text|mathrm)\s*\{([^{}]*)\}/g, "$1")
+    .replace(/\\[,;:! ]|~/g, " ")
+    .replace(/\$/g, "");
+
 // Angles a question gives in words.
 const SPOKEN: readonly [RegExp, number][] = [
   [/siku-siku|tegak lurus|berpenyiku/i, 90],
@@ -198,6 +205,29 @@ function triangle(figure: FigureOf<"triangle">): string[] {
   return findings;
 }
 
+// "Sisi miringnya 9 m", "hipotenusa pada atap itu berukuran 9 m": the hypotenuse with its own
+// length. Words that lead to another side, or a second size after it, mean the number is not its.
+const HYPOTENUSE =
+  /(?:sisi\s+(?:miring|terpanjang)|hipotenusa)(?:(?!\b(?:dan|dengan|jika|bila|yang|kaki|alas|tinggi|siku|sedangkan|sementara))[^.;?!\d]){0,60}?(\d+(?:[.,]\d+)*)(?![\d]|[.,]\d)(?!\s*(?:mm|cm|dm|km|m)?\s*(?:dan|×|x|:)\s*\d)/i;
+
+// The length the question gives the hypotenuse must be the one drawn opposite the right angle.
+function hypotenuseAgrees(figure: FigureSpec, source: readonly string[]): string[] {
+  if (figure.kind !== "triangle" || !figure.rightAngleAt) return [];
+  const right = figure.points.indexOf(figure.rightAngleAt);
+  const plain = source.map((text) => readable(plainSpaces(text))).join("\n");
+  const named = HYPOTENUSE.exec(plain)?.[1];
+  if (right < 0 || named === undefined) return [];
+  const sides = [0, 1, 2].map((i) => numbersIn(figure.sides?.[i]?.label ?? ""));
+  const says = (side: string[]) =>
+    side.some((n) => readings(n).some((a) => readings(named).some((b) => close(a, b))));
+  const opposite = sides[(right + 1) % 3];
+  if (says(opposite)) return [];
+  const onLeg = says(sides[right]) || says(sides[(right + 2) % 3]);
+  return onLeg || opposite.length > 0
+    ? ["Panjang sisi miring pada gambar tidak sesuai dengan soal."]
+    : [];
+}
+
 const EQUAL_SIDES = {
   square: [
     [0, 1],
@@ -324,5 +354,6 @@ export function checkFigure(figure: FigureSpec, source: readonly string[]): stri
     ...labelsAgree(figure),
     ...anglesAgree(figure),
     ...unknownNumbers(figure, source),
+    ...hypotenuseAgrees(figure, source),
   ];
 }

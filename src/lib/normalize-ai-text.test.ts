@@ -17,6 +17,12 @@ describe("normalizeAiText: literal escapes outside maths", () => {
     expect(normalizeAiText(String.raw`kolom\tkolom`)).toBe("kolom kolom");
   });
 
+  it("drops a full stop after a question or exclamation mark", () => {
+    expect(normalizeAiText("Berapa panjangnya?.")).toBe("Berapa panjangnya?");
+    expect(normalizeAiText("Hitung $x$?. Lalu y!.")).toBe("Hitung $x$? Lalu y!");
+    expect(normalizeAiText("Lho?... Nilai 5!.5")).toBe("Lho?... Nilai 5!.5");
+  });
+
   it("leaves real line breaks, plain text and other backslashes alone", () => {
     expect(normalizeAiText("a\nb")).toBe("a\nb");
     expect(normalizeAiText("tanpa escape")).toBe("tanpa escape");

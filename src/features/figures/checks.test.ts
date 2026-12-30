@@ -251,3 +251,79 @@ describe("checkFigure reads a size from a bare label", () => {
     ).toEqual([]);
   });
 });
+
+describe("the hypotenuse a question names", () => {
+  const MISPLACED = "Panjang sisi miring pada gambar tidak sesuai dengan soal.";
+  const ROOF =
+    "Jika sisi terpanjang (hipotenusa) pada atap itu berukuran $9\\,\\text{m}$, berapa sisi pendeknya?";
+  const found = (sides: string[], stem: string, rightAngleAt = "B") =>
+    check(
+      {
+        kind: "triangle",
+        points: ["A", "B", "C"],
+        sides: sides.map((label) => ({ label })),
+        rightAngleAt,
+      },
+      [stem],
+    ).includes(MISPLACED);
+
+  // Sides are AB, BC and CA: with the right angle at B the hypotenuse is CA, at C it is AB.
+  it.each<[string, string[], string, string?]>([
+    ["on a leg", ["x", "9 m", "y"], ROOF],
+    ["on a leg of a triangle turned round", ["x", "9 m", "y"], ROOF, "C"],
+    [
+      "with another length",
+      ["6 cm", "x", "8 cm"],
+      "Sisi miringnya 10 cm, kakinya 6 cm dan 8 cm.",
+    ],
+    [
+      "on a leg, with a decimal",
+      ["2,5 m", "x", "?"],
+      "Hipotenusa segitiga itu adalah 2,5 m.",
+    ],
+  ])("is refused %s", (_name, sides, stem, at) => {
+    expect(found(sides, stem, at)).toBe(true);
+  });
+
+  it.each<[string, string[], string, string?]>([
+    ["in its place", ["x", "y", "9 m"], ROOF],
+    ["in its place, turned round", ["9 m", "x", "y"], ROOF, "C"],
+    ["with a decimal", ["x", "?", "2,5 m"], "Hipotenusa segitiga itu adalah 2,5 m."],
+    [
+      "asked for from two legs",
+      ["3 cm", "4 cm", "x"],
+      "Tentukan panjang sisi miring segitiga dengan kaki 3 cm dan 4 cm.",
+    ],
+    [
+      "asked for from two sizes",
+      ["13 cm", "14 cm", "x"],
+      "Hitung sisi miring segitiga siku-siku berukuran 13 cm dan 14 cm.",
+    ],
+    [
+      "asked for before the legs",
+      ["3 cm", "4 cm", "x"],
+      "Berapa sisi miringnya? Kaki segitiga 3 cm dan 4 cm.",
+    ],
+    [
+      "when the question names a leg",
+      ["x", "9 m", "y"],
+      "Salah satu sisi siku-sikunya 9 m.",
+    ],
+    [
+      "when the drawing leaves it out",
+      ["6 cm", "x", "y"],
+      "Sisi miring 10 cm dan alas 6 cm.",
+    ],
+  ])("is accepted %s", (_name, sides, stem, at) => {
+    expect(found(sides, stem, at)).toBe(false);
+  });
+
+  it("is not looked for without a right angle", () => {
+    const open = {
+      kind: "triangle",
+      points: ["A", "B", "C"],
+      sides: [{}, { label: "9 m" }, {}],
+    };
+    expect(check(open, [ROOF])).not.toContain(MISPLACED);
+  });
+});

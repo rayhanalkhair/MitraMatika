@@ -1,5 +1,5 @@
 // What a generation prompt says about figures (D-052, D-053). The model sends data; code draws it.
-export const FIGURE_RULES_VERSION = "figure-rules.id@3";
+export const FIGURE_RULES_VERSION = "figure-rules.id@4";
 
 // The prompts forbid field names outside their JSON example, so the rules say this one is allowed.
 export const FIGURE_RULES = `- Gambar: field "figure" (data, bukan SVG) boleh ditambahkan walau tidak ada di contoh JSON.
@@ -10,7 +10,7 @@ export const FIGURE_RULES = `- Gambar: field "figure" (data, bukan SVG) boleh di
 - Bentuk "figure" (pilih satu; isi yang perlu saja; ukuran ditulis {"length":6,"label":"6 cm"};
   "length" selalu angka, hilangkan bila tidak diketahui):
   {"kind":"triangle","points":["A","B","C"],"sides":[{"length":6,"label":"6 cm"},{"length":8,"label":"8 cm"},{"label":"x"}],"rightAngleAt":"B"}
-    (sides: AB,BC,CA; opsional "equalSides":[1,2], "angles" per titik: {"degrees":50,"label":"50°"} atau {}; degrees selalu diisi)
+    (sides: AB,BC,CA; sisi miring di depan rightAngleAt; opsional "equalSides":[1,2], "angles" per titik: {"degrees":50,"label":"50°"} atau {}; degrees selalu diisi)
   {"kind":"quadrilateral","shape":"square|rectangle|parallelogram|rhombus|trapezoid|kite","points":["A","B","C","D"],"sides":[AB,BC,CD,DA],"height":ukuran,"diagonals":[AC,BD]} (trapezoid: AB sejajar CD; kite: AB=BC, CD=DA)
   {"kind":"circle","center":"O","radius":ukuran,"diameter":ukuran,"sector":{"degrees":90,"label":"90°"},"chord":{"degrees":80}}
   {"kind":"angle","vertex":"O","arms":["A","B","C"],"angles":[{"degrees":110,"label":"110°"},{"degrees":70,"label":"x°"}]}

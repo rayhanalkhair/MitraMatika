@@ -60,7 +60,7 @@ describe("figures in generation", () => {
     expect(generationPromptVersion("multiple_choice", params)).not.toContain("figure");
     expect(
       generationPromptVersion("multiple_choice", { ...params, figures: true }),
-    ).toContain("+figure-rules.id@3");
+    ).toContain("+figure-rules.id@4");
   });
 
   it("drops a figure nobody asked for", async () => {
