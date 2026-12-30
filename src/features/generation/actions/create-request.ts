@@ -59,8 +59,8 @@ export async function createGenerationRequestAction(
   if (!parsed.ok) {
     // The grade is a hidden field, so its error has no place to render: show the generic error instead
     // and keep any visible field errors.
-    const { grade, ...visible } = parsed.errors;
-    if (grade !== undefined) {
+    const { grade: gradeError, ...visible } = parsed.errors;
+    if (gradeError !== undefined) {
       return Object.keys(visible).length > 0
         ? { error: "generic", fieldErrors: visible }
         : { error: "generic" };
@@ -68,6 +68,7 @@ export async function createGenerationRequestAction(
     return { fieldErrors: parsed.errors };
   }
   const {
+    grade,
     topic: topicKey,
     count,
     composition,
@@ -82,7 +83,7 @@ export async function createGenerationRequestAction(
   let created: Awaited<ReturnType<typeof createGenerationRequest>>;
   try {
     // The client only names a topic; the id and the curriculum version come from the active catalogue.
-    const topic = await getCurriculum().getTopic({ grade: 8, stableKey: topicKey });
+    const topic = await getCurriculum().getTopic({ grade, stableKey: topicKey });
     if (!topic) return { fieldErrors: { topic: "topicUnknown" } };
 
     const db = getDb();
@@ -95,7 +96,12 @@ export async function createGenerationRequestAction(
 
     created = await createGenerationRequest(db, {
       ownerId: authorization.data.userId,
-      topic: { id: topic.id, stableKey: topic.stableKey, title: topic.title },
+      topic: {
+        id: topic.id,
+        stableKey: topic.stableKey,
+        title: topic.title,
+        grade: topic.grade,
+      },
       curriculumVersionId: topic.version.id,
       quantity: count,
       ...(composition ? { composition } : {}),

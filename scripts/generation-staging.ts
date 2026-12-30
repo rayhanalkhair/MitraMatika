@@ -85,7 +85,12 @@ async function main(): Promise<void> {
     const request = async (quantity: number) => {
       const result = await createGenerationRequest(db, {
         ownerId: owner,
-        topic: { id: topic.id, stableKey: topic.stableKey, title: topic.title },
+        topic: {
+          id: topic.id,
+          stableKey: topic.stableKey,
+          title: topic.title,
+          grade: topic.grade,
+        },
         curriculumVersionId: version.id,
         quantity,
         difficulty: "sedang",

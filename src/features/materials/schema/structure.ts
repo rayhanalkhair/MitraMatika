@@ -2,6 +2,7 @@
 // model call must return, what is stored as the proposal, and what the teacher confirms. Every
 // field stays editable; nothing the model returns is executed or trusted beyond these shapes.
 import { z } from "zod";
+import { GRADES } from "@/lib/grades";
 import { isAcademicYear } from "./library";
 
 export const PROPOSE_STRUCTURE_JOB = "propose_structure";
@@ -12,7 +13,7 @@ export const PROPOSE_STRUCTURE_JOB = "propose_structure";
 export const USER_DAILY_STRUCTURE_PROPOSALS = 10;
 export const MAX_SECTION_TITLE = 200;
 export const MAX_CHAPTERS = 60;
-const grade = z.union([z.literal(7), z.literal(8), z.literal(9)]);
+const grade = z.literal(GRADES);
 
 /**
  * The model's answer. Unknown keys are dropped (zod strips them), lengths and counts are bounded,

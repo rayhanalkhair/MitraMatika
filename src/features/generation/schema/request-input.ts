@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { text, texts } from "@/lib/forms/form-data";
+import { DEFAULT_GRADE, GRADE_KEY, parseGrade, type Grade } from "@/lib/grades";
 import type { AnswerRows } from "@/lib/navigation/generate-href";
 import {
   ANSWER_ROWS,
@@ -39,6 +40,7 @@ export interface CompositionInput {
 }
 
 export interface GenerationInput {
+  grade: Grade;
   topic: string;
   count: number;
   // The rows of a mixed request; none when every question is multiple choice.
@@ -155,8 +157,8 @@ function compositionOf(
  */
 export const generationFormSchema = z
   .object({
-    // A hidden field: the only grade offered.
-    grade: z.string().refine((grade) => grade === "8", { message: "kelas" }),
+    // A hidden field.
+    grade: z.string().refine((grade) => parseGrade(grade) !== null, { message: "kelas" }),
     topic: z
       .string({ message: "topik" })
       .trim()
@@ -243,6 +245,7 @@ export const generationFormSchema = z
     const { topic, count, difficulty, level, style, figures, pictures } = values;
     const composition = compositionOf(count, values);
     const input = {
+      grade: Number(values.grade) as Grade,
       topic,
       count,
       difficulty,
@@ -281,9 +284,10 @@ export function generationFormDefaults(
   topic: string | null,
   count: number | null = null,
   rows: AnswerRows = {},
+  grade: Grade = DEFAULT_GRADE,
 ): GenerationFormValues {
   return {
-    grade: "8",
+    grade: GRADE_KEY[grade],
     topic: topic ?? "",
     count: String(count ?? 5),
     shortAnswer: String(rows.shortAnswer ?? 0),

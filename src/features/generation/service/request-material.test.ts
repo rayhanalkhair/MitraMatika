@@ -35,6 +35,7 @@ const input = (over: Partial<CreateRequestInput> = {}): CreateRequestInput => ({
     id: "44444444-4444-4444-8444-444444444444",
     stableKey: "spldv",
     title: "SPLDV",
+    grade: 8,
   },
   curriculumVersionId: "33333333-3333-4333-8333-333333333333",
   quantity: 3,
@@ -66,7 +67,12 @@ beforeEach(async () => {
 describe("createGenerationRequest from a material", () => {
   it("plans the day's quota with the material tokens a request will carry", async () => {
     const curriculum = await seedCurriculum(database.db);
-    const topic = { id: curriculum.topicId, stableKey: "spldv", title: "SPLDV" };
+    const topic = {
+      id: curriculum.topicId,
+      stableKey: "spldv",
+      title: "SPLDV",
+      grade: 8 as const,
+    };
     // The shared budget has room for a 3-question topic batch, not for one carrying material.
     await database.db.insert(aiCalls).values({
       ownerId: USER_B,
@@ -135,7 +141,12 @@ describe("createGenerationRequest from a material", () => {
       await createGenerationRequest(
         database.db,
         input({
-          topic: { id: curriculum.topicId, stableKey: "spldv", title: "SPLDV" },
+          topic: {
+            id: curriculum.topicId,
+            stableKey: "spldv",
+            title: "SPLDV",
+            grade: 8,
+          },
           curriculumVersionId: curriculum.versionId,
           material: { materialId, scope: "all" },
         }),

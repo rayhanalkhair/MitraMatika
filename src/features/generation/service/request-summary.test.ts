@@ -11,7 +11,7 @@ describe("parseRequestSummary", () => {
         difficulty: "sulit",
         topicId: "ignored",
       }),
-    ).toEqual({ topicTitle: "SPLDV", quantity: 3, difficulty: "sulit" });
+    ).toEqual({ grade: 8, topicTitle: "SPLDV", quantity: 3, difficulty: "sulit" });
   });
 
   it("keeps the topic key for links back to Buat Soal when it is stored", () => {
@@ -23,6 +23,7 @@ describe("parseRequestSummary", () => {
         difficulty: "sedang",
       }),
     ).toEqual({
+      grade: 8,
       topicKey: "pythagoras",
       topicTitle: "Teorema Pythagoras",
       quantity: 12,
@@ -52,5 +53,11 @@ describe("parseRequestSummary", () => {
     ["a bad difficulty", { topicTitle: "A", quantity: 3, difficulty: "x" }],
   ])("returns null for %s", (_name, value) => {
     expect(parseRequestSummary(value)).toBeNull();
+  });
+
+  it("reads the stored grade, and grade 8 where none is stored", () => {
+    const stored = { topicTitle: "A", quantity: 1, difficulty: "sulit" };
+    expect(parseRequestSummary({ ...stored, grade: 9 })?.grade).toBe(9);
+    expect(parseRequestSummary(stored)?.grade).toBe(8);
   });
 });

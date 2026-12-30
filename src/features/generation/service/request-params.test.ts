@@ -59,7 +59,7 @@ describe("generationParamsSchema", () => {
   });
 
   it.each([
-    ["grade 7", { grade: 7 }],
+    ["grade 6", { grade: 6 }],
     ["quantity 0", { quantity: 0 }],
     ["quantity 21", { quantity: 21 }],
     ["fractional quantity", { quantity: 2.5 }],

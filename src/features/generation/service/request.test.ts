@@ -27,6 +27,7 @@ const input = (over: Partial<CreateRequestInput> = {}): CreateRequestInput => ({
     id: "44444444-4444-4444-8444-444444444444",
     stableKey: "spldv",
     title: "SPLDV",
+    grade: 8,
   },
   curriculumVersionId: VERSION,
   quantity: 5,
@@ -50,6 +51,22 @@ beforeEach(async () => {
 });
 
 describe("createGenerationRequest", () => {
+  it.each([7, 8, 9] as const)(
+    "stores grade %i of the topic in readable params",
+    async (grade) => {
+      const result = await createGenerationRequest(
+        database.db,
+        input({ topic: { ...input().topic, grade } }),
+      );
+      if (!result.ok) throw new Error("expected ok");
+      const [request] = await database.db
+        .select({ params: generationRequests.params })
+        .from(generationRequests)
+        .where(eq(generationRequests.id, result.data.requestId));
+      expect(generationParamsSchema.parse(request.params).grade).toBe(grade);
+    },
+  );
+
   it("stores the chosen style and level mix", async () => {
     const levels = { lots: 0, mots: 0, hots: 100 };
     const result = await createGenerationRequest(

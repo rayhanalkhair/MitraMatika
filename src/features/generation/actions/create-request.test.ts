@@ -70,6 +70,7 @@ const TOPIC = {
   id: "44444444-4444-4444-8444-444444444444",
   stableKey: "spldv",
   title: "SPLDV",
+  grade: 8,
   version: { id: "33333333-3333-4333-8333-333333333333" },
 };
 
@@ -198,7 +199,7 @@ describe("createGenerationRequestAction", () => {
   });
 
   it("shows a grade field error nobody can see as the generic error", async () => {
-    const state = await createGenerationRequestAction({}, form({ ...valid, grade: "9" }));
+    const state = await createGenerationRequestAction({}, form({ ...valid, grade: "6" }));
     expect(state).toEqual({ error: "generic" });
     expect(mocks.getTopic).not.toHaveBeenCalled();
     expect(mocks.createGenerationRequest).not.toHaveBeenCalled();
@@ -207,7 +208,7 @@ describe("createGenerationRequestAction", () => {
   it("keeps the other field errors next to the generic error when the grade is wrong", async () => {
     const state = await createGenerationRequestAction(
       {},
-      form({ grade: "9", count: "21", topic: "spldv", difficulty: "sedang" }),
+      form({ grade: "6", count: "21", topic: "spldv", difficulty: "sedang" }),
     );
     expect(state.error).toBe("generic");
     expect(state.fieldErrors).toEqual({ count: "jumlah" });
@@ -223,11 +224,15 @@ describe("createGenerationRequestAction", () => {
     expect(mocks.createGenerationRequest).not.toHaveBeenCalled();
   });
 
-  it("looks the topic up by grade 8 and the stable key, never a client id", async () => {
-    await expect(createGenerationRequestAction({}, form(valid))).rejects.toThrow(
-      "NEXT_REDIRECT",
-    );
-    expect(mocks.getTopic).toHaveBeenCalledWith({ grade: 8, stableKey: "spldv" });
+  it("looks the topic up by the chosen grade and the stable key, never a client id", async () => {
+    mocks.getTopic.mockResolvedValue({ ...TOPIC, grade: 7 });
+    await expect(
+      createGenerationRequestAction({}, form({ ...valid, grade: "7" })),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(mocks.getTopic).toHaveBeenCalledWith({ grade: 7, stableKey: "spldv" });
+    expect(mocks.createGenerationRequest.mock.calls[0][1]).toMatchObject({
+      topic: { grade: 7 },
+    });
   });
 
   it("returns a generic error when the topic lookup throws", async () => {
@@ -301,7 +306,7 @@ describe("createGenerationRequestAction", () => {
       expect.anything(),
       expect.objectContaining({
         ownerId: USER.userId,
-        topic: { id: TOPIC.id, stableKey: "spldv", title: "SPLDV" },
+        topic: { id: TOPIC.id, stableKey: "spldv", title: "SPLDV", grade: 8 },
         curriculumVersionId: TOPIC.version.id,
         quantity: 5,
         difficulty: "sedang",

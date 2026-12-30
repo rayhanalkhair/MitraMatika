@@ -35,7 +35,7 @@ export function buildContextPack(
         ? { levels: levelSlots(params.levels, params.quantity) }
         : {}),
     ...(batch?.variant ? { variant: batch.variant } : {}),
-    grade: 8,
+    grade: topic.grade,
     topicTitle: topic.title,
     topicScopeNotes: topic.scopeNotes,
     objectives: topic.objectives.map((objective) => ({

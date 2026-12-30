@@ -2,6 +2,7 @@ import { and, count, desc, eq, inArray, like, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import type { AiUsage } from "@/lib/ai";
+import type { Grade } from "@/lib/grades";
 import {
   aiCalls,
   generationRequests,
@@ -314,7 +315,7 @@ export interface PersistDraftsInput {
   topicId: string;
   // The topic's source reference, stored as the traceability anchor of each question.
   sourceRef: string;
-  grade: 8;
+  grade: Grade;
   // The teacher's choice; the model's own metadata.difficulty is not stored.
   difficulty: "mudah" | "sedang" | "sulit";
   run: {
