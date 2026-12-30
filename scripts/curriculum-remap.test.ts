@@ -496,7 +496,7 @@ describe("activating the corrected catalogue with saved data", () => {
 
     const result = await writeSeed(database.db, NEW, { activate: false });
 
-    expect(result.moved).toEqual([]);
+    expect(result.moved).toBeNull();
     expect((await everything()).questions).toEqual(before.questions);
   });
 

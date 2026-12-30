@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadGrade8SeedV1, loadSeedFromFile } from "./load-seed";
+import { loadDefaultSeed, loadGrade8SeedV1, loadSeedFromFile } from "./load-seed";
 
 describe("loadGrade8SeedV1", () => {
   it("loads and validates the Grade 8 v1 curriculum seed", () => {
@@ -60,6 +60,12 @@ describe("the corrected catalogue, fase-d-v2.json", () => {
     expect(new Set(claimed.map((old) => old.versionCode))).toEqual(
       new Set([before.version.code]),
     );
+  });
+});
+
+describe("loadDefaultSeed", () => {
+  it("loads the catalogue the seed script loads by default", () => {
+    expect(loadDefaultSeed().version.code).toBe("kurikulum-merdeka-fase-d-2025-v2");
   });
 });
 

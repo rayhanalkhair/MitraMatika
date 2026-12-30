@@ -1,17 +1,24 @@
 import { err, ok, type Result } from "@/lib/result";
-import type { Counts, WriteSeedResult } from "./seed-writer";
+import type { Counts, TopicMove, WriteSeedResult } from "./seed-writer";
 
-export const DEFAULT_SEED_FILE = "data/curriculum/grade-8-v1.json";
+export const DEFAULT_SEED_FILE = "data/curriculum/fase-d-v2.json";
 
-export type SeedArgs = Result<{ file: string; activate: boolean; dryRun: boolean }>;
+export type SeedArgs = Result<{
+  file: string;
+  activate: boolean;
+  dryRun: boolean;
+  // A dry run that also goes through the activation, to count the saved data it would move.
+  withActivation: boolean;
+}>;
 
 const USAGE =
-  "Pemakaian: pnpm db:seed:curriculum [--file <jalur>] [--activate] [--dry-run]";
+  "Pemakaian: pnpm db:seed:curriculum [--file <jalur>] [--activate] [--dry-run [--with-activation]]";
 
 export function parseSeedArgs(argv: readonly string[]): SeedArgs {
   let file = DEFAULT_SEED_FILE;
   let activate = false;
   let dryRun = false;
+  let withActivation = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -19,6 +26,8 @@ export function parseSeedArgs(argv: readonly string[]): SeedArgs {
       activate = true;
     } else if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--with-activation") {
+      withActivation = true;
     } else if (arg === "--file") {
       const value = argv.at(i + 1);
       if (value === undefined || value.startsWith("--")) {
@@ -36,7 +45,10 @@ export function parseSeedArgs(argv: readonly string[]): SeedArgs {
   if (activate && dryRun) {
     return err(`--activate tidak dapat dipakai bersama --dry-run. ${USAGE}`);
   }
-  return ok({ file, activate, dryRun });
+  if (withActivation && !dryRun) {
+    return err(`--with-activation hanya dipakai bersama --dry-run. ${USAGE}`);
+  }
+  return ok({ file, activate, dryRun, withActivation });
 }
 
 // Host and database name only: never the username or password.
@@ -55,6 +67,20 @@ function describeCounts(counts: Counts): string {
 }
 
 const total = (c: Counts) => c.versions + c.elements + c.topics + c.objectives;
+
+// Counts only: no question text, owner or email.
+function describeMoves(moves: TopicMove[], dryRun: boolean): string[] {
+  if (moves.length === 0) return ["Tidak ada data tersimpan yang perlu dipindahkan."];
+  return [
+    `Data tersimpan yang ${dryRun ? "akan " : ""}dipindahkan:`,
+    ...moves.map(
+      ({ from, to, questions, chapters, proposals }) =>
+        `- ${from.versionCode} kelas ${String(from.grade)} ${from.stableKey} -> ` +
+        `kelas ${String(to.grade)} ${to.stableKey}: ${String(questions)} soal, ` +
+        `${String(chapters)} bab materi, ${String(proposals)} usulan struktur`,
+    ),
+  ];
+}
 
 export function formatResult(
   result: WriteSeedResult,
@@ -75,10 +101,20 @@ export function formatResult(
     if (total(result.deleted) > 0)
       lines.push(`Dihapus: ${describeCounts(result.deleted)}`);
   }
-  if (result.activated) lines.push("Versi ini sekarang AKTIF dan dipakai aplikasi.");
-  if (result.archivedVersions.length > 0) {
-    lines.push(`Versi yang diarsipkan: ${result.archivedVersions.join(", ")}`);
+  const { dryRun } = options;
+  if (result.activated) {
+    lines.push(
+      dryRun
+        ? "Versi ini akan menjadi AKTIF."
+        : "Versi ini sekarang AKTIF dan dipakai aplikasi.",
+    );
   }
+  if (result.archivedVersions.length > 0) {
+    lines.push(
+      `Versi yang ${dryRun ? "akan " : ""}diarsipkan: ${result.archivedVersions.join(", ")}`,
+    );
+  }
+  if (result.moved) lines.push(...describeMoves(result.moved, dryRun));
   if (!result.activated && result.versionStatus === "draft") {
     lines.push(
       "Versi masih draf: jalankan lagi dengan --activate setelah validasi (P0-12).",

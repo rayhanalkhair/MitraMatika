@@ -8,10 +8,23 @@ import {
 import type { WriteSeedResult } from "./seed-writer";
 
 describe("parseSeedArgs", () => {
-  it("uses the Grade 8 file and no flags by default", () => {
+  it("uses the three-grade file and no flags by default", () => {
+    expect(DEFAULT_SEED_FILE).toBe("data/curriculum/fase-d-v2.json");
     expect(parseSeedArgs([])).toEqual({
       ok: true,
-      data: { file: DEFAULT_SEED_FILE, activate: false, dryRun: false },
+      data: {
+        file: DEFAULT_SEED_FILE,
+        activate: false,
+        dryRun: false,
+        withActivation: false,
+      },
+    });
+  });
+
+  it("reads a dry run that includes the activation", () => {
+    expect(parseSeedArgs(["--dry-run", "--with-activation"])).toMatchObject({
+      ok: true,
+      data: { dryRun: true, withActivation: true, activate: false },
     });
   });
 
@@ -43,6 +56,7 @@ describe("parseSeedArgs", () => {
     [["--bogus"], /--bogus/],
     [["positional"], /positional/],
     [["--activate", "--dry-run"], /--dry-run/],
+    [["--with-activation"], /--with-activation.*--dry-run/],
   ])("rejects %j with a usage message", (argv, pattern) => {
     const result = parseSeedArgs(argv);
     expect(result.ok).toBe(false);
@@ -75,7 +89,7 @@ const result = (over: Partial<WriteSeedResult> = {}): WriteSeedResult => ({
   deleted: { versions: 0, elements: 0, topics: 0, objectives: 0 },
   activated: false,
   archivedVersions: [],
-  moved: [],
+  moved: null,
   unchanged: false,
   ...over,
 });
@@ -113,5 +127,51 @@ describe("formatResult", () => {
     ).join("\n");
     expect(text).toMatch(/aktif/i);
     expect(text).toContain("lama-v1");
+  });
+});
+
+describe("formatResult with saved data to move", () => {
+  const moved: WriteSeedResult["moved"] = [
+    {
+      from: { versionCode: "lama-v1", grade: 8, stableKey: "lingkaran" },
+      to: { grade: 9, stableKey: "lingkaran" },
+      questions: 4,
+      chapters: 2,
+      proposals: 1,
+    },
+  ];
+  const activated = result({
+    versionStatus: "active",
+    activated: true,
+    archivedVersions: ["lama-v1"],
+    moved,
+  });
+  const line =
+    "- lama-v1 kelas 8 lingkaran -> kelas 9 lingkaran: 4 soal, 2 bab materi, 1 usulan struktur";
+
+  it("counts, per old topic and its successor, what an activation moved", () => {
+    const lines = formatResult(activated, { dryRun: false });
+    expect(lines).toContain("Data tersimpan yang dipindahkan:");
+    expect(lines).toContain(line);
+  });
+
+  it("says what would happen on a dry run, never that it did", () => {
+    const text = formatResult(activated, { dryRun: true }).join("\n");
+    expect(text).toContain("Data tersimpan yang akan dipindahkan:");
+    expect(text).toContain(line);
+    expect(text).toContain("akan menjadi AKTIF");
+    expect(text).toContain("akan diarsipkan: lama-v1");
+    expect(text).not.toContain("sekarang AKTIF");
+  });
+
+  it("says so when an activation has nothing to move", () => {
+    expect(
+      formatResult(result({ versionStatus: "active", unchanged: true, moved: [] }), {
+        dryRun: false,
+      }),
+    ).toContain("Tidak ada data tersimpan yang perlu dipindahkan.");
+    expect(formatResult(result(), { dryRun: false }).join("\n")).not.toContain(
+      "dipindahkan",
+    );
   });
 });

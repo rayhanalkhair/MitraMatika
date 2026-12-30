@@ -13,8 +13,12 @@ import {
 } from "../src/features/curriculum/service/seed-writer";
 
 async function main(): Promise<void> {
-  // npm swallows --dry-run / --activate and exposes them as npm_config_*; pnpm passes them through.
-  if (process.env.npm_config_dry_run || process.env.npm_config_activate) {
+  // npm swallows these flags and exposes them as npm_config_*; pnpm passes them through.
+  if (
+    process.env.npm_config_dry_run ||
+    process.env.npm_config_activate ||
+    process.env.npm_config_with_activation
+  ) {
     console.error(
       "Opsi tertelan oleh npm. Jalankan dengan pnpm, misalnya: pnpm db:seed:curriculum --dry-run",
     );
@@ -40,7 +44,7 @@ async function main(): Promise<void> {
   const db = createDbClient(url, { max: 1 });
   try {
     const result = await writeSeed(db, seed, {
-      activate: args.activate,
+      activate: args.activate || args.withActivation,
       dryRun: args.dryRun,
     });
     for (const line of formatResult(result, { dryRun: args.dryRun })) console.log(line);

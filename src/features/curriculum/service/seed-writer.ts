@@ -35,8 +35,8 @@ export interface WriteSeedResult {
   deleted: Counts;
   activated: boolean;
   archivedVersions: string[];
-  // Saved data moved to successor topics by the activation.
-  moved: TopicMove[];
+  // Saved data moved to successor topics; null when no activation was asked for.
+  moved: TopicMove[] | null;
   unchanged: boolean;
 }
 
@@ -150,7 +150,7 @@ async function apply(
 
   const result = (
     versionStatus: WriteSeedResult["versionStatus"],
-    extra: { activated: boolean; archivedVersions: string[]; moved?: TopicMove[] },
+    extra: { activated: boolean; archivedVersions: string[]; moved?: TopicMove[] | null },
   ): WriteSeedResult => ({
     versionCode: code,
     versionStatus,
@@ -159,7 +159,7 @@ async function apply(
     deleted,
     activated: extra.activated,
     archivedVersions: extra.archivedVersions,
-    moved: extra.moved ?? [],
+    moved: extra.moved ?? null,
     unchanged:
       isEmpty(created) &&
       isEmpty(updated) &&
@@ -193,7 +193,7 @@ async function apply(
             versionId: existing.id,
             archivedVersions: [],
           })
-        : [],
+        : null,
     });
   }
 
@@ -405,7 +405,7 @@ async function apply(
   let activated = false;
   let archivedVersions: string[] = [];
   let status: WriteSeedResult["versionStatus"] = "draft";
-  let moved: TopicMove[] = [];
+  let moved: TopicMove[] | null = null;
   if (options.activate) {
     archivedVersions = await activate(db, versionId);
     moved = await moveSavedData(db, seed, { versionId, archivedVersions });
