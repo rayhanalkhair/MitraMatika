@@ -12,6 +12,7 @@ import {
   toQuestions,
   toSummary,
   waitForReviewReady,
+  withViewport,
   GENERATION_WAIT,
 } from "./helpers";
 
@@ -51,6 +52,25 @@ test.describe("Buat Soal topic picker", () => {
       }));
       expect(scrollWidth, `width=${String(width)}`).toBeLessThanOrEqual(clientWidth + 1);
       await context.close();
+    }
+  });
+
+  test("cuts off no step name at 320 px, in either language", async ({ browser }) => {
+    for (const locale of ["id", "en"] as const) {
+      const viewport = { width: 320, height: 720 };
+      await withViewport(browser, { viewport, locale }, async (page) => {
+        await page.goto("/generate");
+        const steps = page.getByRole("list", { name: /^(Langkah|Steps)$/ });
+        await expect(steps).toBeVisible();
+        const cut = await steps
+          .locator("li span:last-child:not(:has(span))")
+          .evaluateAll((labels) =>
+            labels
+              .filter((label) => label.scrollWidth > label.clientWidth)
+              .map((label) => label.textContent),
+          );
+        expect(cut, locale).toEqual([]);
+      });
     }
   });
 

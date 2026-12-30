@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
 export const STEPS = ["topic", "questions", "summary"] as const;
 export type StepName = (typeof STEPS)[number];
 
-const itemClass = "flex min-h-11 w-full min-w-0 items-center gap-2";
+// Under 400 px the name goes below its number, or "Ringkasan" does not fit beside it.
+const itemClass =
+  "flex min-h-11 w-full min-w-0 items-center gap-2 max-[400px]:flex-col max-[400px]:justify-center max-[400px]:gap-1";
 
 /** The three steps of "Buat Soal"; the ones already passed can be opened again. */
 export function StepNav({
@@ -37,7 +39,7 @@ export function StepNav({
             </span>
             <span
               className={cn(
-                "truncate text-sm",
+                "max-w-full truncate text-sm",
                 index === current ? "font-bold" : "text-muted-foreground",
               )}
             >
