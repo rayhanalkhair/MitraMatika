@@ -439,7 +439,7 @@ function WritingForm({ topics }: { topics: OwnTopic[] }) {
         <h2 id={id("about")} className="font-heading text-lg font-bold">
           {t("about")}
         </h2>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[10rem_minmax(0,1fr)]">
           <Field id={id("grade")} label={t("grade")}>
             {(a11y) => (
               <Select
@@ -511,7 +511,7 @@ function WritingForm({ topics }: { topics: OwnTopic[] }) {
             })}
           </div>
         </fieldset>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-3">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-3">
           {type === "complex_choice" && (
             <Field id={id("variant")} label={t("variant")}>
               {(a11y) => (

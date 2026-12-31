@@ -473,6 +473,7 @@ export function QuestionEditor({
         figure={figure}
         figureRefused={figureRefused}
         explanationOptional={own}
+        hideEmptyPreview={own}
         onStepsChange={clearNotices}
       />
 
