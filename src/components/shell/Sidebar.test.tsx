@@ -68,6 +68,8 @@ describe("Sidebar", () => {
     renderWithIntl(<Sidebar />);
     const nav = screen.getByRole("navigation", { name: "Menu utama" });
     expect(nav.className).toContain("w-72");
+    // The group's name is for screen readers only, in the wide menu too.
+    expect(within(nav).getByText("Menu utama").className).toBe("sr-only");
     expect(within(nav).queryByRole("button", { name: "Keluar" })).toBeNull();
     expect(within(nav).queryByRole("img")).toBeNull();
     expect(nav.textContent).not.toContain("@");
@@ -107,7 +109,7 @@ describe("Sidebar states", () => {
     expect(within(nav).getByRole("link", { name: "Bank Soal" })).toBeTruthy();
     expect(within(nav).getByText("Bank Soal").className).toContain("opacity-0");
     expect(within(nav).getByRole("list", { name: "Menu utama" })).toBeTruthy();
-    expect(within(nav).getByText("Menu utama").className).toContain("opacity-0");
+    expect(within(nav).getByText("Menu utama").className).toBe("sr-only");
     expect(within(nav).queryByRole("img")).toBeNull();
     expect(menuButton().getAttribute("aria-label")).toBe("Sembunyikan menu");
   });
