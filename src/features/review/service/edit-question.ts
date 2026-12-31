@@ -31,6 +31,7 @@ import {
   type QuestionStatus,
 } from "@/features/verification";
 import { questions, questionVersions, stimuli, verificationRuns } from "@/lib/db/schema";
+import { readOverrideNote } from "./decision";
 import { checkDraft, draftEdit } from "./draft-question";
 import {
   approvalAfterEdit,
@@ -44,7 +45,10 @@ import type { EditInput } from "../schema/edit-input";
 
 export type EditFailure =
   | { code: "notFound" | "stale" | "trashed" | "notReady" | "regenerating" }
-  | { code: "invalid"; fields: string[] };
+  | { code: "invalidNote" }
+  | { code: "findings"; findings: string[] }
+  // `required`: the Pembahasan, which only an own question may leave empty.
+  | { code: "invalid" | "required"; fields: string[] };
 
 export interface EditSuccess {
   versionId: string;
@@ -114,6 +118,8 @@ export async function editQuestion(
     content: EditInput;
     /** The figure to store: null removes it, left out it stays as it is. */
     figure?: FigureSpec | null;
+    /** Why the teacher saves an own question the checks contradict. */
+    note?: string;
     now: Date;
   },
 ): Promise<Result<EditSuccess, EditFailure>> {
@@ -124,6 +130,7 @@ export async function editQuestion(
         await tx
           .select({
             type: questions.type,
+            origin: questions.origin,
             currentVersionId: questions.currentVersionId,
             rowVersion: questions.rowVersion,
             status: questions.status,
@@ -157,6 +164,10 @@ export async function editQuestion(
         return err<EditFailure>({ code: "stale" });
       }
 
+      const own = question.origin === "manual";
+      if (!own && content.explanationMd === "") {
+        return err<EditFailure>({ code: "required", fields: ["explanationMd"] });
+      }
       const fields = findInvalidEditFields(content);
       if (fields.length > 0) return err<EditFailure>({ code: "invalid", fields });
 
@@ -242,12 +253,19 @@ export async function editQuestion(
           crossVerdict = priorVerdict;
         }
       }
-      const { status, checks } = checkDraft(stored.type, edit, {
+      const { status, checks, contradictions } = checkDraft(stored.type, edit, {
         figure,
         stimulusMd: shared?.bodyMd,
         crossVerdict,
-        own: false,
+        own,
       });
+      // A generated question goes back to review; an own one has no review page to go to.
+      const needsNote = own && status === "ketidaksesuaian";
+      const note = needsNote ? readOverrideNote(input.note) : null;
+      if (needsNote && input.note === undefined) {
+        return err<EditFailure>({ code: "findings", findings: contradictions });
+      }
+      if (needsNote && note === null) return err<EditFailure>({ code: "invalidNote" });
 
       const columns = type.toVersion(edit.question);
       // A picture belongs to the story it was drawn for: it goes with a changed text.
@@ -293,7 +311,14 @@ export async function editQuestion(
         now,
       });
 
-      const approval = approvalAfterEdit(question, { id: version.id, status }, now);
+      const approval =
+        note === null
+          ? approvalAfterEdit(question, { id: version.id, status }, now)
+          : {
+              approvedVersionId: version.id,
+              approvedAt: now,
+              approvalOverride: { note, versionId: version.id, at: now.toISOString() },
+            };
 
       const updated = await tx
         .update(questions)
@@ -338,6 +363,8 @@ export interface EditableQuestion {
   // Approved now: saving an edit sends it back to review unless it is in the bank.
   approved: boolean;
   banked: boolean;
+  /** Written by the teacher: the Pembahasan is optional. */
+  own?: true;
   content: EditInput;
   // The stimulus of its set, shown beside the editor (edited on the review page).
   stimulus?: { bodyMd: string; figure: FigureSpec | null };
@@ -353,6 +380,7 @@ export async function getEditableQuestion(
       .select({
         version: questionVersions,
         type: questions.type,
+        origin: questions.origin,
         rowVersion: questions.rowVersion,
         status: questions.status,
         bankedAt: questions.bankedAt,
@@ -394,6 +422,7 @@ export async function getEditableQuestion(
     rowVersion: row.rowVersion,
     approved: row.status === "approved",
     banked: row.status === "approved" && row.bankedAt !== null,
+    ...(row.origin === "manual" ? { own: true as const } : {}),
     ...figureProp(row.version.figure),
     ...(row.stimulusBodyMd === null
       ? {}

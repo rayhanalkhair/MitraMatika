@@ -152,4 +152,46 @@ describe("editQuestionAction", () => {
     expect(JSON.stringify(spy.mock.calls)).not.toContain("rahasia");
     spy.mockRestore();
   });
+
+  it("lets only an own question leave the Pembahasan empty", async () => {
+    const blank = { ...content, explanationMd: "" };
+    expect(await editQuestionAction({ ...raw, content: blank })).toEqual({
+      ok: false,
+      reason: "invalid",
+      fields: ["explanationMd"],
+    });
+    expect(await editQuestionAction({ ...raw, content: blank, own: true })).toMatchObject(
+      {
+        ok: true,
+      },
+    );
+    // A claimed "own" that is not: the service says so.
+    mocks.editQuestion.mockResolvedValue({
+      ok: false,
+      error: { code: "required", fields: ["explanationMd"] },
+    });
+    expect(await editQuestionAction({ ...raw, content: blank, own: true })).toEqual({
+      ok: false,
+      reason: "invalid",
+      fields: ["explanationMd"],
+    });
+  });
+
+  it("passes the note on and answers the findings of an own question", async () => {
+    mocks.editQuestion.mockResolvedValue({
+      ok: false,
+      error: { code: "findings", findings: ["Pilihan bernilai sama."] },
+    });
+    expect(await editQuestionAction({ ...raw, note: "Catatan yang cukup." })).toEqual({
+      ok: false,
+      reason: "findings",
+      findings: ["Pilihan bernilai sama."],
+    });
+    expect(mocks.editQuestion).toHaveBeenCalledWith(
+      { db: true },
+      expect.objectContaining({ note: "Catatan yang cukup." }),
+    );
+    mocks.editQuestion.mockResolvedValue({ ok: false, error: { code: "invalidNote" } });
+    expect(await editQuestionAction(raw)).toEqual({ ok: false, reason: "invalid_note" });
+  });
 });

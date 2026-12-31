@@ -449,7 +449,10 @@ export function QuestionEditor({
           ? "signedOut"
           : result.reason === "not_ready"
             ? "notReady"
-            : result.reason === "invalid" || result.reason === "invalid_math"
+            : result.reason === "invalid" ||
+                result.reason === "invalid_math" ||
+                result.reason === "findings" ||
+                result.reason === "invalid_note"
               ? "generic"
               : result.reason,
     );
