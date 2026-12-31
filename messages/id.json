@@ -321,17 +321,13 @@
     "emptyAction": "Buat soal",
     "search": {
       "label": "Cari soal",
-      "placeholder": "Cari kata soal atau kode TP",
-      "submit": "Cari"
+      "placeholder": "Cari kata soal atau kode TP"
     },
     "pagination": {
       "label": "Halaman Bank Soal",
       "showing": "Menampilkan {first, number, ::group-off}–{last, number, ::group-off} dari {total, number, ::group-off} soal"
     },
     "filters": {
-      "heading": "Filter",
-      "open": "Filter",
-      "close": "Tutup filter",
       "apply": "Terapkan",
       "reset": "Atur ulang",
       "all": "Semua",
@@ -351,8 +347,6 @@
         "oldest": "Terlama",
         "difficulty": "Tingkat kesulitan"
       },
-      "active": "Filter aktif",
-      "remove": "Hapus filter: {label}",
       "unknown": "Tidak diketahui",
       "origins": {
         "generated": "Dibuat AI",
@@ -364,7 +358,8 @@
         "from": "Dari {date}",
         "to": "Sampai {date}"
       },
-      "stimulus": "Berstimulus saja"
+      "stimulus": "Berstimulus saja",
+      "form": "Cari dan saring soal"
     },
     "noMatch": "Tidak ada soal yang cocok",
     "noMatchHint": "Coba ubah kata kunci atau kurangi filter.",
@@ -407,7 +402,17 @@
       }
     },
     "historyLink": "Riwayat versi",
-    "set": "Soal berstimulus"
+    "set": "Soal berstimulus",
+    "table": {
+      "question": "Soal",
+      "topic": "Topik",
+      "type": "Jenis",
+      "level": "Tingkat",
+      "status": "Status",
+      "saved": "Disimpan",
+      "actions": "Aksi",
+      "passed": "Lolos"
+    }
   },
   "trash": {
     "title": "Sampah",

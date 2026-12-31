@@ -1,9 +1,12 @@
-import { useLocale, useTimeZone, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTimeZone, useTranslations } from "next-intl";
 import Link from "next/link";
 import { Archive, ChevronRight, Plus, SearchX } from "lucide-react";
 import { MathText } from "@/components/math/MathText";
 import { CurriculumChip } from "@/components/curriculum/CurriculumChip";
 import { VerificationBadge } from "@/features/review/ui/VerificationBadge";
+import { isPassed } from "@/features/review/ui/status-meta";
+import { DataTable, type DataColumn } from "@/components/ui/data-table";
+import type { ViewMode } from "@/components/ui/view-mode";
 import { formatBankDate } from "@/lib/format-date";
 import { DEFAULT_TIMEZONE } from "@/lib/timezone-shared";
 import type { BankListItem } from "@/features/bank/service/bank";
@@ -26,22 +29,21 @@ const LINK_CLASS =
 
 const TAG_CLASS = "max-w-full rounded-md border bg-muted px-2 py-0.5 break-words";
 
-// `bankTotal` is the real size of the whole bank; `matching` is how many the filters keep, given only
-// while a filter is on. No items with a non-empty bank means the filters match nothing.
+// No items with a non-empty bank means the filters match nothing.
 export function BankList({
   items,
   bankTotal,
-  matching,
+  view = "card",
   resetHref,
 }: {
   items: BankListItem[];
   bankTotal: number;
-  matching?: number;
+  view?: ViewMode;
   resetHref?: string;
 }) {
   const t = useTranslations();
   const tTypes = useTranslations("generate.types");
-  const view = { locale: useLocale(), timeZone: useTimeZone() ?? DEFAULT_TIMEZONE };
+  const viewer = { locale: useLocale(), timeZone: useTimeZone() ?? DEFAULT_TIMEZONE };
   if (items.length === 0 && bankTotal === 0) {
     return (
       <div className="flex min-w-0 flex-col items-center gap-3 rounded-lg border bg-card px-6 py-12 text-center shadow-card">
@@ -57,6 +59,25 @@ export function BankList({
           <Plus aria-hidden="true" className="size-4" />
           {t("bank.emptyAction")}
         </Link>
+      </div>
+    );
+  }
+  if (items.length === 0) {
+    return (
+      <div className="flex min-w-0 flex-col items-center gap-3 rounded-lg border bg-card px-6 py-12 text-center shadow-card">
+        <span
+          aria-hidden="true"
+          className="flex size-14 items-center justify-center rounded-lg bg-accent text-primary"
+        >
+          <SearchX className="size-7" />
+        </span>
+        <p className="font-heading text-lg font-bold">{t("bank.noMatch")}</p>
+        <p className="max-w-sm text-sm text-muted-foreground">{t("bank.noMatchHint")}</p>
+        {resetHref && (
+          <Link href={resetHref} className={LINK_CLASS}>
+            {t("bank.noMatchAction")}
+          </Link>
+        )}
       </div>
     );
   }
@@ -85,7 +106,7 @@ export function BankList({
         <span className="mt-auto flex flex-wrap items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <VerificationBadge status={item.status} variant="card" />
-            {t("bank.savedOn", { date: formatBankDate(item.bankedAt, view) })}
+            {t("bank.savedOn", { date: formatBankDate(item.bankedAt, viewer) })}
           </span>
           <ChevronRight
             aria-hidden="true"
@@ -103,60 +124,121 @@ export function BankList({
       </span>
     </li>
   );
+  if (view === "list") return <BankTable items={items} />;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <p data-testid="bank-count" className="text-sm text-muted-foreground">
-        {matching === undefined
-          ? t("bank.count", { count: bankTotal })
-          : t("bank.countFiltered", { matching, total: bankTotal })}
-      </p>
-      {items.length === 0 ? (
-        <div className="flex min-w-0 flex-col items-center gap-3 rounded-lg border bg-card px-6 py-12 text-center shadow-card">
-          <span
-            aria-hidden="true"
-            className="flex size-14 items-center justify-center rounded-lg bg-accent text-primary"
-          >
-            <SearchX className="size-7" />
-          </span>
-          <p className="font-heading text-lg font-bold">{t("bank.noMatch")}</p>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            {t("bank.noMatchHint")}
-          </p>
-          {resetHref && (
-            <Link href={resetHref} className={LINK_CLASS}>
-              {t("bank.noMatchAction")}
-            </Link>
-          )}
-        </div>
-      ) : (
-        <ul className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
-          {setGroups(items).map((group) => {
-            const cards = group.map((item) => card(item));
-            const { stimulus } = group[0];
-            if (!stimulus) return cards;
-            return (
-              <li key={stimulus.id} className="min-w-0 lg:col-span-2">
-                <div
-                  role="group"
-                  aria-label={t("bank.set")}
-                  className="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 bg-accent/30 p-3"
-                >
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    {t("bank.set")}
-                  </p>
-                  <MathText
-                    text={stimulus.excerptMd}
-                    className="block min-w-0 text-sm break-words"
-                  />
-                  <ul className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
-                    {cards}
-                  </ul>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+    <ul className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
+      {setGroups(items).map((group) => {
+        const cards = group.map((item) => card(item));
+        const { stimulus } = group[0];
+        if (!stimulus) return cards;
+        return (
+          <li key={stimulus.id} className="min-w-0 lg:col-span-2">
+            <div
+              role="group"
+              aria-label={t("bank.set")}
+              className="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 bg-accent/30 p-3"
+            >
+              <p className="text-sm font-semibold text-muted-foreground">
+                {t("bank.set")}
+              </p>
+              <MathText
+                text={stimulus.excerptMd}
+                className="block min-w-0 text-sm break-words"
+              />
+              <ul className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">{cards}</ul>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function BankTable({ items }: { items: BankListItem[] }) {
+  const t = useTranslations();
+  const tTypes = useTranslations("generate.types");
+  const format = useFormatter();
+  const columns: DataColumn<BankListItem>[] = [
+    {
+      key: "question",
+      header: t("bank.table.question"),
+      primary: true,
+      cell: (item) => (
+        <Link
+          href={`/question-bank/${item.questionId}`}
+          className="block min-h-11 truncate leading-11 font-semibold underline-offset-4 hover:underline focus-visible:-outline-offset-2"
+        >
+          <MathText
+            // One line: a display formula is set inline, and no break is kept.
+            text={item.stemExcerptMd.replace(/\s+/g, " ").replaceAll("$$", "$")}
+            className="whitespace-nowrap!"
+          />
+        </Link>
+      ),
+    },
+    {
+      key: "topic",
+      header: t("bank.table.topic"),
+      cell: (item) => item.topicTitle,
+      className: "[&>div]:max-w-40",
+    },
+    { key: "type", header: t("bank.table.type"), cell: (item) => tTypes(item.type) },
+    {
+      key: "level",
+      header: t("bank.table.level"),
+      cell: (item) =>
+        [item.level?.toUpperCase(), t(`review.difficulty.${item.difficulty}`)]
+          .filter(Boolean)
+          .join(" · "),
+    },
+    {
+      key: "status",
+      header: t("bank.table.status"),
+      cell: (item) =>
+        isPassed(item.status) ? (
+          t("bank.table.passed")
+        ) : (
+          <VerificationBadge status={item.status} variant="card" />
+        ),
+    },
+    {
+      key: "saved",
+      header: t("bank.table.saved"),
+      cell: (item) =>
+        format.dateTime(new Date(item.bankedAt), {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        }),
+    },
+  ];
+  return (
+    <DataTable
+      label={t("bank.heading")}
+      columns={columns}
+      rows={items}
+      rowKey={(item) => item.questionId}
+      actions={{
+        header: t("bank.table.actions"),
+        cell: (item) => (
+          <TrashQuestionButton
+            questionId={item.questionId}
+            topic={item.topicTitle}
+            compact
+          />
+        ),
+      }}
+      groupOf={({ stimulus }) =>
+        stimulus && {
+          key: stimulus.id,
+          heading: (
+            <span className="flex min-w-0 flex-col">
+              <span className="text-muted-foreground">{t("bank.set")}</span>
+              <MathText text={stimulus.excerptMd} className="min-w-0 break-words" />
+            </span>
+          ),
+        }
+      }
+    />
   );
 }

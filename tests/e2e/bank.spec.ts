@@ -32,12 +32,22 @@ function bankLink(page: Page) {
   return page.locator(`a[href="${questionPath}"]`);
 }
 
-// On a phone the facets live in a sheet opened by the "Filter" button; on a wide screen they are
-// inline and the button is hidden.
+// The facets sit in a panel under the search line (a sheet on a phone), opened by "Filter".
 async function openFilters(page: Page) {
-  const open = page.getByRole("button", { name: /^Filter/ });
-  if (await open.isVisible()) await open.click();
-  await expect(page.getByLabel("Kelas", { exact: true })).toBeVisible();
+  const toggle = page.getByRole("button", { name: /^Filter/ });
+  // A click before React hydrates does nothing, so repeat it until the panel shows.
+  await expect(async () => {
+    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+    await expect(page.getByLabel("Kelas", { exact: true })).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: NAVIGATION_TIMEOUT });
+}
+
+async function search(page: Page, words: string) {
+  const box = page.getByRole("searchbox", { name: "Cari soal" });
+  await box.fill(words);
+  await box.press("Enter");
 }
 
 async function applyFilters(
@@ -114,8 +124,7 @@ test.describe("question bank, editing and trash", () => {
     });
 
     // Search: the token only exists in the edited explanation of our question.
-    await page.getByRole("searchbox", { name: "Cari soal" }).fill(TOKEN);
-    await page.getByRole("button", { name: "Cari", exact: true }).click();
+    await search(page, TOKEN);
     await expect(page).toHaveURL(new RegExp(`q=${TOKEN}`));
     await expect(page.locator('a[href^="/question-bank/"]')).toHaveCount(1);
     await expect(bankLink(page)).toBeVisible();
@@ -127,7 +136,7 @@ test.describe("question bank, editing and trash", () => {
     // The dropdowns that were left alone are not in the address.
     expect(page.url()).not.toMatch(/[?&](topicId|elementId|type|level|status)=/);
     await expect(bankLink(page)).toBeVisible();
-    // On a phone the form is closed again, so the control is read while hidden.
+    // The panel is closed again, so the control is read while hidden.
     await expect(page.locator("#bank-grade")).toHaveText("Kelas 9");
 
     // Another difficulty: nothing matches, with a way back.
@@ -141,8 +150,7 @@ test.describe("question bank, editing and trash", () => {
     await expect(page).toHaveURL(/\/question-bank$/);
 
     // Open the detail from the list.
-    await page.getByRole("searchbox", { name: "Cari soal" }).fill(TOKEN);
-    await page.getByRole("button", { name: "Cari", exact: true }).click();
+    await search(page, TOKEN);
     await bankLink(page).click();
     await expect(page).toHaveURL(UUID_PATH, { timeout: NAVIGATION_TIMEOUT });
     await expect(
@@ -187,6 +195,22 @@ test.describe("question bank, editing and trash", () => {
         await expect(bankLink(page)).toBeVisible();
       });
     }
+  });
+
+  test("the list view is a table, kept for the next visit", async ({ page }) => {
+    await page.goto("/question-bank");
+    const table = page.getByRole("table", { name: "Bank Soal" });
+    await expect(async () => {
+      await page.getByRole("button", { name: "Daftar", exact: true }).click();
+      await expect(table).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: NAVIGATION_TIMEOUT });
+    await expect(table.locator(`a[href="${questionPath}"]`)).toBeVisible();
+    await page.reload();
+    await expect(table).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await expectNoAxeViolations(page, "the bank as a table");
+    await expectNoHorizontalScroll(page, "the bank as a table");
+    await page.getByRole("button", { name: "Kartu", exact: true }).click();
+    await expect(table).toHaveCount(0);
   });
 
   test("restore version 1 from the history", async ({ page }) => {

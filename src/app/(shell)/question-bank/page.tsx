@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Plus } from "lucide-react";
 import { BankList } from "@/features/bank/ui/BankList";
 import {
@@ -9,12 +10,13 @@ import {
   getBankCount,
   getBankList,
 } from "@/features/bank";
-import { ActiveFilters, BankFilters } from "@/features/bank/ui/BankFilters";
-import { BankSearch } from "@/features/bank/ui/BankSearch";
+import { BankFilters } from "@/features/bank/ui/BankFilters";
 import { Pagination } from "@/components/ui/pagination";
 import { BANK_PATH, bankHref, hasActiveFilters } from "@/features/bank/ui/bank-href";
 import { PageContainer } from "@/components/shell/PageContainer";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { parseView, viewCookieName } from "@/components/ui/view-mode";
+import { ViewSwitch } from "@/components/ui/view-switch";
 import { requireAllowedUser } from "@/features/auth";
 import { runAsUser } from "@/lib/db/client";
 import { getDb } from "@/lib/db/runtime";
@@ -34,6 +36,7 @@ export default async function BankSoalPage({
   // A bad or unknown param falls back to its default; the page never errors on a hand-edited link.
   const query = bankQuerySchema.parse(await searchParams);
   const filtered = hasActiveFilters(query);
+  const view = parseView((await cookies()).get(viewCookieName("bank"))?.value);
   // Under runAsUser so RLS applies on top of the owner filter inside the read model.
   const { list, bankTotal } = await runAsUser(getDb(), user.userId, async (tx) => {
     const list = await getBankList(tx, { ownerId: user.userId, query });
@@ -63,16 +66,19 @@ export default async function BankSoalPage({
       />
       <div className="flex min-w-0 flex-col gap-6">
         {bankTotal > 0 && (
-          <div className="flex min-w-0 flex-col gap-3">
-            <BankSearch query={query} />
-            <BankFilters key={bankHref(query)} query={query} facets={list.facets} />
-            <ActiveFilters query={query} facets={list.facets} />
-          </div>
+          <BankFilters
+            key={bankHref(query)}
+            query={query}
+            facets={list.facets}
+            total={bankTotal}
+            matching={filtered ? list.total : undefined}
+            actions={<ViewSwitch page="bank" view={view} />}
+          />
         )}
         <BankList
           items={list.items}
           bankTotal={bankTotal}
-          matching={filtered ? list.total : undefined}
+          view={view}
           resetHref={BANK_PATH}
         />
         {list.total > 0 && (

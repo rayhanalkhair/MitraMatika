@@ -321,17 +321,13 @@
     "emptyAction": "Create questions",
     "search": {
       "label": "Search questions",
-      "placeholder": "Search question words or TP code",
-      "submit": "Search"
+      "placeholder": "Search question words or TP code"
     },
     "pagination": {
       "label": "Question bank pages",
       "showing": "Showing {first, number, ::group-off}–{last, number, ::group-off} of {total, number, ::group-off} questions"
     },
     "filters": {
-      "heading": "Filter",
-      "open": "Filter",
-      "close": "Close filters",
       "apply": "Apply",
       "reset": "Reset",
       "all": "All",
@@ -351,8 +347,6 @@
         "oldest": "Oldest",
         "difficulty": "Difficulty"
       },
-      "active": "Active filters",
-      "remove": "Remove filter: {label}",
       "unknown": "Unknown",
       "origins": {
         "generated": "AI generated",
@@ -364,7 +358,8 @@
         "from": "From {date}",
         "to": "To {date}"
       },
-      "stimulus": "Stimulus sets only"
+      "stimulus": "Stimulus sets only",
+      "form": "Search and filter questions"
     },
     "noMatch": "No questions match",
     "noMatchHint": "Try other keywords or remove some filters.",
@@ -407,7 +402,17 @@
       }
     },
     "historyLink": "Version history",
-    "set": "Stimulus set"
+    "set": "Stimulus set",
+    "table": {
+      "question": "Question",
+      "topic": "Topic",
+      "type": "Type",
+      "level": "Level",
+      "status": "Status",
+      "saved": "Saved",
+      "actions": "Actions",
+      "passed": "Passed"
+    }
   },
   "trash": {
     "title": "Trash",

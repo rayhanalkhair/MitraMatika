@@ -33,18 +33,6 @@ describe("BankList", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
-  it("shows one count line instead of the summary tiles", () => {
-    renderWithIntl(<BankList items={[item()]} bankTotal={150} />);
-    expect(screen.getByTestId("bank-count").textContent).toBe("150 soal tersimpan");
-    expect(screen.queryByRole("group", { name: "Ringkasan Bank Soal" })).toBeNull();
-    expect(screen.queryByText("Terverifikasi")).toBeNull();
-  });
-
-  it("counts the matches against the whole bank when a filter narrows the list", () => {
-    renderWithIntl(<BankList items={[item()]} bankTotal={40} matching={3} />);
-    expect(screen.getByTestId("bank-count").textContent).toBe("3 dari 40 soal");
-  });
-
   it("leads with the question text, clamped to two lines, then the tags", () => {
     renderWithIntl(<BankList items={[item({ level: "mots" })]} bankTotal={1} />);
     const link = screen.getByRole("link");
@@ -145,22 +133,18 @@ describe("BankList", () => {
     expect(
       screen.getByText("Setujui soal di halaman tinjau lalu pilih Simpan ke Bank Soal."),
     ).toBeTruthy();
-    expect(screen.queryByTestId("bank-count")).toBeNull();
     const create = screen.getByRole("link", { name: "Buat soal" });
     expect(create.getAttribute("href")).toBe("/generate");
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
   it('no-match state shows "no questions match" with reset', () => {
-    renderWithIntl(
-      <BankList items={[]} bankTotal={12} matching={0} resetHref="/question-bank" />,
-    );
+    renderWithIntl(<BankList items={[]} bankTotal={12} resetHref="/question-bank" />);
     expect(screen.getByText("Tidak ada soal yang cocok")).toBeTruthy();
     expect(screen.queryByText("Belum ada soal di Bank Soal")).toBeNull();
     expect(
       screen.getByRole("link", { name: "Atur ulang filter" }).getAttribute("href"),
     ).toBe("/question-bank");
-    expect(screen.getByTestId("bank-count").textContent).toBe("0 dari 12 soal");
   });
 
   it("shows the date in the viewer's timezone and language", () => {
@@ -204,5 +188,68 @@ describe("BankList with a stimulus set", () => {
     expect(set.textContent).toContain("Tarif parkir di pasar.");
     expect(within(set).getAllByRole("link")).toHaveLength(2);
     expect(screen.getAllByRole("link")).toHaveLength(3);
+  });
+});
+
+describe("BankList as a table", () => {
+  const table = (items: BankListItem[]) =>
+    renderWithIntl(<BankList items={items} bankTotal={items.length} view="list" />);
+
+  it("has a column for each fact and one row per question", () => {
+    table([item({ level: "mots" })]);
+    const list = screen.getByRole("table", { name: "Bank Soal" });
+    expect(
+      within(list)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Soal", "Topik", "Jenis", "Tingkat", "Status", "Disimpan", "Aksi"]);
+    const cells = within(list)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+    expect(cells.slice(1, 6)).toEqual([
+      "Bilangan Bulat",
+      "Pilihan ganda",
+      "MOTS · Sedang",
+      "Lolos",
+      "9 Nov 2026",
+    ]);
+  });
+
+  it("links the question's text to its page, on one line", () => {
+    table([item({ stemExcerptMd: "Perhatikan data.\n\n$$x^2$$" })]);
+    const link = screen.getByRole("link");
+    expect(link.getAttribute("href")).toBe(
+      "/question-bank/11111111-1111-4111-8111-111111111111",
+    );
+    expect(link.textContent).toContain("Perhatikan data. ");
+    expect(link.querySelector(".katex")).not.toBeNull();
+    expect(link.querySelector(".katex-display")).toBeNull();
+  });
+
+  it("flags an exception and keeps the trash button", () => {
+    table([item({ status: "ketidaksesuaian" })]);
+    expect(screen.getByText("Bertentangan")).toBeTruthy();
+    expect(screen.queryByText("Lolos")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Pindahkan ke Sampah: Bilangan Bulat" }),
+    ).toBeTruthy();
+  });
+
+  it("keeps the questions of a set together under a labelled row", () => {
+    const stimulus = { id: "s", excerptMd: "Tarif parkir di pasar." };
+    table([
+      item({ stimulus }),
+      item({ questionId: "22222222-2222-4222-8222-222222222222" }),
+      item({ questionId: "33333333-3333-4333-8333-333333333333", stimulus }),
+    ]);
+    const set = screen.getByRole("rowgroup", { name: /Soal berstimulus/ });
+    expect(set.textContent).toContain("Tarif parkir di pasar.");
+    expect(within(set).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("shows the same empty state as the cards", () => {
+    renderWithIntl(<BankList items={[]} bankTotal={0} view="list" />);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByText("Belum ada soal di Bank Soal")).toBeTruthy();
   });
 });
