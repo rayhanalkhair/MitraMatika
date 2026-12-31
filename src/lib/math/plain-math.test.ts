@@ -238,3 +238,26 @@ describe("asTyped", () => {
     expect(asTyped(stored)).toBe(stored);
   });
 });
+
+describe("hostile text", () => {
+  const quickly = (text: string) => {
+    const started = performance.now();
+    const result = withPlainMath(text);
+    expect(performance.now() - started).toBeLessThan(500);
+    return result;
+  };
+
+  it("reads a long run of punctuation in linear time", () => {
+    const text = `${".".repeat(80_000)}x`;
+    expect(quickly(text)).toBe(text);
+  });
+
+  it.each([
+    ["open brackets", `${"(".repeat(20_000)}x^2`],
+    ["nested brackets", `${"(".repeat(20_000)}x^2${")".repeat(20_000)}`],
+    ["roots", `${"sqrt(".repeat(5_000)}2${")".repeat(5_000)}`],
+    ["signs", `${"-".repeat(20_000)}x^2`],
+  ])("leaves too deep nesting of %s as typed", (_name, text) => {
+    expect(quickly(text)).toBe(text);
+  });
+});

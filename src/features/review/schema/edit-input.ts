@@ -10,7 +10,7 @@ import {
   type ComplexVariant,
   type OptionLabel,
 } from "@/lib/question-types";
-import { asTyped, withPlainMath } from "@/lib/math/plain-math";
+import { asTyped, PLAIN_MATH_MAX, withPlainMath } from "@/lib/math/plain-math";
 
 export type { OptionLabel };
 
@@ -349,28 +349,31 @@ const TEXT_FIELDS = [
   "keyPoints",
   "explanationMd",
 ];
-const ROW_FIELDS = [
-  "options",
-  "reasonOptions",
-  "statements",
-  "premises",
-  "responses",
-  "steps",
-];
+// Each list with the most rows its schema accepts.
+const ROW_LIMITS = {
+  options: OPTION_LABELS.length,
+  reasonOptions: OPTION_LABELS.length,
+  statements: COMPLEX_EDIT_LIMITS.max,
+  premises: MATCHING_LIMITS.maxPremises,
+  responses: MATCHING_LIMITS.maxPremises + MATCHING_LIMITS.maxExtras,
+  steps: EDIT_LIMITS.maxSteps * 4,
+};
 
-// The content with every such text rewritten. What is not text is left for the schema to refuse.
+// The content with every such text rewritten. What is not text, or too long to be accepted, is
+// left as it is for the schema to refuse: the texts are read before their limits are checked.
 function mapTexts(
   content: Record<string, unknown>,
   change: (text: string) => string,
 ): Record<string, unknown> {
-  const one = (value: unknown) => (typeof value === "string" ? change(value) : value);
+  const one = (value: unknown) =>
+    typeof value === "string" && value.length <= PLAIN_MATH_MAX ? change(value) : value;
   const out = { ...content };
   for (const name of TEXT_FIELDS) {
     if (name in out) out[name] = one(out[name]);
   }
-  for (const name of ROW_FIELDS) {
+  for (const [name, limit] of Object.entries(ROW_LIMITS)) {
     const rows = out[name];
-    if (Array.isArray(rows)) {
+    if (Array.isArray(rows) && rows.length <= limit) {
       out[name] = rows.map((row: unknown) =>
         row && typeof row === "object"
           ? { ...row, textMd: one((row as { textMd?: unknown }).textMd) }

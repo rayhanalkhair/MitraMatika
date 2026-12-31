@@ -54,6 +54,12 @@ const TIMES: Record<string, string> = {
 };
 const SUPERSCRIPTS: Record<string, string> = { "²": "2", "³": "3" };
 
+/** The longest text any field or problem may hold. Longer ones are not to be read for maths. */
+export const PLAIN_MATH_MAX = 4_000;
+// Brackets, roots and signs inside one another beyond this are not a school expression.
+const MAX_DEPTH = 100;
+const CLOSING_PUNCTUATION = "….,;:?";
+
 const TOKEN = /(\d+(?:[.,]\d+)*)|([A-Za-z]+)|(<=|>=|!=|[≤≥≠<>=+\-−±*×÷/^(){}√π°%²³,:])/y;
 
 // Letters written together that are algebra: a single letter, pairs such as `ax` or `xy`, and any
@@ -116,8 +122,13 @@ function chunksOf(line: string, from: number): Chunk[] {
     const raw = match[0];
     const start = match.index;
     // A lone ":" divides; other closing punctuation belongs to the sentence.
-    const punctuation = raw === ":" ? "" : (/(?:…|[.,;:?])+$/.exec(raw)?.[0] ?? "");
-    const word = raw.slice(0, raw.length - punctuation.length);
+    // Counted from the end: a pattern anchored there takes quadratic time on a long run.
+    let cut = raw.length;
+    while (raw !== ":" && cut > 0 && CLOSING_PUNCTUATION.includes(raw.charAt(cut - 1))) {
+      cut -= 1;
+    }
+    const punctuation = raw.slice(cut);
+    const word = raw.slice(0, cut);
     const before = chunks.at(-1);
     const afterNumber =
       before?.punctuation === "" &&
@@ -154,6 +165,7 @@ interface Value {
 // Reads one run of tokens as LaTeX; throws Unsure when it is not one plain expression.
 class Reader {
   private at = 0;
+  private depth = 0;
   triggered = false;
 
   constructor(private readonly tokens: Token[]) {}
@@ -238,7 +250,15 @@ class Reader {
     return latex;
   }
 
+  // Every nesting passes through here.
   private signed(): Value {
+    if (++this.depth > MAX_DEPTH) throw new Unsure();
+    const value = this.unsigned();
+    this.depth -= 1;
+    return value;
+  }
+
+  private unsigned(): Value {
     const sign = this.peek();
     if (!sign || !(sign.text === "-" || sign.text === "−" || sign.text === "+")) {
       return this.group();
@@ -542,9 +562,6 @@ export function withPlainMath(text: string): string {
   return text.split("\n").map(lineWithMath).join("\n");
 }
 
-// Longer than any field that holds maths, so it cannot come from one.
-const LONGEST_STORED = 4000;
-
 const COMMANDS: Record<string, string> = {
   "\\times": "*",
   "\\div": "÷",
@@ -617,7 +634,7 @@ function plainFormula(latex: string, root: string, pi: string): string | null {
  * unless saving the answer would store exactly that text again.
  */
 export function asTyped(stored: string): string {
-  if (stored.length > LONGEST_STORED || !stored.includes("$")) return stored;
+  if (stored.length > PLAIN_MATH_MAX || !stored.includes("$")) return stored;
   for (const [root, pi] of [
     ["sqrt", "pi"],
     ["√", "π"],
