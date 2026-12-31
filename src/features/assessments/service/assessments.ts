@@ -2,7 +2,7 @@
 // model. The caller applies `runAsUser`, so every statement also runs under RLS (Ruling R1); each
 // one names owner_id as well. A trashed assessment (deleted_at set) is invisible here.
 import "server-only";
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
 import {
   assessmentItems,
   assessments,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/db/schema";
 import { err, ok, type Result } from "@/lib/result";
 import { DEFAULT_SECTION_TITLE, type AssessmentInput } from "../schema/assessment";
+import { ASSESSMENT_PAGE_SIZE, type AssessmentQuery } from "../schema/list-query";
 import { loadItems, type EditorSection } from "./editor-items";
 import { isUuid, lockAssessment, type AssessmentDb } from "./lock";
 import { SCORING_MODES, type ScoringMode } from "./scoring";
@@ -161,21 +162,49 @@ export interface AssessmentListItem {
   updatedAt: string;
 }
 
-/** The owner's assessments, most recently changed first, trashed ones left out. */
+export interface AssessmentPage {
+  items: AssessmentListItem[];
+  /** How many assessments the filters keep. */
+  total: number;
+  page: number;
+  pageCount: number;
+}
+
+/**
+ * One page of the owner's assessments, most recently changed first, searched and filtered,
+ * trashed ones left out.
+ */
 export async function listAssessments(
   tx: AssessmentDb,
   ownerId: string,
-): Promise<AssessmentListItem[]> {
+  query: AssessmentQuery,
+): Promise<AssessmentPage> {
+  const filters = [eq(assessments.ownerId, ownerId), isNull(assessments.deletedAt)];
+  if (query.q !== undefined) {
+    // LIKE wildcards in the search words are matched literally.
+    filters.push(ilike(assessments.title, `%${query.q.replace(/[\\%_]/g, "\\$&")}%`));
+  }
+  if (query.kind) filters.push(eq(assessments.kind, query.kind));
+  if (query.grade) filters.push(eq(assessments.grade, query.grade));
+  if (query.status) filters.push(eq(assessments.status, query.status));
+
+  const [{ total }] = await tx
+    .select({ total: count() })
+    .from(assessments)
+    .where(and(...filters));
+  const pageCount = Math.max(1, Math.ceil(total / ASSESSMENT_PAGE_SIZE));
+  const page = Math.min(query.page, pageCount);
   const rows = await tx
     .select()
     .from(assessments)
-    .where(and(eq(assessments.ownerId, ownerId), isNull(assessments.deletedAt)))
+    .where(and(...filters))
     .orderBy(
       desc(assessments.updatedAt),
       desc(assessments.createdAt),
       asc(assessments.id),
-    );
-  if (rows.length === 0) return [];
+    )
+    .limit(ASSESSMENT_PAGE_SIZE)
+    .offset((page - 1) * ASSESSMENT_PAGE_SIZE);
   const ids = rows.map((row) => row.id);
   const itemCounts = await tx
     .select({ id: assessmentItems.assessmentId, n: count() })
@@ -199,7 +228,7 @@ export async function listAssessments(
     .groupBy(assessmentSections.assessmentId);
   const itemsBy = new Map(itemCounts.map((row) => [row.id, row.n]));
   const sectionsBy = new Map(sectionCounts.map((row) => [row.id, row.n]));
-  return rows.map((row) => ({
+  const items = rows.map((row): AssessmentListItem => ({
     id: row.id,
     title: row.title,
     kind: row.kind as AssessmentInput["kind"],
@@ -210,6 +239,7 @@ export async function listAssessments(
     sectionCount: sectionsBy.get(row.id) ?? 0,
     updatedAt: row.updatedAt.toISOString(),
   }));
+  return { items, total, page, pageCount };
 }
 
 export interface AssessmentEditorView {

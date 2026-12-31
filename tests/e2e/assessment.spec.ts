@@ -109,7 +109,8 @@ test.describe("assessment builder and export", () => {
   }) => {
     await setScenario(request, "valid");
     await page.goto("/assessment-builder");
-    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await page.getByRole("button", { name: "Buat asesmen" }).click();
+    const form = page.getByRole("dialog", { name: "Asesmen baru" });
     await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await form.getByLabel("Judul", { exact: true }).fill(TITLE);
     // The default template is preselected for a new assessment.

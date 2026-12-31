@@ -20,6 +20,7 @@ import {
 import { logger } from "@/lib/logger";
 import type { AnyDb } from "@/features/generation";
 import {
+  assessmentQuerySchema,
   getAssessmentEditor,
   listAssessments,
   updateAssessment,
@@ -131,7 +132,7 @@ describe("trashAssessment", () => {
         now: NOW,
       });
       const visible = await asUser(database, USER_A, async (tx) => ({
-        list: await listAssessments(tx, USER_A),
+        list: (await listAssessments(tx, USER_A, assessmentQuerySchema.parse({}))).items,
         recent: await getRecentAssessments(tx, { ownerId: USER_A }),
         editor: await getAssessmentEditor(tx, {
           ownerId: USER_A,

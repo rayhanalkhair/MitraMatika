@@ -20,7 +20,10 @@ export type {
   AssessmentDb,
   AssessmentEditorView,
   AssessmentListItem,
+  AssessmentPage,
 } from "./service/assessments";
+export { ASSESSMENT_PAGE_SIZE, assessmentQuerySchema } from "./schema/list-query";
+export type { AssessmentQuery } from "./schema/list-query";
 export { isUuid } from "./service/lock";
 export { listBankedSince, loadPicker } from "./service/picker";
 export type { BankedSinceItem, PickerView } from "./service/picker";

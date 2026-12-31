@@ -324,7 +324,8 @@ test.describe("every built type in one request", () => {
 
     // Into an assessment: the picker lists the newest first, the nine just saved.
     await page.goto("/assessment-builder");
-    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await page.getByRole("button", { name: "Buat asesmen" }).click();
+    const form = page.getByRole("dialog", { name: "Asesmen baru" });
     await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await form
       .getByLabel("Judul", { exact: true })
@@ -455,7 +456,8 @@ test.describe("figures", () => {
     await expect(page.getByText("5 soal tersimpan", { exact: true })).toBeVisible();
 
     await page.goto("/assessment-builder");
-    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await page.getByRole("button", { name: "Buat asesmen" }).click();
+    const form = page.getByRole("dialog", { name: "Asesmen baru" });
     await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await form
       .getByLabel("Judul", { exact: true })
@@ -564,7 +566,8 @@ test.describe("a stimulus set", () => {
     await expectNoHorizontalScroll(page, "a bank with a set");
 
     await page.goto("/assessment-builder");
-    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await page.getByRole("button", { name: "Buat asesmen" }).click();
+    const form = page.getByRole("dialog", { name: "Asesmen baru" });
     await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await form
       .getByLabel("Judul", { exact: true })
