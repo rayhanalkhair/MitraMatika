@@ -47,7 +47,8 @@
       "previous": "Previous month",
       "next": "Next month",
       "clear": "Clear",
-      "today": "Today"
+      "today": "Today",
+      "invalid": "Not a date. Write it as dd/mm/yyyy, for example 25/08/2026."
     },
     "filterBar": {
       "title": "Filter",

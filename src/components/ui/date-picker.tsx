@@ -50,6 +50,8 @@ const FOOT_CLASS =
 /**
  * A date field in the app's own look, in place of a native date input: typed and shown as
  * dd/mm/yyyy, with a calendar. A hidden input carries `name`, so a plain form posts the value.
+ * Without a `value` it also says that typed text is not a date, and holds its form back; with one,
+ * the errors are the caller's.
  */
 export function DatePicker(props: DatePickerProps) {
   // A new default (another URL, say) starts the field again, as in Select.
@@ -73,7 +75,18 @@ function PickerField({
   const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const cursorRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const errorId = useId();
   const current = value ?? own;
+  const wrong = value === undefined && current !== "" && !dayOf(current);
+  // Said once the field has been left or its form sent, not while the date is being typed.
+  const [judged, setJudged] = useState(false);
+  const said = wrong && judged;
+  const problem = wrong ? t("invalid") : "";
+
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(problem);
+  }, [problem]);
 
   const commit = (next: string) => {
     setOwn(next);
@@ -86,55 +99,74 @@ function PickerField({
   };
 
   return (
-    <div className="relative min-w-0">
-      <input
-        {...input}
-        ref={ref}
-        type="text"
-        value={draft ?? toDisplayDate(current)}
-        placeholder={t("format")}
-        inputMode="numeric"
-        autoComplete="off"
-        disabled={disabled}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          commit(toIsoDate(event.target.value));
-        }}
-        onBlur={() => {
-          setDraft(null);
-          onBlur?.();
-        }}
-        className={cn(inputClass, "disabled:opacity-60", className, "pr-12")}
-      />
-      <input type="hidden" name={name} value={current} />
-      <Popover.Root open={open} onOpenChange={setOpen}>
-        <Popover.Trigger
-          aria-label={t("pick")}
+    <div className="min-w-0">
+      <div className="relative">
+        <input
+          {...input}
+          // Only a form that holds the value itself passes a ref, and it needs no validity set.
+          ref={ref ?? inputRef}
+          type="text"
+          value={draft ?? toDisplayDate(current)}
+          placeholder={t("format")}
+          inputMode="numeric"
+          autoComplete="off"
           disabled={disabled}
-          className={cn(
-            NAV_CLASS,
-            "absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60",
-          )}
-        >
-          <CalendarDays aria-hidden="true" className="size-4" />
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Positioner
-            sideOffset={4}
-            align="end"
-            collisionPadding={8}
-            className="z-50"
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setJudged(false);
+            commit(toIsoDate(event.target.value));
+          }}
+          onBlur={() => {
+            setDraft(null);
+            setJudged(true);
+            onBlur?.();
+          }}
+          // The field says it itself, in place of the browser's bubble.
+          onInvalid={(event) => {
+            event.preventDefault();
+            setJudged(true);
+            const field = event.currentTarget;
+            if (field.form?.querySelector(":invalid") === field) field.focus();
+          }}
+          aria-invalid={said || input["aria-invalid"]}
+          aria-describedby={said ? errorId : input["aria-describedby"]}
+          className={cn(inputClass, "disabled:opacity-60", className, "pr-12")}
+        />
+        <input type="hidden" name={name} value={current} />
+        <Popover.Root open={open} onOpenChange={setOpen}>
+          <Popover.Trigger
+            aria-label={t("pick")}
+            disabled={disabled}
+            className={cn(
+              NAV_CLASS,
+              "absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60",
+            )}
           >
-            <Popover.Popup
-              aria-label={t("pick")}
-              initialFocus={cursorRef}
-              className="rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+            <CalendarDays aria-hidden="true" className="size-4" />
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner
+              sideOffset={4}
+              align="end"
+              collisionPadding={8}
+              className="z-50"
             >
-              <Calendar chosen={current} cursorRef={cursorRef} onChoose={choose} />
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
+              <Popover.Popup
+                aria-label={t("pick")}
+                initialFocus={cursorRef}
+                className="rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+              >
+                <Calendar chosen={current} cursorRef={cursorRef} onChoose={choose} />
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
+      {said && (
+        <p id={errorId} role="alert" className="mt-1 text-sm text-destructive">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }

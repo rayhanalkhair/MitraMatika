@@ -224,7 +224,7 @@ export function BankFilters({
               }))}
             />
           </FilterField>
-          <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+          <label className="flex min-h-11 items-center gap-3 self-end text-sm font-medium">
             <input
               type="checkbox"
               name="stimulus"

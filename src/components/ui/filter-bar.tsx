@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
 } from "react";
@@ -55,6 +56,11 @@ const FILLED = cn(BUTTON, "bg-primary text-primary-foreground hover:bg-primary-h
 const WIDE = "(min-width: 640px)";
 const FOCUSABLE =
   "a[href], button:not(:disabled), input:not(:disabled):not([type=hidden]):not([aria-hidden]), [tabindex='0']";
+
+// A field's message appears as the field is left and would move a button from under the pointer.
+const stayPut = (event: MouseEvent) => {
+  event.preventDefault();
+};
 
 export function FilterField({
   label,
@@ -265,15 +271,20 @@ export function FilterBar({
         <div
           key={round}
           ref={fieldsRef}
-          className="grid min-w-0 grid-cols-1 content-start items-end gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid min-w-0 grid-cols-1 content-start items-start gap-3 sm:grid-cols-2 lg:grid-cols-4"
         >
           {fields}
         </div>
         <div className="mt-auto flex justify-end gap-2 border-t pt-4">
-          <button type="button" onClick={cancel} className={OUTLINED}>
+          <button
+            type="button"
+            onMouseDown={stayPut}
+            onClick={cancel}
+            className={OUTLINED}
+          >
             {t("cancel")}
           </button>
-          <button type="submit" className={FILLED}>
+          <button type="submit" onMouseDown={stayPut} className={FILLED}>
             {t("apply")}
           </button>
         </div>

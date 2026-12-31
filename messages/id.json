@@ -47,7 +47,8 @@
       "previous": "Bulan sebelumnya",
       "next": "Bulan berikutnya",
       "clear": "Hapus",
-      "today": "Hari ini"
+      "today": "Hari ini",
+      "invalid": "Tanggal tidak dikenali. Tulis sebagai dd/mm/yyyy, misalnya 25/08/2026."
     },
     "filterBar": {
       "title": "Filter",
