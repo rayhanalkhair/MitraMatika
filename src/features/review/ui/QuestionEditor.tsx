@@ -20,6 +20,7 @@ import { COGNITIVE_LEVELS, OPTION_LABELS } from "@/lib/question-types";
 import { useFocusFirstInvalid } from "@/lib/forms/focus-first-invalid";
 import { editQuestionAction, type EditQuestionResult } from "../actions/edit-question";
 import {
+  asTypedForm,
   editFormSchemaFor,
   type EditFormValues,
   type EditInput,
@@ -208,7 +209,11 @@ export function QuestionEditor({
   const t = useTranslations("review.edit");
   const router = useRouter();
   const base = useId();
-  const [saved] = useState(() => toForm(initial, figure));
+  // An own question is edited as it was typed; saving it unchanged stores the same texts.
+  const [saved] = useState(() => {
+    const stored = toForm(initial, figure);
+    return own ? asTypedForm(stored) : stored;
+  });
   // The server render and the first browser render show the saved question; an unsaved draft of
   // an earlier visit is applied right after hydration (see the effect below).
   const form = useForm<EditFormValues, unknown, EditInput>({

@@ -541,3 +541,92 @@ export function withPlainMath(text: string): string {
   if (/[$\\]/.test(text) || OWN_OPERATION.test(text)) return text;
   return text.split("\n").map(lineWithMath).join("\n");
 }
+
+// Longer than any field that holds maths, so it cannot come from one.
+const LONGEST_STORED = 4000;
+
+const COMMANDS: Record<string, string> = {
+  "\\times": "*",
+  "\\div": "÷",
+  "\\le": "<=",
+  "\\ge": ">=",
+  "\\ne": "!=",
+  "\\pm": "±",
+};
+
+// The index of the brace that closes the one at `open`, or -1.
+function closingBrace(latex: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < latex.length; i++) {
+    if (latex[i] === "{") depth += 1;
+    else if (latex[i] === "}" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+const PIECE = /\\frac\{|\\sqrt\{|\^\{|\^\\circ|\\%|\\[a-z]+|[\s\S]/y;
+const SINGLE = /^-?(?:\d+(?:[.,]\d+)*|[A-Za-z])$/;
+const TOP = /^-?(?:[\w.,^²³]|sqrt\([^()]*\))+$/;
+const BOTTOM = /^(?:\d+(?:[.,]\d+)*|[A-Za-z]|pi|π|(?:sqrt|√)\([^()]*\))(?:\^\w+)?$/;
+
+// One formula of `withPlainMath` as the plain maths it was read from, or null when it holds
+// something that function never writes.
+function plainFormula(latex: string, root: string, pi: string): string | null {
+  let out = "";
+  let at = 0;
+  // The text of the braced group that starts at `open`; moves past it.
+  const group = (open: number) => {
+    const close = closingBrace(latex, open);
+    if (close < 0) return null;
+    at = close + 1;
+    return plainFormula(latex.slice(open + 1, close), root, pi);
+  };
+  while (at < latex.length) {
+    PIECE.lastIndex = at;
+    const piece = PIECE.exec(latex)?.[0] ?? "";
+    at += piece.length;
+    if (piece === "\\frac{") {
+      const top = group(at - 1);
+      if (top === null || latex[at] !== "{") return null;
+      const bottom = group(at);
+      if (bottom === null) return null;
+      out += `${TOP.test(top) ? top : `(${top})`}/${BOTTOM.test(bottom) ? bottom : `(${bottom})`}`;
+    } else if (piece === "\\sqrt{") {
+      const inside = group(at - 1);
+      if (inside === null) return null;
+      out += `${root}(${inside})`;
+    } else if (piece === "^{") {
+      const exponent = group(at - 1);
+      if (exponent === null) return null;
+      out += SINGLE.test(exponent) ? `^${exponent}` : `^(${exponent})`;
+    } else if (piece === "^\\circ") out += "°";
+    else if (piece === "\\%") out += "%";
+    else if (piece === "\\pi") out += pi;
+    else if (piece in COMMANDS) {
+      // The space a command needs after it was not typed when there was none before it.
+      if (latex[at] === " " && !/(^|\s)$/.test(out)) at += 1;
+      out += COMMANDS[piece];
+    } else if (/^[\\{}]/.test(piece)) return null;
+    else out += piece;
+  }
+  return out;
+}
+
+/**
+ * A stored text as it was typed: the inverse of `withPlainMath`. It answers with the stored text
+ * unless saving the answer would store exactly that text again.
+ */
+export function asTyped(stored: string): string {
+  if (stored.length > LONGEST_STORED || !stored.includes("$")) return stored;
+  for (const [root, pi] of [
+    ["sqrt", "pi"],
+    ["√", "π"],
+  ]) {
+    const typed = stored.replace(
+      /\$([^$\n]+)\$/g,
+      (whole, latex: string) => plainFormula(latex, root, pi) ?? whole,
+    );
+    if (withPlainMath(typed) === stored) return typed;
+  }
+  return stored;
+}
