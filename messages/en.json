@@ -48,6 +48,15 @@
       "next": "Next month",
       "clear": "Clear",
       "today": "Today"
+    },
+    "filterBar": {
+      "title": "Filter",
+      "close": "Close filters",
+      "cancel": "Cancel",
+      "apply": "Apply",
+      "active": "Active filters",
+      "remove": "Remove filter: {label}",
+      "reset": "Reset"
     }
   },
   "buatSoal": {

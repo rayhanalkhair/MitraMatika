@@ -48,6 +48,15 @@
       "next": "Bulan berikutnya",
       "clear": "Hapus",
       "today": "Hari ini"
+    },
+    "filterBar": {
+      "title": "Filter",
+      "close": "Tutup filter",
+      "cancel": "Batal",
+      "apply": "Terapkan",
+      "active": "Filter aktif",
+      "remove": "Hapus filter: {label}",
+      "reset": "Atur ulang"
     }
   },
   "buatSoal": {
