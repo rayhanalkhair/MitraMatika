@@ -165,7 +165,7 @@ function DeleteAccountForm({
       onCancel={(event) => {
         if (pending) event.preventDefault();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border bg-card p-5 text-left text-base text-foreground shadow-card backdrop:bg-black/50"
+      className="motion-native m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border bg-card p-5 text-left text-base text-foreground shadow-card backdrop:bg-black/50"
     >
       <form
         ref={formRef}

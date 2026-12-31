@@ -21,7 +21,7 @@ export function RailTooltip({
         <Tooltip.Positioner side="right" sideOffset={8} className="z-50">
           <Tooltip.Popup
             data-testid="nav-tooltip"
-            className="rounded-md border border-border bg-card px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-foreground shadow-sm"
+            className="motion-fade rounded-md border border-border bg-card px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-foreground shadow-sm"
           >
             {name}
           </Tooltip.Popup>

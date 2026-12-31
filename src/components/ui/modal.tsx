@@ -53,10 +53,11 @@ export function Modal({
       }}
     >
       <Dialog.Portal keepMounted={keepMounted}>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
+        <Dialog.Backdrop className="motion-fade fixed inset-0 z-50 bg-black/40" />
         <Dialog.Popup
+          inert={!open}
           className={cn(
-            "fixed inset-0 z-50 flex flex-col bg-card text-foreground shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border data-closed:hidden",
+            "motion-dialog fixed inset-0 z-50 flex flex-col bg-card text-foreground shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border",
             className,
           )}
         >

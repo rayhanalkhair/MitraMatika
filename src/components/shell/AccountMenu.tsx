@@ -28,7 +28,7 @@ export function AccountMenu({ user }: { user: { name: string | null; email: stri
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4} collisionPadding={8} className="z-50">
-          <Menu.Popup className="w-64 max-w-(--available-width) rounded-lg border border-border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+          <Menu.Popup className="motion-pop w-64 max-w-(--available-width) rounded-lg border border-border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <Menu.Group>
               <Menu.GroupLabel className="mb-1 block border-b border-border px-3 py-2 wrap-anywhere">
                 <span className="block text-sm font-semibold text-foreground">

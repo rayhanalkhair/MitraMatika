@@ -154,7 +154,7 @@ function PickerField({
               <Popover.Popup
                 aria-label={t("pick")}
                 initialFocus={cursorRef}
-                className="rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+                className="motion-pop rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-lg"
               >
                 <Calendar chosen={current} cursorRef={cursorRef} onChoose={choose} />
               </Popover.Popup>
