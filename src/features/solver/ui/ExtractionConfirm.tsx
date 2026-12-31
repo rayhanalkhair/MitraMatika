@@ -122,12 +122,11 @@ export function ExtractionConfirm({
             id={`${id}-text`}
             value={text}
             maxLength={MAX_PROBLEM_CHARS}
-            rows={8}
             aria-describedby={`${id}-hint`}
             onChange={(event) => {
               setText(event.target.value);
             }}
-            className={cn(control, "min-h-40 py-2 leading-relaxed")}
+            className={cn(control, "h-56 resize-none py-2 leading-relaxed")}
           />
           <p id={`${id}-hint`} className="text-sm text-muted-foreground">
             {t("hint")}
