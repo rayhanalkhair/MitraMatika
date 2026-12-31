@@ -349,7 +349,7 @@ export interface TrashedTemplate {
 /** The owner's trashed templates, most recently deleted first. */
 export async function listTrashedTemplates(
   db: AnyDb,
-  input: { ownerId: string; now: Date },
+  input: { ownerId: string; now: Date; ids?: string[] },
 ): Promise<TrashedTemplate[]> {
   const { ownerId, now } = input;
   const rows = await db
@@ -363,7 +363,11 @@ export async function listTrashedTemplates(
     })
     .from(schoolTemplates)
     .where(
-      and(eq(schoolTemplates.ownerId, ownerId), isNotNull(schoolTemplates.deletedAt)),
+      and(
+        eq(schoolTemplates.ownerId, ownerId),
+        isNotNull(schoolTemplates.deletedAt),
+        input.ids && inArray(schoolTemplates.id, input.ids),
+      ),
     )
     .orderBy(desc(schoolTemplates.deletedAt), asc(schoolTemplates.id));
   if (rows.length === 0) return [];

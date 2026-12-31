@@ -372,7 +372,7 @@ export interface TrashedMaterial {
 /** The owner's trashed materials, most recently deleted first. */
 export async function listTrashedMaterials(
   db: AnyDb,
-  input: { ownerId: string; now: Date },
+  input: { ownerId: string; now: Date; ids?: string[] },
 ): Promise<TrashedMaterial[]> {
   const { ownerId, now } = input;
   const rows = await db
@@ -385,7 +385,13 @@ export async function listTrashedMaterials(
       purgeAfter: materials.purgeAfter,
     })
     .from(materials)
-    .where(and(eq(materials.ownerId, ownerId), isNotNull(materials.deletedAt)))
+    .where(
+      and(
+        eq(materials.ownerId, ownerId),
+        isNotNull(materials.deletedAt),
+        input.ids && inArray(materials.id, input.ids),
+      ),
+    )
     .orderBy(desc(materials.deletedAt), asc(materials.id));
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
@@ -619,7 +625,7 @@ export interface TrashedFolder {
 /** The owner's trashed folders, most recently deleted first. */
 export async function listTrashedFolders(
   db: AnyDb,
-  input: { ownerId: string; now: Date },
+  input: { ownerId: string; now: Date; ids?: string[] },
 ): Promise<TrashedFolder[]> {
   const rows = await db
     .select({
@@ -629,7 +635,13 @@ export async function listTrashedFolders(
       purgeAfter: folders.purgeAfter,
     })
     .from(folders)
-    .where(and(eq(folders.ownerId, input.ownerId), isNotNull(folders.deletedAt)))
+    .where(
+      and(
+        eq(folders.ownerId, input.ownerId),
+        isNotNull(folders.deletedAt),
+        input.ids && inArray(folders.id, input.ids),
+      ),
+    )
     .orderBy(desc(folders.deletedAt), asc(folders.id));
   return rows.flatMap((row) =>
     row.deletedAt && row.purgeAfter
