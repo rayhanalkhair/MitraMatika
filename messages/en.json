@@ -68,6 +68,11 @@
       "unsaved": "Your input is not saved.",
       "stay": "Go back",
       "discard": "Close without saving"
+    },
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page, number, ::group-off}"
     }
   },
   "buatSoal": {
@@ -321,9 +326,6 @@
     },
     "pagination": {
       "label": "Question bank pages",
-      "previous": "Previous",
-      "next": "Next",
-      "page": "Page {page, number, ::group-off}",
       "showing": "Showing {first, number, ::group-off}–{last, number, ::group-off} of {total, number, ::group-off} questions"
     },
     "filters": {

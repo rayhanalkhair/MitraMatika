@@ -11,7 +11,7 @@ import {
 } from "@/features/bank";
 import { ActiveFilters, BankFilters } from "@/features/bank/ui/BankFilters";
 import { BankSearch } from "@/features/bank/ui/BankSearch";
-import { Pagination } from "@/features/bank/ui/Pagination";
+import { Pagination } from "@/components/ui/pagination";
 import { BANK_PATH, bankHref, hasActiveFilters } from "@/features/bank/ui/bank-href";
 import { PageContainer } from "@/components/shell/PageContainer";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -75,14 +75,19 @@ export default async function BankSoalPage({
           matching={filtered ? list.total : undefined}
           resetHref={BANK_PATH}
         />
-        <Pagination
-          query={query}
-          page={list.page}
-          pageCount={list.pageCount}
-          total={list.total}
-          shown={list.items.length}
-          pageSize={BANK_PAGE_SIZE}
-        />
+        {list.total > 0 && (
+          <Pagination
+            label={t("pagination.label")}
+            page={list.page}
+            pageCount={list.pageCount}
+            href={(page) => bankHref(query, { page })}
+            summary={t("pagination.showing", {
+              first: (list.page - 1) * BANK_PAGE_SIZE + 1,
+              last: (list.page - 1) * BANK_PAGE_SIZE + list.items.length,
+              total: list.total,
+            })}
+          />
+        )}
       </div>
     </PageContainer>
   );

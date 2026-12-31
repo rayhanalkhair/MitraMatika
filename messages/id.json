@@ -68,6 +68,11 @@
       "unsaved": "Isian belum disimpan.",
       "stay": "Kembali",
       "discard": "Tutup tanpa menyimpan"
+    },
+    "pagination": {
+      "previous": "Sebelumnya",
+      "next": "Berikutnya",
+      "page": "Halaman {page, number, ::group-off}"
     }
   },
   "buatSoal": {
@@ -321,9 +326,6 @@
     },
     "pagination": {
       "label": "Halaman Bank Soal",
-      "previous": "Sebelumnya",
-      "next": "Berikutnya",
-      "page": "Halaman {page, number, ::group-off}",
       "showing": "Menampilkan {first, number, ::group-off}–{last, number, ::group-off} dari {total, number, ::group-off} soal"
     },
     "filters": {

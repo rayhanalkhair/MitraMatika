@@ -2,8 +2,6 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { BankQuery } from "../schema/bank-query";
-import { bankHref } from "./bank-href";
 
 const CELL =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border px-3 text-sm font-medium transition-colors duration-150";
@@ -23,36 +21,31 @@ export function pageWindow(page: number, pageCount: number): (number | null)[] {
 }
 
 export function Pagination({
-  query,
+  label,
   page,
   pageCount,
-  total,
-  shown,
-  pageSize,
+  href,
+  summary,
 }: {
-  query: BankQuery;
+  /** Names the nav, so two lists on a page stay apart. */
+  label: string;
   page: number;
   pageCount: number;
-  total: number;
-  shown: number;
-  pageSize: number;
+  href: (page: number) => string;
+  /** "Showing 21–40 of 90", in the page's own words. */
+  summary?: string;
 }) {
-  const t = useTranslations("bank.pagination");
-  if (total === 0) return null;
-  const first = (page - 1) * pageSize + 1;
-  const last = first + shown - 1;
+  const t = useTranslations("common.pagination");
   return (
     <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-      <p className="text-sm text-muted-foreground">
-        {t("showing", { first, last, total })}
-      </p>
+      <p className="text-sm text-muted-foreground">{summary}</p>
       {pageCount > 1 && (
-        <nav aria-label={t("label")}>
+        <nav aria-label={label}>
           <ul className="flex flex-wrap items-center justify-center gap-2">
             {page > 1 && (
               <li>
                 <Link
-                  href={bankHref(query, { page: page - 1 })}
+                  href={href(page - 1)}
                   rel="prev"
                   className={cn(CELL, "gap-1 bg-card hover:bg-accent")}
                 >
@@ -69,7 +62,7 @@ export function Pagination({
                   </span>
                 ) : (
                   <Link
-                    href={bankHref(query, { page: n })}
+                    href={href(n)}
                     aria-label={t("page", { page: n })}
                     aria-current={n === page ? "page" : undefined}
                     className={cn(
@@ -87,7 +80,7 @@ export function Pagination({
             {page < pageCount && (
               <li>
                 <Link
-                  href={bankHref(query, { page: page + 1 })}
+                  href={href(page + 1)}
                   rel="next"
                   className={cn(CELL, "gap-1 bg-card hover:bg-accent")}
                 >
