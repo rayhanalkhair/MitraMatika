@@ -140,7 +140,8 @@ async function loadTarget(
           },
         }
       : stored;
-  const crossCheck = stored.run?.crossCheck ?? null;
+  const found = stored.run?.crossCheck as Target["crossCheck"] | undefined;
+  const crossCheck = found ?? null;
   const mismatch = stored.run?.status === "ketidaksesuaian";
   const disagreed = mismatch && crossCheck?.verdict === "disagree";
   const contradicted = mismatch && !disagreed;
