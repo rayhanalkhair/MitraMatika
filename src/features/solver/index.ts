@@ -26,6 +26,7 @@ export type {
   StartPhotoError,
   TextSessionError,
 } from "./schema/solver";
+export { HISTORY_PAGE_SIZE, historyQuerySchema } from "./schema/history-query";
 export { sessionPrefix } from "./service/keys";
 export { solvesLeft } from "./service/quota";
 export type { SolverDb } from "./service/quota";
@@ -34,6 +35,7 @@ export {
   createTextSession,
   finalizePhotoSession,
   getSession,
+  getSessionHistory,
   listRecentSessions,
   requestAlternative,
   solveAgain,
@@ -41,6 +43,7 @@ export {
 } from "./service/sessions";
 export type {
   RecentSession,
+  SessionHistory,
   SessionState,
   SessionView,
   SolutionItem,
