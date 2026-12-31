@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useFormContext } from "react-hook-form";
+import { HintTip } from "@/components/ui/hint-tip";
 import { ANSWER_ROWS } from "@/lib/question-types";
 import {
   DIFFICULTIES,
@@ -115,7 +116,10 @@ export function QuestionsStep({
         </fieldset>
       </StepCard>
 
-      <StepCard title={t("steps.level")}>
+      <StepCard
+        title={t("steps.level")}
+        hint={<HintTip label={t("steps.level")}>{t("levelHint")}</HintTip>}
+      >
         <LevelPicker pictures={pictures} />
       </StepCard>
     </>

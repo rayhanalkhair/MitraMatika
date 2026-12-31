@@ -5,6 +5,7 @@ export function StepCard({
   title,
   named = true,
   hideTitle = false,
+  hint,
   actions,
   children,
 }: {
@@ -12,6 +13,8 @@ export function StepCard({
   // Off when the title repeats the step's own name: two regions may not share one.
   named?: boolean;
   hideTitle?: boolean;
+  // A help button right after the title.
+  hint?: ReactNode;
   // Shown at the right of the title.
   actions?: ReactNode;
   children: ReactNode;
@@ -34,6 +37,11 @@ export function StepCard({
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {heading}
           {actions}
+        </div>
+      ) : hint ? (
+        <div className="flex items-center gap-1">
+          {heading}
+          {hint}
         </div>
       ) : (
         heading

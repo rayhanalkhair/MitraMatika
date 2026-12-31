@@ -232,6 +232,24 @@ describe("GenerationForm", () => {
     expect(actionMock.fn.mock.calls[0][1].get("pictures")).toBe("on");
   });
 
+  it.each([
+    ["Tingkat berpikir", /^LOTS: mengingat/],
+    ["Gaya soal", /^Kontekstual: soal cerita/],
+    ["Gambar", /^Boleh bergambar: soal yang cocok/],
+    ["Gambar ilustrasi", /^Ya: soal cerita/],
+  ])("keeps the explanation of %s behind a help button", async (label, text) => {
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" pictures>
+        {null}
+      </GenerationForm>,
+    );
+    await toQuestions();
+    await userEvent.click(screen.getByText("Opsi lain"));
+    expect(screen.queryByText(text)).toBeNull();
+    await press(`Penjelasan: ${label}`);
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
   it("announces how the chosen number of questions is split over the levels", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     await toQuestions();
