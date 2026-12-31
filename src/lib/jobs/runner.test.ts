@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, DrizzleQueryError, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { jobRuns, jobs } from "@/lib/db/schema";
 import {
@@ -251,6 +251,30 @@ describe("runJobs", () => {
       attempts: 1,
       error: { code: "provider_busy" },
     });
+  });
+
+  it("keeps only the name and code of a query error, whose message holds the values", async () => {
+    const job = await enqueue({ maxAttempts: 1 });
+    const failures: string[] = [];
+    await run(
+      () =>
+        Promise.reject(
+          new DrizzleQueryError(
+            "insert into question_versions values ($1)",
+            ["Berapa 1 + 1?"],
+            Object.assign(new Error("duplicate key"), { code: "23505" }),
+          ),
+        ),
+      {
+        onFailure: (info) => {
+          failures.push(info.failure.message);
+          return Promise.resolve();
+        },
+      },
+    );
+    const stored = (await rowOf(job.id)).error;
+    expect(stored).toEqual({ code: "handler_error", message: "DrizzleQueryError 23505" });
+    expect(failures).toEqual(["DrizzleQueryError 23505"]);
   });
 
   it("truncates long error messages and never stores a stack", async () => {

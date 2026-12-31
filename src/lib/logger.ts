@@ -150,7 +150,7 @@ function isQueryError(link: object): boolean {
 
 // Walks `cause` and AggregateError.errors. Fails closed: a cycle, a chain deeper than
 // MAX_CAUSE_DEPTH or more than MAX_CHAIN_NODES links counts as a query error (no message).
-function chainHasQueryError(top: unknown): boolean {
+export function chainHasQueryError(top: unknown): boolean {
   const seen = new Set<unknown>();
   const stack: { link: unknown; depth: number }[] = [{ link: top, depth: 0 }];
   while (stack.length > 0) {
