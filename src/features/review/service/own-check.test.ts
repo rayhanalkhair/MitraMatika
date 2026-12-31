@@ -241,8 +241,9 @@ describe("queueing the check of an own question", () => {
   });
 
   it(
-    "stops at 30 a day per teacher and says so",
+    "stops at 15 a day per teacher and says so",
     async () => {
+      expect(OWN_CHECK_DAILY_LIMIT).toBe(15);
       for (let i = 0; i < OWN_CHECK_DAILY_LIMIT; i += 1) await save();
       const over = await save();
       expect(await allJobs()).toHaveLength(OWN_CHECK_DAILY_LIMIT);

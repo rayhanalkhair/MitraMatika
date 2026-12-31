@@ -65,7 +65,7 @@ import { readOverrideNote } from "./decision";
 import { disagreementSentence } from "./own-check-sentence";
 
 export const OWN_CHECK_JOB = "check_own_question";
-export const OWN_CHECK_DAILY_LIMIT = 30;
+export const OWN_CHECK_DAILY_LIMIT = 15;
 
 const TASK = "check_own_question";
 const ROUTE = defaultRouting.solve_independent[0];
