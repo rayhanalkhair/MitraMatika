@@ -3,6 +3,8 @@
 import { FileText, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useId, useState, useTransition } from "react";
+import { Modal } from "@/components/ui/modal";
+import { primaryButton } from "@/features/materials/ui/styles";
 import { TrashTemplateButton } from "@/features/trash/ui/TrashTemplateButton";
 import { setDefaultTemplateAction } from "../actions/set-default-template";
 import type { TemplateView } from "../schema/template";
@@ -33,27 +35,34 @@ export function TemplateCardUnavailable() {
 
 /**
  * Settings > Templat dokumen (decision 7): the teacher's templates (the default one marked, each
- * with a move-to-trash button), the form of the chosen one with its live letterhead preview, and a
- * new-template form. Takes plain
- * data only, so it can sit under the server page.
+ * with a move-to-trash button), and a dialog with the form and live letterhead preview to create
+ * or change one. Takes plain data only, so it can sit under the server page.
  */
 export function TemplateCard({ templates }: { templates: TemplateView[] }) {
   const t = useTranslations("settings.templates");
   const headingId = useId();
   const descriptionId = useId();
-  const [selectedId, setSelectedId] = useState<string>(templates[0]?.id ?? NEW);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState("");
   const [problem, setProblem] = useState("");
   const [pending, startTransition] = useTransition();
-  // A selected template that left the list (moved to the trash) hands over to the first one left.
-  const selected =
-    templates.find((template) => template.id === selectedId) ??
-    (selectedId === NEW ? null : (templates[0] ?? null));
+  const template = templates.find((candidate) => candidate.id === editing) ?? null;
+  // A template that left the list (moved to the trash) takes its open form with it.
+  const open = editing === NEW || template !== null;
+
+  function openForm(id: string) {
+    setNotice("");
+    setProblem("");
+    setDirty(false);
+    setEditing(id);
+  }
 
   const onSaved = useCallback((message: string, templateId?: string) => {
     setProblem("");
     setNotice(message);
-    if (templateId) setSelectedId(templateId);
+    // A new template stays open, now that it can take a logo.
+    setEditing((current) => (current === NEW && templateId ? templateId : null));
   }, []);
 
   function makeDefault(templateId: string) {
@@ -75,9 +84,21 @@ export function TemplateCard({ templates }: { templates: TemplateView[] }) {
       className="flex min-w-0 flex-col gap-5 rounded-lg border border-border bg-card p-5 shadow-card"
     >
       <div className="flex flex-col gap-2">
-        <h2 id={headingId} className="font-heading text-lg font-bold">
-          {t("heading")}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id={headingId} className="font-heading text-lg font-bold">
+            {t("heading")}
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              openForm(NEW);
+            }}
+            className={primaryButton}
+          >
+            <Plus aria-hidden className="size-4" />
+            {t("create")}
+          </button>
+        </div>
         <p id={descriptionId} className="text-sm text-muted-foreground">
           {t("description")}
         </p>
@@ -90,11 +111,7 @@ export function TemplateCard({ templates }: { templates: TemplateView[] }) {
           {templates.map((template) => (
             <li
               key={template.id}
-              className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-3 ${
-                template.id === selected?.id
-                  ? "border-primary bg-accent"
-                  : "border-border"
-              }`}
+              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border p-3"
             >
               <FileText aria-hidden className="size-5 shrink-0 text-primary" />
               <div className="flex min-w-0 grow flex-col">
@@ -124,11 +141,9 @@ export function TemplateCard({ templates }: { templates: TemplateView[] }) {
               )}
               <button
                 type="button"
-                aria-pressed={template.id === selected?.id}
                 aria-label={t("edit", { name: template.name })}
                 onClick={() => {
-                  setNotice("");
-                  setSelectedId(template.id);
+                  openForm(template.id);
                 }}
                 className={`${smallButtonClass} border border-border bg-card hover:bg-muted`}
               >
@@ -138,21 +153,6 @@ export function TemplateCard({ templates }: { templates: TemplateView[] }) {
             </li>
           ))}
         </ul>
-      )}
-
-      {templates.length > 0 && (
-        <button
-          type="button"
-          aria-pressed={selected === null}
-          onClick={() => {
-            setNotice("");
-            setSelectedId(NEW);
-          }}
-          className={`${smallButtonClass} self-start border border-border bg-card text-primary hover:bg-muted`}
-        >
-          <Plus aria-hidden className="size-4" />
-          {t("newTemplate")}
-        </button>
       )}
 
       {/* Always mounted (not display:none when empty) so the first notice is announced. */}
@@ -165,7 +165,25 @@ export function TemplateCard({ templates }: { templates: TemplateView[] }) {
         </p>
       )}
 
-      <TemplateForm key={selected?.id ?? NEW} template={selected} onSaved={onSaved} />
+      <Modal
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) setEditing(null);
+        }}
+        title={editing === NEW ? t("newHeading") : t("editHeading")}
+        confirmClose={dirty}
+        className="sm:max-w-5xl"
+      >
+        <p role="status" className="mb-3 text-sm text-muted-foreground empty:mb-0">
+          {notice}
+        </p>
+        <TemplateForm
+          key={editing}
+          template={template}
+          onSaved={onSaved}
+          onDirtyChange={setDirty}
+        />
+      </Modal>
     </section>
   );
 }

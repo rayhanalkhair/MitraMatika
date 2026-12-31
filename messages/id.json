@@ -1245,7 +1245,7 @@
     "templates": {
       "heading": "Templat dokumen",
       "description": "Kop sekolah, logo, dan format cetak untuk naskah soal, kunci jawaban, dan pembahasan. Templat default dipakai untuk asesmen baru.",
-      "empty": "Belum ada templat. Buat yang pertama di bawah ini.",
+      "empty": "Belum ada templat.",
       "loadFailed": "Templat dokumen tidak bisa dimuat. Muat ulang halaman ini untuk mencoba lagi.",
       "listLabel": "Daftar templat",
       "defaultBadge": "Default",
@@ -1253,7 +1253,6 @@
       "makeDefaultShort": "Jadikan default",
       "edit": "Ubah: {name}",
       "editShort": "Ubah",
-      "newTemplate": "Templat baru",
       "editHeading": "Ubah templat",
       "newHeading": "Templat baru",
       "submit": "Simpan templat",
@@ -1331,12 +1330,17 @@
         "schoolPlaceholder": "Nama sekolah",
         "logoAlt": "Logo sekolah",
         "subject": "Mata pelajaran: {subject}"
-      }
+      },
+      "create": "Buat templat"
     },
     "language": {
       "heading": "Bahasa",
       "description": "Pilih bahasa tampilan aplikasi. Soal yang dibuat tetap berbahasa Indonesia.",
       "groupLabel": "Bahasa tampilan"
+    },
+    "tabs": {
+      "label": "Bagian pengaturan",
+      "delete": "Hapus akun"
     }
   },
   "privacy": {
@@ -1364,7 +1368,7 @@
     "studentsTitle": "Tanpa data siswa",
     "students": "MitraMatika tidak mengumpulkan data siswa. Jangan menulis nama atau data pribadi siswa di dalam aplikasi; data seperti itu tidak boleh dikirim ke layanan AI mana pun.",
     "deleteTitle": "Menghapus akun",
-    "delete": "Anda bisa menghapus akun kapan saja di Pengaturan, bagian Akun. Akun, sesi, soal, dan semua pekerjaan Anda ikut terhapus, termasuk berkas Anda di Cloudflare R2; jika sebagian berkas gagal terhapus, sisanya tidak lagi bisa dibuka lewat aplikasi. Yang tersisa: catatan bahwa sebuah akun telah dihapus, tanpa nama atau email, hanya berisi bentuk acak satu arah dari ID akun; catatan aktivitas dan galat sebelumnya, dengan ID akun Anda dihapus; dan cadangan basis data mingguan, yang menyimpan salinan data Anda paling lama 8 minggu sampai cadangan itu dihapus. Resend menyimpan catatannya sendiri tentang email yang dikirim kepada Anda.",
+    "delete": "Anda bisa menghapus akun kapan saja di Pengaturan, bagian Hapus akun. Akun, sesi, soal, dan semua pekerjaan Anda ikut terhapus, termasuk berkas Anda di Cloudflare R2; jika sebagian berkas gagal terhapus, sisanya tidak lagi bisa dibuka lewat aplikasi. Yang tersisa: catatan bahwa sebuah akun telah dihapus, tanpa nama atau email, hanya berisi bentuk acak satu arah dari ID akun; catatan aktivitas dan galat sebelumnya, dengan ID akun Anda dihapus; dan cadangan basis data mingguan, yang menyimpan salinan data Anda paling lama 8 minggu sampai cadangan itu dihapus. Resend menyimpan catatannya sendiri tentang email yang dikirim kepada Anda.",
     "back": "Kembali ke halaman masuk"
   },
   "assessments": {

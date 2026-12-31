@@ -1245,7 +1245,7 @@
     "templates": {
       "heading": "Document templates",
       "description": "School letterhead, logo and print format for question papers, answer keys and solutions. The default template is used for new assessments.",
-      "empty": "No templates yet. Create the first one below.",
+      "empty": "No templates yet.",
       "loadFailed": "The document templates could not be loaded. Reload this page to try again.",
       "listLabel": "Templates",
       "defaultBadge": "Default",
@@ -1253,7 +1253,6 @@
       "makeDefaultShort": "Make default",
       "edit": "Edit: {name}",
       "editShort": "Edit",
-      "newTemplate": "New template",
       "editHeading": "Edit template",
       "newHeading": "New template",
       "submit": "Save template",
@@ -1331,12 +1330,17 @@
         "schoolPlaceholder": "School name",
         "logoAlt": "School logo",
         "subject": "Subject: {subject}"
-      }
+      },
+      "create": "New template"
     },
     "language": {
       "heading": "Language",
       "description": "Choose the display language of the app. Generated questions stay in Indonesian.",
       "groupLabel": "Display language"
+    },
+    "tabs": {
+      "label": "Settings sections",
+      "delete": "Delete account"
     }
   },
   "privacy": {
@@ -1364,7 +1368,7 @@
     "studentsTitle": "No student data",
     "students": "MitraMatika does not collect student data. Do not write student names or other personal student data in the app; such data must never be sent to any AI service.",
     "deleteTitle": "Deleting your account",
-    "delete": "You can delete your account at any time in Settings, under Account. Your account, your sessions, your questions and the rest of your work are deleted with it, including your files in Cloudflare R2; if some files fail to be deleted, the rest can no longer be opened through the app. What remains: a record that an account was deleted, which holds no name or email, only a one-way scrambled form of the account ID; earlier activity and error records, with your account ID removed; and the weekly database backups, which keep a copy of your data for up to 8 weeks until they are deleted. Resend keeps its own log of the emails it sent you.",
+    "delete": "You can delete your account at any time in Settings, under Delete account. Your account, your sessions, your questions and the rest of your work are deleted with it, including your files in Cloudflare R2; if some files fail to be deleted, the rest can no longer be opened through the app. What remains: a record that an account was deleted, which holds no name or email, only a one-way scrambled form of the account ID; earlier activity and error records, with your account ID removed; and the weekly database backups, which keep a copy of your data for up to 8 weeks until they are deleted. Resend keeps its own log of the emails it sent you.",
     "back": "Back to sign in"
   },
   "assessments": {

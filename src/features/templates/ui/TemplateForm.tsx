@@ -214,9 +214,12 @@ function LivePreview({
 export function TemplateForm({
   template,
   onSaved,
+  onDirtyChange,
 }: {
   template: TemplateView | null;
   onSaved: (message: string, templateId?: string) => void;
+  /** Told whether something typed or chosen is not saved yet. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useTranslations("settings.templates");
   const tWorking = useTranslations("auth");
@@ -233,9 +236,12 @@ export function TemplateForm({
   // Form fills them only after hydration, so the server render (and a browser without JavaScript)
   // would show empty fields without them.
   const { register } = form;
-  const { errors } = form.formState;
+  const { errors, isDirty } = form.formState;
   const id = useId();
-  const headingId = useId();
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   useEffect(() => {
     if (state.savedAt !== undefined) onSaved(t("saved"), state.templateId);
@@ -248,14 +254,8 @@ export function TemplateForm({
   };
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="grid min-w-0 grid-cols-1 items-start gap-6 border-t border-border pt-5 lg:grid-cols-12"
-    >
+    <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-12">
       <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
-        <h3 id={headingId} className="font-heading text-base font-semibold">
-          {template ? t("editHeading") : t("newHeading")}
-        </h3>
         <form
           ref={formRef}
           onSubmit={onSubmit}
@@ -440,9 +440,9 @@ export function TemplateForm({
           <p className="text-sm text-muted-foreground">{t("logo.saveFirst")}</p>
         )}
       </div>
-      <div className="min-w-0 lg:sticky lg:top-6 lg:col-span-5">
+      <div className="min-w-0 lg:sticky lg:top-0 lg:col-span-5">
         <LivePreview control={form.control} logo={logoSrc(template)} />
       </div>
-    </section>
+    </div>
   );
 }

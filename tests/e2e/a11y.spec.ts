@@ -42,13 +42,13 @@ test.describe("accessibility after a failed submit", () => {
   test("axe is clean on the templates card in Settings after a submit without a name", async ({
     page,
   }) => {
-    await page.goto("/settings");
+    await page.goto("/settings?tab=templates");
     const card = page.getByRole("region", { name: "Templat dokumen" });
     await expect(card).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
-    // The "new template" form, whatever templates already exist (an edit form may sit above it).
-    const form = card
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Templat baru" }) });
+    const form = page.getByRole("dialog", { name: "Templat baru" });
+    await submitUntil(card.getByRole("button", { name: "Buat templat" }), () =>
+      expect(form).toBeVisible({ timeout: 2_000 }),
+    );
     await submitUntil(form.getByRole("button", { name: "Simpan templat" }), () =>
       expect(form.getByLabel("Nama templat", { exact: true })).toHaveAttribute(
         "aria-invalid",
