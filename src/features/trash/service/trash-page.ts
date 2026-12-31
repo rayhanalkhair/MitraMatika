@@ -124,7 +124,8 @@ function matching(
     db
       .select(columns("solver_session", solverSessions))
       .from(solverSessions)
-      .where(where(solverSessions, solverText)),
+      // What was typed too: its maths is rewritten as formulas in the confirmed text.
+      .where(where(solverSessions, solverText, solverSessions.inputText)),
   ).as("trash_rows");
   return { all, filter: query.kind ? eq(all.kind, query.kind) : undefined };
 }
