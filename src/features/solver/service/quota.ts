@@ -11,7 +11,6 @@ import { and, count, eq, exists, gte, inArray, or, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { AnyRelations } from "drizzle-orm/relations";
 import { aiCalls, jobs } from "@/lib/db/schema";
-import { AiImageError, AiPolicyError, AiQuotaError } from "@/lib/ai";
 import { jakartaDayWindow } from "@/features/generation";
 import {
   ALTERNATIVE_METHOD_JOB,
@@ -31,19 +30,6 @@ export async function lockSolverOwner(tx: SolverDb, ownerId: string): Promise<vo
 
 const LIVE = ["queued", "running", "deferred"];
 
-/** A gateway refusal raised before any provider call (images, policy, budget). */
-export function neverSent(
-  error: unknown,
-  spent: { inputTokens: number; outputTokens: number },
-): boolean {
-  return (
-    spent.inputTokens === 0 &&
-    spent.outputTokens === 0 &&
-    (error instanceof AiQuotaError ||
-      error instanceof AiPolicyError ||
-      error instanceof AiImageError)
-  );
-}
 // A settled ai_calls row of the job: a provisional `reserved` row whose run died before its call
 // (or mid-call) does not count once the job is no longer live (D1, like OCR R21).
 const reachedModel = exists(

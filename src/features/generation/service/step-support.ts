@@ -1,4 +1,5 @@
 import {
+  AiImageError,
   AiOutputError,
   AiPolicyError,
   AiProviderError,
@@ -50,6 +51,20 @@ export const PROVIDER_RETRY_CEIL_MS = 3_600_000;
 export function providerRetryDelayMs(retryAfterMs: number | undefined): number {
   const wait = retryAfterMs ?? PROVIDER_RETRY_FLOOR_MS;
   return Math.min(Math.max(wait, PROVIDER_RETRY_FLOOR_MS), PROVIDER_RETRY_CEIL_MS);
+}
+
+/** A gateway refusal raised before any provider call (images, policy, budget). */
+export function neverSent(
+  error: unknown,
+  spent: { inputTokens: number; outputTokens: number },
+): boolean {
+  return (
+    spent.inputTokens === 0 &&
+    spent.outputTokens === 0 &&
+    (error instanceof AiQuotaError ||
+      error instanceof AiPolicyError ||
+      error instanceof AiImageError)
+  );
 }
 
 // The ai_calls error code for a failed model call (never the provider's message).
