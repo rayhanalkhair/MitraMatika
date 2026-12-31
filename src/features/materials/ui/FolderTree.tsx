@@ -100,7 +100,6 @@ export function FolderTree({
     setOpened(next);
   }
 
-  // A subfolder has nothing to open, so its indent stands where a parent's chevron is.
   function row(folder: FolderItem, children: FolderItem[]) {
     const open = opened.has(folder.id);
     const active = query.folder === folder.id;
