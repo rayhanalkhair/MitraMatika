@@ -36,3 +36,7 @@ export const hasFilters = (query: MaterialQuery) =>
   query.year !== undefined ||
   query.status !== undefined ||
   query.q !== undefined;
+
+/** The same folder with nothing narrowing it. */
+export const withoutFilters = (query: MaterialQuery) =>
+  materialsHref({ page: 1, folder: query.folder });

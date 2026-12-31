@@ -36,6 +36,12 @@ const FOLDERS: FolderItem[] = [
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // FilterBar asks how wide the screen is.
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
 });
 afterEach(cleanup);
 
@@ -81,38 +87,69 @@ describe("MaterialList", () => {
     matchPage: 12,
   };
   const query: MaterialQuery = { page: 1 };
+  const facts = [
+    "Perlu ditinjau",
+    "Kelas 8",
+    "2026/2027",
+    "184 halaman",
+    "Folder: Kelas 8",
+    "Struktur dikonfirmasi",
+    "Ditemukan di hal. 12",
+  ];
+  const trash = `Pindahkan ke Sampah: ${item.title}`;
 
-  it("shows each material with a link, its status in words and its facts", () => {
+  it("shows each material as a card with a link, its status in words and its facts", () => {
     renderWithIntl(<MaterialList items={[item]} libraryTotal={1} query={query} />);
     const [row] = within(
       screen.getByRole("list", { name: "Daftar materi" }),
     ).getAllByRole("listitem");
-    expect(
-      within(row).getByRole("link", { name: "Buku Siswa Kelas 8" }).getAttribute("href"),
-    ).toBe(`/materials/${ID}`);
-    for (const text of [
-      "Perlu ditinjau",
-      "Kelas 8",
-      "2026/2027",
-      "184 halaman",
-      "Folder: Kelas 8",
-      "Struktur dikonfirmasi",
-      "Ditemukan di hal. 12",
-    ]) {
-      expect(row.textContent).toContain(text);
-    }
+    expect(within(row).getByRole("link", { name: item.title }).getAttribute("href")).toBe(
+      `/materials/${ID}`,
+    );
+    for (const text of facts) expect(row.textContent).toContain(text);
+    expect(within(row).getByRole("button", { name: trash })).toBeTruthy();
   });
 
-  it("tells an empty library from a search with no match", () => {
+  it("shows the same facts as a table in the list view", () => {
+    renderWithIntl(
+      <MaterialList items={[item]} libraryTotal={1} query={query} view="list" />,
+    );
+    const table = screen.getByRole("table", { name: "Daftar materi" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual(["Judul", "Jenis berkas", "Kelas", "Status", "Aksi"]);
+    const row = within(table).getAllByRole("row")[1];
+    expect(
+      within(row)
+        .getByRole("link", { name: /Buku Siswa/ })
+        .getAttribute("href"),
+    ).toBe(`/materials/${ID}`);
+    for (const text of facts) expect(row.textContent).toContain(text);
+    expect(within(row).getByRole("button", { name: trash })).toBeTruthy();
+  });
+
+  it("tells an empty library, an empty folder and a search with no match apart", () => {
     renderWithIntl(<MaterialList items={[]} libraryTotal={0} query={query} />);
     expect(screen.getByText("Belum ada materi.")).toBeTruthy();
     cleanup();
     renderWithIntl(
-      <MaterialList items={[]} libraryTotal={4} query={{ page: 1, q: "x" }} />,
+      <MaterialList items={[]} libraryTotal={4} query={{ page: 1, folder: PARENT }} />,
+    );
+    expect(screen.getByText("Belum ada materi di folder ini.")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+    cleanup();
+    renderWithIntl(
+      <MaterialList
+        items={[]}
+        libraryTotal={4}
+        query={{ page: 1, q: "x", folder: PARENT }}
+      />,
     );
     expect(screen.getByText("Tidak ada materi yang cocok.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Hapus filter" }).getAttribute("href")).toBe(
-      "/materials",
+      `/materials?folder=${PARENT}`,
     );
   });
 });
@@ -246,15 +283,46 @@ describe("MaterialFilters", () => {
   const posted = () =>
     Object.fromEntries(new FormData(screen.getByRole<HTMLFormElement>("search")));
 
-  it("posts the filters of the address, then what the teacher chooses", async () => {
+  it("keeps the folder and the address's filters, then posts what is chosen", async () => {
+    const user = userEvent.setup();
     renderWithIntl(
-      <MaterialFilters query={{ page: 1, grade: 8 }} years={["2026/2027"]} />,
+      <MaterialFilters
+        query={{ page: 1, grade: 8, folder: PARENT }}
+        years={["2026/2027"]}
+        matching={2}
+        total={9}
+      />,
     );
-    expect(posted()).toEqual({ q: "", grade: "8", year: "", status: "" });
+    expect(screen.getByText("2 dari 9 materi")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Hapus filter: Kelas 8" }).getAttribute("href"),
+    ).toBe(`/materials?folder=${PARENT}`);
+    expect(screen.getByRole("link", { name: "Atur ulang" }).getAttribute("href")).toBe(
+      `/materials?folder=${PARENT}`,
+    );
+    expect(posted()).toEqual({
+      folder: PARENT,
+      q: "",
+      grade: "8",
+      year: "",
+      status: "",
+    });
 
-    await chooseOption(screen.getByLabelText("Tahun ajaran"), "2026/2027");
-    await chooseOption(screen.getByLabelText("Status"), "Siap dipakai");
+    await user.click(screen.getByRole("button", { name: /^Filter/ }));
+    await chooseOption(screen.getByLabelText("Tahun ajaran"), "2026/2027", user);
+    await chooseOption(screen.getByLabelText("Status"), "Siap dipakai", user);
+    expect(posted()).toEqual({
+      folder: PARENT,
+      q: "",
+      grade: "8",
+      year: "2026/2027",
+      status: "ready",
+    });
+  });
 
-    expect(posted()).toEqual({ q: "", grade: "8", year: "2026/2027", status: "ready" });
+  it("counts the materials when no filter is on", () => {
+    renderWithIntl(<MaterialFilters query={{ page: 1 }} years={[]} total={9} />);
+    expect(screen.getByText("9 materi")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Atur ulang" })).toBeNull();
   });
 });

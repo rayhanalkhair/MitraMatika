@@ -1667,7 +1667,6 @@
       "description": "Simpan buku, modul ajar dan pindaian sebagai acuan untuk membuat soal.",
       "openTrash": "Buka Sampah",
       "listLabel": "Daftar materi",
-      "listHeading": "Materi Anda",
       "empty": "Belum ada materi.",
       "emptyHint": "Unggah buku atau modul ajar pertama Anda lewat tombol Unggah materi.",
       "noMatches": "Tidak ada materi yang cocok.",
@@ -1691,15 +1690,11 @@
       },
       "showing": "{first}–{last} dari {total} materi",
       "pagination": {
-        "label": "Halaman daftar materi",
-        "previous": "Sebelumnya",
-        "next": "Berikutnya",
-        "page": "Halaman {page}"
+        "label": "Halaman daftar materi"
       },
       "search": {
         "label": "Cari materi",
-        "placeholder": "Cari judul atau isi materi",
-        "submit": "Cari"
+        "placeholder": "Cari judul atau isi materi"
       },
       "filters": {
         "label": "Saring materi",
@@ -1707,7 +1702,18 @@
         "year": "Tahun ajaran",
         "status": "Status",
         "any": "Semua",
-        "apply": "Terapkan"
+        "words": "Cari: {q}"
+      },
+      "count": "{count, plural, other {# materi}}",
+      "countFiltered": "{matching} dari {total} materi",
+      "emptyFolder": "Belum ada materi di folder ini.",
+      "emptyFolderHint": "Unggah materi ke folder ini, atau pindahkan materi dari halaman rinciannya.",
+      "table": {
+        "title": "Judul",
+        "kind": "Jenis berkas",
+        "grade": "Kelas",
+        "status": "Status",
+        "actions": "Aksi"
       }
     },
     "storage": {

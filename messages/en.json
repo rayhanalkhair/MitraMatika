@@ -1667,7 +1667,6 @@
       "description": "Keep textbooks, teaching modules and scans as references for creating questions.",
       "openTrash": "Open the trash",
       "listLabel": "Materials",
-      "listHeading": "Your materials",
       "empty": "No materials yet.",
       "emptyHint": "Upload your first textbook or teaching module with the Upload material button.",
       "noMatches": "No materials match.",
@@ -1691,15 +1690,11 @@
       },
       "showing": "{first}–{last} of {total} materials",
       "pagination": {
-        "label": "Pages of the materials list",
-        "previous": "Previous",
-        "next": "Next",
-        "page": "Page {page}"
+        "label": "Pages of the materials list"
       },
       "search": {
         "label": "Search materials",
-        "placeholder": "Search titles or text",
-        "submit": "Search"
+        "placeholder": "Search titles or text"
       },
       "filters": {
         "label": "Filter materials",
@@ -1707,7 +1702,18 @@
         "year": "Academic year",
         "status": "Status",
         "any": "All",
-        "apply": "Apply"
+        "words": "Search: {q}"
+      },
+      "count": "{count, plural, one {# material} other {# materials}}",
+      "countFiltered": "{matching} of {total} materials",
+      "emptyFolder": "No materials in this folder yet.",
+      "emptyFolderHint": "Upload into this folder, or move a material here from its own page.",
+      "table": {
+        "title": "Title",
+        "kind": "File type",
+        "grade": "Grade",
+        "status": "Status",
+        "actions": "Actions"
       }
     },
     "storage": {
