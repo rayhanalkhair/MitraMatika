@@ -516,10 +516,13 @@ test.describe("learning materials, OCR and cited generation", () => {
     ).toBeVisible();
 
     // The teacher corrects the uncertain part and saves the page as their own text.
-    await text.fill(E2E_OCR_MARKDOWN.replaceAll("[[?]]", ""));
-    await expect(
-      page.getByText("Tidak ada bagian bertanda [[?]].", { exact: true }),
-    ).toBeVisible();
+    // Text typed before React hydrates goes unnoticed, so it is typed again until the count follows.
+    await expect(async () => {
+      await text.fill(E2E_OCR_MARKDOWN.replaceAll("[[?]]", ""));
+      await expect(
+        page.getByText("Tidak ada bagian bertanda [[?]].", { exact: true }),
+      ).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: NAVIGATION_TIMEOUT });
     await page.getByRole("button", { name: "Simpan teks", exact: true }).click();
     await expect(status(page, "Teks halaman disimpan.")).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
