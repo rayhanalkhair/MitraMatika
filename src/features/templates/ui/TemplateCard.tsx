@@ -114,7 +114,7 @@ export function TemplateCard({ templates }: { templates: TemplateView[] }) {
               className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border p-3"
             >
               <FileText aria-hidden className="size-5 shrink-0 text-primary" />
-              <div className="flex min-w-0 grow flex-col">
+              <div className="flex min-w-0 flex-1 basis-48 flex-col">
                 <span className="font-heading text-sm font-semibold break-words">
                   {template.name}
                 </span>

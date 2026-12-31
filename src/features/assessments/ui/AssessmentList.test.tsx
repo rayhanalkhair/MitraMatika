@@ -108,7 +108,7 @@ describe("AssessmentList", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((th) => th.textContent),
-    ).toEqual(["Judul", "Jenis", "Kelas", "Soal", "Status", "Diubah", "Tindakan"]);
+    ).toEqual(["Judul", "Jenis", "Kelas", "Soal", "Status", "Diubah", "Aksi"]);
     const row = within(table).getByRole("row", { name: /STS ganjil/ });
     expect(
       within(row).getByRole("link", { name: "STS ganjil" }).getAttribute("href"),
