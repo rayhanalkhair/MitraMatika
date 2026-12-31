@@ -1148,7 +1148,7 @@
         "keep": "Kunci saya benar",
         "edit": "Ubah soal",
         "note": "Catatan",
-        "noteHint": "Mengapa kunci Anda benar, 10 sampai 500 karakter.",
+        "noteHint": "Mengapa kunci ini Anda pertahankan, 10 sampai 500 karakter.",
         "noteInvalid": "Catatan harus 10 sampai 500 karakter.",
         "conflict": "Soal ini sudah berubah. Muat ulang halaman.",
         "cancel": "Batal",

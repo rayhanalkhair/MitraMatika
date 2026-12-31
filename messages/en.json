@@ -1148,7 +1148,7 @@
         "keep": "My key is right",
         "edit": "Edit question",
         "note": "Note",
-        "noteHint": "Why your key is right, 10 to 500 characters.",
+        "noteHint": "Why you keep this key, 10 to 500 characters.",
         "noteInvalid": "The note must be 10 to 500 characters.",
         "conflict": "This question has changed. Reload the page.",
         "cancel": "Cancel",

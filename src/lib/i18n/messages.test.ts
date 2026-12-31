@@ -112,10 +112,16 @@ describe("message catalogs", () => {
   });
 
   it("never calls a machine verdict benar anywhere in the Indonesian review, bank or beranda copy", () => {
-    // "kebenaran" (in the disclaimer) is a different word and is allowed. The one exception is the
-    // teacher's own confirmation sentence (Q7): the teacher, not the machine, vouches for the key.
+    // "kebenaran" (in the disclaimer) is a different word and is allowed. The exceptions are the
+    // teacher's own confirmations (Q7): the teacher, not the machine, vouches for the key.
     const allowed = idMessages.review.decision.overrideConfirm;
     expect(allowed).toBe("Saya sudah memeriksa; kunci jawaban benar");
+    // Keeping the key of an own question: the button, and what the page says afterwards.
+    const ownKey = [
+      idMessages.review.own.check.keep,
+      idMessages.review.own.check.confirmed,
+    ];
+    expect(ownKey).toEqual(["Kunci saya benar", "Anda sudah memastikan kunci ini benar"]);
     // A Benar/Salah question names its own two answers: these are the words on the paper, not a
     // verdict of the app.
     const answerWords = new Set([
@@ -129,7 +135,8 @@ describe("message catalogs", () => {
       .filter(([key]) => /^(review|bank|beranda)\./.test(key) && !answerWords.has(key))
       .map(([, value]) => value);
     expect(strings.length).toBeGreaterThan(30);
-    expect(strings.filter((text) => /\bbenar\b/i.test(text))).toEqual([allowed]);
+    const vouched = strings.filter((text) => /\bbenar\b/i.test(text));
+    expect(vouched.sort()).toEqual([allowed, ...ownKey].sort());
   });
 
   it("keeps the copy rules: no 'successfully', no 'please', no exclamation mark", () => {
