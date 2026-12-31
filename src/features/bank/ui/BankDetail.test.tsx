@@ -241,4 +241,23 @@ describe("BankDetail", () => {
     });
     expect(trash.className).toContain("min-h-11");
   });
+
+  it("offers no Buat ulang on a question the teacher wrote", () => {
+    renderWithIntl(
+      <BankDetail
+        bankQuestion={{
+          ...bankQuestion,
+          question: { ...bankQuestion.question, own: true },
+        }}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Buat ulang" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Ubah soal" })).toBeDefined();
+  });
+
+  it("says that a written question was saved", () => {
+    renderWithIntl(<BankDetail bankQuestion={bankQuestion} saved />);
+    const said = screen.getAllByRole("status").map((node) => node.textContent);
+    expect(said).toContain("Soal tersimpan di Bank Soal.");
+  });
 });

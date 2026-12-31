@@ -3,7 +3,7 @@
 // The fields of a question of any type, with the live preview: the editor of a saved question and
 // the form for a new one draw the same ones.
 import { useTranslations } from "next-intl";
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import {
   get,
   useFieldArray,
@@ -44,12 +44,15 @@ const ICON_BUTTON =
 const textareaClass = `${inputClass} py-2`;
 
 /** The live preview of a field's text, rendered with KaTeX. */
-function Preview({ children }: { children: ReactNode }) {
+function Preview({ text = "", hideEmpty }: { text?: string; hideEmpty: boolean }) {
   const t = useTranslations("review.edit");
+  if (hideEmpty && text.trim() === "") return null;
   return (
     <div className="min-w-0 rounded-lg border border-dashed bg-background p-3">
       <p className="mb-1 text-xs font-medium text-muted-foreground">{t("preview")}</p>
-      <div className="min-w-0 break-words">{children}</div>
+      <div className="min-w-0 break-words">
+        <MathText text={text} />
+      </div>
     </div>
   );
 }
@@ -60,6 +63,7 @@ export function QuestionFields({
   figure,
   figureRefused = false,
   explanationOptional = false,
+  hideEmptyPreview = false,
   rowControls,
   onStepsChange,
 }: {
@@ -69,6 +73,8 @@ export function QuestionFields({
   figure?: FigureSpec;
   figureRefused?: boolean;
   explanationOptional?: boolean;
+  /** A blank form shows no empty preview boxes. */
+  hideEmptyPreview?: boolean;
   /** Adding and removing statements, where their number is not fixed. */
   rowControls?: { statements?: RowControls; matching?: RowControls };
   onStepsChange: () => void;
@@ -152,9 +158,7 @@ export function QuestionFields({
             />
           )}
         </Field>
-        <Preview>
-          <MathText text={values.stemMd ?? ""} />
-        </Preview>
+        <Preview text={values.stemMd} hideEmpty={hideEmptyPreview} />
       </div>
 
       {figure && rows.figure && (
@@ -183,9 +187,10 @@ export function QuestionFields({
               : undefined
           }
           preview={(index) => (
-            <Preview>
-              <MathText text={values.statements?.[index]?.textMd ?? ""} />
-            </Preview>
+            <Preview
+              text={values.statements?.[index]?.textMd}
+              hideEmpty={hideEmptyPreview}
+            />
           )}
         />
       )}
@@ -204,9 +209,7 @@ export function QuestionFields({
           }
           texts={values.responses ?? []}
           preview={(list, index) => (
-            <Preview>
-              <MathText text={values[list]?.[index]?.textMd ?? ""} />
-            </Preview>
+            <Preview text={values[list]?.[index]?.textMd} hideEmpty={hideEmptyPreview} />
           )}
         />
       )}
@@ -259,9 +262,10 @@ export function QuestionFields({
                       />
                     )}
                   </Field>
-                  <Preview>
-                    <MathText text={optionTexts[index]?.textMd ?? ""} />
-                  </Preview>
+                  <Preview
+                    text={optionTexts[index]?.textMd}
+                    hideEmpty={hideEmptyPreview}
+                  />
                 </div>
               </div>
             );
@@ -275,9 +279,7 @@ export function QuestionFields({
           saved={rows}
           errorText={errorText}
           answerPreview={
-            <Preview>
-              <MathText text={values.answerDisplayMd ?? ""} />
-            </Preview>
+            <Preview text={values.answerDisplayMd} hideEmpty={hideEmptyPreview} />
           }
         />
       )}
@@ -289,9 +291,10 @@ export function QuestionFields({
           errorText={errorText}
           keyError={errors.reasonLabel ? t("fieldRequiredReasonKey") : undefined}
           preview={(index) => (
-            <Preview>
-              <MathText text={values.reasonOptions?.[index]?.textMd ?? ""} />
-            </Preview>
+            <Preview
+              text={values.reasonOptions?.[index]?.textMd}
+              hideEmpty={hideEmptyPreview}
+            />
           )}
         />
       )}
@@ -319,9 +322,7 @@ export function QuestionFields({
               />
             )}
           </Field>
-          <Preview>
-            <MathText text={values.answerDisplayMd ?? ""} />
-          </Preview>
+          <Preview text={values.answerDisplayMd} hideEmpty={hideEmptyPreview} />
         </div>
       )}
 
@@ -351,9 +352,7 @@ export function QuestionFields({
             />
           )}
         </Field>
-        <Preview>
-          <MathText text={values.explanationMd ?? ""} />
-        </Preview>
+        <Preview text={values.explanationMd} hideEmpty={hideEmptyPreview} />
       </div>
 
       <fieldset
@@ -388,9 +387,7 @@ export function QuestionFields({
                     />
                   )}
                 </Field>
-                <Preview>
-                  <MathText text={stepTexts[index]?.textMd ?? ""} />
-                </Preview>
+                <Preview text={stepTexts[index]?.textMd} hideEmpty={hideEmptyPreview} />
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"

@@ -43,7 +43,8 @@ export function BankCard({
       readOnly
       editHref={`/question-bank/${question.questionId}/edit`}
       pictureActions={picture.actions}
-      regenerate={regenerate.toggle}
+      // A regeneration that fails its checks would leave an own question with nowhere to go.
+      regenerate={question.own ? undefined : regenerate.toggle}
       footer={regenerate.panel}
       pictureStatus={picture.status}
     />

@@ -508,4 +508,18 @@ describe("QuestionCard with a figure", () => {
     );
     expect(screen.queryByRole("img")).toBeNull();
   });
+
+  it("leaves the Pembahasan heading out when there is none", () => {
+    renderWithIntl(
+      <QuestionCard
+        number={1}
+        question={{ ...question, explanationMd: "", steps: [] }}
+        jobState="finished"
+        {...wiring()}
+      />,
+    );
+    openKey();
+    expect(screen.queryByText("Pembahasan")).toBeNull();
+    expect(screen.getByText("Jawaban akhir")).toBeTruthy();
+  });
 });

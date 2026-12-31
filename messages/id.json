@@ -308,7 +308,7 @@
     "heading": "Bank Soal",
     "detailTitle": "Soal di Bank Soal",
     "empty": "Belum ada soal di Bank Soal",
-    "emptyHint": "Setujui soal di halaman tinjau lalu pilih Simpan ke Bank Soal.",
+    "emptyHint": "Buat soal dengan AI atau tulis sendiri. Soal yang disimpan muncul di sini.",
     "savedOn": "Disimpan {date}",
     "detailHeading": "Detail soal",
     "questionHeading": "Soal tersimpan",
@@ -317,7 +317,6 @@
     "countFiltered": "{matching, number, ::group-off} dari {total, number, ::group-off} soal",
     "subtitle": "Soal yang sudah Anda setujui dan simpan.",
     "create": "Buat soal",
-    "emptyAction": "Buat soal",
     "search": {
       "label": "Cari soal",
       "placeholder": "Cari kata soal atau kode TP"
@@ -349,7 +348,7 @@
       "unknown": "Tidak diketahui",
       "origins": {
         "generated": "Dibuat AI",
-        "manual": "Dibuat manual",
+        "manual": "Tulis sendiri",
         "imported": "Diimpor"
       },
       "pill": {
@@ -380,7 +379,8 @@
         "regenerated": "Dibuat ulang",
         "edited": "Diedit",
         "restored": "Dipulihkan",
-        "illustrated": "Gambar diubah"
+        "illustrated": "Gambar diubah",
+        "written": "Ditulis"
       },
       "openHint": "Pilih versi untuk melihat isinya.",
       "viewCurrent": "Lihat versi saat ini",
@@ -410,7 +410,10 @@
       "saved": "Disimpan",
       "actions": "Aksi",
       "passed": "Lolos"
-    }
+    },
+    "createAi": "Dengan AI",
+    "createOwn": "Tulis sendiri",
+    "savedNotice": "Soal tersimpan di Bank Soal."
   },
   "trash": {
     "title": "Sampah",
@@ -852,7 +855,8 @@
       "notices": {
         "checks": "Soal diperiksa ulang setelah disimpan. Jika teks soal atau jawaban berubah, pemeriksaan otomatis sebelumnya tidak berlaku lagi.",
         "banked": "Soal ini ada di Bank Soal. Versi baru menggantikan versi tersimpan jika lolos pemeriksaan; jika ditemukan ketidaksesuaian, soal kembali ke peninjauan.",
-        "approved": "Soal ini sudah disetujui. Setelah disimpan, soal kembali ke peninjauan dan perlu disetujui lagi."
+        "approved": "Soal ini sudah disetujui. Setelah disimpan, soal kembali ke peninjauan dan perlu disetujui lagi.",
+        "own": "Soal ini tulisan Anda dan tetap di Bank Soal. Soal diperiksa ulang setelah disimpan; jika ditemukan ketidaksesuaian, Anda perlu memberi catatan."
       },
       "fieldMath": "Rumus di kolom ini tidak valid. Periksa tanda $ dan kurung kurawal.",
       "fieldInvalid": "Isian ini tidak valid.",
@@ -1091,6 +1095,41 @@
         "generic": "Stimulus tidak dapat disimpan. Coba lagi."
       },
       "kept": "Stimulus tetap yang sekarang. Memulihkan versi ini mengembalikan soal ke tinjauan."
+    },
+    "own": {
+      "loading": "Memuat formulir…",
+      "about": "Tentang soal",
+      "content": "Isi soal",
+      "grade": "Kelas",
+      "topic": "Topik",
+      "topicPlaceholder": "Pilih topik",
+      "type": "Jenis soal",
+      "variant": "Bentuk",
+      "difficulty": "Tingkat kesulitan",
+      "level": "Tingkat berpikir",
+      "save": "Simpan",
+      "saveAndNew": "Simpan dan tulis lagi",
+      "saving": "Menyimpan…",
+      "saved": "Soal tersimpan di Bank Soal.",
+      "openSaved": "Lihat soal",
+      "findingsTitle": "Pemeriksaan menemukan ketidaksesuaian:",
+      "findingsHint": "Perbaiki soalnya, atau tulis catatan lalu simpan apa adanya.",
+      "note": "Catatan",
+      "noteHint": "Mengapa soal ini tetap disimpan, 10 sampai 500 karakter.",
+      "noteInvalid": "Catatan harus 10 sampai 500 karakter.",
+      "saveWithNote": "Simpan dengan catatan",
+      "leaveTitle": "Tinggalkan halaman?",
+      "leaveBody": "Soal ini belum disimpan. Tulisan Anda tetap ada sebagai draf di tab ini.",
+      "stay": "Tetap di sini",
+      "leave": "Tinggalkan",
+      "errors": {
+        "topic": "Pilih topik.",
+        "dailyLimit": "Batas {limit} soal tulisan sendiri per hari sudah tercapai. Lanjutkan besok.",
+        "signedOut": "Sesi berakhir. Silakan masuk kembali.",
+        "generic": "Soal belum tersimpan. Coba lagi."
+      },
+      "title": "Tulis soal",
+      "description": "Tulis soal Anda sendiri. Soal langsung masuk Bank Soal."
     }
   },
   "approval": {

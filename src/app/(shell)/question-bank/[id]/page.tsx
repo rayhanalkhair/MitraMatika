@@ -16,8 +16,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function BankQuestionPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string | string[] }>;
 }) {
   const user = await requireAllowedUser();
   const { id } = await params;
@@ -34,5 +36,6 @@ export default async function BankQuestionPage({
   );
   if (!bankQuestion) notFound();
 
-  return <BankDetail bankQuestion={bankQuestion} />;
+  const { saved } = await searchParams;
+  return <BankDetail bankQuestion={bankQuestion} saved={saved === "1"} />;
 }

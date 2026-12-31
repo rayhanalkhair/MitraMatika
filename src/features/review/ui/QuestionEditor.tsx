@@ -16,20 +16,17 @@ import { Field } from "@/components/forms/Field";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { Select } from "@/components/ui/select";
 import type { FigureSpec } from "@/features/figures/spec";
-import { COGNITIVE_LEVELS, COMPLEX_VARIANTS } from "@/lib/question-types";
+import { COGNITIVE_LEVELS, OPTION_LABELS } from "@/lib/question-types";
 import { useFocusFirstInvalid } from "@/lib/forms/focus-first-invalid";
 import { editQuestionAction, type EditQuestionResult } from "../actions/edit-question";
 import {
-  complexChoiceEditFormSchema,
-  editFormSchema,
-  essayEditFormSchema,
-  matchingEditFormSchema,
-  shortAnswerEditFormSchema,
-  twoTierEditFormSchema,
+  editFormSchemaFor,
   type EditFormValues,
   type EditInput,
 } from "../schema/edit-input";
 import { figureChange, figureForm } from "./editors/figure";
+import { FindingsBox } from "./FindingsBox";
+import { draftContent } from "./form-draft";
 import { BUTTON, QuestionFields } from "./QuestionFields";
 import { cn } from "@/lib/utils";
 
@@ -139,33 +136,8 @@ function readRawDraft(questionId: string): string | null {
   }
 }
 
-const label = z.enum(["A", "B", "C", "D"]);
 const draftSchema = z.object({
-  type: z
-    .enum(["short_answer", "complex_choice", "essay", "matching", "two_tier"])
-    .optional(),
-  keyPoints: z.string().optional(),
-  reasonOptions: z.array(z.object({ label, textMd: z.string() })).optional(),
-  reasonLabel: label.optional(),
-  accepted: z.string().optional(),
-  unit: z.string().optional(),
-  variant: z.enum(COMPLEX_VARIANTS).optional(),
-  statements: z.array(z.object({ textMd: z.string(), correct: z.boolean() })).optional(),
-  premises: z.array(z.object({ textMd: z.string(), response: z.string() })).optional(),
-  responses: z.array(z.object({ textMd: z.string() })).optional(),
-  stemMd: z.string(),
-  options: z.array(z.object({ label, textMd: z.string() })),
-  correctLabel: label,
-  answerDisplayMd: z.string(),
-  explanationMd: z.string(),
-  steps: z.array(z.object({ textMd: z.string() })),
-  level: z.enum(["", ...COGNITIVE_LEVELS]).optional(),
-  figure: z
-    .object({
-      values: z.array(z.union([z.string(), z.boolean()])),
-      removed: z.boolean(),
-    })
-    .optional(),
+  ...draftContent(z.enum(OPTION_LABELS)),
   // The row version of the question the draft was started from.
   baseRowVersion: z.number().int(),
 });
@@ -217,6 +189,7 @@ export function QuestionEditor({
   rowVersion,
   initial,
   figure,
+  own = false,
   approved,
   banked,
   returnTo,
@@ -226,6 +199,8 @@ export function QuestionEditor({
   rowVersion: number;
   initial: EditInput;
   figure?: FigureSpec;
+  /** Written by the teacher: the Pembahasan is optional, and findings can be saved with a note. */
+  own?: boolean;
   approved: boolean;
   banked: boolean;
   returnTo: string;
@@ -236,26 +211,13 @@ export function QuestionEditor({
   const [saved] = useState(() => toForm(initial, figure));
   // The server render and the first browser render show the saved question; an unsaved draft of
   // an earlier visit is applied right after hydration (see the effect below).
-  const short = saved.type === "short_answer";
-  const complex = saved.type === "complex_choice";
-  const essay = saved.type === "essay";
-  const matching = saved.type === "matching";
-  const twoTier = saved.type === "two_tier";
   const form = useForm<EditFormValues, unknown, EditInput>({
     // One form shape for every type; the schema of the saved question's type parses it.
-    resolver: zodResolver(
-      short
-        ? shortAnswerEditFormSchema
-        : complex
-          ? complexChoiceEditFormSchema
-          : essay
-            ? essayEditFormSchema
-            : matching
-              ? matchingEditFormSchema
-              : twoTier
-                ? twoTierEditFormSchema
-                : editFormSchema,
-    ) as unknown as Resolver<EditFormValues, unknown, EditInput>,
+    resolver: zodResolver(editFormSchemaFor(saved, own)) as unknown as Resolver<
+      EditFormValues,
+      unknown,
+      EditInput
+    >,
     defaultValues: saved,
     mode: "onSubmit",
     reValidateMode: "onChange",
@@ -270,6 +232,9 @@ export function QuestionEditor({
   const [failure, setFailure] = useState<Failure | null>(null);
   const [figureRefused, setFigureRefused] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [findings, setFindings] = useState<string[] | null>(null);
+  const [note, setNote] = useState("");
+  const [noteRefused, setNoteRefused] = useState(false);
 
   // The unsaved draft of an earlier visit is read once, on the browser after hydration (the
   // server has no sessionStorage). Undefined until read; null when there is none to show.
@@ -330,6 +295,8 @@ export function QuestionEditor({
     setFailure(null);
     setFigureRefused(false);
     setDraftNotice(null);
+    setFindings(null);
+    setNoteRefused(false);
   };
 
   const discard = () => {
@@ -344,7 +311,7 @@ export function QuestionEditor({
     setDraftNotice(null);
   };
 
-  const onValid = async () => {
+  const onValid = async (withNote?: string) => {
     setFailure(null);
     setFigureRefused(false);
     const current = form.getValues().figure;
@@ -363,6 +330,8 @@ export function QuestionEditor({
         expectedRowVersion: rowVersion,
         content: form.getValues(),
         ...(change?.figure === undefined ? {} : { figure: change.figure }),
+        ...(own ? { own } : {}),
+        ...(withNote === undefined ? {} : { note: withNote }),
       });
     } catch {
       result = { ok: false, reason: "generic" };
@@ -371,6 +340,14 @@ export function QuestionEditor({
       writeDraft(questionId, null);
       setLeaving(true);
       router.push(returnTo);
+      return;
+    }
+    if (result.reason === "findings") {
+      setFindings(result.findings);
+      return;
+    }
+    if (result.reason === "invalid_note") {
+      setNoteRefused(true);
       return;
     }
     if (
@@ -397,35 +374,41 @@ export function QuestionEditor({
           ? "signedOut"
           : result.reason === "not_ready"
             ? "notReady"
-            : result.reason === "invalid" ||
-                result.reason === "invalid_math" ||
-                result.reason === "findings" ||
-                result.reason === "invalid_note"
+            : result.reason === "invalid" || result.reason === "invalid_math"
               ? "generic"
               : result.reason,
     );
   };
-  const onSubmit = form.handleSubmit(onValid, () => {
-    setFailure("invalid");
-  });
+  const submit = (withNote?: string) =>
+    form.handleSubmit(
+      () => onValid(withNote),
+      () => {
+        setFailure("invalid");
+      },
+    )();
 
   return (
     <form
       ref={formRef}
       noValidate
       className="flex min-w-0 flex-col gap-6"
-      onChange={clearNotices}
+      onChange={(event) => {
+        // Typing the note does not change the question the findings are about.
+        if ((event.target as Element).getAttribute("name") !== "note") clearNotices();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
-        if (isDirty && !isSubmitting && !leaving) void onSubmit(event);
+        if (isDirty && !isSubmitting && !leaving) void submit();
       }}
     >
       <p className="rounded-lg border bg-accent/60 p-3 text-sm font-medium text-secondary-foreground">
-        {banked
-          ? t("notices.banked")
-          : approved
-            ? t("notices.approved")
-            : t("notices.checks")}
+        {own
+          ? t("notices.own")
+          : banked
+            ? t("notices.banked")
+            : approved
+              ? t("notices.approved")
+              : t("notices.checks")}
       </p>
 
       {draftNotice?.kind === "restored" && (
@@ -489,6 +472,7 @@ export function QuestionEditor({
         rows={saved}
         figure={figure}
         figureRefused={figureRefused}
+        explanationOptional={own}
         onStepsChange={clearNotices}
       />
 
@@ -517,6 +501,22 @@ export function QuestionEditor({
           />
         )}
       </Field>
+
+      {findings && (
+        <FindingsBox
+          findings={findings}
+          note={note}
+          noteRefused={noteRefused}
+          pending={isSubmitting || leaving}
+          onNote={(next) => {
+            setNote(next);
+            setNoteRefused(false);
+          }}
+          onSave={() => {
+            void submit(note);
+          }}
+        />
+      )}
 
       <div className="flex flex-wrap justify-end gap-3">
         <button

@@ -221,15 +221,17 @@ export function QuestionCard({
                       className="block min-w-0 break-words"
                     />
                   </div>
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <p className="text-sm font-medium text-muted-foreground">
-                      {t("explanationLabel")}
-                    </p>
-                    <MathText
-                      text={question.explanationMd}
-                      className="block min-w-0 break-words"
-                    />
-                  </div>
+                  {question.explanationMd && (
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <p className="text-sm font-medium text-muted-foreground">
+                        {t("explanationLabel")}
+                      </p>
+                      <MathText
+                        text={question.explanationMd}
+                        className="block min-w-0 break-words"
+                      />
+                    </div>
+                  )}
                   {matchType(question, {
                     multiple_choice: (mc) => <McMistakes question={mc} inline />,
                     short_answer: (short) => <ShortAnswerAccepted question={short} />,

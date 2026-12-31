@@ -194,4 +194,10 @@ describe("VersionHistory", () => {
       expect(mocks.refresh).not.toHaveBeenCalled();
     },
   );
+
+  it('calls a first version by the teacher "Ditulis"', () => {
+    const written = { ...versions[1], author: "teacher", changeKind: "edited" };
+    renderWithIntl(<VersionHistory {...props} selected={null} versions={[written]} />);
+    expect(screen.getByRole("link", { name: /Ditulis · Anda/ })).toBeDefined();
+  });
 });
