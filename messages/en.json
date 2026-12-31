@@ -1116,6 +1116,7 @@
       "findingsHint": "Fix the question, or write a note and save it as it is.",
       "note": "Note",
       "noteHint": "Why the question is saved anyway, 10 to 500 characters.",
+      "mathHelp": "Type formulas as they are: x^2 for a power, 3/4 for a fraction, sqrt(16) for a root.",
       "noteInvalid": "The note must be 10 to 500 characters.",
       "saveWithNote": "Save with the note",
       "leaveTitle": "Leave this page?",

@@ -472,8 +472,7 @@ export function QuestionEditor({
         rows={saved}
         figure={figure}
         figureRefused={figureRefused}
-        explanationOptional={own}
-        hideEmptyPreview={own}
+        own={own}
         onStepsChange={clearNotices}
       />
 

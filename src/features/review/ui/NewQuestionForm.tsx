@@ -18,6 +18,7 @@ import { z } from "zod";
 import { Field } from "@/components/forms/Field";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { SearchableSelect } from "@/components/ui/combobox";
+import { HintTip } from "@/components/ui/hint-tip";
 import { Modal } from "@/components/ui/modal";
 import { QUESTION_KIND_ICONS } from "@/components/ui/question-kind-icons";
 import { Select } from "@/components/ui/select";
@@ -576,15 +577,17 @@ function WritingForm({ topics }: { topics: OwnTopic[] }) {
       </section>
 
       <section aria-labelledby={id("content")} className={CARD}>
-        <h2 id={id("content")} className="font-heading text-lg font-bold">
-          {t("content")}
-        </h2>
+        <div className="flex items-center gap-1">
+          <h2 id={id("content")} className="font-heading text-lg font-bold">
+            {t("content")}
+          </h2>
+          <HintTip label={t("content")}>{t("mathHelp")}</HintTip>
+        </div>
         <QuestionFields
           key={`${type}-${values.variant ?? ""}-${String(generation)}`}
           form={form}
           rows={values}
-          explanationOptional
-          hideEmptyPreview
+          own
           rowControls={rowControls}
           onStepsChange={clearNotices}
         />

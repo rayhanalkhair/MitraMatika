@@ -56,7 +56,7 @@ test.describe("writing own questions", () => {
       await textbox(page, `Teks pilihan ${label}`).fill(text);
     }
     await page.getByRole("radio", { name: "Jadikan pilihan B kunci jawaban" }).check();
-    await textbox(page, "Jawaban akhir").fill("7");
+    await expect(textbox(page, "Jawaban akhir")).toHaveCount(0);
     await expectNoHorizontalScroll(page, "the writing form");
     await expectNoAxeViolations(page, "the writing form");
 

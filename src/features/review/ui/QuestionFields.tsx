@@ -3,7 +3,7 @@
 // The fields of a question of any type, with the live preview: the editor of a saved question and
 // the form for a new one draw the same ones.
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   get,
   useFieldArray,
@@ -13,10 +13,12 @@ import {
 } from "react-hook-form";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Field } from "@/components/forms/Field";
-import { inputClass } from "@/components/forms/field-styles";
+import { inputClass, textAreaClass } from "@/components/forms/field-styles";
 import { MathText } from "@/components/math/MathText";
+import { splitMath } from "@/components/math/split-math";
 import { destructiveTextClass } from "@/components/ui/destructive";
 import type { FigureSpec } from "@/features/figures/spec";
+import { withPlainMath } from "@/lib/math/plain-math";
 import { cn } from "@/lib/utils";
 import {
   COMPLEX_EDIT_LIMITS,
@@ -41,29 +43,42 @@ export const BUTTON =
   "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60";
 const ICON_BUTTON =
   "inline-flex size-11 items-center justify-center rounded-lg border border-input bg-card text-foreground transition-colors duration-150 hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60";
-const textareaClass = `${inputClass} py-2`;
 
-/** The live preview of a field's text, rendered with KaTeX. */
-function Preview({ text = "", hideEmpty }: { text?: string; hideEmpty: boolean }) {
+// The value once the typing pauses, so what hangs on it does not move at every key.
+function useSettled(value: string): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSettled(value);
+    }, 500);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [value]);
+  return settled;
+}
+
+/** A field's text as it will be shown; drawn only when it holds a formula. */
+function Preview({ text = "", own }: { text?: string; own: boolean }) {
   const t = useTranslations("review.edit");
-  if (hideEmpty && text.trim() === "") return null;
+  const settled = useSettled(text);
+  const shown = own ? withPlainMath(settled) : settled;
+  if (splitMath(shown).every((segment) => segment.kind === "text")) return null;
   return (
     <div className="min-w-0 rounded-lg border border-dashed bg-background p-3">
       <p className="mb-1 text-xs font-medium text-muted-foreground">{t("preview")}</p>
       <div className="min-w-0 break-words">
-        <MathText text={text} />
+        <MathText text={shown} />
       </div>
     </div>
   );
 }
-
 export function QuestionFields({
   form,
   rows,
   figure,
   figureRefused = false,
-  explanationOptional = false,
-  hideEmptyPreview = false,
+  own = false,
   rowControls,
   onStepsChange,
 }: {
@@ -72,9 +87,11 @@ export function QuestionFields({
   rows: EditFormValues;
   figure?: FigureSpec;
   figureRefused?: boolean;
-  explanationOptional?: boolean;
-  /** A blank form shows no empty preview boxes. */
-  hideEmptyPreview?: boolean;
+  /**
+   * A question the teacher wrote: typed in plain maths, the Pembahasan optional, and the marked
+   * option of a choice is its answer.
+   */
+  own?: boolean;
   /** Adding and removing statements, where their number is not fixed. */
   rowControls?: { statements?: RowControls; matching?: RowControls };
   onStepsChange: () => void;
@@ -117,7 +134,8 @@ export function QuestionFields({
     if (!error) return undefined;
     if ((error as { message?: unknown }).message === "math") return t("fieldMath");
     const value: unknown = get(values, name);
-    const length = typeof value === "string" ? value.trim().length : 0;
+    const length =
+      typeof value === "string" ? (own ? withPlainMath(value) : value).trim().length : 0;
     if (length === 0 && required) return required;
     if (length > limit) return t("fieldTooLong", { max: limit, count: length });
     return t("fieldInvalid");
@@ -154,11 +172,11 @@ export function QuestionFields({
               rows={4}
               maxLength={EDIT_LIMITS.stem}
               {...a11y}
-              className={textareaClass}
+              className={cn(textAreaClass, "h-32")}
             />
           )}
         </Field>
-        <Preview text={values.stemMd} hideEmpty={hideEmptyPreview} />
+        <Preview text={values.stemMd} own={own} />
       </div>
 
       {figure && rows.figure && (
@@ -187,10 +205,7 @@ export function QuestionFields({
               : undefined
           }
           preview={(index) => (
-            <Preview
-              text={values.statements?.[index]?.textMd}
-              hideEmpty={hideEmptyPreview}
-            />
+            <Preview text={values.statements?.[index]?.textMd} own={own} />
           )}
         />
       )}
@@ -209,7 +224,7 @@ export function QuestionFields({
           }
           texts={values.responses ?? []}
           preview={(list, index) => (
-            <Preview text={values[list]?.[index]?.textMd} hideEmpty={hideEmptyPreview} />
+            <Preview text={values[list]?.[index]?.textMd} own={own} />
           )}
         />
       )}
@@ -262,10 +277,7 @@ export function QuestionFields({
                       />
                     )}
                   </Field>
-                  <Preview
-                    text={optionTexts[index]?.textMd}
-                    hideEmpty={hideEmptyPreview}
-                  />
+                  <Preview text={optionTexts[index]?.textMd} own={own} />
                 </div>
               </div>
             );
@@ -278,9 +290,7 @@ export function QuestionFields({
           register={register}
           saved={rows}
           errorText={errorText}
-          answerPreview={
-            <Preview text={values.answerDisplayMd} hideEmpty={hideEmptyPreview} />
-          }
+          answerPreview={<Preview text={values.answerDisplayMd} own={own} />}
         />
       )}
 
@@ -291,15 +301,12 @@ export function QuestionFields({
           errorText={errorText}
           keyError={errors.reasonLabel ? t("fieldRequiredReasonKey") : undefined}
           preview={(index) => (
-            <Preview
-              text={values.reasonOptions?.[index]?.textMd}
-              hideEmpty={hideEmptyPreview}
-            />
+            <Preview text={values.reasonOptions?.[index]?.textMd} own={own} />
           )}
         />
       )}
 
-      {!complex && !essay && !matching && (
+      {!complex && !essay && !matching && !(own && multipleChoice) && (
         <div className="flex min-w-0 flex-col gap-2">
           <Field
             id={ids.answer}
@@ -322,7 +329,7 @@ export function QuestionFields({
               />
             )}
           </Field>
-          <Preview text={values.answerDisplayMd} hideEmpty={hideEmptyPreview} />
+          <Preview text={values.answerDisplayMd} own={own} />
         </div>
       )}
 
@@ -333,11 +340,11 @@ export function QuestionFields({
       <div className="flex min-w-0 flex-col gap-2">
         <Field
           id={ids.explanation}
-          label={explanationOptional ? t("explanationOptional") : t("explanation")}
+          label={own ? t("explanationOptional") : t("explanation")}
           error={errorText(
             "explanationMd",
             EDIT_LIMITS.explanation,
-            explanationOptional ? undefined : t("fieldRequiredExplanation"),
+            own ? undefined : t("fieldRequiredExplanation"),
           )}
         >
           {(a11y) => (
@@ -348,11 +355,11 @@ export function QuestionFields({
               rows={4}
               maxLength={EDIT_LIMITS.explanation}
               {...a11y}
-              className={textareaClass}
+              className={cn(textAreaClass, "h-32")}
             />
           )}
         </Field>
-        <Preview text={values.explanationMd} hideEmpty={hideEmptyPreview} />
+        <Preview text={values.explanationMd} own={own} />
       </div>
 
       <fieldset
@@ -383,11 +390,11 @@ export function QuestionFields({
                       rows={2}
                       maxLength={EDIT_LIMITS.step}
                       {...a11y}
-                      className={textareaClass}
+                      className={cn(textAreaClass, "h-32")}
                     />
                   )}
                 </Field>
-                <Preview text={stepTexts[index]?.textMd} hideEmpty={hideEmptyPreview} />
+                <Preview text={stepTexts[index]?.textMd} own={own} />
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"

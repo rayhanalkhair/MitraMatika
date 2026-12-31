@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import { useId, type ReactNode } from "react";
 import type { UseFormRegister } from "react-hook-form";
 import { Field } from "@/components/forms/Field";
-import { inputClass } from "@/components/forms/field-styles";
+import { textAreaClass } from "@/components/forms/field-styles";
 import { ESSAY_LIMITS } from "@/lib/question-types";
 import type { EditFormValues } from "../../schema/edit-input";
 
@@ -51,7 +51,7 @@ export function EssayFields({
               rows={5}
               maxLength={ESSAY_LIMITS.answer}
               {...a11y}
-              className={`${inputClass} py-2`}
+              className={`${textAreaClass} h-36`}
             />
           )}
         </Field>
@@ -75,7 +75,7 @@ export function EssayFields({
             rows={5}
             maxLength={POINTS_LENGTH}
             {...a11y}
-            className={`${inputClass} py-2`}
+            className={`${textAreaClass} h-36`}
           />
         )}
       </Field>
