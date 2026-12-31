@@ -235,12 +235,14 @@ class Reader {
     let latex = last.latex;
     // The ":" or "÷" before the last factor, and whether it was set apart by spaces.
     let divided: { apart: boolean } | null = null;
+    let afterFraction = false;
     for (let token = this.peek(); token; token = this.peek()) {
       if (token.text === "/" && last) {
         this.take();
-        // "12:3/4" may divide 12 by 3 first; "12 : 3/4" says it divides by the fraction.
+        // "12:3/4" may divide 12 by 3 first; "12 : 3/4" says it divides by the fraction, and so
+        // does "1/2:1/4", which begins with one.
         const tight = token.space === "" && this.peek()?.space === "";
-        if (divided && !(divided.apart && tight)) throw new Unsure();
+        if (divided && !((divided.apart || afterFraction) && tight)) throw new Unsure();
         // "x^1/2" is how x to the half gets typed.
         if (tight && /\^(?:1|\{-1\})$/.test(last.latex)) throw new Unsure();
         latex = head + this.fraction(last, this.signed());
@@ -253,6 +255,7 @@ class Reader {
         const command = sign.startsWith("\\");
         head = latex + (command ? ` ${sign} ` : token.space + sign);
         const apart = token.space !== "" && this.peek()?.space !== "";
+        afterFraction = last === null;
         const next: Value = this.signed();
         divided = sign === ":" || sign === "\\div" ? { apart } : null;
         // "6 : 2x" and "6 : 2(3)" may divide by 2 alone.
@@ -345,11 +348,18 @@ class Reader {
       value.bare?.kind === "num" && /^0\d/.test(value.bare.text);
     const year = (value: Value) =>
       value.bare?.kind === "num" && /^\d{4,}$/.test(value.bare.text);
+    const unit = (value: Value) =>
+      value.inside === undefined ? /(?:\\%|\^\\circ)$/.exec(value.latex)?.[0] : undefined;
+    // "90°/360°" has it on both sides, and "x/360°" is a share of a full turn.
+    const unitOnlyBelow =
+      unit(bottom) !== undefined &&
+      unit(bottom) !== unit(top) &&
+      !(unit(bottom) === "^\\circ" && top.bare?.kind === "letter");
     if (
       // "1/2x" may mean a half of x or one over 2x.
       bottom.factors > 1 ||
       // "1/2%" may be a half of a percent or one over two percent, and "6/2 1/3" may be anything.
-      (bottom.inside === undefined && /(?:\\%|\^\\circ)$/.test(bottom.latex)) ||
+      unitOnlyBelow ||
       bottom.mixed ||
       // "m/s" and "s/d" are words, not divisions.
       (!top.hasDigit &&

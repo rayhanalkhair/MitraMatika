@@ -14,8 +14,8 @@ interface Operand {
   /** Factors written together, such as `2x`. */
   joined?: boolean;
   mixed?: boolean;
-  /** Ends in % or °. */
-  scaled?: boolean;
+  /** The % or ° it ends in. */
+  unit?: string;
   /** A power of 1 or -1: "x^1/2" is how x to the half gets typed. */
   unitPower?: boolean;
 }
@@ -51,7 +51,7 @@ for (const [atom, value] of ATOMS) {
     const operand: Operand = {
       text: atom + suffix,
       value: apply(value),
-      scaled: suffix === "%" || suffix === "°",
+      unit: suffix === "%" || suffix === "°" ? suffix : undefined,
       unitPower: suffix === "^1" || suffix === "^-1",
     };
     OPERANDS.push(operand, {
@@ -66,7 +66,7 @@ for (const [atom, value] of ATOMS) {
         value: apply(Math.sqrt(value)),
         // "√4%" and "√x²" may take the suffix inside the root.
         unclear: root === "√" && suffix !== "",
-        scaled: operand.scaled,
+        unit: operand.unit,
       });
     }
   }
@@ -78,7 +78,7 @@ OPERANDS.push(
   { text: "(2+x)", value: 2 + X },
   { text: "(3%)", value: 0.03 },
   { text: "(2+x)^2", value: (2 + X) ** 2 },
-  { text: "(2+x)%", value: (2 + X) / 100 },
+  { text: "(2+x)%", value: (2 + X) / 100, unit: "%" },
   { text: "(3/2)", value: 1.5 },
   { text: "(-2)^2", value: 4 },
   { text: "2^x", value: 2 ** X },
@@ -126,7 +126,10 @@ function school(operands: Operand[], operators: Operator[]): number | null {
     const [left, right] = [operands[i], operands[i + 1]];
     if (divides(operator) && right.joined) return null;
     if (sign(operator) !== "/") continue;
-    if (right.joined || right.mixed || right.scaled || left.mixed) return null;
+    if (right.joined || right.mixed || left.mixed) return null;
+    // "1/2%" can be read two ways; "90°/360°" and a share of a turn, "x/360°", cannot.
+    const share = right.unit === "°" && left.text === "x";
+    if (right.unit && right.unit !== left.unit && !share) return null;
     if (operator === "/" && left.unitPower) return null;
     if (i > 0 && sign(operators[i - 1]) === "/") return null;
     const before = operators[i - 1];

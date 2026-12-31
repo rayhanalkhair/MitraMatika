@@ -34,6 +34,15 @@ const CONVERTED: [string, string][] = [
   ["x^(n+1) * x^2", "$x^{n+1} \\times x^2$"],
   ["Tulis 10^-3 sebagai desimal", "Tulis $10^{-3}$ sebagai desimal"],
   ["1/3 + 25% dari 60", "$\\frac{1}{3} + 25\\%$ dari 60"],
+  // Arcs and sectors: the same unit above and below leaves one way to read it.
+  [
+    "Panjang busur = 90°/360° × 2 × 22/7 × 14",
+    "Panjang busur $= \\frac{90^\\circ}{360^\\circ} \\times 2 \\times \\frac{22}{7} \\times 14$",
+  ],
+  ["(60°/360°) × 154", "$(\\frac{60^\\circ}{360^\\circ}) \\times 154$"],
+  ["x/360° = 1/4", "$\\frac{x}{360^\\circ} = \\frac{1}{4}$"],
+  ["25%/100% = 1/4", "$\\frac{25\\%}{100\\%} = \\frac{1}{4}$"],
+  ["Hitung 1/2:1/4", "Hitung $\\frac{1}{2}:\\frac{1}{4}$"],
   ["Toni makan 2/8 bagian pizza.", "Toni makan $\\frac{2}{8}$ bagian pizza."],
   [
     "a. 1/2 + 1/3\nb. 3/5 - 1/5",

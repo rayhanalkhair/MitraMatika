@@ -287,7 +287,14 @@ export async function getOwnCheck(
   const sentence = typeof crossCheck?.sentence === "string" ? crossCheck.sentence : null;
   if (contradicted || disagreed) {
     if (keptNote !== null) {
-      return { state: "confirmed", note: keptNote, sentence, ai: disagreed, ...found };
+      // What the AI got belongs only to a disagreement of the AI.
+      return {
+        state: "confirmed",
+        note: keptNote,
+        sentence: disagreed ? sentence : null,
+        ai: disagreed,
+        ...found,
+      };
     }
     return disagreed ? { state: "disagreed", sentence } : { state: "mismatch", ...found };
   }
