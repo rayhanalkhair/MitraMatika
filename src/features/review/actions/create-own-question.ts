@@ -10,7 +10,9 @@ import { GRADES } from "@/lib/grades";
 import { logger } from "@/lib/logger";
 import { editFormSchemaFor } from "../schema/edit-input";
 import { createOwnQuestion } from "../service/create-own-question";
+import { queueOwnCheck } from "../service/own-check";
 import { invalidFields, safeErrorSummary, toFormPath } from "./form-errors";
+import { startCheck } from "./start-check";
 
 export type CreateOwnQuestionResult =
   | { ok: true; questionId: string }
@@ -56,6 +58,9 @@ export async function createOwnQuestionAction(
       ownerId,
       content: content.data,
       now: new Date(),
+      afterSave: async (tx, saved) => {
+        await queueOwnCheck(tx, { ...saved, now: new Date() });
+      },
     });
     if (!result.ok) {
       const failure = result.error;
@@ -90,6 +95,7 @@ export async function createOwnQuestionAction(
       metadata: { status: result.data.status },
     });
     revalidatePath("/question-bank");
+    startCheck();
     return { ok: true, questionId: result.data.questionId };
   } catch (error) {
     logger.error(

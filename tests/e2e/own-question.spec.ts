@@ -8,13 +8,16 @@ import {
   T,
 } from "./helpers";
 
-// A teacher writes two questions, finds them in the bank and puts them in an assessment. Saved
-// questions stay in the database across runs and device projects, so both carry a token.
+// A teacher writes questions, watches the background check answer them, finds them in the bank and
+// puts them in an assessment. Saved questions stay in the database across runs and device projects,
+// so they carry a token.
 const TOKEN = `tulis${String(Date.now())}`;
 const TOPIC = "Sistem Persamaan Linear Dua Variabel (SPLDV)";
 const TITLE = `Latihan ${TOKEN}`;
 const CHOICE_STEM = `Berapa 3 + 4? (${TOKEN})`;
 const SHORT_STEM = `Berapa 6 x 7? (${TOKEN})`;
+// The scripted AI disagrees with a stem that holds this word.
+const WRONG_STEM = `Berapa 8 + 8? BEDA (salah${String(Date.now())})`;
 const SAVED_PATH = /\/question-bank\/[0-9a-f-]{36}\?saved=1$/;
 
 const textbox = (page: Page, name: string) =>
@@ -56,7 +59,7 @@ test.describe("writing own questions", () => {
       await textbox(page, `Teks pilihan ${label}`).fill(text);
     }
     await page.getByRole("radio", { name: "Jadikan pilihan B kunci jawaban" }).check();
-    await textbox(page, "Jawaban akhir").fill("7");
+    await expect(textbox(page, "Jawaban akhir")).toHaveCount(0);
     await expectNoHorizontalScroll(page, "the writing form");
     await expectNoAxeViolations(page, "the writing form");
 
@@ -72,8 +75,33 @@ test.describe("writing own questions", () => {
     await page.getByRole("button", { name: "Simpan", exact: true }).click();
     await expect(page).toHaveURL(SAVED_PATH, { timeout: NAVIGATION_TIMEOUT });
     await expect(page.getByText(SHORT_STEM)).toBeVisible();
+    // The page says it is being checked and then, by itself, what was found.
+    await expect(page.getByText("Jawaban AI sama dengan kunci Anda.")).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(
+      page.getByText("Pemeriksaan ini dilakukan AI dan bisa keliru."),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: "Buat ulang" })).toHaveCount(0);
     await expectNoHorizontalScroll(page, "the saved question");
+  });
+
+  test("a question the check disagrees with stays in the bank", async ({ page }) => {
+    await page.goto("/question-bank/new");
+    await chooseOption(page, "Kelas", `Kelas ${String(T.topicGrade)}`);
+    await chooseOption(page, "Topik", TOPIC);
+    await page.getByRole("radio", { name: "Isian singkat" }).check();
+    await textbox(page, "Teks soal").fill(WRONG_STEM);
+    await textbox(page, "Jawaban akhir").fill("16");
+    await page.getByRole("button", { name: "Simpan", exact: true }).click();
+    await expect(page).toHaveURL(SAVED_PATH, { timeout: NAVIGATION_TIMEOUT });
+
+    await expect(page.getByText("Aplikasi mendapat 999, kunci Anda 16.")).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(page.getByRole("button", { name: "Periksa lagi" })).toHaveCount(0);
+    await expectNoHorizontalScroll(page, "a disagreement");
+    await expectNoAxeViolations(page, "a disagreement");
   });
 
   test("find them in the bank and add them to an assessment", async ({ page }) => {

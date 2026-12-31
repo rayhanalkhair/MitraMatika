@@ -72,6 +72,25 @@ describe("QuestionEditor on an own question", () => {
     );
   });
 
+  it("has no final answer field: the marked option is the answer", () => {
+    renderEditor();
+    expect(screen.queryByRole("textbox", { name: "Jawaban akhir" })).toBeNull();
+  });
+
+  it("previews plain maths as the formula it will be saved as", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    const previews = () => screen.queryAllByText("Pratinjau").length;
+    expect(previews()).toBe(1);
+    await user.type(screen.getByRole("textbox", { name: "Teks pilihan A" }), "/2");
+    await waitFor(
+      () => {
+        expect(previews()).toBe(2);
+      },
+      { timeout: 2000 },
+    );
+  });
+
   it("shows the findings and saves them with a note", async () => {
     const user = userEvent.setup();
     mocks.editQuestionAction.mockResolvedValueOnce({

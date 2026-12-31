@@ -739,7 +739,8 @@
       "equation": "Penyelesaian persamaan",
       "choice": "Kunci sesuai jawaban",
       "statement": "Kebenaran pernyataan",
-      "other": "Pemeriksaan lain"
+      "other": "Pemeriksaan lain",
+      "ai_answer": "Jawaban AI"
     },
     "checkResults": {
       "pass": "Lulus",
@@ -1116,6 +1117,7 @@
       "findingsHint": "Perbaiki soalnya, atau tulis catatan lalu simpan apa adanya.",
       "note": "Catatan",
       "noteHint": "Mengapa soal ini tetap disimpan, 10 sampai 500 karakter.",
+      "mathHelp": "Ketik rumus apa adanya: x^2 untuk pangkat, 3/4 untuk pecahan, sqrt(16) untuk akar.",
       "noteInvalid": "Catatan harus 10 sampai 500 karakter.",
       "saveWithNote": "Simpan dengan catatan",
       "leaveTitle": "Tinggalkan halaman?",
@@ -1129,7 +1131,19 @@
         "generic": "Soal belum tersimpan. Coba lagi."
       },
       "title": "Tulis soal",
-      "description": "Tulis soal Anda sendiri. Soal langsung masuk Bank Soal."
+      "description": "Tulis soal Anda sendiri. Soal langsung masuk Bank Soal.",
+      "check": {
+        "checking": "Sedang diperiksa",
+        "agreed": "Jawaban AI sama dengan kunci Anda.",
+        "disagreed": "AI mendapat jawaban yang berbeda. Periksa soal ini.",
+        "unclear": "AI tidak memberi jawaban yang jelas.",
+        "failed": "Pemeriksaan belum berhasil.",
+        "cap": "Batas pemeriksaan hari ini sudah tercapai.",
+        "never": "Soal ini belum diperiksa.",
+        "again": "Periksa lagi",
+        "error": "Belum berhasil. Coba lagi.",
+        "byAi": "Pemeriksaan ini dilakukan AI dan bisa keliru."
+      }
     }
   },
   "approval": {

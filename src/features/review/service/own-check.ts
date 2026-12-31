@@ -1,0 +1,443 @@
+import "server-only";
+// The background check of a question the teacher wrote: the same independent solve and comparison
+// as for a generated question, handed over when the question is saved. It is shared work on the
+// free model, so it is booked like the solver's calls, and the result is a new verification run on
+// the version it solved, only while that version is still the current one.
+import { and, count, desc, eq, exists, gte, inArray, or, sql } from "drizzle-orm";
+import {
+  claimResultsOf,
+  countProviderDeferrals,
+  createModelBudget,
+  CROSS_CHECK_ESTIMATE_TOKENS,
+  CROSS_CHECK_MAX_OUTPUT_TOKENS,
+  crossCheckPromptVersion,
+  crossCheckVersion,
+  decidingClaims,
+  insertVerificationRun,
+  jakartaDayWindow,
+  loadCurrentVersion,
+  lockWaitMs,
+  MAX_PROVIDER_DEFERRALS,
+  MIN_REMAINING_MS,
+  neverSent,
+  pgCodeOf,
+  planSharedWork,
+  providerRetryDelayMs,
+  QUOTA_RETRY_MS,
+  readRecentSpends,
+  readSharedWorkSpends,
+  SOLVE_QUOTA,
+  versionPi,
+  aiErrorCode,
+  type AnyDb,
+  type CrossCheckResult,
+  type CurrentVersion,
+  type Gateway,
+} from "@/features/generation";
+import {
+  isEvaluable,
+  machineValueOf,
+  withUncheckedPart,
+} from "@/features/question-types";
+import { decideStatus, VERIFIER_VERSION } from "@/features/verification";
+import {
+  AiProviderError,
+  AiQuotaError,
+  defaultRouting,
+  type AiUsage,
+  type TokenBudget,
+} from "@/lib/ai";
+import { aiCalls, jobs, questions, questionVersions } from "@/lib/db/schema";
+import { PermanentJobError, type JobHandler } from "@/lib/jobs/handler";
+import { disagreementSentence } from "./own-check-sentence";
+
+export const OWN_CHECK_JOB = "check_own_question";
+export const OWN_CHECK_DAILY_LIMIT = 30;
+
+const TASK = "check_own_question";
+const ROUTE = defaultRouting.solve_independent[0];
+const RESERVED = "reserved";
+const LIVE = ["queued", "running", "deferred"];
+
+export type QueueResult = "queued" | "cap" | "skipped";
+
+export type OwnCheck =
+  | { state: "none" | "agreed" | "unclear" | "failed" | "cap" | "never" }
+  | { state: "disagreed"; sentence: string | null }
+  | { state: "checking"; jobId: string };
+
+interface Target {
+  version: CurrentVersion;
+  /** What the check of this version found, or null when it has none. */
+  crossCheck: {
+    verdict?: unknown;
+    reason?: unknown;
+    sentence?: unknown;
+  } | null;
+  /** Whether the solver can be asked: it sees the whole question and there is an answer. */
+  checkable: boolean;
+}
+
+// The current version of an own question that is still there, or null.
+async function loadTarget(
+  db: AnyDb,
+  ownerId: string,
+  questionId: string,
+): Promise<Target | null> {
+  const row = (
+    await db
+      .select({
+        origin: questions.origin,
+        deletedAt: questions.deletedAt,
+        illustration: questionVersions.illustration,
+      })
+      .from(questions)
+      .innerJoin(
+        questionVersions,
+        and(
+          eq(questionVersions.id, questions.currentVersionId),
+          eq(questionVersions.ownerId, questions.ownerId),
+        ),
+      )
+      .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)))
+  ).at(0);
+  if (row?.origin !== "manual" || row.deletedAt !== null) return null;
+  const stored = await loadCurrentVersion(db, { ownerId, questionId });
+  if (!stored) return null;
+  // The machine form of an uraian is kept from its first version: read it from the answer shown.
+  const version =
+    stored.type === "essay"
+      ? {
+          ...stored,
+          answer: {
+            ...stored.answer,
+            machine: machineValueOf(stored.answer.display_md),
+          },
+        }
+      : stored;
+  const crossCheck = stored.run?.crossCheck ?? null;
+  // A contradiction found without the solver stays one, whatever the solver would say.
+  const contradicted = crossCheck === null && stored.run?.status === "ketidaksesuaian";
+  return {
+    version,
+    crossCheck,
+    checkable:
+      !contradicted &&
+      version.figure === null &&
+      row.illustration === null &&
+      (version.type !== "essay" || isEvaluable(version.answer.machine)),
+  };
+}
+
+const settled = (crossCheck: Target["crossCheck"]) =>
+  crossCheck !== null && crossCheck.reason !== "unavailable";
+
+const jobsOf = (ownerId: string, versionId: string) =>
+  and(
+    eq(jobs.ownerId, ownerId),
+    eq(jobs.type, OWN_CHECK_JOB),
+    sql`${jobs.payload}->>'versionId' = ${versionId}`,
+  );
+
+// Checks the owner started today: a run counts while it waits or runs, and once it has reached
+// the model. One that ended without a call is given back.
+async function checksUsedToday(db: AnyDb, ownerId: string, now: Date): Promise<number> {
+  const reachedModel = exists(
+    sql`(select 1 from ${aiCalls} where ${aiCalls.jobId} = ${jobs.id} and ${aiCalls.ownerId} = ${jobs.ownerId} and ${aiCalls.errorCode} is distinct from ${RESERVED})`,
+  );
+  const [row] = await db
+    .select({ n: count() })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.ownerId, ownerId),
+        eq(jobs.type, OWN_CHECK_JOB),
+        gte(jobs.createdAt, jakartaDayWindow(now).start),
+        or(inArray(jobs.status, LIVE), reachedModel),
+      ),
+    );
+  return row.n;
+}
+
+/**
+ * Hands the current version of an own question to the check, inside the caller's transaction.
+ * Skipped when there is nothing to ask, it was answered already, or one is on the way.
+ */
+export async function queueOwnCheck(
+  tx: AnyDb,
+  input: { ownerId: string; questionId: string; now: Date },
+): Promise<QueueResult> {
+  const { ownerId, questionId, now } = input;
+  // One at a time per teacher, so neither the cap nor a second job can be raced.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`own_check:${ownerId}`}, 0))`,
+  );
+  const target = await loadTarget(tx, ownerId, questionId);
+  if (!target || !target.checkable || settled(target.crossCheck)) return "skipped";
+  const { versionId } = target.version;
+  const waiting = await tx
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(jobsOf(ownerId, versionId), inArray(jobs.status, LIVE)))
+    .limit(1);
+  if (waiting.length > 0) return "skipped";
+  if ((await checksUsedToday(tx, ownerId, now)) >= OWN_CHECK_DAILY_LIMIT) return "cap";
+  await tx.insert(jobs).values({
+    ownerId,
+    type: OWN_CHECK_JOB,
+    payload: { questionId, versionId },
+    runAfter: now,
+    createdAt: now,
+  });
+  return "queued";
+}
+
+/** The teacher's "check again". */
+export async function recheckOwnQuestion(
+  db: AnyDb,
+  input: { ownerId: string; questionId: string; now: Date },
+): Promise<QueueResult> {
+  return db.transaction((tx) => queueOwnCheck(tx, input));
+}
+
+/** What the question's page says about the check. Every statement names the owner. */
+export async function getOwnCheck(
+  db: AnyDb,
+  input: { ownerId: string; questionId: string; now: Date },
+): Promise<OwnCheck> {
+  const { ownerId, questionId, now } = input;
+  const target = await loadTarget(db, ownerId, questionId);
+  if (!target) return { state: "none" };
+  const { crossCheck } = target;
+  if (crossCheck && settled(crossCheck)) {
+    if (crossCheck.verdict === "agree") return { state: "agreed" };
+    if (crossCheck.verdict === "disagree") {
+      const { sentence } = crossCheck;
+      return {
+        state: "disagreed",
+        sentence: typeof sentence === "string" ? sentence : null,
+      };
+    }
+    return { state: "unclear" };
+  }
+  if (!target.checkable) return { state: "none" };
+  const job = (
+    await db
+      .select({ id: jobs.id, status: jobs.status })
+      .from(jobs)
+      .where(jobsOf(ownerId, target.version.versionId))
+      .orderBy(desc(jobs.createdAt))
+      .limit(1)
+  ).at(0);
+  if (job && LIVE.includes(job.status)) return { state: "checking", jobId: job.id };
+  if (crossCheck || job?.status === "failed") return { state: "failed" };
+  return (await checksUsedToday(db, ownerId, now)) >= OWN_CHECK_DAILY_LIMIT
+    ? { state: "cap" }
+    : { state: "never" };
+}
+
+export interface OwnCheckDeps {
+  db: AnyDb;
+  gatewayFor: (budget: TokenBudget, version: CurrentVersion) => Gateway;
+  now?: () => Date;
+}
+
+type Booking =
+  | { kind: "wait" }
+  | { kind: "no_budget" }
+  | {
+      kind: "booked";
+      spends: Awaited<ReturnType<typeof readRecentSpends>>;
+      id: string;
+    };
+
+export function createOwnCheckHandler(deps: OwnCheckDeps): JobHandler {
+  const { db } = deps;
+  const clock = deps.now ?? (() => new Date());
+
+  return async (ctx) => {
+    const { questionId, versionId } = (ctx.job.payload ?? {}) as Record<string, unknown>;
+    if (typeof questionId !== "string" || typeof versionId !== "string") {
+      throw new PermanentJobError("check_invalid", "The check job payload is not valid.");
+    }
+    const { ownerId } = ctx;
+    const done = { kind: "done" as const };
+    // What is left to ask about this version: nothing once it moved on or was answered.
+    const pending = async (handle: AnyDb) => {
+      const target = await loadTarget(handle, ownerId, questionId);
+      return target?.version.versionId === versionId &&
+        target.checkable &&
+        !settled(target.crossCheck)
+        ? target
+        : null;
+    };
+    const target = await pending(db);
+    if (!target) return done;
+    const { version } = target;
+    if (ctx.deadline - clock().getTime() < MIN_REMAINING_MS) {
+      return { kind: "defer", runAfter: new Date(ctx.deadline) };
+    }
+
+    /** Writes the run under the question's lock, if the version is still the one to answer. */
+    const write = (result: CrossCheckResult | null) =>
+      db.transaction(async (tx) => {
+        await tx
+          .select({ id: questions.id })
+          .from(questions)
+          .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)))
+          .for("update");
+        const fresh = (await pending(tx))?.version;
+        if (!fresh) return;
+        const claims = claimResultsOf(fresh);
+        const verdict = result?.verdict ?? "unknown";
+        const open = withUncheckedPart(
+          fresh.type,
+          decideStatus(
+            decidingClaims(fresh.type, claims, fresh.answer.machine),
+            verdict,
+            versionPi(fresh) !== undefined,
+          ).status,
+        );
+        const sentence =
+          result && verdict === "disagree"
+            ? disagreementSentence(fresh, result.details)
+            : null;
+        await insertVerificationRun(tx, {
+          ownerId,
+          versionId,
+          verifierVersion: VERIFIER_VERSION,
+          status: open.status,
+          checks: [
+            ...claims.map((claim) => ({
+              type: claim.claim.type,
+              status: claim.status,
+              detail: claim.detail,
+            })),
+            ...(sentence
+              ? [{ type: "cross_check", status: "fail", detail: sentence }]
+              : []),
+            ...open.checks,
+          ],
+          crossCheck: result
+            ? {
+                provider: result.provider,
+                model: result.model,
+                verdict,
+                ...result.details,
+                ...(sentence ? { sentence } : {}),
+              }
+            : {
+                provider: ROUTE.provider,
+                model: ROUTE.model,
+                verdict,
+                reason: "unavailable",
+              },
+          now: clock(),
+        });
+      });
+
+    let booked: Booking;
+    try {
+      booked = await db.transaction(async (tx): Promise<Booking> => {
+        const waitMs = lockWaitMs(ctx.deadline, clock().getTime());
+        await tx.execute(sql.raw(`set local lock_timeout = '${String(waitMs)}ms'`));
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${`ai:${ROUTE.model}`}, 0))`,
+        );
+        await tx.execute(sql.raw("set local lock_timeout = 0"));
+        const now = clock();
+        const spends = await readRecentSpends(tx, ROUTE.model, now);
+        const plan = planSharedWork({
+          spends,
+          sharedSpends: await readSharedWorkSpends(tx, ROUTE.model, now),
+          estimate: CROSS_CHECK_ESTIMATE_TOKENS,
+          perDay: SOLVE_QUOTA.perDay,
+          now,
+        });
+        if (!plan.ok) return { kind: "no_budget" };
+        const [row] = await tx
+          .insert(aiCalls)
+          .values({
+            ownerId,
+            jobId: ctx.job.id,
+            task: TASK,
+            provider: ROUTE.provider,
+            model: ROUTE.model,
+            promptVersion: crossCheckPromptVersion(version.type),
+            inputTokens: CROSS_CHECK_ESTIMATE_TOKENS - CROSS_CHECK_MAX_OUTPUT_TOKENS,
+            outputTokens: CROSS_CHECK_MAX_OUTPUT_TOKENS,
+            outcome: "error",
+            errorCode: RESERVED,
+            createdAt: now,
+          })
+          .returning({ id: aiCalls.id });
+        return { kind: "booked", spends, id: row.id };
+      });
+    } catch (error) {
+      if (pgCodeOf(error) !== "55P03") throw error;
+      booked = { kind: "wait" };
+    }
+    if (booked.kind === "wait") {
+      return { kind: "defer", runAfter: new Date(ctx.deadline) };
+    }
+    // The day's share is used up: the teacher can ask again, rather than watch it wait.
+    if (booked.kind === "no_budget") {
+      await write(null);
+      return done;
+    }
+
+    const spent: AiUsage = { inputTokens: 0, outputTokens: 0 };
+    const startedAt = clock().getTime();
+    const ours = and(eq(aiCalls.id, booked.id), eq(aiCalls.errorCode, RESERVED));
+    const settle = (outcome: "ok" | "error", errorCode: string | null) =>
+      db
+        .update(aiCalls)
+        .set({
+          inputTokens: spent.inputTokens,
+          outputTokens: spent.outputTokens,
+          latencyMs: clock().getTime() - startedAt,
+          outcome,
+          errorCode,
+        })
+        .where(ours);
+
+    let result: CrossCheckResult;
+    try {
+      result = await crossCheckVersion(
+        deps.gatewayFor(
+          createModelBudget(ROUTE.model, booked.spends, () => clock().getTime()),
+          version,
+        ),
+        version,
+        {
+          // The teacher's own text: only zero-retention routes take it.
+          dataClass: "C1",
+          maxOutputTokens: CROSS_CHECK_MAX_OUTPUT_TOKENS,
+          onUsage: (usage) => {
+            spent.inputTokens += usage.inputTokens;
+            spent.outputTokens += usage.outputTokens;
+          },
+        },
+      );
+    } catch (error) {
+      const unsent = neverSent(error, spent);
+      const limited = error instanceof AiProviderError && error.kind === "rate_limited";
+      const again =
+        limited &&
+        (await countProviderDeferrals(db, { ownerId, jobId: ctx.job.id })) <
+          MAX_PROVIDER_DEFERRALS;
+      if (unsent) await db.delete(aiCalls).where(ours);
+      else await settle("error", again ? "provider_rate_limited" : aiErrorCode(error));
+      // The minute is full, or the provider said to wait.
+      if (again || (unsent && error instanceof AiQuotaError)) {
+        const wait = again ? providerRetryDelayMs(error.retryAfterMs) : QUOTA_RETRY_MS;
+        return { kind: "defer", runAfter: new Date(clock().getTime() + wait) };
+      }
+      await write(null);
+      return done;
+    }
+    await settle("ok", null);
+    await write(result);
+    return done;
+  };
+}

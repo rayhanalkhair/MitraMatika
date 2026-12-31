@@ -10,6 +10,7 @@ import {
   type ComplexVariant,
   type OptionLabel,
 } from "@/lib/question-types";
+import { withPlainMath } from "@/lib/math/plain-math";
 
 export type { OptionLabel };
 
@@ -339,17 +340,68 @@ export const {
 
 const typeNamed = (raw: unknown) => (raw as { type?: unknown } | null)?.type;
 
+// What is not text is left for the schema to refuse.
+const plain = (value: unknown) =>
+  typeof value === "string" ? withPlainMath(value) : value;
+const plainRows = (rows: unknown) =>
+  Array.isArray(rows)
+    ? rows.map((row: unknown) =>
+        row && typeof row === "object"
+          ? { ...row, textMd: plain((row as { textMd?: unknown }).textMd) }
+          : row,
+      )
+    : rows;
+
+/**
+ * An own question is typed in plain maths, and a choice has no final answer of its own: it is the
+ * text of the marked option. The unit stays as typed, since answers are compared with it.
+ */
+function ownContent(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const content = { ...(raw as Record<string, unknown>) };
+  for (const name of [
+    "stemMd",
+    "answerDisplayMd",
+    "accepted",
+    "keyPoints",
+    "explanationMd",
+  ]) {
+    if (name in content) content[name] = plain(content[name]);
+  }
+  for (const name of [
+    "options",
+    "reasonOptions",
+    "statements",
+    "premises",
+    "responses",
+    "steps",
+  ]) {
+    if (name in content) content[name] = plainRows(content[name]);
+  }
+  if (content.type === undefined || content.type === "two_tier") {
+    const options: unknown[] = Array.isArray(content.options) ? content.options : [];
+    const marked = (options as ({ label?: unknown; textMd?: unknown } | null)[]).find(
+      (option) => option?.label === content.correctLabel,
+    );
+    content.answerDisplayMd = marked?.textMd ?? "";
+  }
+  return content;
+}
+
 /** The form schema for what the editor sent: by the type it names, else multiple choice. */
 export function editFormSchemaFor(raw: unknown, own = false) {
   const forms = own ? ownForms : generatedForms;
   const type = typeNamed(raw);
-  return type === "short_answer" ||
+  const form =
+    type === "short_answer" ||
     type === "complex_choice" ||
     type === "essay" ||
     type === "matching" ||
     type === "two_tier"
-    ? forms[type]
-    : forms.multiple_choice;
+      ? forms[type]
+      : forms.multiple_choice;
+  // The same input as the form itself: the step before it only rewrites its texts.
+  return own ? (z.preprocess(ownContent, form) as unknown as typeof form) : form;
 }
 
 /**

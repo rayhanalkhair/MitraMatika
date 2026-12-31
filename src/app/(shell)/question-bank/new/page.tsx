@@ -11,6 +11,9 @@ import { NewQuestionForm } from "@/features/review/ui/NewQuestionForm";
 import { GRADES } from "@/lib/grades";
 import { logger } from "@/lib/logger";
 
+// Saving starts the job runner after its action (lib/jobs/trigger.ts).
+export const maxDuration = 300;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("review.own");
   return { title: t("title") };

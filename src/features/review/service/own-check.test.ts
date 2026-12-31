@@ -1,0 +1,533 @@
+// The background check of an own question: the independent solve of a generated question, run once
+// for the version that was saved.
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { asc, eq } from "drizzle-orm";
+import {
+  AiProviderError,
+  createGateway,
+  defaultRouting,
+  type TokenBudget,
+} from "@/lib/ai";
+import {
+  aiCalls,
+  assessmentItems,
+  assessments,
+  assessmentSections,
+  cpElements,
+  curriculumVersions,
+  jobs,
+  learningObjectives,
+  questions,
+  questionVersions,
+  topics,
+  verificationRuns,
+} from "@/lib/db/schema";
+import {
+  createTestDatabase,
+  DB_TEST_TIMEOUT,
+  USER_A,
+  USER_B,
+  type TestDatabase,
+} from "@/lib/db/test-harness";
+import {
+  addItems,
+  checkApproval,
+  createAssessment,
+  loadSnapshot,
+  type AssessmentDb,
+} from "@/features/assessments";
+import { ASSESSMENT_INPUT } from "@/features/assessments/test-support";
+import { bankQuerySchema, getBankList, restoreVersion } from "@/features/bank";
+import { seedCurriculum, SOLVE_QUOTA, type AnyDb } from "@/features/generation";
+import type { EditInput, McEditInput } from "../schema/edit-input";
+import { createOwnQuestion } from "./create-own-question";
+import { editQuestion } from "./edit-question";
+import {
+  createOwnCheckHandler,
+  getOwnCheck,
+  OWN_CHECK_DAILY_LIMIT,
+  OWN_CHECK_JOB,
+  queueOwnCheck,
+  recheckOwnQuestion,
+} from "./own-check";
+
+let database: TestDatabase;
+let topicId: string;
+const NOW = new Date("2026-12-31T03:00:00.000Z");
+const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+const db = () => database.db as unknown as AnyDb;
+
+const options = (texts: string[]) =>
+  texts.map((textMd, i) => ({ label: (["A", "B", "C", "D"] as const)[i], textMd }));
+
+const MC: McEditInput = {
+  stemMd: "Berapa 12 + 12?",
+  options: options(["24", "26", "28", "30"]),
+  correctLabel: "B",
+  answerDisplayMd: "26",
+  explanationMd: "Rahasia: jawabannya dua puluh enam.",
+  steps: [],
+  level: null,
+};
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+}, DB_TEST_TIMEOUT);
+afterAll(async () => {
+  await database.client.close();
+});
+beforeEach(async () => {
+  const d = database.db;
+  await d.delete(verificationRuns);
+  await d.delete(assessmentItems);
+  await d.delete(assessmentSections);
+  await d.delete(assessments);
+  await d.delete(questions);
+  await d.delete(aiCalls);
+  await d.delete(jobs);
+  await d.delete(learningObjectives);
+  await d.delete(topics);
+  await d.delete(cpElements);
+  await d.delete(curriculumVersions);
+  topicId = (await seedCurriculum(database.db)).topicId;
+});
+
+async function save(
+  content: EditInput = MC,
+  { ownerId = USER_A, note }: { ownerId?: string; note?: string } = {},
+) {
+  const result = await createOwnQuestion(db(), {
+    ownerId,
+    questionId: crypto.randomUUID(),
+    grade: 8,
+    topicId,
+    difficulty: "sedang",
+    content,
+    note,
+    afterSave: async (tx, saved) => {
+      await queueOwnCheck(tx, { ...saved, now: NOW });
+    },
+    now: NOW,
+  });
+  if (!result.ok) throw new Error(JSON.stringify(result.error));
+  return result.data;
+}
+
+const solved = (correctLabel: string | null, machine: string) =>
+  JSON.stringify({
+    correctLabel,
+    answer: { display_md: machine, machine },
+    steps: ["Dihitung."],
+  });
+
+interface Call {
+  system: string;
+  prompt: string;
+  model: string;
+}
+
+function solver(answer: string | Error | (() => Promise<string>)) {
+  const calls: Call[] = [];
+  const gatewayFor = (budget: TokenBudget) =>
+    createGateway({
+      routing: defaultRouting,
+      budget,
+      providers: {
+        groq: {
+          name: "groq",
+          complete: async (model: string, system: string, prompt: string) => {
+            calls.push({ model, system, prompt });
+            if (answer instanceof Error) throw answer;
+            const text = typeof answer === "string" ? answer : await answer();
+            return { text, usage: { inputTokens: 100, outputTokens: 50 } };
+          },
+        },
+      },
+    });
+  return { calls, gatewayFor };
+}
+
+const allJobs = () => database.db.select().from(jobs).orderBy(asc(jobs.createdAt));
+
+async function run(
+  gatewayFor: (budget: TokenBudget) => ReturnType<typeof createGateway>,
+  job?: typeof jobs.$inferSelect,
+) {
+  const target = job ?? (await allJobs()).at(-1);
+  if (!target) throw new Error("no job");
+  const handler = createOwnCheckHandler({
+    db: db(),
+    gatewayFor: (budget) => gatewayFor(budget),
+    now: () => at(1),
+  });
+  const result = await handler({
+    job: { ...target, lockToken: crypto.randomUUID() },
+    ownerId: target.ownerId,
+    progress: null,
+    correlationId: target.correlationId,
+    deadline: at(5).getTime(),
+  });
+  // As the runner leaves it.
+  if (result.kind === "done") {
+    await database.db
+      .update(jobs)
+      .set({ status: "succeeded" })
+      .where(eq(jobs.id, target.id));
+  }
+  return result;
+}
+
+const runsOf = (versionId: string) =>
+  database.db
+    .select()
+    .from(verificationRuns)
+    .where(eq(verificationRuns.questionVersionId, versionId))
+    .orderBy(asc(verificationRuns.createdAt));
+
+const stateOf = (questionId: string, ownerId = USER_A) =>
+  getOwnCheck(db(), { ownerId, questionId, now: at(2) });
+
+describe("queueing the check of an own question", () => {
+  it("hands each saved question over once, two saves in a row too", async () => {
+    const first = await save();
+    const second = await save();
+    const queued = await allJobs();
+    expect(queued.map((job) => [job.type, job.ownerId, job.payload])).toEqual(
+      expect.arrayContaining([
+        [
+          OWN_CHECK_JOB,
+          USER_A,
+          { questionId: first.questionId, versionId: first.versionId },
+        ],
+        [
+          OWN_CHECK_JOB,
+          USER_A,
+          { questionId: second.questionId, versionId: second.versionId },
+        ],
+      ]),
+    );
+    expect(queued).toHaveLength(2);
+    expect(await stateOf(first.questionId)).toMatchObject({ state: "checking" });
+  });
+
+  it("does not send a contradicted question saved with a note", async () => {
+    const { questionId } = await save(
+      { ...MC, options: options(["26", "26", "28", "30"]) },
+      { note: "Sengaja: soal jebakan." },
+    );
+    expect(await allJobs()).toEqual([]);
+    expect(await stateOf(questionId)).toEqual({ state: "none" });
+  });
+
+  it("does not send an uraian with no final answer to compare", async () => {
+    const essay = {
+      type: "essay" as const,
+      stemMd: "Jelaskan arti gradien.",
+      answerDisplayMd: "Kemiringan sebuah garis.",
+      keyPoints: ["Menyebut kemiringan", "Memberi contoh"],
+      explanationMd: "",
+      steps: [],
+    };
+    await save(essay);
+    expect(await allJobs()).toEqual([]);
+    await save({ ...essay, answerDisplayMd: "24" });
+    expect(await allJobs()).toHaveLength(1);
+  });
+
+  it(
+    "stops at 30 a day per teacher and says so",
+    async () => {
+      for (let i = 0; i < OWN_CHECK_DAILY_LIMIT; i += 1) await save();
+      const over = await save();
+      expect(await allJobs()).toHaveLength(OWN_CHECK_DAILY_LIMIT);
+      expect(await stateOf(over.questionId)).toEqual({ state: "cap" });
+      await save(MC, { ownerId: USER_B });
+      expect(await allJobs()).toHaveLength(OWN_CHECK_DAILY_LIMIT + 1);
+      expect(
+        await recheckOwnQuestion(db(), {
+          ownerId: USER_A,
+          questionId: over.questionId,
+          now: at(2),
+        }),
+      ).toBe("cap");
+      // A run that ended without reaching the model is given back.
+      await database.db.update(jobs).set({ status: "succeeded" });
+      expect(await stateOf(over.questionId)).toEqual({ state: "never" });
+    },
+    DB_TEST_TIMEOUT,
+  );
+});
+
+describe("checking an own question", () => {
+  it("marks an agreeing answer as cross-checked, without sending the key", async () => {
+    const { questionId, versionId } = await save();
+    const { calls, gatewayFor } = solver(solved("B", "26"));
+    expect(await run(gatewayFor)).toMatchObject({ kind: "done" });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].model).toBe(SOLVE_QUOTA.model);
+    expect(calls[0].prompt).toContain("Berapa 12 + 12?");
+    expect(calls[0].prompt).not.toContain("Rahasia");
+    expect(calls[0].prompt).not.toMatch(/kunci/i);
+
+    const runs = await runsOf(versionId);
+    expect(runs).toHaveLength(2);
+    expect(runs[1]).toMatchObject({
+      status: "dicek_silang_ai",
+      ownerId: USER_A,
+      crossCheck: { verdict: "agree", provider: "groq" },
+    });
+    const [job] = await allJobs();
+    expect(await database.db.select().from(aiCalls)).toMatchObject([
+      {
+        ownerId: USER_A,
+        jobId: job.id,
+        task: "check_own_question",
+        outcome: "ok",
+        inputTokens: 100,
+        outputTokens: 50,
+        errorCode: null,
+      },
+    ]);
+    expect(await stateOf(questionId)).toEqual({ state: "agreed" });
+    const list = await getBankList(db(), {
+      ownerId: USER_A,
+      query: bankQuerySchema.parse({}),
+    });
+    expect(list.items.map((item) => item.status)).toEqual(["dicek_silang"]);
+  });
+
+  it("keeps a disagreement in the bank and says what the app got", async () => {
+    const { questionId, versionId } = await save();
+    await run(solver(solved("A", "24")).gatewayFor);
+    expect((await runsOf(versionId))[1]).toMatchObject({
+      status: "ketidaksesuaian",
+      checks: expect.arrayContaining([
+        {
+          type: "cross_check",
+          status: "fail",
+          detail: "Aplikasi mendapat 24, kunci Anda 26.",
+        },
+      ]) as unknown,
+    });
+    const [question] = await database.db.select().from(questions);
+    expect(question).toMatchObject({ status: "approved", approvalOverride: null });
+    expect(question.bankedAt).not.toBeNull();
+    expect(await stateOf(questionId)).toEqual({
+      state: "disagreed",
+      sentence: "Aplikasi mendapat 24, kunci Anda 26.",
+    });
+  });
+
+  it("blocks the approval of an assessment that already holds it", async () => {
+    const { questionId } = await save();
+    const tx = database.db as unknown as AssessmentDb;
+    const created = await createAssessment(tx, {
+      ownerId: USER_A,
+      input: ASSESSMENT_INPUT,
+    });
+    if (!created.ok) throw new Error(created.error);
+    await addItems(tx, {
+      ownerId: USER_A,
+      assessmentId: created.data.id,
+      sectionId: created.data.sectionId,
+      questionIds: [questionId],
+    });
+    const problems = async () => {
+      const loaded = await loadSnapshot(tx, {
+        ownerId: USER_A,
+        assessmentId: created.data.id,
+      });
+      if (!loaded) throw new Error("no snapshot");
+      const gate = checkApproval(loaded.snapshot);
+      return gate.ok ? [] : gate.error.map((problem) => problem.code);
+    };
+    expect(await problems()).toEqual([]);
+    await run(solver(solved("A", "24")).gatewayFor);
+    expect(await problems()).toEqual(["mismatch"]);
+  });
+
+  it("says when no choice holds the app's answer", async () => {
+    const { questionId } = await save();
+    await run(solver(solved(null, "2.5")).gatewayFor);
+    expect(await stateOf(questionId)).toMatchObject({
+      sentence: "Aplikasi mendapat 2,5, kunci Anda 26.",
+    });
+  });
+
+  it("compares a key typed as a fraction", async () => {
+    const { questionId } = await save({
+      ...MC,
+      options: options(["$\\frac{1}{4}$", "$\\frac{3}{4}$", "1", "2"]),
+    });
+    await run(solver(solved("B", "3/4")).gatewayFor);
+    expect(await stateOf(questionId)).toEqual({ state: "agreed" });
+  });
+
+  it("leaves a question to review when the answer cannot be read", async () => {
+    const { questionId, versionId } = await save();
+    const { calls, gatewayFor } = solver("bukan json");
+    expect(await run(gatewayFor)).toMatchObject({ kind: "done" });
+    // One repair, then no more.
+    expect(calls).toHaveLength(2);
+    expect((await runsOf(versionId))[1]).toMatchObject({
+      status: "belum_dapat_diverifikasi",
+      crossCheck: { verdict: "unknown", reason: "unavailable" },
+    });
+    expect(await database.db.select().from(aiCalls)).toMatchObject([
+      { outcome: "error", errorCode: "invalid_output" },
+    ]);
+    expect(await stateOf(questionId)).toEqual({ state: "failed" });
+  });
+
+  it("is run again on request after a failure", async () => {
+    const { questionId, versionId } = await save();
+    await run(solver(new Error("down")).gatewayFor);
+    const input = { ownerId: USER_A, questionId, now: at(2) };
+    expect(await recheckOwnQuestion(db(), input)).toBe("queued");
+    expect(await recheckOwnQuestion(db(), input)).toBe("skipped");
+    expect(await recheckOwnQuestion(db(), { ...input, ownerId: USER_B })).toBe("skipped");
+    await run(solver(solved("B", "26")).gatewayFor);
+    expect((await runsOf(versionId)).at(-1)?.status).toBe("dicek_silang_ai");
+  });
+
+  it("calls the model once when the job runs twice", async () => {
+    const { versionId } = await save();
+    const { calls, gatewayFor } = solver(solved("B", "26"));
+    const [job] = await allJobs();
+    await run(gatewayFor, job);
+    await run(gatewayFor, job);
+    expect(calls).toHaveLength(1);
+    expect(await runsOf(versionId)).toHaveLength(2);
+  });
+
+  it("does not put an old result on a version edited meanwhile", async () => {
+    const { questionId, versionId } = await save();
+    const [first] = await allJobs();
+    let newVersion = "";
+    await run(
+      solver(async () => {
+        const edited = await editQuestion(db(), {
+          ownerId: USER_A,
+          questionId,
+          expectedRowVersion: 1,
+          content: { ...MC, stemMd: "Berapa 13 + 13?" },
+          now: at(1),
+        });
+        if (edited.ok) newVersion = edited.data.versionId;
+        return solved("B", "26");
+      }).gatewayFor,
+      first,
+    );
+    expect(newVersion).not.toBe("");
+    expect(await runsOf(versionId)).toHaveLength(1);
+    expect(await runsOf(newVersion)).toHaveLength(1);
+    expect((await allJobs()).map((job) => job.payload)).toContainEqual({
+      questionId,
+      versionId: newVersion,
+    });
+  });
+
+  it.each([
+    ["moved to the trash", () => database.db.update(questions).set({ deletedAt: NOW })],
+    ["purged", () => database.db.delete(questions)],
+  ])("writes nothing for a question %s meanwhile", async (_name, remove) => {
+    await save();
+    const before = (await database.db.select().from(verificationRuns)).length;
+    const result = await run(
+      solver(async () => {
+        await remove();
+        return solved("B", "26");
+      }).gatewayFor,
+    );
+    expect(result).toMatchObject({ kind: "done" });
+    expect(
+      (await database.db.select().from(verificationRuns)).length,
+    ).toBeLessThanOrEqual(before);
+  });
+
+  it("does nothing for an account deleted before it runs", async () => {
+    await save();
+    const [job] = await allJobs();
+    await database.db.delete(questions);
+    await database.db.delete(jobs);
+    const { calls, gatewayFor } = solver(solved("B", "26"));
+    expect(await run(gatewayFor, job)).toMatchObject({ kind: "done" });
+    expect(calls).toEqual([]);
+    expect(await database.db.select().from(aiCalls)).toEqual([]);
+  });
+
+  it("does not wait for a day whose budget is gone", async () => {
+    const { questionId } = await save();
+    const [job] = await allJobs();
+    await database.db.insert(aiCalls).values({
+      ownerId: USER_B,
+      task: "solve_independent",
+      provider: "groq",
+      model: SOLVE_QUOTA.model,
+      promptVersion: "x",
+      inputTokens: SOLVE_QUOTA.perDay,
+      outputTokens: 0,
+      outcome: "ok",
+      createdAt: NOW,
+    });
+    const { calls, gatewayFor } = solver(solved("B", "26"));
+    expect(await run(gatewayFor, job)).toMatchObject({ kind: "done" });
+    expect(calls).toEqual([]);
+    expect(await stateOf(questionId)).toEqual({ state: "failed" });
+  });
+
+  it("waits out a rate limit without writing a result", async () => {
+    const { versionId } = await save();
+    const result = await run(
+      solver(new AiProviderError("rate_limited", "429")).gatewayFor,
+    );
+    expect(result).toMatchObject({ kind: "defer" });
+    expect(await runsOf(versionId)).toHaveLength(1);
+  });
+
+  it("queues after an edit of the maths only, or of an unchecked question", async () => {
+    const { questionId } = await save();
+    await run(solver(solved("B", "26")).gatewayFor);
+    const edit = (content: McEditInput, expectedRowVersion: number) =>
+      editQuestion(db(), {
+        ownerId: USER_A,
+        questionId,
+        expectedRowVersion,
+        content,
+        now: at(2),
+      });
+    await edit({ ...MC, explanationMd: "Lain." }, 1);
+    expect(await allJobs()).toHaveLength(1);
+    await edit({ ...MC, stemMd: "Berapa 13 + 13?" }, 2);
+    expect(await allJobs()).toHaveLength(2);
+  });
+
+  it("queues after restoring a version that was never checked", async () => {
+    const { questionId, versionId } = await save();
+    await database.db.update(jobs).set({ status: "succeeded" });
+    await editQuestion(db(), {
+      ownerId: USER_A,
+      questionId,
+      expectedRowVersion: 1,
+      content: { ...MC, stemMd: "Berapa 13 + 13?" },
+      now: at(2),
+    });
+    const restored = await restoreVersion(db(), {
+      ownerId: USER_A,
+      questionId,
+      versionId,
+      expectedRowVersion: 2,
+      now: at(3),
+    });
+    if (!restored.ok) throw new Error(restored.error);
+    const [current] = await database.db
+      .select()
+      .from(questionVersions)
+      .where(eq(questionVersions.id, restored.data.versionId));
+    expect((await allJobs()).map((job) => job.payload)).toContainEqual({
+      questionId,
+      versionId: current.id,
+    });
+  });
+});

@@ -134,8 +134,9 @@ describe("QuestionEditor", () => {
     const stem = screen.getByLabelText("Teks soal");
     await user.clear(stem);
     await user.type(stem, "Hasil $x^2$?");
-    expect(container.textContent).toContain("Hasil");
-    expect(container.querySelector(".katex")).not.toBeNull();
+    await waitFor(() => {
+      expect(container.querySelector(".katex")?.textContent).toContain("x");
+    });
   });
 
   it("saves the edited content with the row version it was opened at, then goes to returnTo", async () => {

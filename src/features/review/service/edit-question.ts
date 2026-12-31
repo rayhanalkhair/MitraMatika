@@ -32,7 +32,8 @@ import {
 } from "@/features/verification";
 import { questions, questionVersions, stimuli, verificationRuns } from "@/lib/db/schema";
 import { readOverrideNote } from "./decision";
-import { checkDraft, draftEdit } from "./draft-question";
+import { checkDraft, draftEdit, followKey } from "./draft-question";
+import { queueOwnCheck } from "./own-check";
 import {
   approvalAfterEdit,
   copyVersionSources,
@@ -123,7 +124,7 @@ export async function editQuestion(
     now: Date;
   },
 ): Promise<Result<EditSuccess, EditFailure>> {
-  const { ownerId, questionId, content, now } = input;
+  const { ownerId, questionId, now } = input;
   try {
     return await db.transaction(async (tx): Promise<Result<EditSuccess, EditFailure>> => {
       const question = (
@@ -165,6 +166,7 @@ export async function editQuestion(
       }
 
       const own = question.origin === "manual";
+      const content = own ? followKey(input.content) : input.content;
       if (!own && content.explanationMd === "") {
         return err<EditFailure>({ code: "required", fields: ["explanationMd"] });
       }
@@ -257,7 +259,6 @@ export async function editQuestion(
         figure,
         stimulusMd: shared?.bodyMd,
         crossVerdict,
-        own,
       });
       // A generated question goes back to review; an own one has no review page to go to.
       const needsNote = own && status === "ketidaksesuaian";
@@ -344,6 +345,7 @@ export async function editQuestion(
         )
         .returning({ id: questions.id });
       if (updated.length === 0) throw new StaleEdit();
+      if (own) await queueOwnCheck(tx, { ownerId, questionId, now });
 
       return ok<EditSuccess>({ versionId: version.id, status });
     });

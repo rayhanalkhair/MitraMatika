@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   editQuestion: vi.fn(),
   audit: vi.fn(() => Promise.resolve(true)),
   revalidatePath: vi.fn(),
+  scheduleRun: vi.fn(),
 }));
 
 vi.mock("@/features/auth/service/guard", () => ({
@@ -14,6 +15,7 @@ vi.mock("@/lib/db/runtime", () => ({ getDb: () => ({ db: true }) }));
 vi.mock("../service/edit-question", () => ({ editQuestion: mocks.editQuestion }));
 vi.mock("@/lib/events", () => ({ audit: mocks.audit }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("@/lib/jobs/trigger", () => ({ scheduleRun: mocks.scheduleRun }));
 
 import { logger } from "@/lib/logger";
 import { editQuestionAction } from "./edit-question";

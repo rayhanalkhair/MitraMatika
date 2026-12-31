@@ -42,6 +42,8 @@ export interface ReviewCheck {
     | "equation_solution"
     | "choice_matches_answer"
     | "statement_truth"
+    // The independent solver got another answer (own questions).
+    | "cross_check"
     | "other";
   status: "pass" | "fail" | "unsupported";
   detail: string;
@@ -163,6 +165,7 @@ const CHECK_TYPES = [
   "equation_solution",
   "choice_matches_answer",
   "statement_truth",
+  "cross_check",
 ] as const;
 const STATUSES = [
   "terverifikasi",

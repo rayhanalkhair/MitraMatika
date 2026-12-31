@@ -43,6 +43,7 @@ import {
   providerRetryDelayMs,
   QUOTA_RETRY_MS,
   type Gateway,
+  neverSent,
 } from "@/features/generation";
 import {
   OCR_MAX_OUTPUT_TOKENS,
@@ -65,7 +66,7 @@ import {
   buildExtractProblemPrompt,
   EXTRACT_PROBLEM_PROMPT_VERSION,
 } from "./prompts/extract-problem.id";
-import { neverSent, type SolverDb } from "./quota";
+import type { SolverDb } from "./quota";
 
 const TASK = "ocr_page";
 const ROUTE = defaultRouting.ocr_page[0];

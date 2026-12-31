@@ -2,7 +2,7 @@
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 import { Field } from "@/components/forms/Field";
-import { inputClass } from "@/components/forms/field-styles";
+import { textAreaClass } from "@/components/forms/field-styles";
 import { MathText } from "@/components/math/MathText";
 import { BUTTON } from "./QuestionFields";
 
@@ -53,7 +53,7 @@ export function FindingsBox({
               onNote(event.target.value);
             }}
             {...a11y}
-            className={`${inputClass} py-2`}
+            className={`${textAreaClass} h-20`}
           />
         )}
       </Field>

@@ -43,7 +43,12 @@ const CONTENT: McEditInput = {
   steps: [],
   level: null,
 };
-const WRONG: McEditInput = { ...CONTENT, correctLabel: "C" };
+const WRONG: McEditInput = {
+  ...CONTENT,
+  options: CONTENT.options.map((option) =>
+    option.label === "C" ? { ...option, textMd: "2" } : option,
+  ),
+};
 const NOTE = "Sengaja: soal jebakan.";
 
 beforeAll(async () => {
@@ -98,6 +103,14 @@ describe("changes to an own question", () => {
     const result = await edit({ ...CONTENT, stemMd: "Berapa $1 + 1$?" });
     expect(result).toMatchObject({ ok: true });
     expect(await load()).toMatchObject({ status: "approved", bankedAt: NOW });
+  });
+
+  it("follows the marked option for the final answer", async () => {
+    await edit({ ...CONTENT, correctLabel: "C" });
+    expect((await versions())[1].answer).toMatchObject({
+      correctLabel: "C",
+      display_md: "3",
+    });
   });
 
   it("asks for a note before a contradicted edit, writing nothing", async () => {

@@ -11,6 +11,7 @@ import { logger } from "@/lib/logger";
 import { editFormSchemaFor } from "../schema/edit-input";
 import { editQuestion } from "../service/edit-question";
 import { invalidFields, safeErrorSummary, toFormPath } from "./form-errors";
+import { startCheck } from "./start-check";
 
 // The wire shape the editor reads: flat fields on success, a `reason` on failure.
 export type EditQuestionResult =
@@ -117,6 +118,7 @@ export async function editQuestionAction(raw: unknown): Promise<EditQuestionResu
     });
     revalidatePath(`/question-bank/${questionId}`);
     revalidatePath("/question-bank");
+    if (request.data.own) startCheck();
     return { ok: true, versionId: result.data.versionId, status: result.data.status };
   } catch (error) {
     logger.error(

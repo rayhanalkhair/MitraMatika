@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   createOwnQuestion: vi.fn(),
   audit: vi.fn(() => Promise.resolve(true)),
   revalidatePath: vi.fn(),
+  scheduleRun: vi.fn(),
 }));
 
 vi.mock("@/features/auth/service/guard", () => ({
@@ -16,6 +17,7 @@ vi.mock("../service/create-own-question", () => ({
 }));
 vi.mock("@/lib/events", () => ({ audit: mocks.audit }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("@/lib/jobs/trigger", () => ({ scheduleRun: mocks.scheduleRun }));
 
 import { logger } from "@/lib/logger";
 import { createOwnQuestionAction } from "./create-own-question";
@@ -65,6 +67,15 @@ beforeEach(() => {
 });
 
 describe("createOwnQuestionAction", () => {
+  it("hands the new question to the check and starts the runner", async () => {
+    await createOwnQuestionAction(raw);
+    expect(mocks.createOwnQuestion).toHaveBeenCalledWith(
+      { db: true },
+      expect.objectContaining({ afterSave: expect.any(Function) as unknown }),
+    );
+    expect(mocks.scheduleRun).toHaveBeenCalled();
+  });
+
   it("answers signed_out without touching the database when nobody is signed in", async () => {
     mocks.authorizeAction.mockResolvedValue({ ok: false, error: "unauthenticated" });
     expect(await createOwnQuestionAction(raw)).toEqual({

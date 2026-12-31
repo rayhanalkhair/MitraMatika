@@ -739,7 +739,8 @@
       "equation": "Equation solution",
       "choice": "Key matches answer",
       "statement": "Statement truth",
-      "other": "Other check"
+      "other": "Other check",
+      "ai_answer": "The AI's answer"
     },
     "checkResults": {
       "pass": "Passed",
@@ -1116,6 +1117,7 @@
       "findingsHint": "Fix the question, or write a note and save it as it is.",
       "note": "Note",
       "noteHint": "Why the question is saved anyway, 10 to 500 characters.",
+      "mathHelp": "Type formulas as they are: x^2 for a power, 3/4 for a fraction, sqrt(16) for a root.",
       "noteInvalid": "The note must be 10 to 500 characters.",
       "saveWithNote": "Save with the note",
       "leaveTitle": "Leave this page?",
@@ -1129,7 +1131,19 @@
         "generic": "The question is not saved. Try again."
       },
       "title": "Write a question",
-      "description": "Write your own question. It goes straight into the question bank."
+      "description": "Write your own question. It goes straight into the question bank.",
+      "check": {
+        "checking": "Being checked",
+        "agreed": "The AI's answer matches your key.",
+        "disagreed": "The AI got a different answer. Check this question.",
+        "unclear": "The AI gave no clear answer.",
+        "failed": "The check did not succeed.",
+        "cap": "Today's limit of checks is reached.",
+        "never": "This question has not been checked.",
+        "again": "Check again",
+        "error": "That did not work. Try again.",
+        "byAi": "This check is done by AI and can be wrong."
+      }
     }
   },
   "approval": {

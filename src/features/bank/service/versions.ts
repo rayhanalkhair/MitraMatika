@@ -16,6 +16,7 @@ import {
 import {
   loadVersionContent,
   projectReviewQuestion,
+  queueOwnCheck,
   type ReviewQuestion,
 } from "@/features/review";
 import { versionSearchTexts } from "@/features/question-types";
@@ -259,6 +260,9 @@ export async function restoreVersion(
           )
           .returning({ id: questions.id });
         if (updated.length === 0) throw new StaleRestore();
+        if (question.origin === "manual") {
+          await queueOwnCheck(tx, { ownerId, questionId, now });
+        }
 
         return ok({ versionId: version.id });
       },
