@@ -1130,7 +1130,19 @@
         "generic": "Soal belum tersimpan. Coba lagi."
       },
       "title": "Tulis soal",
-      "description": "Tulis soal Anda sendiri. Soal langsung masuk Bank Soal."
+      "description": "Tulis soal Anda sendiri. Soal langsung masuk Bank Soal.",
+      "check": {
+        "checking": "Sedang diperiksa",
+        "agreed": "Jawaban AI sama dengan kunci Anda.",
+        "disagreed": "AI mendapat jawaban yang berbeda. Periksa soal ini.",
+        "unclear": "AI tidak memberi jawaban yang jelas.",
+        "failed": "Pemeriksaan belum berhasil.",
+        "cap": "Batas pemeriksaan hari ini sudah tercapai.",
+        "never": "Soal ini belum diperiksa.",
+        "again": "Periksa lagi",
+        "error": "Belum berhasil. Coba lagi.",
+        "byAi": "Pemeriksaan ini dilakukan AI dan bisa keliru."
+      }
     }
   },
   "approval": {
