@@ -13,7 +13,7 @@ import {
 } from "@/features/materials/ui/styles";
 import { cn } from "@/lib/utils";
 import { confirmExtractionAction } from "../actions/solver";
-import { withPlainMath } from "../schema/plain-math";
+import { withPlainMath } from "@/lib/math/plain-math";
 import { MAX_PROBLEM_CHARS } from "../schema/solver";
 import type { ExtractionIssue } from "../service/issues";
 import { useSolverErrorText } from "./error-text";

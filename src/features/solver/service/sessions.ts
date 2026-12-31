@@ -64,7 +64,7 @@ import {
   type TextSessionError,
 } from "../schema/solver";
 import { HISTORY_PAGE_SIZE, type HistoryQuery } from "../schema/history-query";
-import { withPlainMath } from "../schema/plain-math";
+import { withPlainMath } from "@/lib/math/plain-math";
 import { extractionIssues, MARKER, type ExtractionIssue } from "./issues";
 import { mimeOfExt, parseSessionKey, photoKey, photoStagingKey } from "./keys";
 import {
