@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { FormProvider, type FieldError } from "react-hook-form";
@@ -226,7 +227,7 @@ export function GenerationForm({
         material.found?.title);
 
   // The material selection whose topic is waited for, and the step to open once it is known.
-  const waiting = useRef<{ key: string; to: StepName } | null>(null);
+  const waiting = useRef<{ key: string | null; to: StepName } | null>(null);
   // Forward runs the check of each step on the way and opens the first one that fails.
   const goTo = async (to: StepName) => {
     const from = STEPS.indexOf(step);
@@ -316,6 +317,7 @@ export function GenerationForm({
                   onClick={() => void next()}
                 >
                   {tStep("toQuestions")}
+                  <ArrowRight aria-hidden="true" className="size-4" />
                 </button>
               </div>
             </StepPanel>
@@ -341,6 +343,7 @@ export function GenerationForm({
                     open("topic");
                   }}
                 >
+                  <ArrowLeft aria-hidden="true" className="size-4" />
                   {tStep("backToTopic")}
                 </button>
                 <button
@@ -350,6 +353,7 @@ export function GenerationForm({
                   onClick={() => void next()}
                 >
                   {tStep("toSummary")}
+                  <ArrowRight aria-hidden="true" className="size-4" />
                 </button>
               </div>
             </StepPanel>
@@ -375,6 +379,7 @@ export function GenerationForm({
                     open("questions");
                   }}
                 >
+                  <ArrowLeft aria-hidden="true" className="size-4" />
                   {tStep("backToQuestions")}
                 </button>
                 <SubmitButton

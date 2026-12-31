@@ -233,7 +233,7 @@ describe("GenerationForm", () => {
   it("announces how the chosen number of questions is split over the levels", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     await toQuestions();
-    const plan = screen.getByText("1 LOTS, 2 MOTS, 2 HOTS");
+    const plan = screen.getByText("1 LOTS, 2 MOTS, 2 HOTS", { selector: "p" });
     expect(plan.getAttribute("aria-live")).toBe("polite");
     await fewer(3);
     expect(plan.textContent).toBe("0 LOTS, 1 MOTS, 1 HOTS");
@@ -515,7 +515,7 @@ describe("GenerationForm", () => {
     expect(panelText()).toContain("Pilihan ganda3 soal");
     expect(panelText()).toContain("Jumlah soal3 soal");
     await toQuestions();
-    expect(screen.getByText("1 LOTS, 1 MOTS, 1 HOTS")).toBeTruthy();
+    expect(screen.getByText("1 LOTS, 1 MOTS, 1 HOTS", { selector: "p" })).toBeTruthy();
     await send();
     expect(actionMock.fn.mock.calls[0][1].get("count")).toBe("3");
   });
@@ -648,6 +648,21 @@ describe("GenerationForm steps", () => {
     expect(names()).toEqual(first);
   });
 
+  it("points the step buttons backward and forward with arrows", () => {
+    renderWithIntl(form());
+    const button = (name: string) => screen.getByRole("button", { name, hidden: true });
+    for (const name of ["Lanjut ke Soal", "Lanjut ke Ringkasan"]) {
+      expect(button(name).lastElementChild?.getAttribute("class")).toContain(
+        "lucide-arrow-right",
+      );
+    }
+    for (const name of ["Kembali ke Topik", "Kembali ke Soal"]) {
+      expect(button(name).firstElementChild?.getAttribute("class")).toContain(
+        "lucide-arrow-left",
+      );
+    }
+  });
+
   it("keeps each step's name for screen readers only", () => {
     renderWithIntl(form());
     for (const name of ["Topik", "Soal", "Ringkasan"]) {
@@ -754,7 +769,7 @@ describe("GenerationForm steps", () => {
     await press("Ubah bagian Soal");
     expect(current()).toBe("2Soal");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Kurangi Pilihan ganda" }),
+      screen.getByRole("button", { name: "Tambah jenis soal" }),
     );
   });
 
