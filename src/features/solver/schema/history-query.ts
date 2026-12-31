@@ -2,7 +2,7 @@
 // still opens.
 import { z } from "zod";
 
-export const HISTORY_PAGE_SIZE = 20;
+export const HISTORY_PAGE_SIZE = 10;
 export const HISTORY_STATUSES = [
   "reading",
   "confirm",

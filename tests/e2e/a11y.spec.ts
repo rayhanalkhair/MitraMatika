@@ -195,40 +195,36 @@ test.describe("accessibility with real data", () => {
     });
   });
 
-  test("review page: the save bar does not intersect the last question card at 390 px", async ({
+  test("review page: the save button follows the last question card at 390 px", async ({
     browser,
   }) => {
     await withViewport(browser, { viewport: PHONE }, async (page) => {
       await page.goto(requestPath);
       await waitForReviewReady(page, 5);
 
-      // The save bar is the sticky box around the save button; the bottom nav is fixed to the
-      // viewport, so everything is measured in viewport coordinates after scrolling to the end.
-      const saveBar = page.locator("div.sticky").filter({ has: saveButton(page) });
+      // The bottom nav is fixed to the viewport, so everything is measured in viewport
+      // coordinates after scrolling to the end.
       const bottomNav = page.getByRole("navigation", { name: "Menu bawah" });
       await page.evaluate(() => {
         window.scrollTo(0, document.documentElement.scrollHeight);
       });
-      await expect(saveBar).toBeInViewport();
+      await expect(saveButton(page)).toBeInViewport();
 
-      const bar = await saveBar.boundingBox();
+      const save = await saveButton(page).boundingBox();
       const card = await questionCards(page).last().boundingBox();
       const nav = await bottomNav.boundingBox();
-      expect(bar, "save bar has no bounding box").not.toBeNull();
+      expect(save, "save button has no bounding box").not.toBeNull();
       expect(card, "last question card has no bounding box").not.toBeNull();
       expect(nav, "bottom nav has no bounding box").not.toBeNull();
-      if (!bar || !card || !nav) return;
+      if (!save || !card || !nav) return;
 
-      // The bar sits below the last card (no vertical overlap) and above the fixed bottom nav.
-      expect(bar.y, "save bar starts below the last card").toBeGreaterThanOrEqual(
+      expect(save.y, "save button starts below the last card").toBeGreaterThanOrEqual(
         card.y + card.height - 0.5,
       );
       expect(
-        bar.y + bar.height,
-        "save bar ends above the bottom nav",
+        save.y + save.height,
+        "save button ends above the bottom nav",
       ).toBeLessThanOrEqual(nav.y + 0.5);
-      // And the last card is not hidden under the bottom nav either.
-      expect(card.y + card.height).toBeLessThanOrEqual(nav.y + 0.5);
     });
   });
 });

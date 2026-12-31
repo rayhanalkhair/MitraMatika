@@ -613,9 +613,9 @@ describe("getBankList filters, search and pagination", () => {
     ]);
   });
 
-  it("paginates 45 items as 20 + 20 + 5 with a page count of 3", async () => {
+  it("paginates 25 items as 10 + 10 + 5 with a page count of 3", async () => {
     const c = await seedCurriculum(database.db);
-    const many = await seedRequest(c, USER_A, 45);
+    const many = await seedRequest(c, USER_A, 25);
     for (const id of many.ids) await approve(id);
     await setBanked(many.ids, LATER);
     const handle = database.db as unknown as AnyDb;
@@ -624,14 +624,14 @@ describe("getBankList filters, search and pagination", () => {
       ownerId: USER_A,
       query: parse({ page: "2" }),
     });
-    expect(page2).toMatchObject({ total: 45, page: 2, pageCount: 3 });
-    expect(page2.items).toHaveLength(20);
+    expect(page2).toMatchObject({ total: 25, page: 2, pageCount: 3 });
+    expect(page2.items).toHaveLength(10);
     const page1 = await listIds(USER_A, { page: "1" });
     const page3 = await listIds(USER_A, { page: "3" });
-    expect(page1).toHaveLength(20);
+    expect(page1).toHaveLength(10);
     expect(page3).toHaveLength(5);
     const all = new Set([...page1, ...page2.items.map((i) => i.questionId), ...page3]);
-    expect(all.size).toBe(45);
+    expect(all.size).toBe(25);
   });
 
   it("clamps a page past the end to the last page and returns one empty page for no items", async () => {

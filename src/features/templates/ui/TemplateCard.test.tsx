@@ -181,6 +181,21 @@ describe("TemplateCard", () => {
     });
   });
 
+  it("edits and picks the default with two different icon buttons of one size", () => {
+    renderWithIntl(<TemplateCard templates={[TEMPLATE, SECOND]} />);
+    const edit = screen.getByRole("button", { name: "Ubah: Kop ujian" });
+    const star = screen.getByRole("button", { name: "Jadikan default: Kop ujian" });
+    expect(edit.querySelector("svg.lucide-pencil")).not.toBeNull();
+    expect(star.querySelector("svg.lucide-star")).not.toBeNull();
+    for (const button of [edit, star]) {
+      expect(button.textContent).toBe("");
+      expect(button.title).toBe(button.getAttribute("aria-label"));
+      expect(button.className.split(" ")).toEqual(
+        expect.arrayContaining(["size-11", "border"]),
+      );
+    }
+  });
+
   it("moves a template to the trash behind a confirmation that says what it means", async () => {
     Object.assign(HTMLDialogElement.prototype, {
       showModal(this: HTMLDialogElement) {

@@ -1,10 +1,12 @@
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageContainer } from "@/components/shell/PageContainer";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { secondaryButton } from "@/features/materials/ui/styles";
 import { RequestStatus } from "@/features/generation/ui/RequestStatus";
 import { ReviewList } from "@/features/review/ui/ReviewList";
 import { assessmentReturnTo } from "@/lib/navigation/return-to";
@@ -67,6 +69,12 @@ export default async function RequestPage({
               })
             : undefined
         }
+        actions={
+          <Link href="/generate" className={secondaryButton}>
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            {t("status.back")}
+          </Link>
+        }
       />
       <div className="flex flex-col gap-6">
         <RequestStatus
@@ -94,12 +102,6 @@ export default async function RequestPage({
             </Link>
           </div>
         )}
-        <Link
-          href="/generate"
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-4"
-        >
-          {t("status.back")}
-        </Link>
       </div>
     </PageContainer>
   );

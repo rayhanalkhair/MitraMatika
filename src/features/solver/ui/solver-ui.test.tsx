@@ -109,6 +109,9 @@ describe("SolverInput", () => {
     expect(box.placeholder).toBe("Contoh: x^2 + 3x = 10, berapa nilai x?");
     await user.type(box, "Hitung x^2");
     expect(box.parentElement?.textContent).toContain("10 dari 4000 karakter");
+    expect(box.className.split(" ")).toEqual(
+      expect.arrayContaining(["h-56", "resize-none"]),
+    );
     expect(screen.queryByText("Pratinjau rumus")).toBeNull();
     expect(screen.queryByText(/di antara tanda/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Selesaikan dan periksa" }));
@@ -279,6 +282,9 @@ describe("ExtractionConfirm", () => {
     expect(screen.getByText("Belum pasti terbaca: $\\frac{3}{4}$")).toBeTruthy();
     expect(screen.getByText("Rumus tidak dapat ditampilkan: $\\frac{3}{$")).toBeTruthy();
     const box = screen.getByLabelText<HTMLTextAreaElement>("Teks soal");
+    expect(box.className.split(" ")).toEqual(
+      expect.arrayContaining(["h-56", "resize-none"]),
+    );
     await user.click(screen.getByRole("button", { name: "Konfirmasi dan selesaikan" }));
     expect(screen.getByRole("alert").textContent).toBe(
       "Masih ada bagian bertanda [[?]]. Perbaiki bagian itu, lalu hapus tandanya.",

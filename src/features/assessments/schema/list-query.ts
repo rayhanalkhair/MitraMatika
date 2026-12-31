@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { ASSESSMENT_GRADES, ASSESSMENT_KINDS } from "./assessment";
 
-export const ASSESSMENT_PAGE_SIZE = 20;
+export const ASSESSMENT_PAGE_SIZE = 10;
 export const ASSESSMENT_STATUSES = ["draft", "approved"] as const;
 
 const first = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value);

@@ -72,22 +72,7 @@ const SANDBOXED_FRAME = "iframe[sandbox]";
 export async function expectNoAxeViolations(page: Page, label?: string, only?: string) {
   const builder = new AxeBuilder({ page }).exclude(SANDBOXED_FRAME).withTags(WCAG_TAGS);
   if (only) builder.include(only);
-  // The review page's save buttons float over the list and, wherever the page happens to stand, may
-  // cover part of a card's control. At its end they rest below the last card.
-  const top = await page.evaluate(() => {
-    const before = window.scrollY;
-    if (document.querySelector("[data-save-bar]")) {
-      window.scrollTo({
-        top: document.documentElement.scrollHeight,
-        behavior: "instant",
-      });
-    }
-    return before;
-  });
   const results = await builder.analyze();
-  await page.evaluate((y) => {
-    window.scrollTo({ top: y, behavior: "instant" });
-  }, top);
   reportViolations(results.violations, label);
   expect(results.violations, label).toEqual([]);
 

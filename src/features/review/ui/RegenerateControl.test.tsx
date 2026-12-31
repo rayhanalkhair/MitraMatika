@@ -24,7 +24,7 @@ vi.mock("@/lib/jobs/client/use-job-status", () => ({
 }));
 
 import type { ReviewMcQuestion } from "../service/review";
-import { RegenerateControl } from "./RegenerateControl";
+import { useRegenerateControl } from "./RegenerateControl";
 
 const JOB_ID = "33333333-3333-4333-8333-333333333333";
 
@@ -99,6 +99,16 @@ async function startRegeneration(
   await user.click(screen.getByRole("button", { name: /^buat ulang$/i }));
   if (hintLabel) await user.click(screen.getByRole("radio", { name: hintLabel }));
   await user.click(screen.getByRole("button", { name: /buat ulang soal/i }));
+}
+
+function RegenerateControl(props: Parameters<typeof useRegenerateControl>[0]) {
+  const { toggle, panel } = useRegenerateControl(props);
+  return (
+    <>
+      {toggle}
+      {panel}
+    </>
+  );
 }
 
 describe("RegenerateControl", () => {

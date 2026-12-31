@@ -19,7 +19,7 @@ vi.mock("./put-file", () => ({ putFile: mocks.put }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 
 import type { FolderItem } from "../service/library";
-import { UploadDialog } from "./UploadDialog";
+import { UploadButton, UploadDialog } from "./UploadDialog";
 
 const PARENT = "22222222-2222-4222-8222-222222222222";
 const CHILD = "33333333-3333-4333-8333-333333333333";
@@ -60,6 +60,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const page = (
+  over: { folders?: FolderItem[]; folderId?: string; moved?: boolean } = {},
+) => (
+  <UploadDialog usedBytes={0} folders={over.folders ?? []} folderId={over.folderId}>
+    {over.moved ? (
+      <div aria-label="Baris filter">
+        <UploadButton />
+      </div>
+    ) : (
+      <header>
+        <UploadButton />
+      </header>
+    )}
+  </UploadDialog>
+);
+
 const dialog = () => screen.queryByRole("dialog", { name: "Unggah materi" });
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
@@ -70,7 +86,7 @@ async function openDialog(user: ReturnType<typeof userEvent.setup>) {
 describe("UploadDialog", () => {
   it("is only a button until pressed; the rules show before a file is chosen", async () => {
     const user = userEvent.setup();
-    renderWithIntl(<UploadDialog usedBytes={0} folders={FOLDERS} />);
+    renderWithIntl(page({ folders: FOLDERS }));
     expect(dialog()).toBeNull();
     const open = await openDialog(user);
     expect(within(open).getByText(/data pribadi siswa/)).toBeTruthy();
@@ -80,7 +96,7 @@ describe("UploadDialog", () => {
 
   it("starts on the folder being viewed and uploads into the one chosen", async () => {
     const user = userEvent.setup();
-    renderWithIntl(<UploadDialog usedBytes={0} folders={FOLDERS} folderId={PARENT} />);
+    renderWithIntl(page({ folders: FOLDERS, folderId: PARENT }));
     const open = await openDialog(user);
     const folder = within(open).getByRole("combobox", { name: "Simpan di folder" });
     expect(folder.textContent).toBe("Kelas 8");
@@ -99,7 +115,7 @@ describe("UploadDialog", () => {
 
   it("keeps uploading when closed and shows the progress on the page", async () => {
     const user = userEvent.setup();
-    renderWithIntl(<UploadDialog usedBytes={0} folders={[]} />);
+    renderWithIntl(page());
     const open = await openDialog(user);
     expect(within(open).queryByRole("combobox")).toBeNull();
     await user.upload(within(open).getByLabelText("Pilih berkas"), pdf());
@@ -124,9 +140,23 @@ describe("UploadDialog", () => {
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps uploading when the button moves, as after a filter or the first file", async () => {
+    const user = userEvent.setup();
+    const view = renderWithIntl(page());
+    const open = await openDialog(user);
+    await user.upload(within(open).getByLabelText("Pilih berkas"), pdf());
+    await waitFor(() => {
+      expect(mocks.put).toHaveBeenCalled();
+    });
+    await user.click(within(open).getByRole("button", { name: "Tutup" }));
+    view.rerender(page({ moved: true }));
+    expect(screen.getByRole("button", { name: "Mengunggah 1 berkas: 40%" })).toBeTruthy();
+    expect((mocks.put.mock.calls[0][4] as AbortSignal).aborted).toBe(false);
+  });
+
   it("says on the page when an upload failed behind the closed pop-up", async () => {
     const user = userEvent.setup();
-    renderWithIntl(<UploadDialog usedBytes={0} folders={[]} />);
+    renderWithIntl(page());
     const open = await openDialog(user);
     await user.upload(within(open).getByLabelText("Pilih berkas"), pdf());
     await waitFor(() => {

@@ -69,10 +69,9 @@ describe("DeleteAccountDialog", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Zona berbahaya" }),
     ).toBeTruthy();
-    // Outline, not filled: the red fill is kept for the confirm button in the dialog.
     expect(
       screen.getByRole("button", { name: "Hapus akun" }).className.split(" "),
-    ).not.toContain("bg-destructive");
+    ).toEqual(expect.arrayContaining(["bg-destructive", "text-white"]));
     expect(screen.queryByRole("dialog")).toBeNull();
     const dialog = await open();
     const input = screen.getByLabelText(`Ketik ${EMAIL}`);

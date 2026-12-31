@@ -59,13 +59,7 @@ export function SaveToBankBar({
   };
 
   return (
-    // In normal flow and sticky, never fixed (offset above the mobile bottom nav): it rests under
-    // the last card and the list reserves bottom space, so it cannot cover content (B-003). Only the
-    // buttons are drawn, and only they take clicks.
-    <div
-      data-save-bar=""
-      className="pointer-events-none sticky bottom-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom))] z-10 flex min-w-0 items-center justify-end gap-2 py-1 *:pointer-events-auto md:bottom-0"
-    >
+    <div className="flex min-w-0 items-center justify-end gap-2">
       <button
         type="button"
         disabled={readyCount === 0 || busy}

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { COGNITIVE_LEVELS, ENABLED_QUESTION_TYPES } from "@/lib/question-types";
 
-export const BANK_PAGE_SIZE = 20;
+export const BANK_PAGE_SIZE = 10;
 export const BANK_SORTS = ["newest", "oldest", "difficulty"] as const;
 export const BANK_STATUSES = [
   "terverifikasi",

@@ -60,15 +60,12 @@ describe("SaveToBankBar", () => {
     expect(bar.lastElementChild?.textContent).toBe("lainnya");
   });
 
-  it("has the buttons at the right with nothing drawn behind them", () => {
+  it("sits in the normal flow after the list, with the buttons at the right", () => {
     const { container } = renderBar(0, <button type="button">lainnya</button>);
     const bar = container.firstElementChild as HTMLElement;
     expect(bar.className).toContain("justify-end");
     expect(bar.className).not.toMatch(/(^| )(bg-|border|shadow|rounded)/);
-    const save = screen.getByRole("button", { name: "Simpan ke Bank Soal" });
-    expect(save.className).toContain("shadow-card");
-    // Faded buttons would let the card under them show through.
-    expect(save.className).not.toContain("opacity");
+    expect(bar.className).not.toMatch(/sticky|fixed|absolute|pointer-events/);
   });
 
   it("shows a disabled Menyimpan… button while pending", () => {
@@ -129,16 +126,5 @@ describe("SaveToBankBar", () => {
     expect(
       (await screen.findAllByText("Sesi berakhir. Masuk lagi untuk melanjutkan.")).length,
     ).toBeGreaterThan(0);
-  });
-
-  it("is sticky in normal flow, never fixed, so it cannot cover the last card (B-003)", () => {
-    const { container } = renderBar(1);
-    const cls = (container.firstElementChild as HTMLElement).className;
-    expect(cls).toContain("sticky");
-    expect(cls).toContain(
-      "bottom-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom))]",
-    );
-    expect(cls).toContain("md:bottom-0");
-    expect(cls).not.toContain("fixed");
   });
 });

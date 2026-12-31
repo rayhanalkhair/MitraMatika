@@ -187,6 +187,7 @@ describe("getTrashPage", () => {
   });
 
   it("cuts the list into pages and lands on the last page that exists", async () => {
+    expect(TRASH_PAGE_SIZE).toBe(10);
     for (let n = 1; n <= TRASH_PAGE_SIZE + 1; n += 1) {
       await seedFolder(database, {
         ownerId: USER_A,

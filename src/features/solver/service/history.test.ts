@@ -54,6 +54,7 @@ describe("historyQuerySchema", () => {
 
 describe("getSessionHistory", () => {
   it("pages the owner's sessions newest first, without trashed or unfinished ones", async () => {
+    expect(HISTORY_PAGE_SIZE).toBe(10);
     for (let i = 0; i < HISTORY_PAGE_SIZE + 2; i += 1) {
       await seed({
         text: `Soal ${String(i)}`,

@@ -241,7 +241,13 @@ export function FilterBar({
           )}
         </button>
         {count !== undefined && <p className="text-sm text-muted-foreground">{count}</p>}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        {/* A dialog opened from here is portaled out, but React still bubbles its forms' submit. */}
+        <div
+          onSubmit={(event) => {
+            event.stopPropagation();
+          }}
+          className="ml-auto flex flex-wrap items-center justify-end gap-2"
+        >
           {chips.length > 0 && resetHref && (
             <Link
               href={resetHref}

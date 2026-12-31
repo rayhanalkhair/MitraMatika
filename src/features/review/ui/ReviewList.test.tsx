@@ -536,17 +536,16 @@ describe("ReviewList", () => {
     });
   });
 
-  it("keeps the list and save bar in one full-width column with the bar in normal flow", () => {
+  it("keeps the list and save buttons in one full-width column, the buttons after the list", () => {
     hooks.useJobStatus.mockReturnValue(job("succeeded"));
     hooks.useRequestReview.mockReturnValue(review([q(1), q(2)]));
     const { container } = renderWithIntl(<ReviewList requestId="r" jobId="j" />);
     const section = container.querySelector("section[aria-labelledby='review-heading']")!;
     expect(section.className).not.toContain("max-w-");
     expect(section.className).not.toContain("pb-28");
-    const bar = screen
-      .getByRole("button", { name: "Simpan ke Bank Soal" })
-      .closest(".sticky");
-    expect(bar).not.toBeNull();
+    const save = screen.getByRole("button", { name: "Simpan ke Bank Soal" });
+    expect(section.lastElementChild?.contains(save)).toBe(true);
+    expect(save.closest(".sticky")).toBeNull();
   });
 
   it("offers the edit page for a question that is not saved, once the job has finished", async () => {

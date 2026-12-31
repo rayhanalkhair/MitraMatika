@@ -305,13 +305,12 @@ export function SolverInput({
               id={`${id}-text`}
               value={text}
               maxLength={MAX_PROBLEM_CHARS}
-              rows={8}
               placeholder={t("placeholder")}
               aria-describedby={`${id}-count`}
               onChange={(event) => {
                 setText(event.target.value);
               }}
-              className="block min-h-44 w-full min-w-0 resize-y rounded-t-lg bg-transparent px-3 py-2 text-base leading-relaxed text-foreground outline-none"
+              className="block h-56 w-full min-w-0 resize-none rounded-t-lg bg-transparent px-3 py-2 text-base leading-relaxed text-foreground outline-none"
             />
             <p
               id={`${id}-count`}

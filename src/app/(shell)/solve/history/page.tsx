@@ -56,23 +56,22 @@ export default async function SolveHistoryPage({
 
   return (
     <PageContainer>
-      <PageHeader
-        title={t("history.title")}
-        description={t("history.description")}
-        actions={
-          <Link href="/solve" className={primaryButton}>
-            <Plus aria-hidden="true" className="size-4" />
-            {t("newProblem")}
-          </Link>
-        }
-      />
+      <PageHeader title={t("history.title")} description={t("history.description")} />
       <div className="flex min-w-0 flex-col gap-6">
         {all > 0 && (
           <HistoryFilters
             query={query}
             total={all}
             matching={filtered ? history.total : undefined}
-            actions={<ViewSwitch page="history" view={view} />}
+            actions={
+              <>
+                <ViewSwitch page="history" view={view} />
+                <Link href="/solve" className={primaryButton}>
+                  <Plus aria-hidden="true" className="size-4" />
+                  {t("newProblem")}
+                </Link>
+              </>
+            }
           />
         )}
         <HistoryList items={history.items} view={view} filtered={filtered} />
