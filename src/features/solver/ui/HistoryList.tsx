@@ -1,6 +1,7 @@
 import { useLocale, useTimeZone, useTranslations } from "next-intl";
 import Link from "next/link";
 import { History, SearchX } from "lucide-react";
+import { MathLine } from "@/components/math/MathLine";
 import { MathText } from "@/components/math/MathText";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import type { ViewMode } from "@/components/ui/view-mode";
@@ -87,9 +88,9 @@ export function HistoryList({
       cell: (item) => (
         <Link
           href={sessionHref(item.id)}
-          className="block min-h-11 truncate leading-11 font-semibold underline-offset-4 hover:underline focus-visible:-outline-offset-2"
+          className="flex min-h-11 min-w-0 flex-col justify-center font-semibold underline-offset-4 hover:underline focus-visible:-outline-offset-2"
         >
-          <MathText text={excerpt(item)} className="whitespace-nowrap!" />
+          <MathLine text={excerpt(item)} />
         </Link>
       ),
     },

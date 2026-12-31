@@ -2,6 +2,7 @@ import { useFormatter, useLocale, useTimeZone, useTranslations } from "next-intl
 import Link from "next/link";
 import { Archive, ChevronRight, Plus, SearchX } from "lucide-react";
 import { QUESTION_KIND_ICONS } from "@/components/ui/question-kind-icons";
+import { MathLine } from "@/components/math/MathLine";
 import { MathText } from "@/components/math/MathText";
 import { CurriculumChip } from "@/components/curriculum/CurriculumChip";
 import { VerificationBadge } from "@/features/review/ui/VerificationBadge";
@@ -181,13 +182,7 @@ function BankTable({ items }: { items: BankListItem[] }) {
           href={`/question-bank/${item.questionId}`}
           className="flex min-h-11 min-w-0 flex-col justify-center underline-offset-4 hover:underline focus-visible:-outline-offset-2"
         >
-          <span className="block truncate font-semibold">
-            <MathText
-              // One line: a display formula is set inline, and no break is kept.
-              text={item.stemExcerptMd.replace(/\s+/g, " ").replaceAll("$$", "$")}
-              className="whitespace-nowrap!"
-            />
-          </span>
+          <MathLine text={item.stemExcerptMd} className="font-semibold" />
           <span className="block truncate text-xs text-muted-foreground">
             {item.topicTitle}
           </span>

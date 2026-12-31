@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
-import { MathText } from "@/components/math/MathText";
+import { MathLine } from "@/components/math/MathLine";
 import { card } from "@/features/materials/ui/styles";
 import type { RecentSession } from "../service/sessions";
 import { HISTORY_PATH } from "./history-href";
@@ -34,12 +34,8 @@ export function RecentSessions({
                   className="flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:bg-accent"
                 >
                   <SessionKind inputKind={session.inputKind} hideName />
-                  <span className="min-w-0 flex-1 truncate">
-                    <MathText
-                      // One line: a display formula is set inline, and no break is kept.
-                      text={(session.excerptMd || t("untitled")).replaceAll("$$", "$")}
-                      className="whitespace-nowrap!"
-                    />
+                  <span className="min-w-0 flex-1">
+                    <MathLine text={session.excerptMd || t("untitled")} />
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">
                     <SessionStatusText session={session} />

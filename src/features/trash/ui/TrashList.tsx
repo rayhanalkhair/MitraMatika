@@ -17,7 +17,7 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { MathText } from "@/components/math/MathText";
+import { MathLine } from "@/components/math/MathLine";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { destructiveTextClass } from "@/components/ui/destructive";
 import type { TrashActionResult } from "../actions/action-support";
@@ -144,10 +144,7 @@ export function TrashList({
           key: `question:${item.questionId}`,
           name: (
             <>
-              <MathText
-                text={item.stemExcerptMd.replaceAll("$$", "$")}
-                className={`${NAME_CLASS} whitespace-nowrap!`}
-              />
+              <MathLine text={item.stemExcerptMd} className="font-semibold" />
               <Note text={kept ?? item.topicTitle} />
             </>
           ),
@@ -287,9 +284,9 @@ export function TrashList({
           ...shared,
           key: `solver_session:${item.sessionId}`,
           name: (
-            <MathText
-              text={(item.excerptMd || t("solverSession.untitled")).replaceAll("$$", "$")}
-              className={`${NAME_CLASS} whitespace-nowrap!`}
+            <MathLine
+              text={item.excerptMd || t("solverSession.untitled")}
+              className="font-semibold"
             />
           ),
           restoreLabel: t("solverSession.restoreLabel", {
