@@ -1,4 +1,5 @@
 // The value of pi a question tells students to use, with the key it is judged against.
+import { ROUNDED } from "@/lib/answer-rules";
 import {
   differOnlyByPi,
   parseMachineNumber,
@@ -41,8 +42,6 @@ function writtenNumber(text: string): WrittenNumber | undefined {
     decimals: quantity.unit === "%" ? places + 2 : places,
   };
 }
-
-const ROUNDED = /bulatkan|pembulatan|\bterdekat\b/i;
 
 export function piContext(
   question: PiQuestion,

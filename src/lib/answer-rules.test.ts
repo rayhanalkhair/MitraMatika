@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import {
+  answerRulesSchema,
+  DEFAULT_ANSWER_RULES,
+  keyRuleSentence,
+  paperRoundingSentence,
+  paperUnitNote,
+  parseAnswerRules,
+  type AnswerRules,
+} from "./answer-rules";
+
+const exact: AnswerRules = { exactness: { kind: "exact" }, unit: "required" };
+const round = (places: 0 | 1 | 2 | 3): AnswerRules => ({
+  exactness: { kind: "round", places },
+  unit: "required",
+});
+const within = (amount: string): AnswerRules => ({
+  exactness: { kind: "tolerance", amount },
+  unit: "optional",
+});
+
+describe("reading a stored rule", () => {
+  it("reads every kind", () => {
+    for (const rules of [exact, round(0), round(3), within("0.5"), within("12")]) {
+      expect(parseAnswerRules(rules)).toEqual(rules);
+    }
+  });
+
+  it.each([
+    null,
+    undefined,
+    "exact",
+    {},
+    { unit: "cm" },
+    { exactness: { kind: "exact" } },
+    { exactness: { kind: "round", places: 4 }, unit: "required" },
+    { exactness: { kind: "round", places: 1.5 }, unit: "required" },
+    { exactness: { kind: "exact" }, unit: "cm" },
+    within("0"),
+    within("0.000"),
+    within("-1"),
+    within("0,5"),
+    within(".5"),
+    within("1e3"),
+    within("1234567890123"),
+    within(""),
+  ])("has no rule for %o", (raw) => {
+    expect(parseAnswerRules(raw)).toBeNull();
+  });
+
+  it("takes an amount of 12 characters", () => {
+    expect(answerRulesSchema.safeParse(within("123456789012")).success).toBe(true);
+  });
+
+  it("starts from an exact answer with its unit", () => {
+    expect(DEFAULT_ANSWER_RULES).toEqual(exact);
+  });
+});
+
+describe("the sentence in the key", () => {
+  it.each<[AnswerRules, string | null, string]>([
+    [exact, null, "Jawaban harus tepat."],
+    [exact, "cm", "Jawaban harus tepat. Satuan wajib ditulis."],
+    [round(0), null, "Dibulatkan ke satuan terdekat."],
+    [round(2), "  ", "Dibulatkan sampai 2 desimal."],
+    [within("0.5"), "cm", "Boleh selisih sampai 0,5. Satuan tidak wajib ditulis."],
+  ])("says %o with unit %s", (rules, unit, sentence) => {
+    expect(keyRuleSentence(rules, unit)).toBe(sentence);
+  });
+
+  it("is none without a rule", () => {
+    expect(keyRuleSentence(null, "cm")).toBeNull();
+  });
+});
+
+describe("what the paper states", () => {
+  it("names the rounding only when the question does not", () => {
+    const stem = "Hitung luas lingkaran.";
+    expect(paperRoundingSentence(round(2), stem)).toBe("Bulatkan sampai 2 desimal.");
+    expect(paperRoundingSentence(round(0), stem, undefined)).toBe(
+      "Bulatkan ke satuan terdekat.",
+    );
+    expect(paperRoundingSentence(round(1), "Bulatkan hasilnya.")).toBeNull();
+    expect(paperRoundingSentence(round(1), stem, "Lakukan pembulatan.")).toBeNull();
+    expect(paperRoundingSentence(round(1), "Ke meter terdekat.")).toBeNull();
+  });
+
+  it("says nothing about an exact answer or a tolerance", () => {
+    expect(paperRoundingSentence(exact, "Hitung.")).toBeNull();
+    expect(paperRoundingSentence(within("1"), "Hitung.")).toBeNull();
+    expect(paperRoundingSentence(null, "Hitung.")).toBeNull();
+  });
+
+  it("asks for the unit when the rule requires one the question has", () => {
+    expect(paperUnitNote(exact, "cm")).toBe("(tulis satuannya)");
+    expect(paperUnitNote(exact, "")).toBeNull();
+    expect(paperUnitNote(exact, null)).toBeNull();
+    expect(paperUnitNote(within("1"), "cm")).toBeNull();
+    expect(paperUnitNote(null, "cm")).toBeNull();
+  });
+});
