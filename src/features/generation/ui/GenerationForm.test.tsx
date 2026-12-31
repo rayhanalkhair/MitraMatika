@@ -636,8 +636,8 @@ describe("GenerationForm steps", () => {
   );
   const current = () =>
     within(screen.getByRole("list", { name: "Langkah" }))
-      .getAllByRole("listitem")
-      .find((item) => item.getAttribute("aria-current") === "step")?.textContent;
+      .getAllByRole("button")
+      .find((step) => step.getAttribute("aria-current") === "step")?.textContent;
 
   it("lists the three steps and marks the current one", async () => {
     renderWithIntl(form());

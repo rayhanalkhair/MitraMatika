@@ -22,11 +22,7 @@ export function StepNav({
       {STEPS.map((name, index) => {
         const past = index < current;
         return (
-          <li
-            key={name}
-            aria-current={index === current ? "step" : undefined}
-            className="relative min-w-0 flex-1"
-          >
+          <li key={name} className="relative min-w-0 flex-1">
             {/* From the circle before to this one. */}
             {index > 0 && (
               <span
@@ -40,6 +36,7 @@ export function StepNav({
             )}
             <button
               type="button"
+              aria-current={index === current ? "step" : undefined}
               className="flex min-h-11 w-full min-w-0 flex-col items-center gap-1 rounded-lg py-1 transition-colors duration-150 hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={() => {
                 onOpen(name);
