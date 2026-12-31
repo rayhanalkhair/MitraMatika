@@ -405,7 +405,6 @@
     "set": "Soal berstimulus",
     "table": {
       "question": "Soal",
-      "topic": "Topik",
       "type": "Jenis",
       "level": "Tingkat",
       "status": "Status",

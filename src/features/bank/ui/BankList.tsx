@@ -166,21 +166,20 @@ function BankTable({ items }: { items: BankListItem[] }) {
       cell: (item) => (
         <Link
           href={`/question-bank/${item.questionId}`}
-          className="block min-h-11 truncate leading-11 font-semibold underline-offset-4 hover:underline focus-visible:-outline-offset-2"
+          className="flex min-h-11 min-w-0 flex-col justify-center underline-offset-4 hover:underline focus-visible:-outline-offset-2"
         >
-          <MathText
-            // One line: a display formula is set inline, and no break is kept.
-            text={item.stemExcerptMd.replace(/\s+/g, " ").replaceAll("$$", "$")}
-            className="whitespace-nowrap!"
-          />
+          <span className="block truncate font-semibold">
+            <MathText
+              // One line: a display formula is set inline, and no break is kept.
+              text={item.stemExcerptMd.replace(/\s+/g, " ").replaceAll("$$", "$")}
+              className="whitespace-nowrap!"
+            />
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {item.topicTitle}
+          </span>
         </Link>
       ),
-    },
-    {
-      key: "topic",
-      header: t("bank.table.topic"),
-      cell: (item) => item.topicTitle,
-      className: "[&>div]:max-w-40",
     },
     { key: "type", header: t("bank.table.type"), cell: (item) => tTypes(item.type) },
     {

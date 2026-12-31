@@ -405,7 +405,6 @@
     "set": "Stimulus set",
     "table": {
       "question": "Question",
-      "topic": "Topic",
       "type": "Type",
       "level": "Level",
       "status": "Status",

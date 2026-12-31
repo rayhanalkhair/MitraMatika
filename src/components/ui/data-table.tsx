@@ -18,13 +18,13 @@ export interface TableGroup {
 
 const CELL = "px-3 py-1.5 align-middle max-sm:block max-sm:px-0 max-sm:py-0";
 const HEADER =
-  "sticky top-0 z-10 border-b bg-muted px-3 py-3 text-left text-xs font-semibold whitespace-nowrap text-muted-foreground";
+  "border-b bg-muted px-3 py-3 text-left text-xs font-semibold whitespace-nowrap text-muted-foreground";
 
 // Under 640 px the rows are restyled as blocks, which drops the table roles in some browsers, so
 // they are spelled out. The lint rule takes a `td` for a grid cell, hence its exceptions.
 
 /**
- * The app's table: a header that stays put, one line per row, actions at the right. Under 640 px
+ * The app's table: one style, short rows, actions at the right. Under 640 px
  * each row is a small block of its own. A cell's text is cut with an ellipsis, not wrapped.
  */
 export function DataTable<T>({
@@ -60,8 +60,8 @@ export function DataTable<T>({
   const width = columns.length + (actions ? 1 : 0);
 
   return (
-    // The box scrolls, never the page; it is also what the header sticks to.
-    <div className="min-w-0 sm:max-h-[75dvh] sm:overflow-auto sm:rounded-lg sm:border sm:bg-card sm:shadow-card">
+    // Too wide a table scrolls sideways in its box; the page alone scrolls down.
+    <div className="min-w-0 sm:overflow-x-auto sm:rounded-lg sm:border sm:bg-card sm:shadow-card">
       <table
         role="table"
         aria-label={label}
@@ -70,7 +70,13 @@ export function DataTable<T>({
         <thead className="max-sm:sr-only">
           <tr role="row">
             {columns.map((column) => (
-              <th key={column.key} role="columnheader" scope="col" className={HEADER}>
+              <th
+                key={column.key}
+                role="columnheader"
+                scope="col"
+                // The width is held here: the cells below take none, so that they can be cut.
+                className={cn(HEADER, column.primary && "min-w-64")}
+              >
                 {column.header}
               </th>
             ))}
@@ -119,14 +125,7 @@ export function DataTable<T>({
                       column.className,
                     )}
                   >
-                    <div
-                      className={cn(
-                        "truncate",
-                        column.primary && "min-w-40 max-sm:min-w-0",
-                      )}
-                    >
-                      {column.cell(row)}
-                    </div>
+                    <div className="truncate">{column.cell(row)}</div>
                   </td>
                 ))}
                 {actions && (

@@ -202,12 +202,12 @@ describe("BankList as a table", () => {
       within(list)
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
-    ).toEqual(["Soal", "Topik", "Jenis", "Tingkat", "Status", "Disimpan", "Aksi"]);
+    ).toEqual(["Soal", "Jenis", "Tingkat", "Status", "Disimpan", "Aksi"]);
     const cells = within(list)
       .getAllByRole("cell")
       .map((cell) => cell.textContent);
-    expect(cells.slice(1, 6)).toEqual([
-      "Bilangan Bulat",
+    expect(cells[0]).toContain("Bilangan Bulat");
+    expect(cells.slice(1, 5)).toEqual([
       "Pilihan ganda",
       "MOTS · Sedang",
       "Lolos",
