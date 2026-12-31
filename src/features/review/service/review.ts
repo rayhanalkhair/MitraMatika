@@ -101,6 +101,8 @@ interface ReviewCommon {
   versionNo: number;
   rowVersion: number;
   decision: "draft" | "approved" | "rejected";
+  /** Written by the teacher, not generated. */
+  own?: true;
   // True when a teacher override note exists; the note itself is never selected.
   override: boolean;
   // In the bank: banked_at is set AND the approval still matches the current version.
@@ -225,6 +227,7 @@ export async function loadVersionContent(
       id: questionVersions.id,
       questionId: questionVersions.questionId,
       type: questions.type,
+      origin: questions.origin,
       stemMd: questionVersions.stemMd,
       options: questionVersions.options,
       answer: questionVersions.answer,
@@ -402,6 +405,7 @@ export function projectReviewQuestion(
     versionId: trace.versionId,
     versionNo: trace.versionNo,
     rowVersion: row.rowVersion,
+    ...(row.origin === "manual" ? { own: true as const } : {}),
     decision,
     override: decision === "approved" && row.approvalOverride != null,
     banked: approvalCurrent && row.bankedAt != null,
