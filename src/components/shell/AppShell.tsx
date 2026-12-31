@@ -1,10 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { BottomNav } from "./BottomNav";
 import { Sidebar } from "./Sidebar";
-import { SIDEBAR_SHOW_ID, SIDEBAR_TOGGLE_ID, SidebarContext } from "./sidebar-context";
+import { SidebarContext } from "./sidebar-context";
 import { sidebarCookie, type SidebarState } from "./sidebar-state";
 import { TopBar } from "./TopBar";
 
@@ -19,14 +19,7 @@ export function AppShell({
 }) {
   const t = useTranslations("shell");
   const [state, setState] = useState(sidebar);
-  // Set by a switch, so nothing takes focus on the first paint.
-  const focusNext = useRef<string | null>(null);
-  useEffect(() => {
-    if (focusNext.current) document.getElementById(focusNext.current)?.focus();
-    focusNext.current = null;
-  }, [state]);
   const remember = (next: SidebarState) => {
-    focusNext.current = next === "hidden" ? SIDEBAR_SHOW_ID : SIDEBAR_TOGGLE_ID;
     const secure = window.location.protocol === "https:";
     document.cookie = sidebarCookie(next, { secure });
     setState(next);

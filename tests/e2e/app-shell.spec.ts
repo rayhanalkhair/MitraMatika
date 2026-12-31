@@ -268,7 +268,7 @@ test.describe("App shell", () => {
   const widthOf = async (locator: Locator) =>
     Math.round((await locator.boundingBox())?.width ?? 0);
 
-  test("the sidebar button cycles full, icons and hidden, and a reload keeps it", async ({
+  test("the menu button cycles full, icons and hidden, and a reload keeps it", async ({
     browser,
   }) => {
     test.setTimeout(120_000);

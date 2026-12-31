@@ -1,14 +1,12 @@
-import { ChevronsLeft, PanelLeftClose } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { allNavItems } from "./nav-config";
 import { NavItem } from "./NavItem";
-import { SIDEBAR_TOGGLE_ID, useSidebar } from "./sidebar-context";
-import { SidebarButton } from "./SidebarButton";
+import { useSidebar } from "./sidebar-context";
 
 export function Sidebar() {
   const t = useTranslations("shell");
-  const { state, setState } = useSidebar();
+  const { state } = useSidebar();
   if (state === "hidden") return null;
   const compact = state === "icons";
   // A group with nothing in it (no section is "coming soon" today) is not shown.
@@ -26,12 +24,7 @@ export function Sidebar() {
         compact ? "w-16 p-2" : "w-72 p-3",
       )}
     >
-      <div
-        className={cn(
-          "mb-4 flex items-center",
-          compact ? "flex-col gap-1" : "gap-1 py-1",
-        )}
-      >
+      <div className={cn("mb-4 flex items-center", compact ? "justify-center" : "py-1")}>
         <span
           aria-hidden="true"
           className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary font-heading text-lg font-bold text-primary-foreground"
@@ -43,15 +36,6 @@ export function Sidebar() {
             MitraMatika
           </span>
         )}
-        {/* One button for the cycle full, icons, hidden; the top bar brings full back. */}
-        <SidebarButton
-          id={SIDEBAR_TOGGLE_ID}
-          label={compact ? t("hideMenu") : t("collapseMenu")}
-          icon={compact ? ChevronsLeft : PanelLeftClose}
-          onClick={() => {
-            setState(compact ? "hidden" : "icons");
-          }}
-        />
       </div>
       {groups.map((group) => (
         <div key={group.id} className="mb-3 flex flex-col gap-1">

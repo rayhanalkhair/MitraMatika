@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
 
@@ -86,23 +86,20 @@ describe("Sidebar states", () => {
       </AppShell>,
     );
   const sidebarNav = () => screen.queryByRole("navigation", { name: "Menu utama" });
-  const button = (name: string) => screen.getByRole("button", { name });
-  const noButton = (name: string) => {
-    expect(screen.queryByRole("button", { name })).toBeNull();
-  };
+  const menuButton = () =>
+    within(screen.getByRole("banner")).getByRole("button", { name: /menu$/ });
 
-  const sidebarButtons = () =>
-    within(sidebarNav()!)
-      .getAllByRole("button")
-      .map((b) => b.getAttribute("aria-label"));
-
-  it("has one button when full, which says it collapses", () => {
+  it("has no button of its own: the top bar's changes it", () => {
     shell("full");
-    expect(sidebarButtons()).toEqual(["Ciutkan menu"]);
-    noButton("Tampilkan menu");
+    expect(within(sidebarNav()!).queryByRole("button")).toBeNull();
+    expect(menuButton().getAttribute("aria-label")).toBe("Ciutkan menu");
+    // The phone has its own navigation at the bottom.
+    expect(menuButton().className.split(" ")).toEqual(
+      expect.arrayContaining(["hidden", "md:inline-flex"]),
+    );
   });
 
-  it("shows icons only, with every item named and one button, which says it hides", () => {
+  it("shows icons only, with every item named", () => {
     shell("icons");
     const nav = sidebarNav()!;
     expect(nav.className).toContain("w-16");
@@ -112,17 +109,7 @@ describe("Sidebar states", () => {
     expect(within(nav).getByRole("list", { name: "Menu utama" })).toBeTruthy();
     expect(within(nav).getByText("Menu utama").className).toContain("sr-only");
     expect(within(nav).queryByRole("img")).toBeNull();
-    expect(sidebarButtons()).toEqual(["Sembunyikan menu"]);
-  });
-
-  it("draws a different icon on the button for each next step", () => {
-    const icon = () =>
-      within(sidebarNav()!).getByRole("button").querySelector("svg")!.innerHTML;
-    shell("full");
-    const collapse = icon();
-    cleanup();
-    shell("icons");
-    expect(icon()).not.toBe(collapse);
+    expect(menuButton().getAttribute("aria-label")).toBe("Sembunyikan menu");
   });
 
   it("shows an item's name in a tooltip on keyboard focus, in icons only", async () => {
@@ -135,33 +122,29 @@ describe("Sidebar states", () => {
     expect((await screen.findByTestId("nav-tooltip")).textContent).toBe("Bank Soal");
   });
 
-  it("cycles full, icons, hidden and full again, keeping focus on the next button", async () => {
+  it("cycles full, icons, hidden and full again on the same button, which keeps focus", async () => {
     shell("full");
+    const button = menuButton();
 
-    await userEvent.click(button("Ciutkan menu"));
+    await userEvent.click(button);
 
     expect(sidebarNav()!.className).toContain("w-16");
-    await waitFor(() => {
-      expect(document.activeElement).toBe(button("Sembunyikan menu"));
-    });
+    expect(button.getAttribute("aria-label")).toBe("Sembunyikan menu");
     expect(document.cookie).toContain("mm_sidebar=icons");
 
     await userEvent.keyboard("{Enter}");
 
     expect(sidebarNav()).toBeNull();
-    await waitFor(() => {
-      expect(document.activeElement).toBe(button("Tampilkan menu"));
-    });
+    expect(button.getAttribute("aria-label")).toBe("Tampilkan menu");
     expect(document.cookie).toContain("mm_sidebar=hidden");
 
     await userEvent.keyboard("{Enter}");
 
     expect(sidebarNav()!.className).toContain("w-72");
-    noButton("Tampilkan menu");
-    await waitFor(() => {
-      expect(document.activeElement).toBe(button("Ciutkan menu"));
-    });
+    expect(button.getAttribute("aria-label")).toBe("Ciutkan menu");
     expect(document.cookie).toContain("mm_sidebar=full");
+    expect(menuButton()).toBe(button);
+    expect(document.activeElement).toBe(button);
   });
 
   it("does not take focus on the first paint", () => {

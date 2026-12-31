@@ -121,7 +121,8 @@
     @apply bg-background leading-relaxed text-foreground;
   }
   html {
-    @apply font-sans;
+    /* What is scrolled to stops below the top bar, which stays in view from md up. */
+    @apply font-sans md:scroll-pt-20;
   }
   h1,
   h2,
