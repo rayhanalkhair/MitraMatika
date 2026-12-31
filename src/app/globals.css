@@ -101,7 +101,7 @@
   --chart-4: #d97706;
   --chart-5: #db2777;
   --radius: 0.5rem;
-  /* Height of the mobile bottom nav above the safe area; the content padding and the sticky save bar offset both derive from it. */
+  /* Height of the mobile bottom nav above the safe area; the content padding and the offsets of what floats above it derive from it. */
   --bottom-nav-h: 4.5rem;
   --sidebar: #ffffff;
   --sidebar-foreground: #0f172a;
