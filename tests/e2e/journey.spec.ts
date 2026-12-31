@@ -21,7 +21,7 @@ import {
 
 // Saved questions are shared across runs of this file (both device projects use one database),
 // so the bank assertions are relative to what was there before. The total, not the rows: a page
-// holds 20.
+// holds 10.
 const bankTotal = (page: Page) => page.getByTestId("bank-count");
 const savedCount = (n: number) => `${String(n)} soal tersimpan`;
 

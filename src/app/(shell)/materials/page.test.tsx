@@ -28,7 +28,7 @@ vi.mock("next/headers", () => ({
 vi.mock("@/features/materials", async () => ({
   materialQuerySchema: (await import("@/features/materials/schema/library"))
     .materialQuerySchema,
-  MATERIAL_PAGE_SIZE: 20,
+  MATERIAL_PAGE_SIZE: 10,
   countMaterials: () => Promise.resolve(1),
   listFolders: () =>
     Promise.resolve([{ id: FOLDER, name: "Aljabar", parentId: null, materialCount: 0 }]),

@@ -295,6 +295,7 @@ describe("listAssessments", () => {
   });
 
   it("returns one page at a time and clamps a page past the end", async () => {
+    expect(ASSESSMENT_PAGE_SIZE).toBe(10);
     for (let i = 0; i < ASSESSMENT_PAGE_SIZE + 2; i += 1) {
       await create(USER_A, { title: `Asesmen ${String(i).padStart(2, "0")}` });
     }

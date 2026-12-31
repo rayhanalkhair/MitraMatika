@@ -189,8 +189,8 @@ describe("listMaterials", () => {
     expect((await database.db.select().from(materials)).length).toBe(2);
   });
 
-  it("pages by 20 and clamps a page past the end", async () => {
-    for (let i = 0; i < 23; i += 1) {
+  it("pages by 10 and clamps a page past the end", async () => {
+    for (let i = 0; i < 13; i += 1) {
       await seedMaterial(database, {
         ownerId: USER_A,
         title: `Materi ${String(i).padStart(2, "0")}`,
@@ -198,15 +198,15 @@ describe("listMaterials", () => {
       });
     }
     const first = await list(USER_A);
-    expect(first.total).toBe(23);
+    expect(first.total).toBe(13);
     expect(first.pageCount).toBe(2);
-    expect(first.items).toHaveLength(20);
+    expect(first.items).toHaveLength(10);
     const second = await list(USER_A, { page: "9" });
     expect(second.page).toBe(2);
     expect(second.items.map((item) => item.title)).toEqual([
-      "Materi 20",
-      "Materi 21",
-      "Materi 22",
+      "Materi 10",
+      "Materi 11",
+      "Materi 12",
     ]);
   });
 

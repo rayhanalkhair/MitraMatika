@@ -2,7 +2,7 @@
 // opens.
 import { z } from "zod";
 
-export const TRASH_PAGE_SIZE = 25;
+export const TRASH_PAGE_SIZE = 10;
 export const TRASH_KINDS = [
   "question",
   "assessment",
