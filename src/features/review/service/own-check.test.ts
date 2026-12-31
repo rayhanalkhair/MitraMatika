@@ -43,6 +43,7 @@ import type { EditInput, McEditInput } from "../schema/edit-input";
 import { createOwnQuestion } from "./create-own-question";
 import { editQuestion } from "./edit-question";
 import {
+  confirmOwnKey,
   createOwnCheckHandler,
   getOwnCheck,
   OWN_CHECK_DAILY_LIMIT,
@@ -216,7 +217,12 @@ describe("queueing the check of an own question", () => {
       { note: "Sengaja: soal jebakan." },
     );
     expect(await allJobs()).toEqual([]);
-    expect(await stateOf(questionId)).toEqual({ state: "none" });
+    expect(await stateOf(questionId)).toEqual({
+      state: "confirmed",
+      note: "Sengaja: soal jebakan.",
+      sentence: null,
+      ai: false,
+    });
   });
 
   it("does not send an uraian with no final answer to compare", async () => {
@@ -529,5 +535,162 @@ describe("checking an own question", () => {
       questionId,
       versionId: current.id,
     });
+  });
+});
+
+describe("keeping the key of an own question the check disagrees with", () => {
+  const NOTE = "Sudah saya hitung ulang, kunci benar.";
+  const SENTENCE = "Aplikasi mendapat 24, kunci Anda 26.";
+
+  async function disagreed() {
+    const saved = await save();
+    await run(solver(solved("A", "24")).gatewayFor);
+    return saved;
+  }
+  const questionOf = async (questionId: string) =>
+    (await database.db.select().from(questions).where(eq(questions.id, questionId)))[0];
+  const confirm = async (
+    target: { questionId: string; versionId: string },
+    over: Partial<Parameters<typeof confirmOwnKey>[1]> = {},
+  ) =>
+    confirmOwnKey(db(), {
+      ownerId: USER_A,
+      questionId: target.questionId,
+      versionId: target.versionId,
+      rowVersion: (await questionOf(target.questionId)).rowVersion,
+      note: NOTE,
+      now: at(3),
+      ...over,
+    });
+  async function assessmentWith(questionId: string) {
+    const tx = database.db as unknown as AssessmentDb;
+    const created = await createAssessment(tx, {
+      ownerId: USER_A,
+      input: ASSESSMENT_INPUT,
+    });
+    if (!created.ok) throw new Error(created.error);
+    await addItems(tx, {
+      ownerId: USER_A,
+      assessmentId: created.data.id,
+      sectionId: created.data.sectionId,
+      questionIds: [questionId],
+    });
+    return async () => {
+      const loaded = await loadSnapshot(tx, {
+        ownerId: USER_A,
+        assessmentId: created.data.id,
+      });
+      if (!loaded) throw new Error("no snapshot");
+      const gate = checkApproval(loaded.snapshot);
+      return gate.ok ? [] : gate.error.map((problem) => problem.code);
+    };
+  }
+
+  it("stores the note for this version and lets an assessment be approved", async () => {
+    const target = await disagreed();
+    const problems = await assessmentWith(target.questionId);
+    expect(await problems()).toEqual(["mismatch"]);
+    const before = await questionOf(target.questionId);
+
+    expect(await confirm(target, { note: `  ${NOTE}  ` })).toBe("saved");
+
+    const after = await questionOf(target.questionId);
+    expect(after).toMatchObject({
+      approvalOverride: {
+        note: NOTE,
+        versionId: target.versionId,
+        at: at(3).toISOString(),
+      },
+      rowVersion: before.rowVersion + 1,
+      status: "approved",
+      approvedVersionId: target.versionId,
+    });
+    expect(await problems()).toEqual([]);
+    expect(await stateOf(target.questionId)).toEqual({
+      state: "confirmed",
+      note: NOTE,
+      sentence: SENTENCE,
+      ai: true,
+    });
+    // What the check found is not rewritten.
+    expect((await runsOf(target.versionId)).at(-1)?.status).toBe("ketidaksesuaian");
+  });
+
+  it("drops it when a later edit makes a new version", async () => {
+    const target = await disagreed();
+    await confirm(target);
+    const edited = await editQuestion(db(), {
+      ownerId: USER_A,
+      questionId: target.questionId,
+      expectedRowVersion: (await questionOf(target.questionId)).rowVersion,
+      content: { ...MC, stemMd: "Berapa 13 + 13?" },
+      now: at(4),
+    });
+    expect(edited.ok).toBe(true);
+    expect((await questionOf(target.questionId)).approvalOverride).toBeNull();
+    expect(await stateOf(target.questionId)).toMatchObject({ state: "checking" });
+  });
+
+  it.each(["", "pendek", "x".repeat(501)])("refuses the note %j", async (note) => {
+    const target = await disagreed();
+    expect(await confirm(target, { note })).toBe("invalid_note");
+    expect((await questionOf(target.questionId)).approvalOverride).toBeNull();
+  });
+
+  it("is refused for another teacher, version or row version", async () => {
+    const target = await disagreed();
+    const { rowVersion } = await questionOf(target.questionId);
+    expect(await confirm(target, { ownerId: USER_B })).toBe("not_found");
+    expect(await confirm(target, { versionId: crypto.randomUUID() })).toBe("conflict");
+    expect(await confirm(target, { rowVersion: rowVersion - 1 })).toBe("conflict");
+    expect((await questionOf(target.questionId)).approvalOverride).toBeNull();
+  });
+
+  it.each([
+    ["in the trash", { deletedAt: NOW }, "not_found"],
+    ["not in the bank", { bankedAt: null }, "conflict"],
+    ["generated", { origin: "imported" }, "not_found"],
+  ])("is refused for a question %s", async (_name, change, expected) => {
+    const target = await disagreed();
+    await database.db
+      .update(questions)
+      .set(change)
+      .where(eq(questions.id, target.questionId));
+    expect(await confirm(target)).toBe(expected);
+    expect((await questionOf(target.questionId)).approvalOverride).toBeNull();
+  });
+
+  it.each([
+    ["agrees", solved("B", "26")],
+    ["is unclear", "bukan json"],
+  ])("is refused when the check %s", async (_name, answer) => {
+    const target = await save();
+    await run(solver(answer).gatewayFor);
+    expect(await confirm(target)).toBe("conflict");
+    expect((await questionOf(target.questionId)).approvalOverride).toBeNull();
+  });
+
+  it("is offered again for a restored version that contradicts", async () => {
+    const target = await save(
+      { ...MC, options: options(["26", "26", "28", "30"]) },
+      { note: "Sengaja: soal jebakan." },
+    );
+    const edited = await editQuestion(db(), {
+      ownerId: USER_A,
+      questionId: target.questionId,
+      expectedRowVersion: 1,
+      content: { ...MC, stemMd: "Berapa 13 + 13?" },
+      now: at(1),
+    });
+    expect(edited.ok).toBe(true);
+    const restored = await restoreVersion(db(), {
+      ownerId: USER_A,
+      questionId: target.questionId,
+      versionId: target.versionId,
+      expectedRowVersion: (await questionOf(target.questionId)).rowVersion,
+      now: at(4),
+    });
+    if (!restored.ok) throw new Error(restored.error);
+    expect(await stateOf(target.questionId)).toEqual({ state: "mismatch" });
   });
 });

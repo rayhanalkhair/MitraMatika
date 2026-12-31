@@ -3,7 +3,19 @@ import "server-only";
 // as for a generated question, handed over when the question is saved. It is shared work on the
 // free model, so it is booked like the solver's calls, and the result is a new verification run on
 // the version it solved, only while that version is still the current one.
-import { and, count, desc, eq, exists, gte, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import {
   claimResultsOf,
   countProviderDeferrals,
@@ -49,6 +61,7 @@ import {
 } from "@/lib/ai";
 import { aiCalls, jobs, questions, questionVersions } from "@/lib/db/schema";
 import { PermanentJobError, type JobHandler } from "@/lib/jobs/handler";
+import { readOverrideNote } from "./decision";
 import { disagreementSentence } from "./own-check-sentence";
 
 export const OWN_CHECK_JOB = "check_own_question";
@@ -63,8 +76,14 @@ export type QueueResult = "queued" | "cap" | "skipped";
 
 export type OwnCheck =
   | { state: "none" | "agreed" | "unclear" | "failed" | "cap" | "never" }
+  /** Contradicted by the checks that need no AI. */
+  | { state: "mismatch" }
   | { state: "disagreed"; sentence: string | null }
+  /** Contradicted, and the teacher keeps the key for this version. */
+  | { state: "confirmed"; note: string; sentence: string | null; ai: boolean }
   | { state: "checking"; jobId: string };
+
+export type ConfirmKeyResult = "saved" | "not_found" | "conflict" | "invalid_note";
 
 interface Target {
   version: CurrentVersion;
@@ -76,6 +95,9 @@ interface Target {
   } | null;
   /** Whether the solver can be asked: it sees the whole question and there is an answer. */
   checkable: boolean;
+  contradicted: boolean;
+  /** Why the teacher keeps this version although it is contradicted. */
+  keptNote: string | null;
 }
 
 // The current version of an own question that is still there, or null.
@@ -89,6 +111,7 @@ async function loadTarget(
       .select({
         origin: questions.origin,
         deletedAt: questions.deletedAt,
+        approvalOverride: questions.approvalOverride,
         illustration: questionVersions.illustration,
       })
       .from(questions)
@@ -116,13 +139,22 @@ async function loadTarget(
         }
       : stored;
   const crossCheck = stored.run?.crossCheck ?? null;
-  // A contradiction found without the solver stays one, whatever the solver would say.
-  const contradicted = crossCheck === null && stored.run?.status === "ketidaksesuaian";
+  const contradicted = stored.run?.status === "ketidaksesuaian";
+  const override = row.approvalOverride as {
+    note?: unknown;
+    versionId?: unknown;
+  } | null;
   return {
     version,
     crossCheck,
+    contradicted,
+    keptNote:
+      override?.versionId === version.versionId && typeof override.note === "string"
+        ? override.note
+        : null,
     checkable:
-      !contradicted &&
+      // A contradiction found without the solver stays one, whatever the solver would say.
+      !(contradicted && crossCheck === null) &&
       version.figure === null &&
       row.illustration === null &&
       (version.type !== "essay" || isEvaluable(version.answer.machine)),
@@ -208,17 +240,17 @@ export async function getOwnCheck(
   const { ownerId, questionId, now } = input;
   const target = await loadTarget(db, ownerId, questionId);
   if (!target) return { state: "none" };
-  const { crossCheck } = target;
-  if (crossCheck && settled(crossCheck)) {
-    if (crossCheck.verdict === "agree") return { state: "agreed" };
-    if (crossCheck.verdict === "disagree") {
-      const { sentence } = crossCheck;
-      return {
-        state: "disagreed",
-        sentence: typeof sentence === "string" ? sentence : null,
-      };
+  const { crossCheck, contradicted, keptNote } = target;
+  const answered = settled(crossCheck);
+  const sentence = typeof crossCheck?.sentence === "string" ? crossCheck.sentence : null;
+  if (contradicted) {
+    if (keptNote !== null) {
+      return { state: "confirmed", note: keptNote, sentence, ai: answered };
     }
-    return { state: "unclear" };
+    return answered ? { state: "disagreed", sentence } : { state: "mismatch" };
+  }
+  if (answered) {
+    return { state: crossCheck?.verdict === "agree" ? "agreed" : "unclear" };
   }
   if (!target.checkable) return { state: "none" };
   const job = (
@@ -234,6 +266,49 @@ export async function getOwnCheck(
   return (await checksUsedToday(db, ownerId, now)) >= OWN_CHECK_DAILY_LIMIT
     ? { state: "cap" }
     : { state: "never" };
+}
+
+/**
+ * The teacher keeps the key of a contradicted own question: the note stands for the version they
+ * looked at, so an assessment that holds it can be approved. The row version is the lock.
+ */
+export async function confirmOwnKey(
+  db: AnyDb,
+  input: {
+    ownerId: string;
+    questionId: string;
+    versionId: string;
+    rowVersion: number;
+    note: string;
+    now: Date;
+  },
+): Promise<ConfirmKeyResult> {
+  const { ownerId, questionId, versionId, rowVersion, now } = input;
+  const note = readOverrideNote(input.note);
+  if (note === null) return "invalid_note";
+  const target = await loadTarget(db, ownerId, questionId);
+  if (!target) return "not_found";
+  if (!target.contradicted) return "conflict";
+  const updated = await db
+    .update(questions)
+    .set({
+      approvalOverride: { note, versionId, at: now.toISOString() },
+      rowVersion: sql`${questions.rowVersion} + 1`,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(questions.id, questionId),
+        eq(questions.ownerId, ownerId),
+        eq(questions.rowVersion, rowVersion),
+        eq(questions.currentVersionId, versionId),
+        eq(questions.approvedVersionId, versionId),
+        isNotNull(questions.bankedAt),
+        isNull(questions.deletedAt),
+      ),
+    )
+    .returning({ id: questions.id });
+  return updated.length > 0 ? "saved" : "conflict";
 }
 
 export interface OwnCheckDeps {
