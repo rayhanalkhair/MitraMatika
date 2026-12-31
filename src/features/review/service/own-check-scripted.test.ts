@@ -1,8 +1,8 @@
 // The demo's and the e2e tests' AI, through the real check for every type: it agrees, disagrees
 // for BEDA and is unavailable for GAGAL, and a disagreement says what was found.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { jobs } from "@/lib/db/schema";
+import { aiCalls, jobs } from "@/lib/db/schema";
 import {
   createTestDatabase,
   DB_TEST_TIMEOUT,
@@ -112,6 +112,12 @@ const TYPES: [string, (mark: string) => EditInput, string | null][] = [
     "Aplikasi menjodohkan 1-B, 2-C, 3-A; kunci Anda 1-A, 2-B, 3-C.",
   ],
 ];
+
+// The day's checks of one teacher are capped, and these are more than that.
+beforeEach(async () => {
+  await database.db.delete(aiCalls);
+  await database.db.delete(jobs);
+});
 
 async function checked(content: EditInput) {
   const questionId = crypto.randomUUID();
