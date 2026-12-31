@@ -131,11 +131,12 @@ describe("BankList", () => {
     renderWithIntl(<BankList items={[]} bankTotal={0} />);
     expect(screen.getByText("Belum ada soal di Bank Soal")).toBeTruthy();
     expect(
-      screen.getByText("Setujui soal di halaman tinjau lalu pilih Simpan ke Bank Soal."),
+      screen.getByText(
+        "Buat soal dengan AI atau tulis sendiri. Soal yang disimpan muncul di sini.",
+      ),
     ).toBeTruthy();
-    const create = screen.getByRole("link", { name: "Buat soal" });
-    expect(create.getAttribute("href")).toBe("/generate");
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Buat soal" })).toBeTruthy();
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
   it('no-match state shows "no questions match" with reset', () => {

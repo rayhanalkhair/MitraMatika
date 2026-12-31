@@ -54,9 +54,8 @@ describe("Bank Soal page", () => {
   it("has Buat soal at the end of the filter line, after the view switch", async () => {
     await renderPage();
     const line = screen.getByRole("search");
-    const create = within(line).getByRole("link", { name: "Buat soal" });
+    const create = within(line).getByRole("button", { name: "Buat soal" });
     const list = within(line).getByRole("button", { name: "Daftar" });
-    expect(create.getAttribute("href")).toBe("/generate");
     expect(list.compareDocumentPosition(create)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
@@ -64,6 +63,6 @@ describe("Bank Soal page", () => {
     bank.total = 0;
     await renderPage();
     expect(screen.queryByRole("search")).toBeNull();
-    expect(screen.getByRole("link", { name: "Buat soal" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Buat soal" })).toBeTruthy();
   });
 });

@@ -1,6 +1,7 @@
 import { useFormatter, useLocale, useTimeZone, useTranslations } from "next-intl";
 import Link from "next/link";
-import { Archive, ChevronRight, Plus, SearchX } from "lucide-react";
+import { CreateQuestionMenu } from "./CreateQuestionMenu";
+import { Archive, ChevronRight, SearchX } from "lucide-react";
 import { QUESTION_KIND_ICONS } from "@/components/ui/question-kind-icons";
 import { MathLine } from "@/components/math/MathLine";
 import { MathText } from "@/components/math/MathText";
@@ -57,10 +58,7 @@ export function BankList({
         </span>
         <p className="font-heading text-lg font-bold">{t("bank.empty")}</p>
         <p className="max-w-sm text-sm text-muted-foreground">{t("bank.emptyHint")}</p>
-        <Link href="/generate" className={LINK_CLASS}>
-          <Plus aria-hidden="true" className="size-4" />
-          {t("bank.emptyAction")}
-        </Link>
+        <CreateQuestionMenu />
       </div>
     );
   }

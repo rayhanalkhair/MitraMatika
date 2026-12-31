@@ -11,18 +11,30 @@ export function TwoTierReasonFields({
   register,
   saved,
   errorText,
+  keyError,
   preview,
 }: {
   register: UseFormRegister<EditFormValues>;
   saved: Pick<EditFormValues, "reasonOptions" | "reasonLabel">;
   errorText: (name: string, limit: number, required?: string) => string | undefined;
   preview: (index: number) => ReactNode;
+  // No reason marked yet.
+  keyError?: string;
 }) {
   const t = useTranslations("review.edit");
   const base = useId();
   return (
-    <fieldset className="flex min-w-0 flex-col gap-4">
+    <fieldset
+      aria-describedby={keyError ? `${base}-key` : undefined}
+      data-invalid={keyError ? "true" : undefined}
+      className="flex min-w-0 flex-col gap-4"
+    >
       <legend className="mb-1 font-heading text-sm font-semibold">{t("reasons")}</legend>
+      {keyError && (
+        <p id={`${base}-key`} className="text-sm text-destructive">
+          {keyError}
+        </p>
+      )}
       {saved.reasonOptions?.map((option, index) => {
         const id = `${base}-reason-${option.label}`;
         const path =

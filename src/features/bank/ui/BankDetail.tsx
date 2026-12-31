@@ -10,7 +10,14 @@ import type { BankQuestion } from "@/features/bank/service/bank";
 import { TrashQuestionButton } from "@/features/trash/ui/TrashQuestionButton";
 import { BankCard } from "./BankCard";
 
-export function BankDetail({ bankQuestion }: { bankQuestion: BankQuestion }) {
+export function BankDetail({
+  bankQuestion,
+  saved = false,
+}: {
+  bankQuestion: BankQuestion;
+  /** Just written by the teacher: say so. */
+  saved?: boolean;
+}) {
   const t = useTranslations("bank");
   const view = { locale: useLocale(), timeZone: useTimeZone() ?? DEFAULT_TIMEZONE };
   return (
@@ -44,6 +51,14 @@ export function BankDetail({ bankQuestion }: { bankQuestion: BankQuestion }) {
           />
         </div>
       </div>
+      {saved && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border bg-accent/60 p-3 text-sm font-medium"
+        >
+          {t("savedNotice")}
+        </p>
+      )}
       {bankQuestion.curriculum && (
         <div className="mb-6">
           <CurriculumPanel curriculum={bankQuestion.curriculum} />

@@ -79,6 +79,7 @@ export default async function EditQuestionPage({
         rowVersion={editable.rowVersion}
         initial={editable.content}
         figure={editable.figure}
+        own={editable.own}
         approved={editable.approved}
         banked={editable.banked}
         returnTo={returnTo}

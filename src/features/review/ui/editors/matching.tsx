@@ -12,6 +12,7 @@ import {
   type EditFormValues,
   type EditInput,
 } from "../../schema/edit-input";
+import { AddRow, RemoveRow, type RowControls } from "./row-controls";
 
 // A dropdown option is plain text: the common LaTeX of an SMP answer is written out.
 const plainOption = (text: string) =>
@@ -30,6 +31,7 @@ export function MatchingFields({
   pairError,
   preview,
   texts,
+  controls,
 }: {
   register: UseFormRegister<EditFormValues>;
   control: Control<EditFormValues, unknown, EditInput>;
@@ -40,6 +42,8 @@ export function MatchingFields({
   preview: (list: "premises" | "responses", index: number) => ReactNode;
   // The responses as typed now, for the picker.
   texts: { textMd?: string }[];
+  // A pair is added and removed as one: a statement with a response.
+  controls?: RowControls;
 }) {
   const t = useTranslations("review.edit");
   const base = useId();
@@ -111,9 +115,17 @@ export function MatchingFields({
                   )}
                 />
               </div>
+              {controls && (
+                <RemoveRow
+                  controls={controls}
+                  index={index}
+                  label={t("removeStatement", { number })}
+                />
+              )}
             </div>
           );
         })}
+        {controls && <AddRow controls={controls} label={t("addStatement")} />}
       </fieldset>
       <fieldset className="flex min-w-0 flex-col gap-4">
         <legend className="mb-1 font-heading text-sm font-semibold">

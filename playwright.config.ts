@@ -18,6 +18,7 @@ const GENERATION_SPECS = [
   "**/assessment.spec.ts",
   "**/materials.spec.ts",
   "**/solver.spec.ts",
+  "**/own-question.spec.ts",
 ];
 
 const generationProject = {
