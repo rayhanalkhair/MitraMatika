@@ -185,6 +185,8 @@ class Reader {
     while (this.peek()) {
       const token = this.peek();
       if (!token || !RELATIONS[token.text]) throw new Unsure();
+      // "3!=6" is a factorial that equals 6, "x != 3" is not equal.
+      if (token.text === "!=" && token.space === "") throw new Unsure();
       const sign = token.space + this.relation();
       if (!this.peek()) {
         if (token.text !== "=" || !mayEndOpen) throw new Unsure();
@@ -334,6 +336,8 @@ class Reader {
         this.take();
         this.triggered = true;
         suffix = `^${this.exponent()}`;
+        // "2^3^2" is not one power of another by itself.
+        if (this.is("^")) throw new Unsure();
       } else if (SUPERSCRIPTS[token.text]) {
         this.take();
         suffix = `^${SUPERSCRIPTS[token.text]}`;
@@ -363,12 +367,14 @@ class Reader {
     const sign = this.is("-") || this.is("−") ? (this.take(), "-") : "";
     const token = this.take();
     if (token.kind !== "num" && token.kind !== "letter") throw new Unsure();
-    // "2^xy" may mean either power.
-    const after = this.peek();
-    if (token.kind === "letter" && after?.kind === "letter" && after.space === "") {
-      throw new Unsure();
-    }
+    // "2^2x" and "2^xy" may mean either power.
+    if (this.touchesLetter()) throw new Unsure();
     return braced(sign + token.text);
+  }
+
+  private touchesLetter(): boolean {
+    const next = this.peek();
+    return next?.space === "" && (next.kind === "letter" || next.kind === "pi");
   }
 
   private primary(): Value {
@@ -411,6 +417,10 @@ class Reader {
         const plain = next.kind === "num" || next.kind === "letter";
         // "sqrt 2" is a word and a number; "√x^2" may be the root of the power or its square.
         if (token.kind === "sqrt" || !plain || this.is("^")) throw new Unsure();
+        // "√2x" may be the root of 2 or of 2x.
+        if (this.touchesLetter() || (this.is("(") && this.peek()?.space === "")) {
+          throw new Unsure();
+        }
         inside = next.text;
       }
       return {
@@ -521,8 +531,13 @@ function lineWithMath(line: string): string {
   return out + line.slice(copied);
 }
 
+// A problem that gives a sign its own meaning ("a * b = 2a + b", or a pattern such as
+// "2 * 3 = 7"): rewriting `*` as a multiplication would make it another problem.
+const OWN_OPERATION =
+  /\boperasi\b(?!\s+(?:hitung|aljabar|pecahan|bilangan))|didefinisikan|dilambangkan|\b[a-z]\s*\*\s*[a-z]\s*(?:=|(?:berarti|artinya|adalah|ialah|menyatakan|sebagai)\b)|\d\s*\*\s*\d+\s*=\s*\d/i;
+
 export function withPlainMath(text: string): string {
   // Maths that already has its delimiters, or is written as LaTeX, is the teacher's own.
-  if (/[$\\]/.test(text)) return text;
+  if (/[$\\]/.test(text) || OWN_OPERATION.test(text)) return text;
   return text.split("\n").map(lineWithMath).join("\n");
 }

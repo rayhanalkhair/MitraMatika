@@ -57,6 +57,13 @@ const CONVERTED: [string, string][] = [
   ["1/x^2 + x^2/4", "$\\frac{1}{x^2} + \\frac{x^2}{4}$"],
   ["Tentukan 3x/4 jika x = 8", "Tentukan $\\frac{3x}{4}$ jika x = 8"],
   ["V = 4/3 * pi * r^3", "$V = \\frac{4}{3} \\times \\pi \\times r^3$"],
+  [
+    "Hasil operasi hitung 3/4 + 5 * 2 adalah",
+    "Hasil operasi hitung $\\frac{3}{4} + 5 \\times 2$ adalah",
+  ],
+  ["Luas = p * l dengan p = 5", "Luas $= p \\times l$ dengan p = 5"],
+  ["Sederhanakan (2^2)x + √(2x)", "Sederhanakan $(2^2)x + \\sqrt{2x}$"],
+  ["Sederhanakan x^2(x + 1)", "Sederhanakan $x^2(x + 1)$"],
   ["Hitung x² + 3/4 × 8", "Hitung $x^2 + \\frac{3}{4} \\times 8$"],
 ];
 
@@ -104,6 +111,24 @@ const LEFT_ALONE = [
   "Lihat Bab 3/4.",
   "Hitung 3/4 x 8",
   "Nilai - 3^2 belum jelas",
+  // An operation the problem defines itself: its sign is not a multiplication.
+  "Jika a * b = 2a + b, tentukan nilai 3 * 4.",
+  "Jika a*b berarti 2a + b, maka 3*4 = ...",
+  "Pada suatu operasi, 5 * 2 menghasilkan 27.",
+  "Didefinisikan p ^ q = p + 2q. Hitung 3 ^ 4.",
+  "Jika 2 * 3 = 7 dan 4 * 5 = 13, maka 6 * 7 = ...",
+  // "3!" is a factorial before "=".
+  "Buktikan bahwa 3!=6",
+  "Hitung n jika n!=120",
+  "Nilai 5!= 120, benar atau salah?",
+  // The power or the root may take in the letter too.
+  "Tentukan x jika 2^2x = 16",
+  "Selesaikan 3^2x-1 = 27",
+  "Sederhanakan √2x",
+  "Sederhanakan √25x^2",
+  "Sederhanakan √2(x+1)",
+  "Hitung 2^3^2",
+  "Hitung 2^2 x",
 ];
 
 describe("withPlainMath", () => {
