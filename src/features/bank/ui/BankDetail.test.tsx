@@ -69,6 +69,18 @@ const bankQuestion: BankQuestion = {
 };
 
 describe("BankDetail", () => {
+  it("has Buat ulang in the row of Ubah soal, and opens its form under the question", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<BankDetail bankQuestion={bankQuestion} />);
+    const edit = screen.getByRole("link", { name: "Ubah soal" });
+    const again = screen.getByRole("button", { name: "Buat ulang" });
+    expect(again.parentElement).toBe(edit.parentElement);
+    await user.click(again);
+    const form = screen.getByRole("form", { name: "Buat ulang soal ini" });
+    expect(edit.parentElement?.contains(form)).toBe(false);
+    expect(screen.getByRole("article").contains(form)).toBe(true);
+  });
+
   it("removes a saved question's picture from its menu", async () => {
     const user = userEvent.setup();
     renderWithIntl(

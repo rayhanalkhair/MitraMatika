@@ -63,7 +63,7 @@ export function QuestionCard({
   heading?: string;
   // Where the edit page for this question is; no "Ubah soal" without it.
   editHref?: string;
-  // The "Buat ulang" button, placed in the action row.
+  // The "Buat ulang" button: in the action row, beside "Ubah soal" on a read-only card.
   regenerate?: ReactNode;
   // Rendered last inside the card (the regenerate form and its progress).
   footer?: ReactNode;
@@ -138,7 +138,7 @@ export function QuestionCard({
           {!collapsed && <span className="text-sm text-muted-foreground">{meta}</span>}
         </div>
         {!collapsed && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <VerificationBadge status={status} variant="card" />
             {!decisions && editHref && (
               <Link
@@ -149,6 +149,7 @@ export function QuestionCard({
                 {tEdit("action")}
               </Link>
             )}
+            {!decisions && regenerate}
             {!decisions && menu}
           </div>
         )}
