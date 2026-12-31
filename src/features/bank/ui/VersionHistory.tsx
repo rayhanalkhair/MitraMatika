@@ -96,8 +96,12 @@ export function VersionHistory({
     <div className="flex min-w-0 flex-col gap-6">
       <ol aria-label={t("listLabel")} className="flex flex-col gap-2">
         {versions.map((version) => {
-          const kind = pick(KINDS, version.changeKind);
           const author = pick(AUTHORS, version.author);
+          // Only a question the teacher wrote starts with a version of theirs.
+          const kind =
+            version.versionNo === 1 && author === "teacher"
+              ? "written"
+              : pick(KINDS, version.changeKind);
           const open = version.id === selectedId;
           return (
             <li key={version.id}>

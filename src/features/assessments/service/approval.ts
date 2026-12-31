@@ -247,12 +247,17 @@ interface Loaded {
   pinsComplete: boolean;
 }
 
-const overrideVersion = (override: unknown): string | null => {
-  if (typeof override !== "object" || override === null) return null;
-  const { note, versionId } = override as { note?: unknown; versionId?: unknown };
-  return typeof note === "string" && note.trim() !== "" && typeof versionId === "string"
-    ? versionId
-    : null;
+// The versions a teacher's note stands for: the one it was written on, and those that differ
+// from it only by their picture.
+const overrideCovers = (override: unknown, version: string): boolean => {
+  if (typeof override !== "object" || override === null) return false;
+  const { note, versionId, earlier } = override as {
+    note?: unknown;
+    versionId?: unknown;
+    earlier?: unknown;
+  };
+  if (typeof note !== "string" || note.trim() === "") return false;
+  return versionId === version || (Array.isArray(earlier) && earlier.includes(version));
 };
 
 /**
@@ -408,7 +413,7 @@ export async function loadSnapshot(
     mismatch:
       fromDbStatus(latest.get(item.versionId) ?? item.versionStatus) ===
       "ketidaksesuaian",
-    overridden: overrideVersion(item.approvalOverride) === item.versionId,
+    overridden: overrideCovers(item.approvalOverride, item.versionId),
   });
 
   const mode = SCORING_MODES.find((value) => value === row.scoringMode) ?? "equal";

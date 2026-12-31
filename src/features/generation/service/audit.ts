@@ -7,6 +7,7 @@ export const AUDIT_QUESTION_APPROVED = "question_approved";
 export const AUDIT_QUESTION_REJECTED = "question_rejected";
 export const AUDIT_QUESTION_DECISION_RESET = "question_decision_reset";
 export const AUDIT_QUESTIONS_BANKED = "questions_banked";
+export const AUDIT_QUESTION_CREATED = "question_created";
 export const AUDIT_QUESTION_EDITED = "question_edited";
 export const AUDIT_REGENERATION_REQUESTED = "question_regeneration_requested";
 export const AUDIT_QUESTION_RESTORED = "question_restored";

@@ -10,6 +10,8 @@ import { audit } from "@/lib/events";
 import { logger } from "@/lib/logger";
 import { editFormSchemaFor } from "../schema/edit-input";
 import { editQuestion } from "../service/edit-question";
+import { invalidFields, safeErrorSummary, toFormPath } from "./form-errors";
+import { startCheck } from "./start-check";
 
 // The wire shape the editor reads: flat fields on success, a `reason` on failure.
 export type EditQuestionResult =
@@ -23,8 +25,10 @@ export type EditQuestionResult =
         | "trashed"
         | "not_ready"
         | "regenerating"
+        | "invalid_note"
         | "generic";
     }
+  | { ok: false; reason: "findings"; findings: string[] }
   | { ok: false; reason: "invalid" | "invalid_math"; fields: string[] };
 
 const requestSchema = z.object({
@@ -33,44 +37,10 @@ const requestSchema = z.object({
   content: z.unknown(),
   // Left out: the figure stays. null: it is removed.
   figure: z.unknown().optional(),
+  // Which form rules to parse by; the service checks that the question really is one.
+  own: z.boolean().optional(),
+  note: z.string().max(2_000).optional(),
 });
-
-/** Field paths of what is wrong, e.g. "stemMd" or "options.2.textMd"; empty when not an object. */
-function invalidFields(error: z.ZodError): string[] {
-  const fields = new Set<string>();
-  for (const issue of error.issues) {
-    if (issue.path.length > 0) fields.add(issue.path.join("."));
-  }
-  return [...fields];
-}
-
-/**
- * The service names a step by its place among the saved (non-blank) steps, `steps.1`; the form
- * names it by its row, `steps.2.textMd`. Other paths already are form names.
- */
-function toFormPath(path: string, rows: unknown): string {
-  const match = /^steps\.(\d+)$/.exec(path);
-  if (!match) return path;
-  const filled: number[] = [];
-  if (Array.isArray(rows)) {
-    rows.forEach((row: unknown, index) => {
-      const text = (row as { textMd?: unknown } | null)?.textMd;
-      if (typeof text === "string" && text.trim() !== "") filled.push(index);
-    });
-  }
-  const row = filled.at(Number(match[1]));
-  return row === undefined ? "steps" : `steps.${String(row)}.textMd`;
-}
-
-// A database error message carries the SQL parameters, which include the question text. Log only
-// the error name and the Postgres code.
-function safeErrorSummary(error: unknown): { name: string; code: string | null } {
-  const code = (error as { code?: unknown } | null | undefined)?.code;
-  return {
-    name: error instanceof Error ? error.name : typeof error,
-    code: typeof code === "string" ? code : null,
-  };
-}
 
 export async function editQuestionAction(raw: unknown): Promise<EditQuestionResult> {
   const authorization = await authorizeAction();
@@ -78,7 +48,9 @@ export async function editQuestionAction(raw: unknown): Promise<EditQuestionResu
 
   const request = requestSchema.safeParse(raw);
   if (!request.success) return { ok: false, reason: "generic" };
-  const content = editFormSchemaFor(request.data.content).safeParse(request.data.content);
+  const content = editFormSchemaFor(request.data.content, request.data.own).safeParse(
+    request.data.content,
+  );
   // No field to mark (not even an object): nothing the teacher can fix on the form.
   if (!content.success) {
     const fields = invalidFields(content.error);
@@ -105,10 +77,18 @@ export async function editQuestionAction(raw: unknown): Promise<EditQuestionResu
       expectedRowVersion: request.data.expectedRowVersion,
       content: content.data,
       figure,
+      note: request.data.note,
       now: new Date(),
     });
     if (!result.ok) {
       const failure = result.error;
+      if (failure.code === "required") {
+        return { ok: false, reason: "invalid", fields: failure.fields };
+      }
+      if (failure.code === "findings") {
+        return { ok: false, reason: "findings", findings: failure.findings };
+      }
+      if (failure.code === "invalidNote") return { ok: false, reason: "invalid_note" };
       if (failure.code === "invalid") {
         const rows = (request.data.content as { steps?: unknown } | null)?.steps;
         return {
@@ -138,6 +118,7 @@ export async function editQuestionAction(raw: unknown): Promise<EditQuestionResu
     });
     revalidatePath(`/question-bank/${questionId}`);
     revalidatePath("/question-bank");
+    if (request.data.own) startCheck();
     return { ok: true, versionId: result.data.versionId, status: result.data.status };
   } catch (error) {
     logger.error(

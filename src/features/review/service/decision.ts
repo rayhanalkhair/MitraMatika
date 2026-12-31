@@ -23,6 +23,14 @@ import {
 export const OVERRIDE_NOTE_MIN = 10;
 export const OVERRIDE_NOTE_MAX = 500;
 
+/** The note as stored, or null when its length is not allowed. */
+export function readOverrideNote(raw: string | undefined): string | null {
+  const note = raw?.trim() ?? "";
+  return note.length >= OVERRIDE_NOTE_MIN && note.length <= OVERRIDE_NOTE_MAX
+    ? note
+    : null;
+}
+
 export type DecisionAction = "approve" | "reject" | "reset";
 export type Decision = "draft" | "approved" | "rejected";
 export interface DecisionSuccess {
@@ -184,10 +192,8 @@ export async function decideQuestion(
 
     if (status === "ketidaksesuaian") {
       if (input.overrideNote === undefined) return err("override_required");
-      const note = input.overrideNote.trim();
-      if (note.length < OVERRIDE_NOTE_MIN || note.length > OVERRIDE_NOTE_MAX) {
-        return err("invalid_note");
-      }
+      const note = readOverrideNote(input.overrideNote);
+      if (note === null) return err("invalid_note");
       override = { note, versionId, at: input.now.toISOString() };
     }
   }

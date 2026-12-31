@@ -1,8 +1,11 @@
 import { Menu } from "@base-ui/react/menu";
 import { LogOut, Settings } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { signOutAction } from "@/features/auth/actions/actions";
+import { LinkIcon } from "./LinkIcon";
 import { displayNameOf, initialsOf } from "./user-display";
 
 const itemClass =
@@ -12,8 +15,16 @@ const itemClass =
 export function AccountMenu({ user }: { user: { name: string | null; email: string } }) {
   const t = useTranslations();
   const name = displayNameOf(user.name, user.email);
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [openedOn, setOpenedOn] = useState(pathname);
+  // The menu stays for the link's waiting sign, and closes when the page has arrived.
+  if (openedOn !== pathname) {
+    setOpenedOn(pathname);
+    setOpen(false);
+  }
   return (
-    <Menu.Root>
+    <Menu.Root open={open} onOpenChange={setOpen}>
       <Menu.Trigger
         type="button"
         aria-label={t("shell.accountAvatar", { name })}
@@ -28,7 +39,7 @@ export function AccountMenu({ user }: { user: { name: string | null; email: stri
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4} collisionPadding={8} className="z-50">
-          <Menu.Popup className="w-64 max-w-(--available-width) rounded-lg border border-border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+          <Menu.Popup className="motion-pop w-64 max-w-(--available-width) rounded-lg border border-border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <Menu.Group>
               <Menu.GroupLabel className="mb-1 block border-b border-border px-3 py-2 wrap-anywhere">
                 <span className="block text-sm font-semibold text-foreground">
@@ -37,11 +48,12 @@ export function AccountMenu({ user }: { user: { name: string | null; email: stri
                 <span className="block text-xs text-muted-foreground">{user.email}</span>
               </Menu.GroupLabel>
               <Menu.LinkItem
-                closeOnClick
+                // Already there: no page is on its way.
+                closeOnClick={pathname === "/settings"}
                 render={<Link href="/settings" />}
                 className={itemClass}
               >
-                <Settings aria-hidden="true" className="size-5 shrink-0" />
+                <LinkIcon icon={Settings} />
                 {t("nav.pengaturan")}
               </Menu.LinkItem>
               <form action={signOutAction}>

@@ -483,6 +483,42 @@ describe("the illustrate job", () => {
     expect(after.approvedVersionId).toBe(after.currentVersionId);
     expect(after.bankedAt).not.toBeNull();
   });
+
+  it("carries the teacher's note on a banked key to the versions with and without it", async () => {
+    const [id] = (await seed()).ids;
+    const [first] = await versionsOf(id);
+    const override = { note: "Sudah saya periksa.", versionId: first.id, at: "t" };
+    await database.db
+      .update(questions)
+      .set({
+        status: "approved",
+        approvedVersionId: first.id,
+        approvedAt: NOW,
+        bankedAt: NOW,
+        approvalOverride: override,
+      })
+      .where(eq(questions.id, id));
+    const { run } = setup();
+    await run(await jobFor(id));
+    const pictured = await questionOf(id);
+    // The earlier version stays covered: an assessment may still hold it.
+    expect(pictured.approvalOverride).toEqual({
+      ...override,
+      versionId: pictured.currentVersionId,
+      earlier: [first.id],
+    });
+    await removePicture(db(), {
+      ownerId: USER_A,
+      questionId: id,
+      expectedRowVersion: pictured.rowVersion,
+      now: NOW,
+    });
+    expect((await questionOf(id)).approvalOverride).toEqual({
+      ...override,
+      versionId: (await questionOf(id)).currentVersionId,
+      earlier: [first.id, pictured.currentVersionId],
+    });
+  });
 });
 
 describe("removePicture", () => {

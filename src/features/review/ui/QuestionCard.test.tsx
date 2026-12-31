@@ -508,4 +508,32 @@ describe("QuestionCard with a figure", () => {
     );
     expect(screen.queryByRole("img")).toBeNull();
   });
+
+  it("leaves the Pembahasan heading out when there is none", () => {
+    renderWithIntl(
+      <QuestionCard
+        number={1}
+        question={{ ...question, explanationMd: "", steps: [] }}
+        jobState="finished"
+        {...wiring()}
+      />,
+    );
+    openKey();
+    expect(screen.queryByText("Pembahasan")).toBeNull();
+    expect(screen.getByText("Jawaban akhir")).toBeTruthy();
+  });
+});
+
+describe("QuestionCard motion", () => {
+  it("unfolds the key, turning its arrow with it", () => {
+    renderWithIntl(
+      <QuestionCard number={1} question={question} jobState="finished" {...wiring()} />,
+    );
+    openKey();
+    expect(screen.getByText("Jawaban akhir").closest(".motion-collapse")).not.toBeNull();
+    const arrow = screen
+      .getByRole("button", { name: "Kunci dan pembahasan" })
+      .querySelector("svg")!;
+    expect(arrow.getAttribute("class")).toContain("motion-arrow");
+  });
 });

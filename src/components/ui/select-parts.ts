@@ -35,7 +35,7 @@ export const triggerClass = (className?: string) =>
   );
 
 export const popupClass =
-  "w-[var(--anchor-width)] max-w-[var(--available-width)] min-w-[min(12rem,var(--available-width))] rounded-lg border border-border bg-popover text-popover-foreground shadow-lg";
+  "motion-pop w-[var(--anchor-width)] max-w-[var(--available-width)] min-w-[min(12rem,var(--available-width))] rounded-lg border border-border bg-popover text-popover-foreground shadow-lg";
 
 export const listClass =
   "max-h-[min(23rem,var(--available-height))] overflow-y-auto overscroll-contain p-1";

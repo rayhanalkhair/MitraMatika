@@ -234,6 +234,7 @@ export const SHARED_WORK_TASKS = [
   "solve_problem",
   "alternative_method",
   "propose_structure",
+  "check_own_question",
 ] as const;
 const SHARED_WORK_PROMPTS = "solver-cross-check.%";
 

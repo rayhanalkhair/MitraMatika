@@ -116,7 +116,7 @@ export function McMistakes({
         {heading}
         <ChevronDown
           aria-hidden="true"
-          className="size-4 shrink-0 transition-transform group-open:rotate-180"
+          className="motion-arrow size-4 shrink-0 group-open:rotate-180"
         />
       </summary>
       <ul className="mt-2 flex flex-col gap-2 text-sm">

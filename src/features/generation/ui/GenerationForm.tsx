@@ -396,7 +396,7 @@ export function GenerationForm({
           {step !== "summary" && (
             <aside
               aria-label={t("summary.panel")}
-              className="hidden rounded-lg border border-border bg-card p-4 shadow-card xl:sticky xl:top-4 xl:block"
+              className="hidden rounded-lg border border-border bg-card p-4 shadow-card xl:sticky xl:top-20 xl:block"
             >
               <RequestSummary
                 topics={topics}

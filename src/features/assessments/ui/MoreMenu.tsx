@@ -51,7 +51,8 @@ export function MoreMenu({ label, children }: { label: string; children: ReactNo
       <div
         id={panelId}
         hidden={!open}
-        className="absolute top-full right-0 z-20 mt-1 w-max rounded-lg border bg-card px-3 py-1 shadow-card"
+        inert={!open}
+        className="motion-menu absolute top-full right-0 z-20 mt-1 w-max rounded-lg border bg-card px-3 py-1 shadow-card"
       >
         {children}
       </div>

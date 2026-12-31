@@ -10,6 +10,7 @@ import {
   type ComplexVariant,
   type OptionLabel,
 } from "@/lib/question-types";
+import { asTyped, PLAIN_MATH_MAX, withPlainMath } from "@/lib/math/plain-math";
 
 export type { OptionLabel };
 
@@ -283,65 +284,145 @@ export const twoTierEditInputSchema = z.object({
   steps: storedSteps,
 });
 
+// The forms, for either rule about the Pembahasan.
+function formSchemas(explanationMd: z.ZodString) {
+  const level = formLevel.optional();
+  const steps = formSteps;
+  return {
+    multiple_choice: z.object({ ...fields, explanationMd, level, steps }),
+    // The other accepted forms are typed in one field, separated by semicolons ("0,5; 50%").
+    short_answer: z.object({
+      ...shortFields,
+      explanationMd,
+      accepted: z.string().transform(splitAccepted).pipe(acceptedList),
+      level,
+      steps,
+    }),
+    complex_choice: z
+      .object({ ...complexFields, explanationMd, level, steps })
+      .superRefine(checkStatements),
+    matching: z
+      .object({ ...matchingFields, explanationMd, level, steps })
+      .superRefine(checkPairs),
+    // A refused point is reported on the one field that holds them all.
+    essay: z.object({
+      ...essayFields,
+      explanationMd,
+      keyPoints: z
+        .string()
+        .refine((value) => keyPointList.safeParse(splitKeyPoints(value)).success)
+        .transform(splitKeyPoints),
+      level,
+      steps,
+    }),
+    two_tier: z.object({ ...twoTierFields, explanationMd, level, steps }),
+  };
+}
+
+const generatedForms = formSchemas(fields.explanationMd);
+// An own question may leave the Pembahasan empty.
+const ownForms = formSchemas(z.string().trim().max(EDIT_LIMITS.explanation));
+
 /**
  * What the editor form holds: the same fields with the steps as rows (`{ textMd }`, so each row
  * is a field of its own). It parses to an EditInput by the same rules (a step's own length is
  * checked on the row, before blank rows are dropped, so its path is the row's `steps.1.textMd`).
  * The form and the Server Action both parse with it.
  */
-export const editFormSchema = z.object({
-  ...fields,
-  level: formLevel.optional(),
-  steps: formSteps,
-});
-// The other accepted forms are typed in one field, separated by semicolons ("0,5; 50%").
-export const shortAnswerEditFormSchema = z.object({
-  ...shortFields,
-  accepted: z.string().transform(splitAccepted).pipe(acceptedList),
-  level: formLevel.optional(),
-  steps: formSteps,
-});
-
-export const complexChoiceEditFormSchema = z
-  .object({ ...complexFields, level: formLevel.optional(), steps: formSteps })
-  .superRefine(checkStatements);
-
-export const matchingEditFormSchema = z
-  .object({ ...matchingFields, level: formLevel.optional(), steps: formSteps })
-  .superRefine(checkPairs);
-
-// A refused point is reported on the one field that holds them all.
-export const essayEditFormSchema = z.object({
-  ...essayFields,
-  keyPoints: z
-    .string()
-    .refine((value) => keyPointList.safeParse(splitKeyPoints(value)).success)
-    .transform(splitKeyPoints),
-  level: formLevel.optional(),
-  steps: formSteps,
-});
-
-export const twoTierEditFormSchema = z.object({
-  ...twoTierFields,
-  level: formLevel.optional(),
-  steps: formSteps,
-});
+export const {
+  multiple_choice: editFormSchema,
+  short_answer: shortAnswerEditFormSchema,
+  complex_choice: complexChoiceEditFormSchema,
+  matching: matchingEditFormSchema,
+  essay: essayEditFormSchema,
+  two_tier: twoTierEditFormSchema,
+} = generatedForms;
 
 const typeNamed = (raw: unknown) => (raw as { type?: unknown } | null)?.type;
 
+// The fields an own question is typed in plain maths in. The unit stays as typed, since answers
+// are compared with it.
+const TEXT_FIELDS = [
+  "stemMd",
+  "answerDisplayMd",
+  "accepted",
+  "keyPoints",
+  "explanationMd",
+];
+// Each list with the most rows its schema accepts.
+const ROW_LIMITS = {
+  options: OPTION_LABELS.length,
+  reasonOptions: OPTION_LABELS.length,
+  statements: COMPLEX_EDIT_LIMITS.max,
+  premises: MATCHING_LIMITS.maxPremises,
+  responses: MATCHING_LIMITS.maxPremises + MATCHING_LIMITS.maxExtras,
+  steps: EDIT_LIMITS.maxSteps * 4,
+};
+
+// The content with every such text rewritten. What is not text, or too long to be accepted, is
+// left as it is for the schema to refuse: the texts are read before their limits are checked.
+function mapTexts(
+  content: Record<string, unknown>,
+  change: (text: string) => string,
+): Record<string, unknown> {
+  const one = (value: unknown) =>
+    typeof value === "string" && value.length <= PLAIN_MATH_MAX ? change(value) : value;
+  const out = { ...content };
+  for (const name of TEXT_FIELDS) {
+    if (name in out) out[name] = one(out[name]);
+  }
+  for (const [name, limit] of Object.entries(ROW_LIMITS)) {
+    const rows = out[name];
+    if (Array.isArray(rows) && rows.length <= limit) {
+      out[name] = rows.map((row: unknown) =>
+        row && typeof row === "object"
+          ? { ...row, textMd: one((row as { textMd?: unknown }).textMd) }
+          : row,
+      );
+    }
+  }
+  return out;
+}
+
+/** A stored own question in the editor's form, with its texts as the teacher typed them. */
+export const asTypedForm = (form: EditFormValues): EditFormValues =>
+  mapTexts(
+    form as unknown as Record<string, unknown>,
+    asTyped,
+  ) as unknown as EditFormValues;
+
+/**
+ * An own question is typed in plain maths, and a choice has no final answer of its own: it is the
+ * text of the marked option.
+ */
+function ownContent(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const content = mapTexts(raw as Record<string, unknown>, withPlainMath);
+  if (content.type === undefined || content.type === "two_tier") {
+    const options: unknown[] = Array.isArray(content.options) ? content.options : [];
+    const marked = (options as ({ label?: unknown; textMd?: unknown } | null)[]).find(
+      (option) => option?.label === content.correctLabel,
+    );
+    content.answerDisplayMd = marked?.textMd ?? "";
+  }
+  return content;
+}
+
 /** The form schema for what the editor sent: by the type it names, else multiple choice. */
-export const editFormSchemaFor = (raw: unknown) =>
-  typeNamed(raw) === "short_answer"
-    ? shortAnswerEditFormSchema
-    : typeNamed(raw) === "complex_choice"
-      ? complexChoiceEditFormSchema
-      : typeNamed(raw) === "essay"
-        ? essayEditFormSchema
-        : typeNamed(raw) === "matching"
-          ? matchingEditFormSchema
-          : typeNamed(raw) === "two_tier"
-            ? twoTierEditFormSchema
-            : editFormSchema;
+export function editFormSchemaFor(raw: unknown, own = false) {
+  const forms = own ? ownForms : generatedForms;
+  const type = typeNamed(raw);
+  const form =
+    type === "short_answer" ||
+    type === "complex_choice" ||
+    type === "essay" ||
+    type === "matching" ||
+    type === "two_tier"
+      ? forms[type]
+      : forms.multiple_choice;
+  // The same input as the form itself: the step before it only rewrites its texts.
+  return own ? (z.preprocess(ownContent, form) as unknown as typeof form) : form;
+}
 
 /**
  * The values of the editor form (what it holds before it is parsed). One shape for every type:

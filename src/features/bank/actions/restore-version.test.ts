@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   restoreVersion: vi.fn(),
   audit: vi.fn(() => Promise.resolve(true)),
   revalidatePath: vi.fn(),
+  scheduleRun: vi.fn(),
 }));
 
 vi.mock("@/features/auth/service/guard", () => ({
@@ -14,6 +15,7 @@ vi.mock("@/lib/db/runtime", () => ({ getDb: () => ({ db: true }) }));
 vi.mock("../service/versions", () => ({ restoreVersion: mocks.restoreVersion }));
 vi.mock("@/lib/events", () => ({ audit: mocks.audit }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("@/lib/jobs/trigger", () => ({ scheduleRun: mocks.scheduleRun }));
 
 import { logger } from "@/lib/logger";
 import { restoreVersionAction } from "./restore-version";
@@ -76,6 +78,7 @@ describe("restoreVersionAction", () => {
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/question-bank/${QUESTION_ID}`);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/question-bank");
+    expect(mocks.scheduleRun).toHaveBeenCalled();
   });
 
   it("maps the refusals", async () => {

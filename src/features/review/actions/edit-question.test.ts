@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   editQuestion: vi.fn(),
   audit: vi.fn(() => Promise.resolve(true)),
   revalidatePath: vi.fn(),
+  scheduleRun: vi.fn(),
 }));
 
 vi.mock("@/features/auth/service/guard", () => ({
@@ -14,6 +15,7 @@ vi.mock("@/lib/db/runtime", () => ({ getDb: () => ({ db: true }) }));
 vi.mock("../service/edit-question", () => ({ editQuestion: mocks.editQuestion }));
 vi.mock("@/lib/events", () => ({ audit: mocks.audit }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("@/lib/jobs/trigger", () => ({ scheduleRun: mocks.scheduleRun }));
 
 import { logger } from "@/lib/logger";
 import { editQuestionAction } from "./edit-question";
@@ -151,5 +153,47 @@ describe("editQuestionAction", () => {
     expect(await editQuestionAction(raw)).toEqual({ ok: false, reason: "generic" });
     expect(JSON.stringify(spy.mock.calls)).not.toContain("rahasia");
     spy.mockRestore();
+  });
+
+  it("lets only an own question leave the Pembahasan empty", async () => {
+    const blank = { ...content, explanationMd: "" };
+    expect(await editQuestionAction({ ...raw, content: blank })).toEqual({
+      ok: false,
+      reason: "invalid",
+      fields: ["explanationMd"],
+    });
+    expect(await editQuestionAction({ ...raw, content: blank, own: true })).toMatchObject(
+      {
+        ok: true,
+      },
+    );
+    // A claimed "own" that is not: the service says so.
+    mocks.editQuestion.mockResolvedValue({
+      ok: false,
+      error: { code: "required", fields: ["explanationMd"] },
+    });
+    expect(await editQuestionAction({ ...raw, content: blank, own: true })).toEqual({
+      ok: false,
+      reason: "invalid",
+      fields: ["explanationMd"],
+    });
+  });
+
+  it("passes the note on and answers the findings of an own question", async () => {
+    mocks.editQuestion.mockResolvedValue({
+      ok: false,
+      error: { code: "findings", findings: ["Pilihan bernilai sama."] },
+    });
+    expect(await editQuestionAction({ ...raw, note: "Catatan yang cukup." })).toEqual({
+      ok: false,
+      reason: "findings",
+      findings: ["Pilihan bernilai sama."],
+    });
+    expect(mocks.editQuestion).toHaveBeenCalledWith(
+      { db: true },
+      expect.objectContaining({ note: "Catatan yang cukup." }),
+    );
+    mocks.editQuestion.mockResolvedValue({ ok: false, error: { code: "invalidNote" } });
+    expect(await editQuestionAction(raw)).toEqual({ ok: false, reason: "invalid_note" });
   });
 });

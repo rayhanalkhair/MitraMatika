@@ -6,6 +6,7 @@ import { authorizeAction } from "@/features/auth";
 import { AUDIT_QUESTION_RESTORED } from "@/features/generation";
 import { getDb } from "@/lib/db/runtime";
 import { audit } from "@/lib/events";
+import { scheduleRun } from "@/lib/jobs/trigger";
 import { logger } from "@/lib/logger";
 import { restoreVersion } from "../service/versions";
 
@@ -78,6 +79,12 @@ export async function restoreVersionAction(raw: unknown): Promise<RestoreVersion
     });
     revalidatePath(`/question-bank/${questionId}`);
     revalidatePath("/question-bank");
+    // A restored own question may have a check waiting.
+    try {
+      scheduleRun();
+    } catch {
+      // The status poll of the question's page, or the daily run, starts it.
+    }
     return { ok: true, versionId: result.data.versionId };
   } catch (error) {
     logger.error(

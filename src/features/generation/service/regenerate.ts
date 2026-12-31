@@ -236,6 +236,7 @@ export async function requestRegeneration(
       await tx
         .select({
           type: questions.type,
+          origin: questions.origin,
           currentVersionId: questions.currentVersionId,
           deletedAt: questions.deletedAt,
           generationRequestId: questions.generationRequestId,
@@ -245,7 +246,8 @@ export async function requestRegeneration(
         .limit(1)
     ).at(0);
     const type = question ? pipelineTypeOf(question.type) : null;
-    if (!question?.currentVersionId || !type) {
+    // An own question is not regenerated: a result that fails would take it out of the bank.
+    if (!question?.currentVersionId || !type || question.origin === "manual") {
       return err<RegenerateRequestFailure>({ reason: "not_found" });
     }
     if (question.deletedAt !== null) {

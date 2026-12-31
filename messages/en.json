@@ -308,7 +308,7 @@
     "heading": "Question bank",
     "detailTitle": "Questions in the question bank",
     "empty": "There are no questions in the question bank yet",
-    "emptyHint": "Approve questions on the review page, then choose Save to question bank.",
+    "emptyHint": "Create a question with AI or write it yourself. Saved questions appear here.",
     "savedOn": "Saved {date}",
     "detailHeading": "Question details",
     "questionHeading": "Saved question",
@@ -317,7 +317,6 @@
     "countFiltered": "{matching, number, ::group-off} of {total, number, ::group-off} questions",
     "subtitle": "Questions you approved and saved.",
     "create": "Create questions",
-    "emptyAction": "Create questions",
     "search": {
       "label": "Search questions",
       "placeholder": "Search question words or TP code"
@@ -349,7 +348,7 @@
       "unknown": "Unknown",
       "origins": {
         "generated": "AI generated",
-        "manual": "Created manually",
+        "manual": "Written by me",
         "imported": "Imported"
       },
       "pill": {
@@ -380,7 +379,8 @@
         "regenerated": "Regenerated",
         "edited": "Edited",
         "restored": "Restored",
-        "illustrated": "Picture changed"
+        "illustrated": "Picture changed",
+        "written": "Written"
       },
       "openHint": "Choose a version to read it.",
       "viewCurrent": "View the current version",
@@ -410,7 +410,10 @@
       "saved": "Saved",
       "actions": "Actions",
       "passed": "Passed"
-    }
+    },
+    "createAi": "With AI",
+    "createOwn": "Write it myself",
+    "savedNotice": "The question is saved to the question bank."
   },
   "trash": {
     "title": "Trash",
@@ -736,7 +739,8 @@
       "equation": "Equation solution",
       "choice": "Key matches answer",
       "statement": "Statement truth",
-      "other": "Other check"
+      "other": "Other check",
+      "ai_answer": "The AI's answer"
     },
     "checkResults": {
       "pass": "Passed",
@@ -852,7 +856,8 @@
       "notices": {
         "checks": "The question is checked again after it is saved. If the question text or the answer changes, the earlier automatic checks no longer apply.",
         "banked": "This question is in the question bank. The new version replaces the saved one if it passes the checks; if a mismatch is found, the question goes back to review.",
-        "approved": "This question is approved. After saving, it goes back to review and needs approval again."
+        "approved": "This question is approved. After saving, it goes back to review and needs approval again.",
+        "own": "You wrote this question and it stays in the question bank. It is checked again after saving; a mismatch needs a note."
       },
       "fieldMath": "The math in this field is not valid. Check the $ signs and the curly braces.",
       "fieldInvalid": "This entry is not valid.",
@@ -902,7 +907,14 @@
         "multi_select": "part of the key",
         "true_false": "is true",
         "agree": "agrees"
-      }
+      },
+      "explanationOptional": "Explanation (optional)",
+      "fieldRequiredKey": "Mark one option as the key.",
+      "fieldRequiredReasonKey": "Mark one reason as the key.",
+      "addOption": "Add option",
+      "removeOption": "Remove option {label}",
+      "addStatement": "Add statement",
+      "removeStatement": "Remove statement {number}"
     },
     "regenerate": {
       "action": "Regenerate",
@@ -1084,6 +1096,65 @@
         "generic": "The stimulus could not be saved. Try again."
       },
       "kept": "The stimulus stays as it is now. Restoring this version sends the question back to review."
+    },
+    "own": {
+      "loading": "Loading the form…",
+      "about": "About the question",
+      "content": "The question",
+      "grade": "Grade",
+      "topic": "Topic",
+      "topicPlaceholder": "Choose a topic",
+      "type": "Question type",
+      "variant": "Form",
+      "difficulty": "Difficulty",
+      "level": "Thinking level",
+      "save": "Save",
+      "saveAndNew": "Save and write another",
+      "saving": "Saving…",
+      "saved": "The question is saved to the question bank.",
+      "openSaved": "View the question",
+      "findingsTitle": "The checks found a mismatch:",
+      "findingsHint": "Fix the question, or write a note and save it as it is.",
+      "note": "Note",
+      "noteHint": "Why the question is saved anyway, 10 to 500 characters.",
+      "mathHelp": "Type formulas as they are: x^2 for a power, 3/4 for a fraction, sqrt(16) for a root.",
+      "noteInvalid": "The note must be 10 to 500 characters.",
+      "saveWithNote": "Save with the note",
+      "leaveTitle": "Leave this page?",
+      "leaveBody": "This question is not saved. What you wrote stays as a draft in this tab.",
+      "stay": "Stay here",
+      "leave": "Leave",
+      "errors": {
+        "topic": "Choose a topic.",
+        "dailyLimit": "The limit of {limit} own questions a day is reached. Continue tomorrow.",
+        "signedOut": "Your session ended. Sign in again.",
+        "generic": "The question is not saved. Try again."
+      },
+      "title": "Write a question",
+      "description": "Write your own question. It goes straight into the question bank.",
+      "check": {
+        "checking": "Being checked",
+        "agreed": "The AI's answer matches your key.",
+        "disagreed": "The AI got a different answer. Check this question.",
+        "unclear": "The AI gave no clear answer.",
+        "failed": "The check did not succeed.",
+        "cap": "Today's limit of checks is reached.",
+        "never": "This question has not been checked.",
+        "again": "Check again",
+        "error": "That did not work. Try again.",
+        "byAi": "This check is done by AI and can be wrong.",
+        "mismatch": "The checks found a mismatch. Review this question.",
+        "confirmed": "You confirmed that this key is correct",
+        "keep": "My key is right",
+        "edit": "Edit question",
+        "note": "Note",
+        "noteHint": "Why you keep this key, 10 to 500 characters.",
+        "noteInvalid": "The note must be 10 to 500 characters.",
+        "conflict": "This question has changed. Reload the page.",
+        "cancel": "Cancel",
+        "keepSave": "Save note",
+        "budget": "The shared check quota is used up. Try again in a few minutes."
+      }
     }
   },
   "approval": {

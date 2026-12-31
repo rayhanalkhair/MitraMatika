@@ -5,52 +5,35 @@
 import { figureProp, readFigure, type FigureSpec } from "@/features/figures/spec";
 import { and, asc, eq, sql } from "drizzle-orm";
 import {
-  claimSchema,
-  decidingClaims,
   findPendingRegeneration,
-  isRegenerationMarker,
   findInvalidMathSpans,
   insertVerificationRun,
+  isRegenerationMarker,
   loadObjectiveCodes,
   toDbStatus,
   type AnyDb,
-  type Claim,
 } from "@/features/generation";
 import {
-  complexAnswer,
-  figureFindings,
-  matchingAnswer,
-  responseLabel,
   isReviewableMatchingBody,
   isReviewableComplexChoiceBody,
   isReviewableEssayBody,
   isReviewableMcBody,
   isReviewableShortAnswerBody,
   isReviewableTwoTierBody,
-  machineValueOf,
-  piContext,
   readStoredBody,
   typeDef,
   versionSearchTexts,
-  withUncheckedPart,
-  type GeneratedQuestion,
-  type MultipleChoiceQuestion,
   type QuestionBody,
-  type ReviewableComplexChoiceBody,
-  type ReviewableEssayBody,
-  type ReviewableMatchingBody,
-  type ReviewableMcBody,
-  type ReviewableShortAnswerBody,
-  type ReviewableTwoTierBody,
 } from "@/features/question-types";
 import {
-  decideStatus,
-  verifyClaims,
   VERIFIER_VERSION,
   type CrossCheckVerdict,
   type QuestionStatus,
 } from "@/features/verification";
 import { questions, questionVersions, stimuli, verificationRuns } from "@/lib/db/schema";
+import { readOverrideNote } from "./decision";
+import { checkDraft, draftEdit, followKey, solverFacts } from "./draft-question";
+import { queueOwnCheck } from "./own-check";
 import {
   approvalAfterEdit,
   copyVersionSources,
@@ -59,24 +42,21 @@ import {
 import { COGNITIVE_LEVELS } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
-import type {
-  ComplexChoiceEditInput,
-  EditInput,
-  EssayEditInput,
-  MatchingEditInput,
-  McEditInput,
-  ShortAnswerEditInput,
-  TwoTierEditInput,
-} from "../schema/edit-input";
+import type { EditInput } from "../schema/edit-input";
 
 export type EditFailure =
   | { code: "notFound" | "stale" | "trashed" | "notReady" | "regenerating" }
-  | { code: "invalid"; fields: string[] };
+  | { code: "invalidNote" }
+  | { code: "findings"; findings: string[] }
+  // `required`: the Pembahasan, which only an own question may leave empty.
+  | { code: "invalid" | "required"; fields: string[] };
 
 export interface EditSuccess {
   versionId: string;
   status: QuestionStatus;
 }
+
+type CurrentRow = typeof questionVersions.$inferSelect;
 
 // Rolls the transaction back when the guarded UPDATE finds the question already changed.
 class StaleEdit extends Error {}
@@ -117,375 +97,6 @@ export function findInvalidEditFields(content: EditInput): string[] {
     .map(([path]) => path);
 }
 
-const keyText = (options: { label: string; textMd: string }[], key: string) =>
-  options.find((option) => option.label === key)?.textMd.trim();
-
-interface DraftedEdit {
-  question: GeneratedQuestion;
-  // The question's math changed: its claims and the second solve no longer describe it.
-  mathChanged: boolean;
-  machine: string;
-  claims: Claim[];
-}
-
-type CurrentRow = typeof questionVersions.$inferSelect;
-type Difficulty = "mudah" | "sedang" | "sulit";
-
-const THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])/g;
-
-const storedClaims = (raw: unknown): Claim[] =>
-  (Array.isArray(raw) ? raw : []).flatMap((claim: unknown) => {
-    const parsed = claimSchema.safeParse(claim);
-    return parsed.success ? [parsed.data] : [];
-  });
-
-function draftMc(
-  stored: ReviewableMcBody & { answerMachine: string },
-  current: CurrentRow,
-  content: McEditInput,
-  difficulty: Difficulty,
-  figureChanged: boolean,
-): DraftedEdit {
-  const newKeyText = keyText(content.options, content.correctLabel);
-  const mathChanged =
-    figureChanged ||
-    content.stemMd !== current.stemMd.trim() ||
-    content.answerDisplayMd !== stored.answerDisplayMd.trim() ||
-    newKeyText !== keyText(stored.options, stored.correctLabel);
-
-  // The machine answer is never typed: it stays while the math stays, else it follows the key,
-  // without the thousands dots a machine would read as a decimal point.
-  const machine = mathChanged
-    ? (newKeyText ?? "").replace(THOUSANDS, (number) => number.replace(/\./g, ""))
-    : stored.answerMachine;
-  const keyIndex = content.options.findIndex(
-    (option) => option.label === content.correctLabel,
-  );
-  const claims = mathChanged
-    ? []
-    : storedClaims(current.verificationClaims).map((claim) =>
-        claim.type === "choice_matches_answer"
-          ? {
-              ...claim,
-              options: content.options.map((option) => option.textMd),
-              markedIndex: keyIndex,
-              answer: machine,
-            }
-          : claim,
-      );
-  return {
-    mathChanged,
-    machine,
-    claims,
-    question: {
-      stem_md: content.stemMd,
-      // A note describes the value it was written for, so it follows that text; a rewritten
-      // option has none, and the key never does (toVersion drops it).
-      options: content.options.map((o) => {
-        const note = stored.options.find(
-          (old) => old.textMd.trim() === o.textMd,
-        )?.mistakeMd;
-        return {
-          label: o.label,
-          text_md: o.textMd,
-          ...(note ? { mistake_md: note } : {}),
-        };
-      }),
-      correctLabel: content.correctLabel,
-      answer: { display_md: content.answerDisplayMd, machine },
-      explanation_md: content.explanationMd,
-      steps: content.steps,
-      verification_claims: claims,
-      metadata: { difficulty },
-    },
-  };
-}
-
-function draftShortAnswer(
-  stored: ReviewableShortAnswerBody & { answerMachine: string },
-  current: CurrentRow,
-  content: ShortAnswerEditInput,
-  difficulty: Difficulty,
-  figureChanged: boolean,
-): DraftedEdit {
-  // The unit is part of the answer: "12 cm" and "12 m" are different questions' answers.
-  const displayChanged = content.answerDisplayMd !== stored.answerDisplayMd.trim();
-  const mathChanged =
-    figureChanged ||
-    content.stemMd !== current.stemMd.trim() ||
-    displayChanged ||
-    content.unit !== (stored.unit ?? "").trim();
-  // The machine answer is never typed: it stays while the answer text stays, so a fix to the
-  // stem or the unit cannot replace a value such as 10*pi with its rounded writing.
-  const machine = displayChanged
-    ? machineValueOf(content.answerDisplayMd, content.unit)
-    : stored.answerMachine;
-  const claims = (mathChanged ? [] : storedClaims(current.verificationClaims)).filter(
-    (claim) => claim.type !== "choice_matches_answer",
-  );
-  return {
-    mathChanged,
-    machine,
-    claims,
-    question: {
-      stem_md: content.stemMd,
-      hitungan: stored.hitungan,
-      answer: {
-        display_md: content.answerDisplayMd,
-        machine,
-        unit: content.unit === "" ? undefined : content.unit,
-      },
-      accepted: content.accepted,
-      explanation_md: content.explanationMd,
-      steps: content.steps,
-      verification_claims: claims,
-      metadata: { difficulty },
-    },
-  };
-}
-
-function draftComplexChoice(
-  stored: ReviewableComplexChoiceBody,
-  current: CurrentRow,
-  content: ComplexChoiceEditInput,
-  difficulty: Difficulty,
-  figureChanged: boolean,
-): DraftedEdit {
-  const mathChanged =
-    figureChanged ||
-    content.stemMd !== current.stemMd.trim() ||
-    content.statements.length !== stored.statements.length ||
-    content.statements.some((s, i) => {
-      const old = stored.statements[i];
-      return s.textMd !== old.textMd.trim() || s.correct !== old.correct;
-    });
-  const claims = (mathChanged ? [] : storedClaims(current.verificationClaims)).filter(
-    (claim) => claim.type === "statement_truth",
-  );
-  const statements = content.statements.map((s, index) => {
-    // A note describes the statement it was written for, so it follows that text.
-    const note = stored.statements.find(
-      (old) => old.textMd.trim() === s.textMd,
-    )?.mistakeMd;
-    const claim = claims.find((candidate) => candidate.index === index);
-    const check =
-      claim?.expression !== undefined && claim.value !== undefined
-        ? {
-            expression: claim.expression,
-            value: claim.value,
-            ...(claim.relation ? { relation: claim.relation } : {}),
-            ...(claim.variables ? { variables: claim.variables } : {}),
-          }
-        : undefined;
-    return {
-      text_md: s.textMd,
-      correct: s.correct,
-      ...(note ? { mistake_md: note } : {}),
-      check,
-    };
-  });
-  return {
-    mathChanged,
-    machine: complexAnswer(
-      stored.variant,
-      content.statements.map((s) => s.correct),
-    ).machine,
-    claims,
-    question: {
-      stem_md: content.stemMd,
-      variant: stored.variant,
-      statements,
-      explanation_md: content.explanationMd,
-      steps: content.steps,
-      metadata: { difficulty },
-    },
-  };
-}
-
-function draftMatching(
-  stored: ReviewableMatchingBody,
-  current: CurrentRow,
-  content: MatchingEditInput,
-  difficulty: Difficulty,
-  figureChanged: boolean,
-): DraftedEdit {
-  const mathChanged =
-    figureChanged ||
-    content.stemMd !== current.stemMd.trim() ||
-    content.premises.length !== stored.premises.length ||
-    content.premises.some((premise, i) => {
-      const old = stored.premises[i];
-      return premise.textMd !== old.textMd.trim() || premise.response !== old.response;
-    }) ||
-    content.responses.length !== stored.responses.length ||
-    content.responses.some((r, i) => r.textMd !== stored.responses[i].trim());
-  const claims = (mathChanged ? [] : storedClaims(current.verificationClaims)).filter(
-    (claim) => claim.type === "statement_truth",
-  );
-  const letters = content.responses.map((_, i) => responseLabel(i));
-  return {
-    mathChanged,
-    machine: matchingAnswer(content.premises.map((p) => p.response)).machine,
-    claims,
-    question: {
-      stem_md: content.stemMd,
-      premises: content.premises.map((premise, index) => {
-        const claim = claims.find((candidate) => candidate.index === index);
-        return {
-          text_md: premise.textMd,
-          response: letters.indexOf(premise.response),
-          check:
-            claim?.expression !== undefined && claim.value !== undefined
-              ? {
-                  expression: claim.expression,
-                  value: claim.value,
-                  ...(claim.variables ? { variables: claim.variables } : {}),
-                }
-              : undefined,
-        };
-      }),
-      responses: content.responses.map((r) => r.textMd),
-      explanation_md: content.explanationMd,
-      steps: content.steps,
-      metadata: { difficulty },
-    },
-  };
-}
-
-function draftEssay(
-  stored: ReviewableEssayBody & { answerMachine: string },
-  current: CurrentRow,
-  content: EssayEditInput,
-  difficulty: Difficulty,
-  figureChanged: boolean,
-): DraftedEdit {
-  const mathChanged =
-    figureChanged ||
-    content.stemMd !== current.stemMd.trim() ||
-    content.answerDisplayMd !== stored.answerDisplayMd.trim();
-  // The final result is never typed; its claims describe it only while the math stays.
-  const machine = stored.answerMachine;
-  const claims = mathChanged ? [] : storedClaims(current.verificationClaims);
-  return {
-    mathChanged,
-    machine,
-    claims,
-    question: {
-      stem_md: content.stemMd,
-      answer: {
-        display_md: content.answerDisplayMd,
-        machine,
-        unit: stored.unit ?? undefined,
-      },
-      key_points: content.keyPoints,
-      explanation_md: content.explanationMd,
-      steps: content.steps,
-      verification_claims: claims,
-      metadata: { difficulty },
-    },
-  };
-}
-
-// The answer tier is edited like a pilihan ganda; the reasons sit beside it.
-function draftTwoTier(
-  stored: ReviewableTwoTierBody & { answerMachine: string },
-  current: CurrentRow,
-  content: TwoTierEditInput,
-  difficulty: Difficulty,
-  figureChanged: boolean,
-): DraftedEdit {
-  const answer = draftMc(
-    { ...stored, type: "multiple_choice" },
-    current,
-    { ...content, type: undefined },
-    difficulty,
-    figureChanged,
-  );
-  const reasonKeyChanged =
-    keyText(content.reasonOptions, content.reasonLabel) !==
-    keyText(stored.reason.options, stored.reason.correctLabel);
-  return {
-    ...answer,
-    // The second solve judged the old reason.
-    mathChanged: answer.mathChanged || reasonKeyChanged,
-    question: {
-      ...(answer.question as MultipleChoiceQuestion),
-      reason: {
-        correctLabel: content.reasonLabel,
-        options: content.reasonOptions.map((o) => {
-          const note = stored.reason.options.find(
-            (old) => old.textMd.trim() === o.textMd,
-          )?.mistakeMd;
-          return {
-            label: o.label,
-            text_md: o.textMd,
-            ...(note ? { mistake_md: note } : {}),
-          };
-        }),
-      },
-    },
-  };
-}
-
-function draftEdit(
-  stored: QuestionBody,
-  current: CurrentRow,
-  content: EditInput,
-  difficulty: Difficulty,
-  figureChanged: boolean,
-): DraftedEdit | null {
-  const { answerMachine } = stored;
-  if (answerMachine === null) return null;
-  if (stored.type === "matching") {
-    return content.type === "matching" && isReviewableMatchingBody(stored)
-      ? draftMatching(stored, current, content, difficulty, figureChanged)
-      : null;
-  }
-  if (stored.type === "two_tier") {
-    return content.type === "two_tier" && isReviewableTwoTierBody(stored)
-      ? draftTwoTier(
-          { ...stored, answerMachine },
-          current,
-          content,
-          difficulty,
-          figureChanged,
-        )
-      : null;
-  }
-  if (stored.type === "essay") {
-    return content.type === "essay" && isReviewableEssayBody(stored)
-      ? draftEssay(
-          { ...stored, answerMachine },
-          current,
-          content,
-          difficulty,
-          figureChanged,
-        )
-      : null;
-  }
-  if (stored.type === "complex_choice") {
-    return content.type === "complex_choice" &&
-      content.variant === stored.variant &&
-      isReviewableComplexChoiceBody(stored)
-      ? draftComplexChoice(stored, current, content, difficulty, figureChanged)
-      : null;
-  }
-  if (stored.type === "short_answer") {
-    return content.type === "short_answer" && isReviewableShortAnswerBody(stored)
-      ? draftShortAnswer(
-          { ...stored, answerMachine },
-          current,
-          content,
-          difficulty,
-          figureChanged,
-        )
-      : null;
-  }
-  return content.type === undefined && isReviewableMcBody(stored)
-    ? draftMc({ ...stored, answerMachine }, current, content, difficulty, figureChanged)
-    : null;
-}
-
 /** The text with its spacing evened out: a new line break is not a new story. */
 const words = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -508,16 +119,19 @@ export async function editQuestion(
     content: EditInput;
     /** The figure to store: null removes it, left out it stays as it is. */
     figure?: FigureSpec | null;
+    /** Why the teacher saves an own question the checks contradict. */
+    note?: string;
     now: Date;
   },
 ): Promise<Result<EditSuccess, EditFailure>> {
-  const { ownerId, questionId, content, now } = input;
+  const { ownerId, questionId, now } = input;
   try {
     return await db.transaction(async (tx): Promise<Result<EditSuccess, EditFailure>> => {
       const question = (
         await tx
           .select({
             type: questions.type,
+            origin: questions.origin,
             currentVersionId: questions.currentVersionId,
             rowVersion: questions.rowVersion,
             status: questions.status,
@@ -551,6 +165,11 @@ export async function editQuestion(
         return err<EditFailure>({ code: "stale" });
       }
 
+      const own = question.origin === "manual";
+      const content = own ? followKey(input.content) : input.content;
+      if (!own && content.explanationMd === "") {
+        return err<EditFailure>({ code: "required", fields: ["explanationMd"] });
+      }
       const fields = findInvalidEditFields(content);
       if (fields.length > 0) return err<EditFailure>({ code: "invalid", fields });
 
@@ -597,14 +216,8 @@ export async function editQuestion(
             )
         ).at(0)?.n ?? current.versionNo) + 1;
 
-      const { mathChanged, claims } = edit;
+      const { mathChanged } = edit;
       const type = typeDef(stored.type);
-      // The figure is checked again whatever changed: the text around it may have.
-      const findings = [
-        ...type.contentChecks(edit.question),
-        ...(figure ? figureFindings({ ...edit.question, figure: { spec: figure } }) : []),
-      ];
-      // A question of a set may state the value of pi in its stimulus.
       const shared = current.stimulusId
         ? (
             await tx
@@ -615,14 +228,17 @@ export async function editQuestion(
               )
           ).at(0)
         : undefined;
-      const pi = piContext(edit.question, shared?.bodyMd);
-      const verdict = verifyClaims(claims, pi);
 
+      const columns = type.toVersion(edit.question);
       // The independent solver's verdict belongs to the math it solved: carried while the math is
-      // unchanged (so a typo fix cannot turn a disagreement into "verified"), else unknown.
+      // unchanged (so a typo fix cannot turn a disagreement into "verified"), else unknown. An own
+      // question is solved again as soon as anything the solver was shown or judged by changes, so
+      // that a repair is heard.
+      const solvedAgain =
+        mathChanged || (own && solverFacts(columns) !== solverFacts(current));
       let crossCheck: unknown = null;
       let crossVerdict: CrossCheckVerdict = "unknown";
-      if (!mathChanged) {
+      if (!solvedAgain) {
         const runs = await tx
           .select({ crossCheck: verificationRuns.crossCheck })
           .from(verificationRuns)
@@ -644,19 +260,19 @@ export async function editQuestion(
           crossVerdict = priorVerdict;
         }
       }
-      const open = withUncheckedPart(
-        stored.type,
-        findings.length > 0
-          ? "ketidaksesuaian"
-          : decideStatus(
-              decidingClaims(stored.type, verdict.results, edit.machine),
-              crossVerdict,
-              pi !== undefined,
-            ).status,
-      );
-      const status: QuestionStatus = open.status;
+      const { status, checks, contradictions } = checkDraft(stored.type, edit, {
+        figure,
+        stimulusMd: shared?.bodyMd,
+        crossVerdict,
+      });
+      // A generated question goes back to review; an own one has no review page to go to.
+      const needsNote = own && status === "ketidaksesuaian";
+      const note = needsNote ? readOverrideNote(input.note) : null;
+      if (needsNote && input.note === undefined) {
+        return err<EditFailure>({ code: "findings", findings: contradictions });
+      }
+      if (needsNote && note === null) return err<EditFailure>({ code: "invalidNote" });
 
-      const columns = type.toVersion(edit.question);
       // A picture belongs to the story it was drawn for: it goes with a changed text.
       const storyChanged = words(columns.stemMd) !== words(current.stemMd);
       const [version] = await tx
@@ -695,24 +311,19 @@ export async function editQuestion(
         versionId: version.id,
         verifierVersion: VERIFIER_VERSION,
         status,
-        checks: [
-          ...verdict.results.map((result) => ({
-            type: result.claim.type,
-            status: result.status,
-            detail: result.detail,
-          })),
-          ...findings.map((finding) => ({
-            type: finding.code,
-            status: "fail",
-            detail: finding.message,
-          })),
-          ...open.checks,
-        ],
+        checks,
         crossCheck,
         now,
       });
 
-      const approval = approvalAfterEdit(question, { id: version.id, status }, now);
+      const approval =
+        note === null
+          ? approvalAfterEdit(question, { id: version.id, status }, now)
+          : {
+              approvedVersionId: version.id,
+              approvedAt: now,
+              approvalOverride: { note, versionId: version.id, at: now.toISOString() },
+            };
 
       const updated = await tx
         .update(questions)
@@ -738,6 +349,7 @@ export async function editQuestion(
         )
         .returning({ id: questions.id });
       if (updated.length === 0) throw new StaleEdit();
+      if (own) await queueOwnCheck(tx, { ownerId, questionId, now });
 
       return ok<EditSuccess>({ versionId: version.id, status });
     });
@@ -757,6 +369,8 @@ export interface EditableQuestion {
   // Approved now: saving an edit sends it back to review unless it is in the bank.
   approved: boolean;
   banked: boolean;
+  /** Written by the teacher: the Pembahasan is optional. */
+  own?: true;
   content: EditInput;
   // The stimulus of its set, shown beside the editor (edited on the review page).
   stimulus?: { bodyMd: string; figure: FigureSpec | null };
@@ -772,6 +386,7 @@ export async function getEditableQuestion(
       .select({
         version: questionVersions,
         type: questions.type,
+        origin: questions.origin,
         rowVersion: questions.rowVersion,
         status: questions.status,
         bankedAt: questions.bankedAt,
@@ -813,6 +428,7 @@ export async function getEditableQuestion(
     rowVersion: row.rowVersion,
     approved: row.status === "approved",
     banked: row.status === "approved" && row.bankedAt !== null,
+    ...(row.origin === "manual" ? { own: true as const } : {}),
     ...figureProp(row.version.figure),
     ...(row.stimulusBodyMd === null
       ? {}

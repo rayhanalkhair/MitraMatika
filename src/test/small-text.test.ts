@@ -23,8 +23,8 @@ const SMALL_PARAGRAPH = /<(?:p|div)\s[^>]*?\btext-xs\b/;
 const NOT_HELPER_TEXT = new Set([
   // The account email under the teacher's name.
   "components/shell/UserCard.tsx",
-  // The question editor and the regenerate control change with the question types work.
-  "features/review/ui/QuestionEditor.tsx",
+  // The preview label of the question fields, and the regenerate control.
+  "features/review/ui/QuestionFields.tsx",
   "features/review/ui/RegenerateControl.tsx",
 ]);
 

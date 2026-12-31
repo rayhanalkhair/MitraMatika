@@ -1,8 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { cookies } from "next/headers";
-import { Plus } from "lucide-react";
 import { BankList } from "@/features/bank/ui/BankList";
 import {
   BANK_PAGE_SIZE,
@@ -10,6 +8,7 @@ import {
   getBankCount,
   getBankList,
 } from "@/features/bank";
+import { CreateQuestionMenu } from "@/features/bank/ui/CreateQuestionMenu";
 import { BankFilters } from "@/features/bank/ui/BankFilters";
 import { Pagination } from "@/components/ui/pagination";
 import { BANK_PATH, bankHref, hasActiveFilters } from "@/features/bank/ui/bank-href";
@@ -18,7 +17,6 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { parseView, viewCookieName } from "@/components/ui/view-mode";
 import { ViewSwitch } from "@/components/ui/view-switch";
 import { requireAllowedUser } from "@/features/auth";
-import { primaryButton } from "@/features/materials/ui/styles";
 import { runAsUser } from "@/lib/db/client";
 import { getDb } from "@/lib/db/runtime";
 
@@ -61,10 +59,7 @@ export default async function BankSoalPage({
             actions={
               <>
                 <ViewSwitch page="bank" view={view} />
-                <Link href="/generate" className={primaryButton}>
-                  <Plus aria-hidden="true" className="size-4" />
-                  {t("create")}
-                </Link>
+                <CreateQuestionMenu />
               </>
             }
           />

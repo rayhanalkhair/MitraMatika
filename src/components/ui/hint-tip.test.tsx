@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { holdAnimations } from "@/test/animations";
 import { renderWithIntl } from "@/test/intl";
 import { HintTip } from "./hint-tip";
 
@@ -108,5 +109,21 @@ describe("HintTip", () => {
     await userEvent.keyboard("{Enter}");
     expect(await shown()).toBeTruthy();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("keeps one element under the description's id while the text is leaving", async () => {
+    renderTip();
+    await userEvent.tab();
+    await shown();
+    const id = trigger().getAttribute("aria-describedby")!;
+    const held = holdAnimations();
+    try {
+      await userEvent.keyboard("{Escape}");
+      expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
+      held.finish();
+      await gone();
+    } finally {
+      held.restore();
+    }
   });
 });

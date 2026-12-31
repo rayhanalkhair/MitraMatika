@@ -16,6 +16,7 @@ import {
 import {
   loadVersionContent,
   projectReviewQuestion,
+  queueOwnCheck,
   type ReviewQuestion,
 } from "@/features/review";
 import { versionSearchTexts } from "@/features/question-types";
@@ -58,6 +59,7 @@ export async function restoreVersion(
           await tx
             .select({
               type: questions.type,
+              origin: questions.origin,
               currentVersionId: questions.currentVersionId,
               rowVersion: questions.rowVersion,
               status: questions.status,
@@ -219,8 +221,11 @@ export async function restoreVersion(
         // Under another stimulus nothing about the key was checked: the teacher decides again.
         let approval: Partial<typeof questions.$inferInsert> = {};
         if (question.status === "approved") {
+          // An own question has no review page to go back to, so it stays.
           approval =
-            question.bankedAt !== null && !moved && status !== "ketidaksesuaian"
+            question.bankedAt !== null &&
+            !moved &&
+            (status !== "ketidaksesuaian" || question.origin === "manual")
               ? { approvedVersionId: version.id, approvedAt: now, approvalOverride: null }
               : {
                   status: "draft",
@@ -255,6 +260,9 @@ export async function restoreVersion(
           )
           .returning({ id: questions.id });
         if (updated.length === 0) throw new StaleRestore();
+        if (question.origin === "manual") {
+          await queueOwnCheck(tx, { ownerId, questionId, now });
+        }
 
         return ok({ versionId: version.id });
       },

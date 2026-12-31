@@ -14,6 +14,9 @@ import { runAsUser } from "@/lib/db/client";
 import { getDb } from "@/lib/db/runtime";
 import { isUuid } from "@/lib/jobs/status";
 
+// Saving starts the job runner after its action (lib/jobs/trigger.ts).
+export const maxDuration = 300;
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("review.edit");
   return { title: t("heading") };
@@ -79,6 +82,7 @@ export default async function EditQuestionPage({
         rowVersion={editable.rowVersion}
         initial={editable.content}
         figure={editable.figure}
+        own={editable.own}
         approved={editable.approved}
         banked={editable.banked}
         returnTo={returnTo}

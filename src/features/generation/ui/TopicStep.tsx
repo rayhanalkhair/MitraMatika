@@ -91,7 +91,10 @@ export function TopicStep({
                 </span>
               ) : material.pending ? (
                 <>
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                  <Loader2
+                    aria-hidden="true"
+                    className="size-4 motion-safe:animate-spin"
+                  />
                   {t("materialTopic.searching")}
                 </>
               ) : materialTopicTitle !== undefined ? (

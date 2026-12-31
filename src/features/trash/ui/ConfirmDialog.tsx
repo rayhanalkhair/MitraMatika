@@ -51,7 +51,7 @@ export function ConfirmDialog({
       onCancel={(event) => {
         if (busy) event.preventDefault();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border bg-card p-5 text-foreground shadow-card backdrop:bg-black/50"
+      className="motion-native m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border bg-card p-5 text-foreground shadow-card backdrop:bg-black/50"
     >
       <div className="flex flex-col gap-4">
         <h2 id={titleId} className="font-heading text-lg font-bold">

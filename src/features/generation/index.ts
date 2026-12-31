@@ -33,6 +33,7 @@ export {
   AUDIT_PICTURE_REMOVED,
   AUDIT_PICTURE_REQUESTED,
   AUDIT_QUESTION_APPROVED,
+  AUDIT_QUESTION_CREATED,
   AUDIT_QUESTION_DECISION_RESET,
   AUDIT_QUESTION_EDITED,
   AUDIT_QUESTION_REJECTED,
@@ -151,3 +152,19 @@ export {
 } from "./service/illustrate";
 export type { PictureRefusal } from "./service/illustrate";
 export { picturesLeftToday, TEACHER_DAILY_PICTURES } from "./service/illustration-quota";
+// The independent solve and its comparison, for the check of an own question.
+export {
+  claimResultsOf,
+  crossCheckPromptVersion,
+  crossCheckVersion,
+  versionPi,
+} from "./service/cross-check";
+export type { CrossCheckResult } from "./service/cross-check";
+export { loadCurrentVersion } from "./service/verify-persist";
+export type { CurrentVersion } from "./service/verify-persist";
+export { countProviderDeferrals } from "./service/persist";
+export {
+  CROSS_CHECK_ESTIMATE_TOKENS,
+  CROSS_CHECK_MAX_OUTPUT_TOKENS,
+} from "./service/quota";
+export { MAX_PROVIDER_DEFERRALS, neverSent } from "./service/step-support";
