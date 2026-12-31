@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState, type SubmitEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { removeSectionAction, renameSectionAction } from "../actions/edit-sections";
 import { ASSESSMENT_LIMITS } from "../schema/assessment";
 import type { EditorSection } from "../service/editor-items";
@@ -28,6 +28,9 @@ function setRuns(items: EditorSection["items"]) {
   return blocks;
 }
 
+/** The way back from the picker. */
+export const addLinkId = (sectionId: string) => `add-to-${sectionId}`;
+
 /**
  * One section of the outline: its title (renamed in place), its items in order and the way to add
  * questions to it. `firstNumber` is the paper number of its first question.
@@ -36,7 +39,10 @@ export function SectionEditor({
   section,
   sections,
   firstNumber,
-  basePath,
+  addHref,
+  open,
+  onToggle,
+  onMoveTo,
   locked,
   busy,
   run,
@@ -44,7 +50,11 @@ export function SectionEditor({
   section: EditorSection;
   sections: { id: string; title: string }[];
   firstNumber: number;
-  basePath: string;
+  /** The editor with the picker open on this section. */
+  addHref: string;
+  open: boolean;
+  onToggle: () => void;
+  onMoveTo: (sectionId: string) => void;
   locked: boolean;
   busy: boolean;
   run: RunEditorAction;
@@ -61,6 +71,8 @@ export function SectionEditor({
   const tStimulus = useTranslations("review.stimulus");
   const blocks = setRuns(section.items);
   const onlySection = sections.length === 1;
+  const bodyId = `section-${section.id}-body`;
+  const Chevron = open ? ChevronDown : ChevronRight;
 
   function rename(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,7 +88,21 @@ export function SectionEditor({
       className="flex min-w-0 flex-col gap-3 rounded-lg border bg-muted/40 p-4"
     >
       <div className="flex flex-wrap items-end gap-2">
-        <form onSubmit={rename} className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          aria-label={t("section.toggle", { title: section.title })}
+          onClick={onToggle}
+          className={iconButton}
+        >
+          <Chevron aria-hidden="true" className="size-5" />
+        </button>
+        {/* On a phone the title takes a row of its own, under the two buttons. */}
+        <form
+          onSubmit={rename}
+          className="order-last flex w-full min-w-0 flex-wrap items-end gap-2 lg:order-none lg:w-auto lg:flex-1"
+        >
           <div className="flex min-w-48 flex-1 flex-col gap-1">
             <label
               htmlFor={sectionTitleId(section.id)}
@@ -115,63 +141,76 @@ export function SectionEditor({
               focus: ["editor-outline"],
             });
           }}
-          className={cn(iconButton, destructiveTextClass)}
+          className={cn(iconButton, "ml-auto lg:ml-0", destructiveTextClass)}
         >
           <Trash2 aria-hidden="true" className="size-5" />
         </button>
       </div>
 
-      {section.items.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-          {t("section.empty")}
+      {!open && (
+        <p className="text-sm text-muted-foreground">
+          {t("list.itemCount", { count: section.items.length })}
         </p>
-      ) : (
-        <ol className="flex min-w-0 flex-col gap-3">
-          {blocks.map((block) => {
-            const rows = block.entries.map(({ item, index }) => (
-              <ItemRow
-                key={item.itemId}
-                item={item}
-                number={firstNumber + index}
-                index={index}
-                size={section.items.length}
-                canUp={block.start > 0}
-                canDown={block.start + block.entries.length < section.items.length}
-                sections={sections}
-                locked={locked}
-                busy={busy}
-                run={run}
-              />
-            ));
-            const { stimulus } = block.entries[0].item;
-            if (!stimulus) return rows;
-            return (
-              <li
-                key={block.entries[0].item.itemId}
-                className="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 p-2"
-              >
-                <StimulusBox
-                  label={tStimulus("label")}
-                  bodyMd={stimulus.bodyMd}
-                  figure={stimulus.figure}
+      )}
+      <div
+        id={bodyId}
+        hidden={!open}
+        className={open ? "flex flex-col gap-3" : undefined}
+      >
+        {section.items.length === 0 ? (
+          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+            {t("section.empty")}
+          </p>
+        ) : (
+          <ol className="flex min-w-0 flex-col gap-3">
+            {blocks.map((block) => {
+              const rows = block.entries.map(({ item, index }) => (
+                <ItemRow
+                  key={item.itemId}
+                  item={item}
+                  number={firstNumber + index}
+                  index={index}
+                  size={section.items.length}
+                  canUp={block.start > 0}
+                  canDown={block.start + block.entries.length < section.items.length}
+                  sections={sections}
+                  locked={locked}
+                  busy={busy}
+                  run={run}
+                  onMoveTo={onMoveTo}
                 />
-                <ol className="flex min-w-0 flex-col gap-3">{rows}</ol>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+              ));
+              const { stimulus } = block.entries[0].item;
+              if (!stimulus) return rows;
+              return (
+                <li
+                  key={block.entries[0].item.itemId}
+                  className="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 p-2"
+                >
+                  <StimulusBox
+                    label={tStimulus("label")}
+                    bodyMd={stimulus.bodyMd}
+                    figure={stimulus.figure}
+                  />
+                  <ol className="flex min-w-0 flex-col gap-3">{rows}</ol>
+                </li>
+              );
+            })}
+          </ol>
+        )}
 
-      {!locked && (
-        <Link
-          href={`${basePath}?pick=${section.id}#picker`}
-
-          className={linkButton}
-        >
-          <Plus aria-hidden="true" className="size-4" />
-          {t("section.addQuestions")}
-        </Link>
-      )}
+        {!locked && (
+          <Link
+            id={addLinkId(section.id)}
+            href={addHref}
+            scroll={false}
+            className={linkButton}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            {t("section.addQuestions")}
+          </Link>
+        )}
+      </div>
     </section>
   );
 }

@@ -1,34 +1,23 @@
 import { useTranslations } from "next-intl";
+import Form from "next/form";
 import Link from "next/link";
-import { useEffect, useId, useRef } from "react";
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { useId } from "react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { SearchableSelect } from "@/components/ui/combobox";
 import { Select } from "@/components/ui/select";
 import type { BankList, BankQuery } from "@/features/bank";
-import { bankParams } from "@/features/bank/ui/bank-href";
 import { cn } from "@/lib/utils";
+import { editorHref } from "./editor-href";
 import { PickList } from "./PickList";
-import { control, iconButton, linkButton, primaryButton } from "./styles";
+import { control, linkButton, primaryButton } from "./styles";
 import type { RunEditorAction } from "./use-editor-run";
 
 const FILTER_FIELDS = ["grade", "topicId", "difficulty"] as const;
 
-/** A link to the editor with the picker open on `pick` and the bank view `query` (patched). */
-export function pickerHref(
-  basePath: string,
-  pick: string,
-  query: BankQuery,
-  patch: Partial<BankQuery> = {},
-): string {
-  const params = new URLSearchParams(bankParams({ ...query, ...patch }));
-  params.set("pick", pick);
-  return `${basePath}?${params.toString()}#picker`;
-}
-
 /**
- * The picker panel: the bank's search and filters (the same query as the Bank Soal page, kept in
- * the URL), one page of banked questions to check, and the form that adds them to the chosen
- * section. It takes focus when it opens.
+ * The picker's content, shown in a dialog: the bank's search and filters (the same query as the
+ * Bank Soal page, kept in the URL), one page of banked questions to check, and the form that adds
+ * them to the chosen section.
  */
 export function ItemPicker({
   assessmentId,
@@ -39,6 +28,8 @@ export function ItemPicker({
   list,
   added,
   pending,
+  since,
+  focusAfterAdd,
   locked,
   busy,
   run,
@@ -51,6 +42,9 @@ export function ItemPicker({
   list: BankList;
   added: string[];
   pending: string[];
+  since?: string;
+  /** Takes focus after an add. */
+  focusAfterAdd: string;
   locked: boolean;
   busy: boolean;
   run: RunEditorAction;
@@ -59,15 +53,9 @@ export function ItemPicker({
   const tb = useTranslations("bank");
   const tf = useTranslations("bank.filters");
   const tr = useTranslations("review");
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  const section = sections.find((s) => s.id === pickSectionId);
   const bankEmpty = list.facets.grades.length === 0;
   const any = { value: "", label: tf("all") };
-
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, [pickSectionId]);
 
   const items = list.items.map((item) => ({
     questionId: item.questionId,
@@ -83,38 +71,27 @@ export function ItemPicker({
     added: added.includes(item.questionId),
     pending: pending.includes(item.questionId),
   }));
+  const pageHref = (page: number) =>
+    editorHref(basePath, {
+      pick: pickSectionId,
+      query: { ...query, page },
+      since,
+    });
 
   return (
-    <section
-      id="picker"
-      aria-labelledby="picker-heading"
-      className="flex min-w-0 flex-col gap-4 rounded-lg border border-primary/30 bg-card p-4 shadow-card"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <h2
-          id="picker-heading"
-          ref={headingRef}
-          tabIndex={-1}
-          className="font-heading text-lg font-bold break-words"
-        >
-          {t("picker.heading", { section: section?.title ?? "" })}
-        </h2>
-        <Link href={basePath} aria-label={t("picker.close")} className={iconButton}>
-          <X aria-hidden="true" className="size-5" />
-        </Link>
-      </div>
-
+    <div className="flex min-w-0 flex-col gap-4">
       {bankEmpty ? (
         <p className="text-sm text-muted-foreground">{t("picker.emptyBank")}</p>
       ) : (
         <>
-          <form
-            method="get"
+          <Form
             action={basePath}
+            scroll={false}
             role="search"
             className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
             <input type="hidden" name="pick" value={pickSectionId} />
+            {since !== undefined && <input type="hidden" name="since" value={since} />}
             <div className="relative min-w-0 sm:col-span-2 lg:col-span-4">
               <Search
                 aria-hidden="true"
@@ -182,14 +159,15 @@ export function ItemPicker({
               {FILTER_FIELDS.some((key) => query[key] !== undefined) ||
               query.q !== undefined ? (
                 <Link
-                  href={`${basePath}?pick=${pickSectionId}#picker`}
+                  href={editorHref(basePath, { pick: pickSectionId, since })}
+                  scroll={false}
                   className={linkButton}
                 >
                   {tf("reset")}
                 </Link>
               ) : null}
             </div>
-          </form>
+          </Form>
 
           {items.length === 0 ? (
             <p role="status" className="text-sm text-muted-foreground">
@@ -203,7 +181,8 @@ export function ItemPicker({
               items={items}
               sections={sections}
               initialSectionId={pickSectionId}
-              focusAfterAdd="picker-heading"
+              focusAfterAdd={focusAfterAdd}
+              sticky
               locked={locked}
               busy={busy}
               run={run}
@@ -217,9 +196,8 @@ export function ItemPicker({
             >
               {list.page > 1 ? (
                 <Link
-                  href={pickerHref(basePath, pickSectionId, query, {
-                    page: list.page - 1,
-                  })}
+                  href={pageHref(list.page - 1)}
+                  scroll={false}
                   rel="prev"
                   className={linkButton}
                 >
@@ -234,9 +212,8 @@ export function ItemPicker({
               </span>
               {list.page < list.pageCount ? (
                 <Link
-                  href={pickerHref(basePath, pickSectionId, query, {
-                    page: list.page + 1,
-                  })}
+                  href={pageHref(list.page + 1)}
+                  scroll={false}
                   rel="next"
                   className={linkButton}
                 >
@@ -250,7 +227,7 @@ export function ItemPicker({
           )}
         </>
       )}
-    </section>
+    </div>
   );
 }
 

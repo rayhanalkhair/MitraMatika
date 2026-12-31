@@ -7,6 +7,7 @@ import {
   T,
   expectNoAxeViolations,
   expectNoHorizontalScroll,
+  openAssessmentTab,
   resetScenario,
   saveButton,
   setScenario,
@@ -50,11 +51,9 @@ async function openEditor(page: Page) {
   });
 }
 
-/** The details form is folded under its heading: open it before typing. */
 async function openDetails(page: Page) {
-  const details = page.getByRole("region", { name: "Detail asesmen" });
-  await details.locator("summary").click();
-  return details;
+  await openAssessmentTab(page, "Detail");
+  return page.getByRole("region", { name: "Detail asesmen" });
 }
 
 async function confirmMoveToTrash(page: Page, heading: string) {
@@ -161,7 +160,7 @@ test.describe("assessment builder and export", () => {
   test("pick the three questions from the bank with the picker", async ({ page }) => {
     await openEditor(page);
     await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
-    const picker = page.getByRole("region", { name: /^Tambah soal ke / });
+    const picker = page.getByRole("dialog", { name: /^Tambah soal ke / });
     await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
 
     // The bank lists the most recently banked first: the three just saved. Exact names, because
@@ -173,13 +172,16 @@ test.describe("assessment builder and export", () => {
     }
     await picker.getByRole("button", { name: "Tambahkan 3 soal" }).click();
     await expect(
-      status(page, "3 soal ditambahkan, 0 dilewati karena sudah ada."),
+      status(picker, "3 soal ditambahkan, 0 dilewati karena sudah ada."),
     ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await picker.getByRole("button", { name: "Tutup", exact: true }).click();
+    await expect(picker).toBeHidden({ timeout: NAVIGATION_TIMEOUT });
     await expect(page.getByText("3 soal dalam 1 bagian", { exact: true })).toBeVisible();
   });
 
   test("equal scoring, shuffle on, then approve", async ({ page }) => {
     await openEditor(page);
+    await openAssessmentTab(page, "Penilaian");
     const scoring = page.getByRole("region", { name: "Skor dan urutan" });
 
     // Equal is the default; switching away and back saves it explicitly.
@@ -202,6 +204,7 @@ test.describe("assessment builder and export", () => {
     await expect(status(page, "Urutan soal diacak.")).toBeVisible();
     await expect(scoring.getByRole("button", { name: "Acak ulang" })).toBeVisible();
 
+    await openAssessmentTab(page, "Persetujuan dan ekspor");
     const approval = page.getByRole("region", { name: "Persetujuan" });
     await expect(approval.getByText(/^Siap disetujui\./)).toBeVisible();
     await approval.getByRole("button", { name: "Setujui asesmen" }).click();
@@ -256,6 +259,7 @@ test.describe("assessment builder and export", () => {
     page,
   }) => {
     await openEditor(page);
+    await openAssessmentTab(page, "Persetujuan dan ekspor");
     const panel = page.getByRole("region", { name: "Ekspor dokumen" });
     await panel.getByRole("button", { name: "Ekspor dokumen" }).click();
     // The job runs in the dev server after the action (and on the status poll); the page
@@ -301,16 +305,18 @@ test.describe("assessment builder and export", () => {
 
   test("reopen the approved assessment, then editing works again", async ({ page }) => {
     await openEditor(page);
+    await openAssessmentTab(page, "Persetujuan dan ekspor");
     const approval = page.getByRole("region", { name: "Persetujuan" });
     await approval.getByRole("button", { name: "Buka kembali" }).click();
     await approval.getByRole("button", { name: "Ya, buka kembali" }).click();
     await expect(status(page, "Asesmen dibuka kembali.")).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
+    await expect(page.getByRole("region", { name: "Ekspor dokumen" })).toHaveCount(0);
+    await openAssessmentTab(page, "Soal");
     await expect(
       page.getByRole("link", { name: "Tambah soal dari Bank Soal" }),
     ).toBeVisible();
-    await expect(page.getByRole("region", { name: "Ekspor dokumen" })).toHaveCount(0);
 
     const details = await openDetails(page);
     await details.getByLabel("Durasi (menit)", { exact: true }).fill("80");
@@ -332,6 +338,9 @@ test.describe("assessment builder and export", () => {
     const paths = [
       "/assessment-builder",
       editorPath,
+      `${editorPath}?tab=details`,
+      `${editorPath}?tab=scoring`,
+      `${editorPath}?tab=approval`,
       `${editorPath}/preview`,
       `${editorPath}/preview?kind=key`,
       "/settings",
@@ -350,7 +359,7 @@ test.describe("assessment builder and export", () => {
         // The picker, open.
         await page.goto(editorPath);
         await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
-        await expect(page.getByRole("region", { name: /^Tambah soal ke / })).toBeVisible({
+        await expect(page.getByRole("dialog", { name: /^Tambah soal ke / })).toBeVisible({
           timeout: NAVIGATION_TIMEOUT,
         });
         const label = `the open picker at ${String(viewport.width)} px`;

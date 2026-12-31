@@ -1,9 +1,12 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, LockOpen } from "lucide-react";
+import Link from "next/link";
 import { approveAction, reopenAction } from "../actions/approval";
 import type { ApprovalProblem, ApprovalState } from "../service/approval";
+import type { EditorTab } from "./editor-href";
 import { itemAnchorId } from "./ItemRow";
+import { pointsInputId, SCORING_HEADING_ID } from "./ScoringPanel";
 import { primaryButton, secondaryButton } from "./styles";
 import type { RunEditorAction } from "./use-editor-run";
 
@@ -12,12 +15,14 @@ import type { RunEditorAction } from "./use-editor-run";
 interface Entry {
   key: string;
   text: string;
-  itemId?: string;
+  /** Where it is fixed: a tab and the element on it. */
+  tab: EditorTab;
+  target: string;
 }
 
 /**
- * The approval gate (decision 6): what still blocks approval, each item problem linked to the
- * question in the outline; the approve button (disabled, described by the list, while anything
+ * The approval gate (decision 6): what still blocks approval, each problem linked to the tab
+ * that fixes it; the approve button (disabled, described by the list, while anything
  * blocks it); and, once approved, the date and a reopen that asks for confirmation first.
  */
 export function ApprovalPanel({
@@ -25,11 +30,15 @@ export function ApprovalPanel({
   state,
   busy,
   run,
+  hrefFor,
+  onJump,
 }: {
   assessmentId: string;
   state: ApprovalState;
   busy: boolean;
   run: RunEditorAction;
+  hrefFor: (tab: EditorTab) => string;
+  onJump: (elementId: string) => void;
 }) {
   const t = useTranslations("assessments.approval");
   const format = useFormatter();
@@ -58,7 +67,7 @@ export function ApprovalPanel({
   }, [confirming]);
 
   const problems = returned?.hash === state.hash ? returned.problems : state.problems;
-  const entries = problems.flatMap((problem) => describe(problem, t));
+  const entries = blockers(problems, t);
   const templateTrashed = state.problems.some(
     (problem) => problem.code === "trashed" && "template" in problem,
   );
@@ -180,27 +189,16 @@ export function ApprovalPanel({
               >
                 {entries.map((entry) => (
                   <li key={entry.key}>
-                    {entry.itemId ? (
-                      <a
-                        href={`#${itemAnchorId(entry.itemId)}`}
-                        onClick={(event) => {
-                          // Move the keyboard to the question as well as the view.
-                          const target = document.getElementById(
-                            itemAnchorId(entry.itemId ?? ""),
-                          );
-                          if (target) {
-                            event.preventDefault();
-                            target.scrollIntoView({ block: "center" });
-                            target.focus();
-                          }
-                        }}
-                        className="font-semibold text-primary underline underline-offset-4"
-                      >
-                        {entry.text}
-                      </a>
-                    ) : (
-                      entry.text
-                    )}
+                    <Link
+                      href={`${hrefFor(entry.tab)}#${entry.target}`}
+                      scroll={false}
+                      onClick={() => {
+                        onJump(entry.target);
+                      }}
+                      className="font-semibold text-primary underline underline-offset-4"
+                    >
+                      {entry.text}
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -243,38 +241,59 @@ export function ApprovalPanel({
 
 type Translate = ReturnType<typeof useTranslations<"assessments.approval">>;
 
-/** One problem as one or more list entries (a scoring problem names each unscored question). */
+/** What blocks approval: one entry per thing to fix (a scoring problem names each question). */
+export function blockers(problems: ApprovalProblem[], t: Translate): Entry[] {
+  return problems.flatMap((problem) => describe(problem, t));
+}
+
 function describe(problem: ApprovalProblem, t: Translate): Entry[] {
+  const details = { tab: "details", target: "editor-details" } as const;
+  const scoring = { tab: "scoring", target: SCORING_HEADING_ID } as const;
   switch (problem.code) {
     case "empty":
-      return [{ key: "empty", text: t("problem.empty") }];
+      return [
+        {
+          key: "empty",
+          text: t("problem.empty"),
+          tab: "questions",
+          target: "editor-outline",
+        },
+      ];
     case "badTotal": {
       const total =
         problem.mode === "manual"
           ? problem.total > 0
             ? []
-            : [{ key: "total", text: t("problem.badTotalManual") }]
+            : [{ key: "total", text: t("problem.badTotalManual"), ...scoring }]
           : problem.total === 100
             ? []
-            : [{ key: "total", text: t("problem.badTotal", { total: problem.total }) }];
+            : [
+                {
+                  key: "total",
+                  text: t("problem.badTotal", { total: problem.total }),
+                  ...scoring,
+                },
+              ];
       return [
         ...total,
         ...problem.unscored.map((item) => ({
           key: `unscored-${item.itemId}`,
           text: t("problem.unscored", { n: item.number }),
-          itemId: item.itemId,
+          tab: "scoring" as const,
+          target: pointsInputId(item.itemId),
         })),
       ];
     }
     default:
       if ("template" in problem) {
-        return [{ key: "template", text: t("problem.templateTrashed") }];
+        return [{ key: "template", text: t("problem.templateTrashed"), ...details }];
       }
       return [
         {
           key: `${problem.code}-${problem.itemId}`,
           text: t(`problem.${problem.code}`, { n: problem.number }),
-          itemId: problem.itemId,
+          tab: "questions",
+          target: itemAnchorId(problem.itemId),
         },
       ];
   }
