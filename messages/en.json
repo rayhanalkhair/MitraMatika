@@ -902,7 +902,14 @@
         "multi_select": "part of the key",
         "true_false": "is true",
         "agree": "agrees"
-      }
+      },
+      "explanationOptional": "Explanation (optional)",
+      "fieldRequiredKey": "Mark one option as the key.",
+      "fieldRequiredReasonKey": "Mark one reason as the key.",
+      "addOption": "Add option",
+      "removeOption": "Remove option {label}",
+      "addStatement": "Add statement",
+      "removeStatement": "Remove statement {number}"
     },
     "regenerate": {
       "action": "Regenerate",

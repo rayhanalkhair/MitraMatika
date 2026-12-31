@@ -902,7 +902,14 @@
         "multi_select": "Termasuk kunci",
         "true_false": "Benar",
         "agree": "Sesuai"
-      }
+      },
+      "explanationOptional": "Pembahasan (opsional)",
+      "fieldRequiredKey": "Tandai satu pilihan sebagai kunci jawaban.",
+      "fieldRequiredReasonKey": "Tandai satu alasan sebagai kunci.",
+      "addOption": "Tambah pilihan",
+      "removeOption": "Hapus pilihan {label}",
+      "addStatement": "Tambah pernyataan",
+      "removeStatement": "Hapus pernyataan {number}"
     },
     "regenerate": {
       "action": "Buat ulang",

@@ -7,6 +7,7 @@ import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
 import { statementLabel, type ComplexVariant } from "@/lib/question-types";
 import { EDIT_LIMITS, type EditFormValues } from "../../schema/edit-input";
+import { AddRow, RemoveRow, type RowControls } from "./row-controls";
 
 export function ComplexChoiceFields({
   register,
@@ -15,6 +16,7 @@ export function ComplexChoiceFields({
   errorText,
   countError,
   preview,
+  controls,
 }: {
   register: UseFormRegister<EditFormValues>;
   variant: ComplexVariant;
@@ -23,6 +25,7 @@ export function ComplexChoiceFields({
   // Too few right options on a multi_select.
   countError: string | undefined;
   preview: (index: number) => ReactNode;
+  controls?: RowControls;
 }) {
   const t = useTranslations("review.edit");
   const base = useId();
@@ -84,9 +87,23 @@ export function ComplexChoiceFields({
               {t(`keyShort.${variant}`)}
             </label>
             {preview(index)}
+            {controls && (
+              <RemoveRow
+                controls={controls}
+                index={index}
+                label={
+                  multi
+                    ? t("removeOption", { label: name })
+                    : t("removeStatement", { number: name })
+                }
+              />
+            )}
           </div>
         );
       })}
+      {controls && (
+        <AddRow controls={controls} label={multi ? t("addOption") : t("addStatement")} />
+      )}
     </fieldset>
   );
 }
