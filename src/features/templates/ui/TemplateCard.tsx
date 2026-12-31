@@ -1,18 +1,16 @@
 "use client";
 
-import { FileText, Plus } from "lucide-react";
+import { FileText, Pencil, Plus, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useId, useState, useTransition } from "react";
 import { Modal } from "@/components/ui/modal";
-import { primaryButton } from "@/features/materials/ui/styles";
+import { iconButton, primaryButton } from "@/features/materials/ui/styles";
 import { TrashTemplateButton } from "@/features/trash/ui/TrashTemplateButton";
 import { setDefaultTemplateAction } from "../actions/set-default-template";
 import type { TemplateView } from "../schema/template";
 import { TemplateForm } from "./TemplateForm";
 
 const NEW = "new";
-const smallButtonClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 font-heading text-sm font-semibold transition-colors duration-150 disabled:opacity-60";
 
 /** The card when the templates could not be read: no form that could add a duplicate default. */
 export function TemplateCardUnavailable() {
@@ -134,20 +132,22 @@ export function TemplateCard({ templates }: { templates: TemplateView[] }) {
                     makeDefault(template.id);
                   }}
                   aria-label={t("makeDefault", { name: template.name })}
-                  className={`${smallButtonClass} text-primary hover:bg-muted`}
+                  title={t("makeDefault", { name: template.name })}
+                  className={iconButton}
                 >
-                  {t("makeDefaultShort")}
+                  <Star aria-hidden className="size-4" />
                 </button>
               )}
               <button
                 type="button"
                 aria-label={t("edit", { name: template.name })}
+                title={t("edit", { name: template.name })}
                 onClick={() => {
                   openForm(template.id);
                 }}
-                className={`${smallButtonClass} border border-border bg-card hover:bg-muted`}
+                className={iconButton}
               >
-                {t("editShort")}
+                <Pencil aria-hidden className="size-4" />
               </button>
               <TrashTemplateButton templateId={template.id} name={template.name} />
             </li>
