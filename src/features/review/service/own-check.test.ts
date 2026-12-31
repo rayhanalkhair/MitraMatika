@@ -694,3 +694,43 @@ describe("keeping the key of an own question the check disagrees with", () => {
     expect(await stateOf(target.questionId)).toEqual({ state: "mismatch" });
   });
 });
+
+describe("a structural fault beside an earlier check without an answer", () => {
+  it.each([
+    ["was unavailable", new Error("down")],
+    ["gave no clear answer", "bukan json"],
+  ])("is not checked again when the AI %s", async (_name, answer) => {
+    const { questionId } = await save();
+    await run(solver(answer).gatewayFor);
+    const edited = await editQuestion(db(), {
+      ownerId: USER_A,
+      questionId,
+      expectedRowVersion: 1,
+      content: { ...MC, options: options(["24", "26", "28", "28"]) },
+      now: at(1),
+    });
+    expect(edited.ok ? null : edited.error.code).toBe("findings");
+    const saved = await editQuestion(db(), {
+      ownerId: USER_A,
+      questionId,
+      expectedRowVersion: 1,
+      content: { ...MC, options: options(["24", "26", "28", "28"]) },
+      note: "Sengaja: soal jebakan.",
+      now: at(1),
+    });
+    if (!saved.ok) throw new Error(saved.error.code);
+
+    // Neither the save nor a request sends it: an agreeing answer would hide the fault.
+    expect(await allJobs()).toHaveLength(1);
+    const input = { ownerId: USER_A, questionId, now: at(2) };
+    expect(await recheckOwnQuestion(db(), input)).toBe("skipped");
+    expect(await stateOf(questionId)).toEqual({
+      state: "confirmed",
+      note: "Sengaja: soal jebakan.",
+      sentence: null,
+      ai: false,
+    });
+    await database.db.update(questions).set({ approvalOverride: null });
+    expect(await stateOf(questionId)).toEqual({ state: "mismatch" });
+  });
+});

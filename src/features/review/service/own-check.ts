@@ -95,7 +95,9 @@ interface Target {
   } | null;
   /** Whether the solver can be asked: it sees the whole question and there is an answer. */
   checkable: boolean;
+  /** A contradiction the solver did not find: it stays one, whatever the solver says. */
   contradicted: boolean;
+  disagreed: boolean;
   /** Why the teacher keeps this version although it is contradicted. */
   keptNote: string | null;
 }
@@ -139,7 +141,9 @@ async function loadTarget(
         }
       : stored;
   const crossCheck = stored.run?.crossCheck ?? null;
-  const contradicted = stored.run?.status === "ketidaksesuaian";
+  const mismatch = stored.run?.status === "ketidaksesuaian";
+  const disagreed = mismatch && crossCheck?.verdict === "disagree";
+  const contradicted = mismatch && !disagreed;
   const override = row.approvalOverride as {
     note?: unknown;
     versionId?: unknown;
@@ -148,13 +152,13 @@ async function loadTarget(
     version,
     crossCheck,
     contradicted,
+    disagreed,
     keptNote:
       override?.versionId === version.versionId && typeof override.note === "string"
         ? override.note
         : null,
     checkable:
-      // A contradiction found without the solver stays one, whatever the solver would say.
-      !(contradicted && crossCheck === null) &&
+      !contradicted &&
       version.figure === null &&
       row.illustration === null &&
       (version.type !== "essay" || isEvaluable(version.answer.machine)),
@@ -240,14 +244,14 @@ export async function getOwnCheck(
   const { ownerId, questionId, now } = input;
   const target = await loadTarget(db, ownerId, questionId);
   if (!target) return { state: "none" };
-  const { crossCheck, contradicted, keptNote } = target;
+  const { crossCheck, contradicted, disagreed, keptNote } = target;
   const answered = settled(crossCheck);
   const sentence = typeof crossCheck?.sentence === "string" ? crossCheck.sentence : null;
-  if (contradicted) {
+  if (contradicted || disagreed) {
     if (keptNote !== null) {
-      return { state: "confirmed", note: keptNote, sentence, ai: answered };
+      return { state: "confirmed", note: keptNote, sentence, ai: disagreed };
     }
-    return answered ? { state: "disagreed", sentence } : { state: "mismatch" };
+    return disagreed ? { state: "disagreed", sentence } : { state: "mismatch" };
   }
   if (answered) {
     return { state: crossCheck?.verdict === "agree" ? "agreed" : "unclear" };
@@ -288,7 +292,7 @@ export async function confirmOwnKey(
   if (note === null) return "invalid_note";
   const target = await loadTarget(db, ownerId, questionId);
   if (!target) return "not_found";
-  if (!target.contradicted) return "conflict";
+  if (!target.contradicted && !target.disagreed) return "conflict";
   const updated = await db
     .update(questions)
     .set({
