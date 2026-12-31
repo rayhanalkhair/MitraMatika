@@ -315,7 +315,7 @@ export function SolverInput({
             />
             <p
               id={`${id}-count`}
-              className="px-3 pb-2 text-right text-xs text-muted-foreground"
+              className="px-3 pb-2 text-right text-sm text-muted-foreground"
             >
               {t("count", { count: text.length, max: MAX_PROBLEM_CHARS })}
             </p>

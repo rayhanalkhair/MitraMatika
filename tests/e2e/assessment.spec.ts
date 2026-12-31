@@ -78,20 +78,23 @@ test.describe("assessment builder and export", () => {
   test("a school template is made in Settings and becomes the default", async ({
     page,
   }) => {
-    await page.goto("/settings");
+    await page.goto("/settings?tab=templates");
     const card = page.getByRole("region", { name: "Templat dokumen" });
     await expect(card).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
-    await expect(
-      card.getByText("Belum ada templat. Buat yang pertama di bawah ini."),
-    ).toBeVisible();
+    await expect(card.getByText("Belum ada templat.")).toBeVisible();
 
-    await card.getByLabel("Nama templat", { exact: true }).fill(TEMPLATE_NAME);
-    await card.getByLabel("Nama sekolah", { exact: true }).fill(SCHOOL_NAME);
-    await card.getByLabel("Baris kop 1", { exact: true }).fill("Dinas Pendidikan Kota");
-    await card.getByRole("button", { name: "Simpan templat" }).click();
-    await expect(status(card, "Templat sudah disimpan.")).toBeVisible({
+    await card.getByRole("button", { name: "Buat templat" }).click();
+    const form = page.getByRole("dialog");
+    await form.getByLabel("Nama templat", { exact: true }).fill(TEMPLATE_NAME);
+    await form.getByLabel("Nama sekolah", { exact: true }).fill(SCHOOL_NAME);
+    await form.getByLabel("Baris kop 1", { exact: true }).fill("Dinas Pendidikan Kota");
+    await form.getByRole("button", { name: "Simpan templat" }).click();
+    await expect(status(form, "Templat sudah disimpan.")).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
+
+    await form.getByRole("button", { name: "Tutup" }).click();
+    await expect(form).toBeHidden();
 
     // The first template is the default one.
     const row = card
@@ -334,6 +337,7 @@ test.describe("assessment builder and export", () => {
       `${editorPath}/preview`,
       `${editorPath}/preview?kind=key`,
       "/settings",
+      "/settings?tab=templates",
     ];
     for (const viewport of [DESKTOP, PHONE]) {
       await withViewport(browser, { viewport }, async (page) => {
@@ -396,7 +400,7 @@ test.describe("assessment builder and export", () => {
       timeout: NAVIGATION_TIMEOUT,
     });
 
-    await page.goto("/settings");
+    await page.goto("/settings?tab=templates");
     const card = page.getByRole("region", { name: "Templat dokumen" });
     await expect(card).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await card
@@ -412,14 +416,16 @@ test.describe("assessment builder and export", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Sampah" })).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
-    const trashedAssessment = page
-      .getByRole("list", { name: "Asesmen di Sampah" })
-      .getByRole("listitem")
-      .filter({ hasText: TITLE });
-    const trashedTemplate = page
-      .getByRole("list", { name: "Templat di Sampah" })
-      .getByRole("listitem")
-      .filter({ hasText: TEMPLATE_NAME });
+    const trashRows = page.getByRole("table", { name: "Isi Sampah" }).getByRole("row");
+    const trashedAssessment = trashRows.filter({
+      has: page.getByRole("button", { name: `Pulihkan asesmen: ${TITLE}`, exact: true }),
+    });
+    const trashedTemplate = trashRows.filter({
+      has: page.getByRole("button", {
+        name: `Pulihkan templat: ${TEMPLATE_NAME}`,
+        exact: true,
+      }),
+    });
     await expect(trashedAssessment).toBeVisible();
     await expect(trashedTemplate).toBeVisible();
     await expect(
@@ -457,7 +463,7 @@ test.describe("assessment builder and export", () => {
     ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await openEditor(page);
     await expect(page.getByText("3 soal dalam 1 bagian", { exact: true })).toBeVisible();
-    await page.goto("/settings");
+    await page.goto("/settings?tab=templates");
     await expect(
       page
         .getByRole("region", { name: "Templat dokumen" })

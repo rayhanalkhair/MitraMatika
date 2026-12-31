@@ -3,7 +3,8 @@ import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import type { TrashActionResult } from "../actions/action-support";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { useTrashErrorText, type TrashEntity } from "./error-key";
+import type { TrashKind } from "../schema/trash-query";
+import { useTrashErrorText } from "./error-key";
 import { destructiveIconButtonClass } from "@/components/ui/destructive";
 
 export interface MoveToTrashCopy {
@@ -31,7 +32,7 @@ export function MoveToTrashButton({
   afterTrash,
   compact = false,
 }: {
-  entity: TrashEntity;
+  entity: TrashKind;
   onTrash: () => Promise<TrashActionResult>;
   copy: MoveToTrashCopy;
   afterTrash?: string;

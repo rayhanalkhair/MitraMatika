@@ -190,7 +190,7 @@ function MaterialTable({ items }: { items: MaterialListItem[] }) {
         }
         // A lone dash says nothing in the stacked rows of a phone.
         return item.academicYear === null ? (
-          <span className="max-sm:hidden">–</span>
+          <span className="@max-xl:hidden">–</span>
         ) : (
           <span className="text-xs text-muted-foreground">{item.academicYear}</span>
         );

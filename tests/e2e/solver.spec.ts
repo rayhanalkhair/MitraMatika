@@ -248,12 +248,11 @@ test.describe("problem solver", () => {
 
     await page.goto("/trash");
     const trashed = page
-      .getByRole("list", { name: "Soal yang diselesaikan di Sampah" })
-      .getByRole("listitem");
+      .getByRole("table", { name: "Isi Sampah" })
+      .getByRole("row")
+      .filter({ hasText: "Penyelesaian" });
     await expect(trashed).toHaveCount(1, { timeout: NAVIGATION_TIMEOUT });
-    await expect(
-      trashed.getByText(/30 hari lagi sebelum dihapus untuk selamanya/),
-    ).toBeVisible();
+    await expect(trashed.getByText(/30 hari lagi/)).toBeVisible();
     for (const viewport of [DESKTOP, PHONE]) {
       await withViewport(browser, { viewport }, async (narrow) => {
         await narrow.goto("/trash");

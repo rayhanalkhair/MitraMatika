@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { renderWithIntl } from "@/test/intl";
 
 const mocks = vi.hoisted(() => ({
@@ -37,6 +37,13 @@ vi.mock("@/features/settings/actions/update-profile", () => ({
 import { logger } from "@/lib/logger";
 import SettingsPage from "./page";
 
+const show = async (tab?: string) =>
+  renderWithIntl(
+    await SettingsPage({ searchParams: Promise.resolve(tab ? { tab } : {}) }),
+  );
+const sections = () =>
+  screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.requireAllowedUser.mockResolvedValue({
@@ -59,23 +66,38 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Settings", () => {
-  it("shows the account, template and language cards, then the danger zone last", async () => {
-    const { container } = renderWithIntl(await SettingsPage());
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  it("opens on the account, with a tab for each part", async () => {
+    await show();
     expect(screen.getByRole("heading", { level: 1, name: "Pengaturan" })).toBeTruthy();
-    expect(
-      screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Akun", "Templat dokumen", "Bahasa", "Zona berbahaya"]);
-    const controls = container.querySelectorAll("a, button, summary, input, select");
-    expect(controls[controls.length - 1].textContent).toBe("Hapus akun");
-    expect(container.textContent).not.toMatch(/verifikasi/i);
-    expect(container.firstElementChild?.className).not.toContain("max-w-");
+    const tabs = within(screen.getByRole("navigation", { name: "Bagian pengaturan" }));
+    expect(tabs.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/settings?tab=account",
+      "/settings?tab=templates",
+      "/settings?tab=language",
+      "/settings?tab=delete",
+    ]);
+    expect(tabs.getByRole("link", { name: "Akun" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(sections()).toEqual(["Akun"]);
+    expect(mocks.listTemplates).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["templates", "Templat dokumen"],
+    ["language", "Bahasa"],
+    ["delete", "Zona berbahaya"],
+    ["billing", "Akun"],
+  ])("shows only its own part for tab=%s", async (tab, heading) => {
+    await show(tab);
+    expect(sections()).toEqual([heading]);
   });
 
   it("reads the account and templates of the signed-in user only", async () => {
-    await SettingsPage();
+    await show();
     expect(mocks.requireAllowedUser).toHaveBeenCalledTimes(1);
     expect(mocks.loadAccountSettings).toHaveBeenCalledWith("user-1");
+    await show("templates");
     // The templates are read under RLS as the same user.
     expect(mocks.runAsUser).toHaveBeenCalledWith(
       { db: true },
@@ -87,26 +109,26 @@ describe("Settings", () => {
 
   it("says the account could not be loaded, without a form, when reading it fails", async () => {
     mocks.loadAccountSettings.mockResolvedValue(null);
-    renderWithIntl(await SettingsPage());
-    expect(screen.getByRole("heading", { level: 2, name: "Akun" })).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain(
-      "Data akun tidak bisa dimuat.",
-    );
-    expect(screen.queryByLabelText("Nama lengkap")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Hapus akun" })).toBeNull();
+    for (const tab of ["account", "delete"]) {
+      await show(tab);
+      expect(screen.getByRole("alert").textContent).toContain(
+        "Data akun tidak bisa dimuat.",
+      );
+      expect(screen.queryByLabelText("Nama lengkap")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Hapus akun" })).toBeNull();
+      cleanup();
+    }
   });
 
-  it("keeps the page when the templates cannot be read, with a notice and no template form", async () => {
+  it("keeps the page when the templates cannot be read, with a notice and no way to add one", async () => {
     const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     mocks.listTemplates.mockRejectedValue(new Error("relation does not exist"));
-    renderWithIntl(await SettingsPage());
-    expect(
-      screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(["Akun", "Templat dokumen", "Bahasa", "Zona berbahaya"]);
+    await show("templates");
+    expect(sections()).toEqual(["Templat dokumen"]);
     expect(screen.getByRole("alert").textContent).toBe(
       "Templat dokumen tidak bisa dimuat. Muat ulang halaman ini untuk mencoba lagi.",
     );
-    expect(screen.queryByLabelText("Nama templat")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Buat templat" })).toBeNull();
     // The error name only: a database message can carry the SQL parameters.
     expect(logged).toHaveBeenCalledWith(
       { module: "templates", err: { name: "Error", code: null } },
