@@ -32,6 +32,12 @@ const pdf = () => new File(["abcd"], "Buku guru.pdf", { type: "application/pdf" 
 let sent: (ok: boolean) => void = () => undefined;
 
 beforeEach(() => {
+  // jsdom has no matchMedia; this one is a computer.
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   vi.clearAllMocks();
   mocks.start.mockResolvedValue({
     ok: true,
@@ -49,7 +55,10 @@ beforeEach(() => {
   );
   mocks.finalize.mockResolvedValue({ ok: true, materialId: "m" });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const dialog = () => screen.queryByRole("dialog", { name: "Unggah materi" });
 

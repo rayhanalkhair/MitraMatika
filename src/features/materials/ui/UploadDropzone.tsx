@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import { Select } from "@/components/ui/select";
+import { useTouchDevice } from "@/lib/use-touch-device";
 import {
   CAMERA_ACCEPT,
   extensionOf,
@@ -64,6 +65,7 @@ export function UploadDropzone({
 }) {
   const t = useTranslations("materials.upload");
   const router = useRouter();
+  const touch = useTouchDevice();
   const id = useId();
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [error, setError] = useState<UploadErrorKey | null>(null);
@@ -174,19 +176,21 @@ export function UploadDropzone({
               }}
             />
           </label>
-          <label className={pickClass}>
-            {t("takePhoto")}
-            <input
-              type="file"
-              accept={CAMERA_ACCEPT}
-              capture="environment"
-              className="sr-only"
-              onChange={(event) => {
-                add(event.currentTarget.files);
-                event.currentTarget.value = "";
-              }}
-            />
-          </label>
+          {touch && (
+            <label className={pickClass}>
+              {t("takePhoto")}
+              <input
+                type="file"
+                accept={CAMERA_ACCEPT}
+                capture="environment"
+                className="sr-only"
+                onChange={(event) => {
+                  add(event.currentTarget.files);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+          )}
         </div>
       </div>
       {error ? (

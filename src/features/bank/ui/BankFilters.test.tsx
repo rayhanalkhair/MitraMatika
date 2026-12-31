@@ -76,7 +76,7 @@ describe("BankFilters", () => {
       "HOTS",
     ]);
 
-    expect(form().getAttribute("method")).toBe("get");
+    expect(form().method).toBe("get");
     expect(form().getAttribute("action")).toBe("/question-bank");
     // Empty controls are left out of the query; the search text and the choices are kept.
     expect(submitted()).toEqual({ grade: "8", q: "luas", sort: "oldest" });

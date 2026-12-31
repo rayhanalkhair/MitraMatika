@@ -54,15 +54,8 @@ export const MATERIAL_TYPES: Record<MaterialExt, { kind: MaterialKind; mime: str
   png: { kind: "image", mime: "image/png" },
 };
 
-/** The file input's accept list (extensions and types, so every browser offers the right files). */
-export const MATERIAL_ACCEPT = [
-  ".pdf",
-  ".docx",
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ...new Set(Object.values(MATERIAL_TYPES).map((type) => type.mime)),
-].join(",");
+/** The file input's accept list: extensions alone, so the file window offers these and no others. */
+export const MATERIAL_ACCEPT = ".pdf,.docx,.jpg,.jpeg,.png";
 /** The camera input: JPEG or PNG only (a phone converts its own format to one of them). */
 export const CAMERA_ACCEPT = "image/jpeg,image/png";
 

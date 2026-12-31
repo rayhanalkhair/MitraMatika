@@ -6,7 +6,6 @@ import {
   useId,
   useRef,
   useState,
-  useSyncExternalStore,
   type SubmitEvent,
 } from "react";
 import { useTranslations } from "next-intl";
@@ -20,6 +19,7 @@ import {
   primaryButton,
   secondaryButton,
 } from "@/features/materials/ui/styles";
+import { useTouchDevice } from "@/lib/use-touch-device";
 import { cn } from "@/lib/utils";
 import {
   finalizePhotoAction,
@@ -46,23 +46,6 @@ const isPhotoMime = (type: string): type is SolverPhotoMime =>
 const allowed = (file: File) =>
   isPhotoMime(file.type) &&
   SOLVER_PHOTO_ACCEPT.split(",").some((end) => file.name.toLowerCase().endsWith(end));
-
-const TOUCH = "(pointer: coarse)";
-
-// A phone or tablet, where the camera is a choice of its own.
-function useTouchDevice(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(TOUCH);
-      query.addEventListener("change", onChange);
-      return () => {
-        query.removeEventListener("change", onChange);
-      };
-    },
-    () => window.matchMedia(TOUCH).matches,
-    () => false,
-  );
-}
 
 /**
  * The problem, typed plainly or as a photo. A typed problem is solved at once; a photo goes

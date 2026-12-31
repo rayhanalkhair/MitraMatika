@@ -71,7 +71,7 @@ const submitted = () => {
 describe("FilterBar", () => {
   it("is a GET form with the search, the count and the actions on one line", () => {
     bar();
-    expect(form().getAttribute("method")).toBe("get");
+    expect(form().method).toBe("get");
     expect(form().getAttribute("action")).toBe("/things");
     expect(screen.getByRole("searchbox", { name: "Cari" })).toBeTruthy();
     expect(screen.getByText("1.583 soal")).toBeTruthy();
@@ -116,6 +116,13 @@ describe("FilterBar", () => {
     expect(
       within(open).getByRole<HTMLButtonElement>("button", { name: "Terapkan" }).type,
     ).toBe("submit");
+  });
+
+  it("closes the panel when the filters are applied", async () => {
+    bar();
+    await userEvent.click(toggle());
+    fireEvent.submit(form());
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("restores what was applied on Batal and on Escape, and gives focus back", async () => {

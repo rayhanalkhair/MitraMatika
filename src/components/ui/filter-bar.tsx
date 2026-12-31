@@ -2,6 +2,7 @@
 
 import { ListFilter, Search, SlidersHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Form from "next/form";
 import Link from "next/link";
 import {
   useEffect,
@@ -76,7 +77,8 @@ export function FilterField({
 
 /**
  * The filters of a list as one GET form, so the URL is the state: a search box, a button that
- * opens a panel of fields, the count and the page's actions.
+ * opens a panel of fields, the count and the page's actions. The page is not reloaded, so what
+ * runs on it (an upload) goes on.
  */
 export function FilterBar({
   action,
@@ -135,7 +137,9 @@ export function FilterBar({
 
   // An empty control is left out of the URL: a disabled field is not submitted. They are enabled
   // again right after, so a back navigation does not restore disabled controls.
-  function dropEmpty(event: SyntheticEvent<HTMLFormElement>) {
+  function submit(event: SyntheticEvent<HTMLFormElement>) {
+    // Applying the same filters again leads nowhere new: the panel closes by itself.
+    setOpen(false);
     const dropped: HTMLInputElement[] = [];
     for (const el of event.currentTarget.elements) {
       if (el instanceof HTMLInputElement && el.value === "") {
@@ -149,12 +153,11 @@ export function FilterBar({
   }
 
   return (
-    <form
-      method="get"
+    <Form
       action={action}
       role="search"
       aria-label={label}
-      onSubmit={dropEmpty}
+      onSubmit={submit}
       className="flex min-w-0 flex-col gap-3"
     >
       {hidden.map(([name, value]) => (
@@ -275,6 +278,6 @@ export function FilterBar({
           </button>
         </div>
       </div>
-    </form>
+    </Form>
   );
 }
