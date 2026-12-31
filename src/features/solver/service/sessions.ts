@@ -49,6 +49,7 @@ import {
   type StartPhotoError,
   type TextSessionError,
 } from "../schema/solver";
+import { withPlainMath } from "../schema/plain-math";
 import { extractionIssues, MARKER, type ExtractionIssue } from "./issues";
 import { mimeOfExt, parseSessionKey, photoKey, photoStagingKey } from "./keys";
 import {
@@ -82,6 +83,15 @@ function problemText(text: string): Result<string, "empty" | "tooLong"> {
   if (trimmed === "") return err("empty");
   if (trimmed.length > MAX_PROBLEM_CHARS) return err("tooLong");
   return ok(trimmed);
+}
+
+/**
+ * The problem the solver reads: plainly typed maths written as formulas, unless that would push it
+ * past the length limit.
+ */
+function withFormulas(text: string): string {
+  const written = withPlainMath(text);
+  return written.length <= MAX_PROBLEM_CHARS ? written : text;
 }
 
 /** The session's solver jobs that are queued, running or deferred. */
@@ -165,7 +175,7 @@ export async function createTextSession(
         ownerId,
         inputKind: "text",
         inputText: text.data,
-        confirmedMd: text.data,
+        confirmedMd: withFormulas(text.data),
         status: "ready",
         createdAt: now,
         updatedAt: now,
@@ -448,7 +458,7 @@ export async function confirmExtraction(
     }
     await tx
       .update(solverSessions)
-      .set({ confirmedMd: text.data, status: "ready", updatedAt: now })
+      .set({ confirmedMd: withFormulas(text.data), status: "ready", updatedAt: now })
       .where(ofSession(ownerId, sessionId));
     const job = await enqueue(tx, {
       ownerId,

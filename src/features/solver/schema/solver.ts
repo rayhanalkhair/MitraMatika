@@ -26,8 +26,8 @@ export const PHOTO_FINALIZE_WINDOW_MS = 60 * 60_000;
 export const MAX_PENDING_PHOTOS = 10;
 /** Solver photos are deleted from storage this long after their session started (decision 10). */
 export const PHOTO_RETENTION_MS = 7 * 24 * 60 * 60_000;
-/** The "recent" list (decision 10). */
-export const RECENT_SESSIONS = 20;
+/** The newest sessions shown beside the solver; the history page lists the rest. */
+export const RECENT_SESSIONS = 5;
 /** Methods per session: the first one and at most three others (SOL-04). */
 export const MAX_METHODS = 4;
 export const MAX_METHOD_LABEL_CHARS = 80;
