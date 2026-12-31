@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
 } from "react";
@@ -25,6 +26,8 @@ export interface FilterChip {
 export interface FilterBarProps {
   /** The page the GET form goes to. */
   action: string;
+  /** Names what is applied now, such as the page's own URL: on a new one the fields start again. */
+  applied: string;
   /** The form's accessible name. */
   label: string;
   /** Query params kept as they are: those without a control in the bar. */
@@ -56,6 +59,11 @@ const WIDE = "(min-width: 640px)";
 const FOCUSABLE =
   "a[href], button:not(:disabled), input:not(:disabled):not([type=hidden]):not([aria-hidden]), [tabindex='0']";
 
+// A field's message appears as the field is left and would move a button from under the pointer.
+const stayPut = (event: MouseEvent) => {
+  event.preventDefault();
+};
+
 export function FilterField({
   label,
   htmlFor,
@@ -82,6 +90,7 @@ export function FilterField({
  */
 export function FilterBar({
   action,
+  applied,
   label,
   hidden = [],
   search,
@@ -96,6 +105,10 @@ export function FilterBar({
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const fieldsRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  // What was done in the bar, for where focus goes once it is applied: a number is a removed chip.
+  const done = useRef<"search" | "filter" | number | null>(null);
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
   // A new key puts every field back to the applied value.
@@ -135,10 +148,32 @@ export function FilterBar({
     (event.shiftKey ? inside.at(-1) : inside[0])?.focus();
   }
 
+  // The search box is set, not remounted, so it can keep focus.
+  const searched = search?.defaultValue ?? "";
+  useEffect(() => {
+    if (searchRef.current) searchRef.current.value = searched;
+  }, [searched]);
+
+  // Applying removes what had focus (a chip, the reset link, the panel).
+  useEffect(() => {
+    const from = done.current;
+    done.current = null;
+    if (from === null) return;
+    const next =
+      typeof from === "number"
+        ? chipsRef.current?.querySelectorAll("a")[from]
+        : from === "search"
+          ? searchRef.current
+          : null;
+    (next ?? toggleRef.current)?.focus();
+  }, [applied]);
+
   // An empty control is left out of the URL: a disabled field is not submitted. They are enabled
   // again right after, so a back navigation does not restore disabled controls.
   function submit(event: SyntheticEvent<HTMLFormElement>) {
+    done.current = document.activeElement === searchRef.current ? "search" : "filter";
     // Applying the same filters again leads nowhere new: the panel closes by itself.
+    if (open) toggleRef.current?.focus();
     setOpen(false);
     const dropped: HTMLInputElement[] = [];
     for (const el of event.currentTarget.elements) {
@@ -171,6 +206,7 @@ export function FilterBar({
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
             />
             <input
+              ref={searchRef}
               type="search"
               name={search.name}
               defaultValue={search.defaultValue ?? ""}
@@ -207,7 +243,13 @@ export function FilterBar({
         {count !== undefined && <p className="text-sm text-muted-foreground">{count}</p>}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {chips.length > 0 && resetHref && (
-            <Link href={resetHref} className={OUTLINED}>
+            <Link
+              href={resetHref}
+              onClick={() => {
+                done.current = "filter";
+              }}
+              className={OUTLINED}
+            >
               {t("reset")}
             </Link>
           )}
@@ -217,14 +259,18 @@ export function FilterBar({
 
       {!open && chips.length > 0 && (
         <div
+          ref={chipsRef}
           role="group"
           aria-label={t("active")}
           className="flex flex-wrap items-center gap-2"
         >
-          {chips.map((chip) => (
+          {chips.map((chip, index) => (
             <Link
               key={chip.key}
               href={chip.href}
+              onClick={() => {
+                done.current = index;
+              }}
               aria-label={t("remove", { label: chip.label })}
               className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border bg-accent px-4 text-sm font-medium text-accent-foreground transition-colors duration-150 hover:bg-accent/70"
             >
@@ -263,17 +309,22 @@ export function FilterBar({
           </button>
         </div>
         <div
-          key={round}
+          key={`${String(round)} ${applied}`}
           ref={fieldsRef}
-          className="grid min-w-0 grid-cols-1 content-start items-end gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid min-w-0 grid-cols-1 content-start items-start gap-3 sm:grid-cols-2 lg:grid-cols-4"
         >
           {fields}
         </div>
         <div className="mt-auto flex justify-end gap-2 border-t pt-4">
-          <button type="button" onClick={cancel} className={OUTLINED}>
+          <button
+            type="button"
+            onMouseDown={stayPut}
+            onClick={cancel}
+            className={OUTLINED}
+          >
             {t("cancel")}
           </button>
-          <button type="submit" className={FILLED}>
+          <button type="submit" onMouseDown={stayPut} className={FILLED}>
             {t("apply")}
           </button>
         </div>

@@ -159,6 +159,17 @@ describe("getTrashPage", () => {
     expect((await page({ q: "tidak ada", kind: "question" })).total).toBe(0);
   });
 
+  it("finds a solved problem by what was typed, not only by its formulas", async () => {
+    await seedSession(db(), {
+      ownerId: USER_A,
+      text: "Sederhanakan 3/4.",
+      confirmedMd: "Sederhanakan $\\frac{3}{4}$.",
+      deletedAt: ago(1),
+    });
+    expect((await page({ q: "3/4" })).total).toBe(1);
+    expect((await page({ q: "frac{3}" })).total).toBe(1);
+  });
+
   it("filters by the day of deletion, in Jakarta time", async () => {
     // 23.30 on the 10th and 00.30 on the 11th in Jakarta.
     await seedFolder(database, {

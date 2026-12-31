@@ -47,7 +47,8 @@
       "previous": "Bulan sebelumnya",
       "next": "Bulan berikutnya",
       "clear": "Hapus",
-      "today": "Hari ini"
+      "today": "Hari ini",
+      "invalid": "Tanggal tidak dikenali. Tulis sebagai dd/mm/yyyy, misalnya 25/08/2026."
     },
     "filterBar": {
       "title": "Filter",
@@ -1498,6 +1499,7 @@
       "outlineHint": "Gunakan tombol di setiap soal untuk mengurutkan atau memindahkannya.",
       "locked": "Asesmen ini sudah disetujui, sehingga tidak dapat diubah. Buka kembali persetujuannya untuk mengedit.",
       "total": "{count, plural, =0 {Belum ada soal} other {# soal}} dalam {sections, plural, other {# bagian}}",
+      "unsaved": "ada perubahan belum disimpan",
       "tabsLabel": "Bagian asesmen",
       "tabs": {
         "questions": "Soal",
@@ -1624,6 +1626,7 @@
         "badTotalManual": "Total skor harus lebih dari 0.",
         "unscored": "Soal {n} belum punya skor."
       },
+      "unsaved": "Ada perubahan yang belum disimpan di tab <link>{tab}</link>.",
       "refusedNotReady": "Asesmen belum siap disetujui. Lihat daftar yang perlu diselesaikan.",
       "refusedConflict": "Asesmen berubah sejak halaman dimuat. Periksa lagi, lalu setujui."
     },

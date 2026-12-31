@@ -43,8 +43,8 @@ export function MaterialFilters({
 
   return (
     <FilterBar
-      key={materialsHref(query)}
       action={MATERIALS_PATH}
+      applied={materialsHref(query)}
       label={t("filters.label")}
       hidden={query.folder ? [["folder", query.folder]] : []}
       search={{

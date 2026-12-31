@@ -47,7 +47,8 @@
       "previous": "Previous month",
       "next": "Next month",
       "clear": "Clear",
-      "today": "Today"
+      "today": "Today",
+      "invalid": "Not a date. Write it as dd/mm/yyyy, for example 25/08/2026."
     },
     "filterBar": {
       "title": "Filter",
@@ -1498,6 +1499,7 @@
       "outlineHint": "Use the buttons on each question to reorder or move it.",
       "locked": "This assessment is approved, so it cannot be changed. Reopen its approval to edit.",
       "total": "{count, plural, =0 {No questions yet} one {# question} other {# questions}} in {sections, plural, one {# section} other {# sections}}",
+      "unsaved": "unsaved changes",
       "tabsLabel": "Assessment sections",
       "tabs": {
         "questions": "Questions",
@@ -1624,6 +1626,7 @@
         "badTotalManual": "The total must be more than 0.",
         "unscored": "Question {n} has no points yet."
       },
+      "unsaved": "There are unsaved changes on the <link>{tab}</link> tab.",
       "refusedNotReady": "The assessment is not ready to approve. See the list of what needs fixing.",
       "refusedConflict": "The assessment changed since the page loaded. Check it again, then approve."
     },

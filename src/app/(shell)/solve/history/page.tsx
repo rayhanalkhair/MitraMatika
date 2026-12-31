@@ -69,7 +69,6 @@ export default async function SolveHistoryPage({
       <div className="flex min-w-0 flex-col gap-6">
         {all > 0 && (
           <HistoryFilters
-            key={historyHref(query)}
             query={query}
             total={all}
             matching={filtered ? history.total : undefined}

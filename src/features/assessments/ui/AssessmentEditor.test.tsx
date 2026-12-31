@@ -146,8 +146,8 @@ const APPROVAL = {
   stale: false,
 };
 
-function renderEditor(props: Partial<Parameters<typeof AssessmentEditor>[0]> = {}) {
-  return renderWithIntl(
+function editor(props: Partial<Parameters<typeof AssessmentEditor>[0]> = {}) {
+  return (
     <AssessmentEditor
       view={view()}
       tab="questions"
@@ -157,9 +157,11 @@ function renderEditor(props: Partial<Parameters<typeof AssessmentEditor>[0]> = {
       offered={[]}
       approval={APPROVAL}
       {...props}
-    />,
+    />
   );
 }
+const renderEditor = (props: Partial<Parameters<typeof AssessmentEditor>[0]> = {}) =>
+  renderWithIntl(editor(props));
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
@@ -869,5 +871,75 @@ describe("AssessmentEditor with a stimulus set", () => {
           .some((el) => el.textContent === "Soal berstimulus dipindahkan."),
       ).toBe(true);
     });
+  });
+});
+
+describe("AssessmentEditor unsaved input", () => {
+  const manual = (): AssessmentEditorView => {
+    const base = view();
+    return { ...base, assessment: { ...base.assessment, scoringMode: "manual" } };
+  };
+  const tabLink = (name: RegExp) =>
+    within(screen.getByRole("navigation", { name: "Bagian asesmen" })).getByRole("link", {
+      name,
+    });
+  const marked = () =>
+    within(screen.getByRole("navigation", { name: "Bagian asesmen" }))
+      .queryAllByRole("link", { name: /belum disimpan/ })
+      .map((link) => link.getAttribute("href"));
+  const warnings = () =>
+    screen.queryAllByText(/Ada perubahan yang belum disimpan di tab/, {
+      selector: "span",
+    });
+
+  it("marks nothing before anything is typed", () => {
+    renderEditor({ view: manual(), tab: "approval" });
+    expect(marked()).toEqual([]);
+    expect(warnings()).toEqual([]);
+  });
+
+  it("marks the details tab and says so before approving, without blocking it", async () => {
+    const page = renderEditor({ tab: "details" });
+    const title = screen.getByLabelText<HTMLInputElement>("Judul");
+    await userEvent.type(title, " revisi");
+    expect(marked()).toEqual([`${BASE}?tab=details`]);
+    expect(tabLink(/^Detail/).textContent).toContain("belum disimpan");
+
+    page.rerender(editor({ tab: "approval" }));
+    const [warning] = warnings();
+    expect(
+      within(warning).getByRole("link", { name: "Detail" }).getAttribute("href"),
+    ).toBe(`${BASE}?tab=details#editor-details`);
+    const approve = screen.getByRole<HTMLButtonElement>("button", { name: /Setujui/ });
+    expect(approve.disabled).toBe(false);
+    expect(
+      warning.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    page.rerender(editor({ tab: "details" }));
+    await userEvent.clear(title);
+    await userEvent.type(title, "Ulangan SPLDV");
+    expect(marked()).toEqual([]);
+    expect(warnings()).toEqual([]);
+  });
+
+  it("marks the scoring tab while the points differ from the stored ones", async () => {
+    renderEditor({ view: manual(), tab: "scoring" });
+    const points = screen.getByLabelText("Skor soal 1");
+    await userEvent.clear(points);
+    await userEvent.type(points, "5");
+    expect(marked()).toEqual([`${BASE}?tab=scoring`]);
+    await userEvent.clear(points);
+    // The same number in another notation is not a change.
+    await userEvent.type(points, "0,0");
+    expect(marked()).toEqual([]);
+  });
+
+  it("marks the questions tab for a section title that is not saved", async () => {
+    renderEditor();
+    await userEvent.type(screen.getAllByLabelText("Judul bagian")[0], " baru");
+    expect(marked()).toEqual([BASE]);
+    await userEvent.type(screen.getByLabelText("Judul bagian baru"), "C");
+    expect(marked()).toEqual([BASE]);
   });
 });

@@ -161,4 +161,59 @@ describe("DatePicker", () => {
       screen.getByRole<HTMLButtonElement>("button", { name: "Pilih tanggal" }).disabled,
     ).toBe(true);
   });
+
+  it.each(["31/02/2026", "31/12/26"])(
+    "says %j is not a date once the field is left, and holds the form",
+    async (typed) => {
+      const onSubmit = vi.fn((event: Event) => {
+        event.preventDefault();
+      });
+      const user = userEvent.setup();
+      const form = inForm(
+        <>
+          <DatePicker id="day" name="day" />
+          <button type="submit">Terapkan</button>
+        </>,
+      );
+      form.addEventListener("submit", onSubmit);
+      await user.type(field(), typed);
+      expect(screen.queryByText(/Tanggal tidak dikenali/)).toBeNull();
+      await user.tab();
+      const said = screen.getByText(/Tanggal tidak dikenali/);
+      expect(field().getAttribute("aria-invalid")).toBe("true");
+      expect(field().getAttribute("aria-describedby")).toBe(said.id);
+      expect(field().value).toBe(typed);
+
+      await user.click(screen.getByRole("button", { name: "Terapkan" }));
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(field());
+
+      await user.clear(field());
+      await user.type(field(), "25/08/2026{Enter}");
+      expect(screen.queryByText(/Tanggal tidak dikenali/)).toBeNull();
+      expect(field().getAttribute("aria-invalid")).toBeNull();
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("says it when Enter is pressed in the field", async () => {
+    const user = userEvent.setup();
+    inForm(
+      <>
+        <DatePicker id="day" name="day" />
+        <button type="submit">Terapkan</button>
+      </>,
+    );
+    await user.type(field(), "31/02/2026{Enter}");
+    expect(screen.getByText(/Tanggal tidak dikenali/)).toBeTruthy();
+  });
+
+  it("leaves a controlled field's errors to its form", async () => {
+    const user = userEvent.setup();
+    inForm(<DatePicker id="day" name="day" value="2026-02-31" />);
+    await user.click(field());
+    await user.tab();
+    expect(screen.queryByText(/Tanggal tidak dikenali/)).toBeNull();
+    expect(field().validity.valid).toBe(true);
+  });
 });

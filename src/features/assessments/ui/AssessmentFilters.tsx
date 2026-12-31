@@ -37,6 +37,7 @@ export function AssessmentFilters({
   return (
     <FilterBar
       action={ASSESSMENTS_PATH}
+      applied={assessmentsHref(query)}
       label={t("form")}
       search={{
         name: "q",
