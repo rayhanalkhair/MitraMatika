@@ -62,7 +62,6 @@
     "clearSearch": "Hapus pencarian",
     "selectedHeading": "Topik dipilih",
     "selectedElement": "Elemen",
-    "clearSelection": "Hapus pilihan",
     "nothingSelected": "Belum ada topik dipilih.",
     "sourcePrefix": "Sumber:",
     "versionWord": "versi",
@@ -71,8 +70,7 @@
     "unavailableEmpty": "Daftar topik belum tersedia. Kurikulum belum diaktifkan; hubungi pengembang.",
     "unavailableError": "Daftar topik belum dapat dimuat. Coba muat ulang halaman.",
     "elementsLegend": "Elemen",
-    "topicCount": "{count, number} topik",
-    "changeElement": "Ganti elemen"
+    "topicCount": "{count, number} topik"
   },
   "generate": {
     "pageDescription": "Pilih kelas dan topik, lalu atur jumlah dan tingkat kesulitan soal.",

@@ -51,12 +51,8 @@ export function StepPanel({
       hidden={!active}
       className="flex flex-col gap-4 sm:gap-6"
     >
-      <h2
-        id={headingId}
-        ref={heading}
-        tabIndex={-1}
-        className="scroll-mt-4 font-heading text-xl font-bold text-foreground"
-      >
+      {/* The stepper shows the name; this one takes the focus when the step opens. */}
+      <h2 id={headingId} ref={heading} tabIndex={-1} className="sr-only">
         {title}
       </h2>
       {children}

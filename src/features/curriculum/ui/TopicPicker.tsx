@@ -93,8 +93,6 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
     syncFormTopic(shown);
   }, [shown]);
   const searchRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLFieldSetElement>(null);
-  const chosenCardRef = useRef<HTMLButtonElement>(null);
 
   const visible = useMemo(() => filterTopics(topics, query), [topics, query]);
   const elements = useMemo(() => groupByElement(topics), [topics]);
@@ -113,20 +111,12 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
     ? groupByElement(visible)
     : elements.filter((group) => group.element.code === element);
 
-  function clearSelection() {
-    select(null);
-    // The clear button unmounts: hand focus to the first visible topic, else the search box.
-    const firstRadio =
-      listRef.current?.querySelector<HTMLInputElement>('input[type="radio"]');
-    (firstRadio ?? searchRef.current)?.focus();
-  }
-
   function clearSearch() {
     setQuery("");
     searchRef.current?.focus();
   }
 
-  function select(key: string | null) {
+  function select(key: string) {
     setElement((current) => elementOf(key) ?? current);
     if (material) {
       material.choose(key);
@@ -194,7 +184,6 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
         {/* Visible radios come and go with the search filter, so the choice is posted from state. */}
         <input type="hidden" name="topic" value={shown ?? ""} />
         <fieldset
-          ref={listRef}
           aria-describedby={errorId}
           // The form's focus moves here after a failed submit (a radio cannot carry aria-invalid).
           data-invalid={errorId ? "true" : undefined}
@@ -213,7 +202,6 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                 return (
                   <button
                     key={group.element.code}
-                    ref={chosen ? chosenCardRef : undefined}
                     type="button"
                     aria-pressed={chosen}
                     onClick={() => {
@@ -297,17 +285,6 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                     );
                   })}
                 </ul>
-                {!searching && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      chosenCardRef.current?.focus();
-                    }}
-                    className="mt-2 min-h-11 rounded-lg px-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
-                  >
-                    {t("changeElement")}
-                  </button>
-                )}
               </div>
             ))}
           </div>
@@ -334,13 +311,6 @@ export function TopicPicker({ topics, version, selectedKey }: Props) {
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                onClick={clearSelection}
-                className="min-h-11 self-start rounded-lg border border-input bg-card px-3 text-sm font-medium transition-colors duration-150 hover:bg-secondary"
-              >
-                {t("clearSelection")}
-              </button>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">{t("nothingSelected")}</p>

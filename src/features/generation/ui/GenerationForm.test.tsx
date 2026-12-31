@@ -648,6 +648,14 @@ describe("GenerationForm steps", () => {
     expect(names()).toEqual(first);
   });
 
+  it("keeps each step's name for screen readers only", () => {
+    renderWithIntl(form());
+    for (const name of ["Topik", "Soal", "Ringkasan"]) {
+      const heading = screen.getByRole("heading", { level: 2, name, hidden: true });
+      expect(heading.className).toBe("sr-only");
+    }
+  });
+
   it("moves focus to the heading of the step it opens", async () => {
     renderWithIntl(form());
     const heading = (name: string) => screen.getByRole("heading", { level: 2, name });
@@ -1352,6 +1360,7 @@ describe("GenerationForm with the real topic picker", () => {
       await chooseOption(screen.getByRole("combobox", { name: "Materi" }), "Buku SPLDV");
       await foundLine();
       expect(cardTitle("Pilih topik")).toHaveLength(0);
+      expect(cardTitle("Topik")[0].className).toContain("sr-only");
       await userEvent.click(change());
       expect(cardTitle("Pilih topik")).toHaveLength(1);
     });

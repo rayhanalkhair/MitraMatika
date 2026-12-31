@@ -62,7 +62,6 @@
     "clearSearch": "Clear search",
     "selectedHeading": "Selected topic",
     "selectedElement": "Element",
-    "clearSelection": "Clear selection",
     "nothingSelected": "No topic selected yet.",
     "sourcePrefix": "Source:",
     "versionWord": "version",
@@ -71,8 +70,7 @@
     "unavailableEmpty": "The topic list is not available yet. The curriculum has not been activated; contact the developer.",
     "unavailableError": "The topic list could not be loaded. Try reloading the page.",
     "elementsLegend": "Element",
-    "topicCount": "{count, plural, one {# topic} other {# topics}}",
-    "changeElement": "Change element"
+    "topicCount": "{count, plural, one {# topic} other {# topics}}"
   },
   "generate": {
     "pageDescription": "Choose a grade and a topic, then set the number and difficulty of the questions.",

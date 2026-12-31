@@ -72,6 +72,7 @@ export function TopicStep({
       <StepCard
         title={showCascade ? t("steps.topic") : t("stepper.topic")}
         named={showCascade}
+        hideTitle={!showCascade}
       >
         {material.fromMaterial && (
           <div
