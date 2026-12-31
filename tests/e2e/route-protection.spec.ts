@@ -8,6 +8,7 @@ const PROTECTED_ROUTES = [
   "/generate",
   "/question-bank",
   "/solve",
+  "/solve/history",
   "/more",
   "/materials",
   "/assessment-builder",

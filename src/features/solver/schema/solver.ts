@@ -49,7 +49,7 @@ export const SOLVER_PHOTO_TYPES = {
   "image/jpeg": "jpg",
 } as const;
 export type SolverPhotoMime = keyof typeof SOLVER_PHOTO_TYPES;
-export const SOLVER_PHOTO_ACCEPT = "image/jpeg,image/png";
+export const SOLVER_PHOTO_ACCEPT = ".jpg,.jpeg,.png";
 
 export const SESSION_STATUSES = [
   "pending",

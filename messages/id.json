@@ -1921,7 +1921,7 @@
     "left": "{left} dari {limit} penyelesaian tersisa hari ini",
     "how": {
       "heading": "Cara kerjanya",
-      "input": "Ketik soal dengan pratinjau rumus, atau ambil foto soal.",
+      "input": "Ketik soalnya seperti biasa, atau kirim foto soal.",
       "confirm": "Bila ada bagian foto yang belum pasti terbaca, Anda memeriksa dan memperbaikinya dulu.",
       "verify": "Langkah, jawaban akhir, satuan dan pembulatan ditampilkan; perhitungannya diperiksa mesin bila bisa.",
       "another": "Minta metode lain bila perlu. Setiap penyelesaian dihitung dalam jatah harian."
@@ -1932,22 +1932,23 @@
       "typeTab": "Ketik soal",
       "photoTab": "Foto atau gambar",
       "textLabel": "Teks soal",
-      "textHint": "Tulis rumus di antara tanda $, misalnya $x^2 + 3x = 10$.",
       "count": "{count} dari {max} karakter",
-      "preview": "Pratinjau rumus",
-      "previewEmpty": "Pratinjau soal muncul di sini.",
       "submit": "Selesaikan dan periksa",
       "sending": "Mengirim soal…",
-      "photoHint": "Satu soal saja per foto, tegak dan terang. PNG atau JPG.",
-      "privacy": "Jangan memotret data pribadi siswa.",
+      "photoHint": "Satu soal saja per foto, tegak dan terang. JPG, JPEG, atau PNG.",
+      "privacy": "Pastikan nama atau nilai siswa tidak ikut terfoto.",
       "camera": "Ambil foto",
-      "gallery": "Pilih gambar",
+      "gallery": "Pilih dari galeri",
       "chosen": "Dipilih: {name}",
       "sendPhoto": "Baca soal dari foto",
       "preparing": "Menyiapkan foto…",
       "uploading": "Mengunggah foto… {percent}%",
       "checking": "Memeriksa foto…",
-      "visionLeft": "{left} dari {cap} pembacaan gambar tersisa hari ini (OCR dan foto soal)"
+      "visionLeft": "{left} dari {cap} pembacaan gambar tersisa hari ini (OCR dan foto soal)",
+      "placeholder": "Contoh: x^2 + 3x = 10, berapa nilai x?",
+      "pick": "Pilih foto",
+      "drop": "Seret foto ke sini, atau tempel dengan Ctrl+V.",
+      "photoPreview": "Foto yang dipilih"
     },
     "errors": {
       "empty": "Tulis soalnya dulu.",
@@ -1955,7 +1956,7 @@
       "limit": "Jatah {limit} penyelesaian hari ini sudah habis. Coba lagi besok.",
       "noMore": "Soal ini sudah punya {max} metode.",
       "pending": "Terlalu banyak foto yang belum selesai diunggah. Tunggu sebentar, lalu coba lagi.",
-      "type": "Berkas ini bukan gambar PNG atau JPG.",
+      "type": "Berkas ini tidak bisa dipakai. Pilih berkas JPG, JPEG, atau PNG.",
       "size": "Gambar terlalu besar dan tidak dapat diperkecil. Pilih foto lain.",
       "image": "Ukuran gambar tidak dapat dibaca atau melebihi batas.",
       "missing": "Foto belum sampai. Coba lagi.",
@@ -2028,6 +2029,40 @@
         "solving": "Sedang diselesaikan",
         "solved": "Selesai",
         "failed": "Belum selesai"
+      },
+      "all": "Lihat semua"
+    },
+    "history": {
+      "title": "Riwayat",
+      "description": "Semua soal yang pernah Anda kirim.",
+      "form": "Cari dan saring riwayat",
+      "search": "Cari soal",
+      "searchHint": "Kata atau angka dalam soal",
+      "status": "Status",
+      "kind": "Jenis",
+      "from": "Dari tanggal",
+      "to": "Sampai tanggal",
+      "all": "Semua",
+      "count": "{count} soal",
+      "countFiltered": "{matching} dari {total} soal",
+      "pill": {
+        "q": "Cari: {q}",
+        "from": "Dari {date}",
+        "to": "Sampai {date}"
+      },
+      "solve": "Selesaikan soal",
+      "noMatch": "Tidak ada soal yang cocok",
+      "noMatchHint": "Ubah kata pencarian atau filternya.",
+      "noMatchAction": "Hapus semua filter",
+      "table": {
+        "problem": "Soal",
+        "kind": "Jenis",
+        "status": "Status",
+        "sent": "Dikirim"
+      },
+      "pagination": {
+        "label": "Halaman riwayat",
+        "showing": "{first}-{last} dari {total}"
       }
     }
   }

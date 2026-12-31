@@ -1921,7 +1921,7 @@
     "left": "{left} of {limit} solves left today",
     "how": {
       "heading": "How it works",
-      "input": "Type the problem with a formula preview, or take a photo of it.",
+      "input": "Type the problem the usual way, or send a photo of it.",
       "confirm": "When part of a photo is not read clearly, you check and correct it first.",
       "verify": "You get the steps, the final answer, its units and rounding; the arithmetic is checked by machine where possible.",
       "another": "Ask for another method when you need one. Every solve counts toward the daily limit."
@@ -1932,22 +1932,23 @@
       "typeTab": "Type it",
       "photoTab": "Photo or image",
       "textLabel": "Problem text",
-      "textHint": "Write formulas between $ signs, for example $x^2 + 3x = 10$.",
       "count": "{count} of {max} characters",
-      "preview": "Formula preview",
-      "previewEmpty": "The problem preview appears here.",
       "submit": "Solve and check",
       "sending": "Sending the problem…",
-      "photoHint": "One problem per photo, upright and well lit. PNG or JPG.",
-      "privacy": "Do not photograph students' personal data.",
+      "photoHint": "One problem per photo, upright and well lit. JPG, JPEG or PNG.",
+      "privacy": "Make sure no student's name or marks are in the photo.",
       "camera": "Take a photo",
-      "gallery": "Choose an image",
+      "gallery": "Choose from gallery",
       "chosen": "Chosen: {name}",
       "sendPhoto": "Read the problem from the photo",
       "preparing": "Preparing the photo…",
       "uploading": "Uploading the photo… {percent}%",
       "checking": "Checking the photo…",
-      "visionLeft": "{left} of {cap} picture reads left today (OCR and problem photos)"
+      "visionLeft": "{left} of {cap} picture reads left today (OCR and problem photos)",
+      "placeholder": "Example: x^2 + 3x = 10, what is x?",
+      "pick": "Choose a photo",
+      "drop": "Drop a photo here, or paste it with Ctrl+V.",
+      "photoPreview": "Chosen photo"
     },
     "errors": {
       "empty": "Write the problem first.",
@@ -1955,7 +1956,7 @@
       "limit": "All {limit} solves for today are used up. Try again tomorrow.",
       "noMore": "This problem already has {max} methods.",
       "pending": "Too many photos are still unfinished. Wait a moment, then try again.",
-      "type": "This file is not a PNG or JPG image.",
+      "type": "This file cannot be used. Choose a JPG, JPEG or PNG file.",
       "size": "The image is too large and cannot be made smaller. Choose another photo.",
       "image": "The image size cannot be read or is over the limit.",
       "missing": "The photo has not arrived yet. Try again.",
@@ -2028,6 +2029,40 @@
         "solving": "Being solved",
         "solved": "Solved",
         "failed": "Not solved"
+      },
+      "all": "See all"
+    },
+    "history": {
+      "title": "History",
+      "description": "Every problem you have sent.",
+      "form": "Search and filter the history",
+      "search": "Search problems",
+      "searchHint": "A word or number in the problem",
+      "status": "Status",
+      "kind": "Kind",
+      "from": "From date",
+      "to": "To date",
+      "all": "All",
+      "count": "{count, plural, one {# problem} other {# problems}}",
+      "countFiltered": "{matching} of {total} problems",
+      "pill": {
+        "q": "Search: {q}",
+        "from": "From {date}",
+        "to": "To {date}"
+      },
+      "solve": "Solve a problem",
+      "noMatch": "No problem matches",
+      "noMatchHint": "Change the search words or the filters.",
+      "noMatchAction": "Clear all filters",
+      "table": {
+        "problem": "Problem",
+        "kind": "Kind",
+        "status": "Status",
+        "sent": "Sent"
+      },
+      "pagination": {
+        "label": "History pages",
+        "showing": "{first}-{last} of {total}"
       }
     }
   }
