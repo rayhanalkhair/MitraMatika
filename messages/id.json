@@ -62,6 +62,12 @@
       "label": "Tampilan",
       "card": "Kartu",
       "list": "Daftar"
+    },
+    "modal": {
+      "close": "Tutup",
+      "unsaved": "Isian belum disimpan.",
+      "stay": "Kembali",
+      "discard": "Tutup tanpa menyimpan"
     }
   },
   "buatSoal": {

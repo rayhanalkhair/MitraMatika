@@ -62,6 +62,12 @@
       "label": "View",
       "card": "Cards",
       "list": "List"
+    },
+    "modal": {
+      "close": "Close",
+      "unsaved": "Your input is not saved.",
+      "stay": "Go back",
+      "discard": "Close without saving"
     }
   },
   "buatSoal": {
