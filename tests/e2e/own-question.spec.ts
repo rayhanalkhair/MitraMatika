@@ -142,7 +142,8 @@ test.describe("writing own questions", () => {
     await expect(page.getByRole("button", { name: "Periksa lagi" })).toHaveCount(0);
     await expectNoHorizontalScroll(page, "a disagreement");
     await expectNoAxeViolations(page, "a disagreement");
-    await expect(page.getByRole("link", { name: "Ubah soal" })).toBeVisible();
+    // The box of the check has one, and so has the card of the question.
+    await expect(page.getByRole("link", { name: "Ubah soal" }).first()).toBeVisible();
 
     await page.getByRole("button", { name: "Kunci saya benar" }).click();
     const dialog = page.getByRole("dialog", { name: "Kunci saya benar" });
