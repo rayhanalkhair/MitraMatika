@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { FormProvider, type FieldError } from "react-hook-form";
@@ -15,7 +16,7 @@ import {
   type StimulusSetRow,
 } from "./CompositionRows";
 import { postedSet, QuestionsStep } from "./QuestionsStep";
-import { StepNav, type StepName } from "./StepNav";
+import { StepNav, STEPS, type StepName } from "./StepNav";
 import {
   primaryStepClass,
   secondaryStepClass,
@@ -225,33 +226,38 @@ export function GenerationForm({
       : (topics.find((topic) => topic.stableKey === material.topicKey)?.title ??
         material.found?.title);
 
-  // The material selection whose topic "Lanjut ke Soal" is waiting for.
-  const waiting = useRef<string | null>(null);
-  const next = async () => {
-    if (step === "summary") return;
-    if (step === "topic" && material.pending) {
-      waiting.current = material.key;
-      return;
+  // The material selection whose topic is waited for, and the step to open once it is known.
+  const waiting = useRef<{ key: string | null; to: StepName } | null>(null);
+  // Forward runs the check of each step on the way and opens the first one that fails.
+  const goTo = async (to: StepName) => {
+    const from = STEPS.indexOf(step);
+    for (const name of STEPS.slice(from, STEPS.indexOf(to))) {
+      if (name === "summary") break;
+      if (name === "topic" && material.pending) {
+        waiting.current = { key: material.key, to };
+        return;
+      }
+      // An incomplete material selection has no topic yet: only the material is at fault.
+      const fields =
+        name === "topic" && material.fromMaterial && !material.complete
+          ? ["material"]
+          : STEP_FIELDS[name];
+      // `material` is the path of a cross-field issue, not a field name.
+      const valid = await form.trigger(fields as unknown as "topic"[]);
+      if (!valid || (name === "questions" && (overRemainder || noneLeft))) {
+        open(name, !valid || name === step ? "invalid" : undefined);
+        return;
+      }
     }
-    // An incomplete material selection has no topic yet: only the material is at fault.
-    const fields =
-      step === "topic" && material.fromMaterial && !material.complete
-        ? ["material"]
-        : STEP_FIELDS[step];
-    // `material` is the path of a cross-field issue, not a field name.
-    const valid = await form.trigger(fields as unknown as "topic"[]);
-    if (!valid || (step === "questions" && overRemainder)) {
-      setFocus({ to: step, on: "invalid" });
-      return;
-    }
-    open(step === "topic" ? "questions" : "summary");
+    open(to);
   };
+  const next = () => goTo(step === "topic" ? "questions" : "summary");
   const continueWaiting = useEffectEvent(() => {
-    if (waiting.current === null || material.pending) return;
-    // Moving on is only right for the selection the teacher pressed it on.
-    const same = waiting.current === material.key;
+    const awaited = waiting.current;
+    if (awaited === null || material.pending) return;
     waiting.current = null;
-    if (same) void next();
+    // Moving on is only right for the selection the teacher pressed it on.
+    if (awaited.key === material.key) void goTo(awaited.to);
   });
   useEffect(() => {
     continueWaiting();
@@ -282,7 +288,7 @@ export function GenerationForm({
       >
         <input type="hidden" name="grade" value={GRADE_KEY[grade]} />
         {back ? <input type="hidden" name="returnTo" value={back} /> : null}
-        <StepNav step={step} onOpen={open} />
+        <StepNav step={step} onOpen={(to) => void goTo(to)} />
 
         <div
           className={
@@ -311,6 +317,7 @@ export function GenerationForm({
                   onClick={() => void next()}
                 >
                   {tStep("toQuestions")}
+                  <ArrowRight aria-hidden="true" className="size-4" />
                 </button>
               </div>
             </StepPanel>
@@ -336,6 +343,7 @@ export function GenerationForm({
                     open("topic");
                   }}
                 >
+                  <ArrowLeft aria-hidden="true" className="size-4" />
                   {tStep("backToTopic")}
                 </button>
                 <button
@@ -345,6 +353,7 @@ export function GenerationForm({
                   onClick={() => void next()}
                 >
                   {tStep("toSummary")}
+                  <ArrowRight aria-hidden="true" className="size-4" />
                 </button>
               </div>
             </StepPanel>
@@ -370,6 +379,7 @@ export function GenerationForm({
                     open("questions");
                   }}
                 >
+                  <ArrowLeft aria-hidden="true" className="size-4" />
                   {tStep("backToQuestions")}
                 </button>
                 <SubmitButton

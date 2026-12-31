@@ -60,7 +60,7 @@ export default async function LainnyaPage() {
           })}
         </ul>
         {/* The account and Keluar come after the page links. */}
-        <div className="rounded-lg border border-border bg-card p-3 shadow-card md:hidden [&>div]:border-t-0 [&>div]:pt-0">
+        <div className="rounded-lg border border-border bg-card p-3 shadow-card md:hidden">
           <UserCard name={user.displayName} email={user.email} />
         </div>
       </div>

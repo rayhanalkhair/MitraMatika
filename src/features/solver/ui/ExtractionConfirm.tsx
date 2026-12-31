@@ -13,6 +13,7 @@ import {
 } from "@/features/materials/ui/styles";
 import { cn } from "@/lib/utils";
 import { confirmExtractionAction } from "../actions/solver";
+import { withPlainMath } from "../schema/plain-math";
 import { MAX_PROBLEM_CHARS } from "../schema/solver";
 import type { ExtractionIssue } from "../service/issues";
 import { useSolverErrorText } from "./error-text";
@@ -121,19 +122,18 @@ export function ExtractionConfirm({
             id={`${id}-text`}
             value={text}
             maxLength={MAX_PROBLEM_CHARS}
-            rows={8}
             aria-describedby={`${id}-hint`}
             onChange={(event) => {
               setText(event.target.value);
             }}
-            className={cn(control, "min-h-40 py-2 leading-relaxed")}
+            className={cn(control, "h-56 resize-none py-2 leading-relaxed")}
           />
           <p id={`${id}-hint`} className="text-sm text-muted-foreground">
             {t("hint")}
           </p>
           <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-dashed bg-muted/50 p-3">
             <p className="text-sm font-semibold text-primary">{t("preview")}</p>
-            <MathText text={text} className="block min-w-0 text-sm" />
+            <MathText text={withPlainMath(text)} className="block min-w-0 text-sm" />
           </div>
           <button
             type="submit"

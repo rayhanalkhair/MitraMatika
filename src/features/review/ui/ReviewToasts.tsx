@@ -1,7 +1,7 @@
 "use client";
 
 // The review page's toasts: the undo after "Setujui semua yang lolos" and the result of a save.
-// One at a time, above the save bar and the bottom nav; announced politely, kept while hovered or
+// One at a time, above the bottom nav; announced politely, kept while hovered or
 // focused, and reachable by keyboard (F6 moves to the toast region).
 import { Toast } from "@base-ui/react/toast";
 import { X } from "lucide-react";

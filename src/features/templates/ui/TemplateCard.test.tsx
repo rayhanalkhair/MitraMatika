@@ -57,6 +57,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const open = async (name: string) => {
+  await userEvent.click(screen.getByRole("button", { name }));
+  return screen.findByRole("dialog");
+};
+const edit = (template: TemplateView) => open(`Ubah: ${template.name}`);
+const create = () => open("Buat templat");
+
 describe("LetterheadPreview", () => {
   it("shows the header lines, the school name and the logo from the owner-checked route", () => {
     renderWithIntl(
@@ -95,14 +102,16 @@ describe("LetterheadPreview", () => {
 });
 
 describe("TemplateCard", () => {
-  it("offers a new-template form when there is none yet", () => {
+  it("shows no form until one is asked for, and opens a new-template form in a dialog", async () => {
     renderWithIntl(<TemplateCard templates={[]} />);
     expect(
       screen.getByRole("heading", { level: 2, name: "Templat dokumen" }),
     ).toBeTruthy();
-    expect(
-      screen.getByText("Belum ada templat. Buat yang pertama di bawah ini."),
-    ).toBeTruthy();
+    expect(screen.getByText("Belum ada templat.")).toBeTruthy();
+    expect(screen.queryByLabelText("Nama templat")).toBeNull();
+
+    const dialog = await create();
+    expect(dialog).toBe(screen.getByRole("dialog", { name: "Templat baru" }));
     expect(screen.getByLabelText<HTMLInputElement>("Nama templat").value).toBe("");
     expect(screen.getByLabelText<HTMLInputElement>("Mata pelajaran").value).toBe(
       "Matematika",
@@ -110,6 +119,49 @@ describe("TemplateCard", () => {
     // No logo before the template exists.
     expect(screen.queryByLabelText("Logo sekolah")).toBeNull();
     expect(screen.getByText("Simpan templat dulu, lalu unggah logonya.")).toBeTruthy();
+  });
+
+  it("closes an untouched form at once, and asks before closing one with unsaved input", async () => {
+    renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
+    const clean = await edit(TEMPLATE);
+    await userEvent.click(within(clean).getByRole("button", { name: "Tutup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const dirty = await edit(TEMPLATE);
+    await userEvent.type(screen.getByLabelText("Nama sekolah"), " Baru");
+    await userEvent.keyboard("{Escape}");
+    expect(within(dirty).getByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("closes after saving an existing template and says so", async () => {
+    actions.save.mockResolvedValue({ savedAt: 1, templateId: TEMPLATE.id });
+    renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
+    await edit(TEMPLATE);
+    await userEvent.click(screen.getByRole("button", { name: "Simpan templat" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(screen.getByRole("status").textContent).toBe("Templat sudah disimpan.");
+  });
+
+  it("stays open on a new template once saved, so that its logo can be added", async () => {
+    actions.save.mockResolvedValue({ savedAt: 1, templateId: SECOND.id });
+    const view = renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
+    await create();
+    await userEvent.type(screen.getByLabelText("Nama templat"), "Kop ujian");
+    await userEvent.type(screen.getByLabelText("Nama sekolah"), "SMP 9");
+    await userEvent.click(screen.getByRole("button", { name: "Simpan templat" }));
+    await waitFor(() => {
+      expect(actions.save).toHaveBeenCalled();
+    });
+    view.rerender(<TemplateCard templates={[TEMPLATE, SECOND]} />);
+    const dialog = await screen.findByRole("dialog", { name: "Ubah templat" });
+    expect(within(dialog).getByLabelText("Logo sekolah")).toBeTruthy();
+    expect(within(dialog).getByText("Templat sudah disimpan.")).toBeTruthy();
+    // What was saved is not unsaved input.
+    await userEvent.click(within(dialog).getByRole("button", { name: "Tutup" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("lists the templates with the default marked and lets another become the default", async () => {
@@ -127,6 +179,21 @@ describe("TemplateCard", () => {
     await waitFor(() => {
       expect(actions.setDefault).toHaveBeenCalledWith(SECOND.id);
     });
+  });
+
+  it("edits and picks the default with two different icon buttons of one size", () => {
+    renderWithIntl(<TemplateCard templates={[TEMPLATE, SECOND]} />);
+    const edit = screen.getByRole("button", { name: "Ubah: Kop ujian" });
+    const star = screen.getByRole("button", { name: "Jadikan default: Kop ujian" });
+    expect(edit.querySelector("svg.lucide-pencil")).not.toBeNull();
+    expect(star.querySelector("svg.lucide-star")).not.toBeNull();
+    for (const button of [edit, star]) {
+      expect(button.textContent).toBe("");
+      expect(button.title).toBe(button.getAttribute("aria-label"));
+      expect(button.className.split(" ")).toEqual(
+        expect.arrayContaining(["size-11", "border"]),
+      );
+    }
   });
 
   it("moves a template to the trash behind a confirmation that says what it means", async () => {
@@ -157,27 +224,19 @@ describe("TemplateCard", () => {
     );
   });
 
-  it("selects the first template left when the selected one leaves the list", async () => {
+  it("closes the form when its template leaves the list", async () => {
     const view = renderWithIntl(<TemplateCard templates={[TEMPLATE, SECOND]} />);
-    await userEvent.click(screen.getByRole("button", { name: "Ubah: Kop ujian" }));
+    await edit(SECOND);
     view.rerender(<TemplateCard templates={[TEMPLATE]} />);
-    expect(
-      screen
-        .getByRole("button", { name: "Ubah: Kop utama" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("keeps the status region mounted before any notice, so the first one is announced", () => {
     renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
-    // The card's notice and the logo form's own status line.
-    const statuses = screen.getAllByRole("status");
-    expect(statuses).toHaveLength(2);
-    for (const status of statuses) {
-      expect(status.textContent).toBe("");
-      // Not display:none while empty: some screen readers ignore a region that appears later.
-      expect(status.className).not.toMatch(/hidden/);
-    }
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    // Not display:none while empty: some screen readers ignore a region that appears later.
+    expect(status.className).not.toMatch(/hidden/);
   });
 
   it("says the session ended when making a default fails for that reason", async () => {
@@ -193,6 +252,7 @@ describe("TemplateCard", () => {
 
   it("edits the chosen template with its row version, and the preview follows the typing", async () => {
     renderWithIntl(<TemplateCard templates={[TEMPLATE, SECOND]} />);
+    await edit(TEMPLATE);
     // The default one is open first.
     const school = screen.getByLabelText<HTMLInputElement>("Nama sekolah");
     expect(school.value).toBe("SMP Negeri 1 Surabaya");
@@ -218,6 +278,7 @@ describe("TemplateCard", () => {
   it("ties a field error to its input and focuses it", async () => {
     actions.save.mockResolvedValue({ fieldErrors: { schoolName: "required" } });
     renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
+    await edit(TEMPLATE);
     await userEvent.click(screen.getByRole("button", { name: "Simpan templat" }));
     const school = await screen.findByLabelText("Nama sekolah");
     await waitFor(() => {
@@ -233,6 +294,7 @@ describe("TemplateCard", () => {
   it("says when the template changed elsewhere", async () => {
     actions.save.mockResolvedValue({ error: "conflict" });
     renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
+    await edit(TEMPLATE);
     await userEvent.click(screen.getByRole("button", { name: "Simpan templat" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Templat ini baru saja diubah di tempat lain. Muat ulang halaman, lalu coba lagi.",
@@ -241,6 +303,7 @@ describe("TemplateCard", () => {
 
   it("uploads a logo for a saved template and refuses a file above 1 MB in the browser", async () => {
     renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
+    await edit(TEMPLATE);
     const input = screen.getByLabelText<HTMLInputElement>("Logo sekolah");
     expect(input.getAttribute("accept")).toBe("image/png,image/jpeg");
     expect(
@@ -266,6 +329,7 @@ describe("TemplateCard", () => {
   it("says in a status line next to the button when the logo was uploaded", async () => {
     actions.upload.mockResolvedValue({ savedAt: 1 });
     renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
+    await edit(TEMPLATE);
     const input = screen.getByLabelText<HTMLInputElement>("Logo sekolah");
     const form = input.closest("form");
     if (!form) throw new Error("the logo form is missing");
@@ -290,6 +354,7 @@ describe("TemplateCard", () => {
     // Some browsers offer "all files" in the picker even with accept set.
     const user = userEvent.setup({ applyAccept: false });
     renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
+    await edit(TEMPLATE);
     const input = screen.getByLabelText<HTMLInputElement>("Logo sekolah");
     await user.upload(input, new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }));
     await user.click(screen.getByRole("button", { name: "Unggah logo" }));
@@ -303,8 +368,9 @@ describe("TemplateCard", () => {
     expect(actions.upload).not.toHaveBeenCalled();
   });
 
-  it("explains that a stored SVG logo stays but is left out of PDF and Word", () => {
+  it("explains that a stored SVG logo stays but is left out of PDF and Word", async () => {
     renderWithIntl(<TemplateCard templates={[{ ...TEMPLATE, logoIsSvg: true }]} />);
+    await edit(TEMPLATE);
     expect(
       screen.getByText(
         /Logo yang tersimpan berformat SVG.*tidak muncul di berkas PDF dan Word/,
@@ -312,6 +378,7 @@ describe("TemplateCard", () => {
     ).toBeTruthy();
     cleanup();
     renderWithIntl(<TemplateCard templates={[TEMPLATE]} />);
+    await edit(TEMPLATE);
     expect(screen.queryByText(/berformat SVG/)).toBeNull();
   });
 });

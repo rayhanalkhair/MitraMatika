@@ -127,7 +127,7 @@ export interface TrashItem {
 /** The owner's trash, most recently deleted first. */
 export async function listTrash(
   db: AnyDb,
-  input: { ownerId: string; now: Date },
+  input: { ownerId: string; now: Date; ids?: string[] },
 ): Promise<TrashItem[]> {
   const { ownerId, now } = input;
   const rows = await db
@@ -147,7 +147,13 @@ export async function listTrash(
       ),
     )
     .innerJoin(topics, eq(topics.id, questions.topicId))
-    .where(and(eq(questions.ownerId, ownerId), isNotNull(questions.deletedAt)))
+    .where(
+      and(
+        eq(questions.ownerId, ownerId),
+        isNotNull(questions.deletedAt),
+        input.ids && inArray(questions.id, input.ids),
+      ),
+    )
     .orderBy(desc(questions.deletedAt), asc(questions.id));
   if (rows.length === 0) return [];
 

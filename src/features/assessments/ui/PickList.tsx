@@ -32,7 +32,10 @@ export function PickList({
   locked,
   busy,
   run,
+  sticky = false,
 }: {
+  /** Keeps the add button in reach at the bottom of a scrolling box. */
+  sticky?: boolean;
   assessmentId: string;
   items: PickItem[];
   sections: { id: string; title: string }[];
@@ -132,7 +135,13 @@ export function PickList({
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-end gap-3">
+      <div
+        className={
+          sticky
+            ? "sticky -bottom-4 -mx-4 flex flex-wrap items-end gap-3 border-t bg-card px-4 py-3 sm:rounded-b-xl"
+            : "flex flex-wrap items-end gap-3"
+        }
+      >
         {sections.length > 1 && (
           <div className="flex min-w-48 flex-col gap-1">
             <label

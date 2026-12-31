@@ -1,10 +1,12 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { FormError } from "@/components/forms/FormError";
+import { QUESTION_KIND_ICONS } from "@/components/ui/question-kind-icons";
 import type { GenerationFormState } from "@/features/generation/schema/form-state";
 import {
   FIGURE_MODES,
@@ -51,8 +53,9 @@ function Section({
             type="button"
             aria-label={editLabel}
             onClick={onEdit}
-            className="min-h-11 rounded-lg border border-input bg-card px-4 text-sm font-semibold transition-colors duration-150 hover:bg-secondary"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-semibold transition-colors duration-150 hover:bg-secondary"
           >
+            <Pencil aria-hidden="true" className="size-4" />
             {t("edit")}
           </button>
         )}
@@ -62,10 +65,23 @@ function Section({
   );
 }
 
-function Line({ term, children }: { term: string; children: ReactNode }) {
+function Line({
+  term,
+  kind,
+  children,
+}: {
+  term: string;
+  // A line about one kind of question carries its icon.
+  kind?: keyof typeof QUESTION_KIND_ICONS;
+  children: ReactNode;
+}) {
+  const Icon = kind && QUESTION_KIND_ICONS[kind];
   return (
     <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 border-b border-border py-1.5 text-sm last:border-b-0">
-      <dt className="text-muted-foreground">{term}</dt>
+      <dt className="flex items-center gap-1.5 text-muted-foreground">
+        {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
+        {term}
+      </dt>
       <dd className="ml-auto min-w-0 text-right font-medium break-words">{children}</dd>
     </div>
   );
@@ -181,12 +197,16 @@ export function RequestSummary({
         {rows
           .filter((row) => row.count > 0)
           .map((row) => (
-            <Line key={row.kind} term={t(`types.${row.kind}`)}>
+            <Line key={row.kind} term={t(`types.${row.kind}`)} kind={row.kind}>
               {countValue(row.count)}
             </Line>
           ))}
         {sets.map((set, index) => (
-          <Line key={index} term={t("sets.name", { number: String(index + 1) })}>
+          <Line
+            key={index}
+            term={t("sets.name", { number: String(index + 1) })}
+            kind="stimulus_set"
+          >
             {set.kind && `${t(`types.${set.kind}`)}, ${countValue(set.count)}`}
           </Line>
         ))}
@@ -195,7 +215,9 @@ export function RequestSummary({
           {difficulty ? t(`difficulties.${difficulty}`) : missing}
         </Line>
         <Line term={t("levelLegend")}>
-          {`${t(`levels.${level}`)} (${t("levelPlan", { lots: of("lots"), mots: of("mots"), hots: of("hots") })})`}
+          {level === "mix"
+            ? t("levelPlan", { lots: of("lots"), mots: of("mots"), hots: of("hots") })
+            : t(`levels.${level}`)}
         </Line>
         <Line term={t("styleLegend")}>{style ? t(`styles.${style}`) : missing}</Line>
         <Line term={t("figuresLegend")}>

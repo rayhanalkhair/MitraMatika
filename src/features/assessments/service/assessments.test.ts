@@ -12,6 +12,7 @@ import {
 import { seedCurriculum } from "@/features/generation";
 import { ASSESSMENT_INPUT, clearAll, seedBankedQuestions } from "../test-support";
 import type { AssessmentInput } from "../schema/assessment";
+import { ASSESSMENT_PAGE_SIZE, assessmentQuerySchema } from "../schema/list-query";
 import {
   createAssessment,
   getAssessmentEditor,
@@ -43,6 +44,11 @@ async function create(ownerId: string, input: Partial<AssessmentInput> = {}) {
   if (!created.ok) throw new Error(created.error);
   return created.data;
 }
+
+const listed = (ownerId: string, params: Record<string, string> = {}) =>
+  asUser(ownerId, (tx) =>
+    listAssessments(tx, ownerId, assessmentQuerySchema.parse(params)),
+  );
 
 async function template(ownerId: string, isDefault = false) {
   const [row] = await database.db
@@ -245,7 +251,7 @@ describe("listAssessments", () => {
       sql`update assessments set updated_at = '2026-02-01T00:00:00Z' where id = ${second.id}`,
     );
 
-    const list = await asUser(USER_A, (tx) => listAssessments(tx, USER_A));
+    const list = (await listed(USER_A)).items;
     expect(list.map((row) => row.title)).toEqual(["Kedua", "Pertama"]);
     expect(list[0]).toMatchObject({
       id: second.id,
@@ -265,11 +271,48 @@ describe("listAssessments", () => {
 
   it("never lists another teacher's assessments", async () => {
     await create(USER_B, { title: "Milik B" });
-    expect(await asUser(USER_A, (tx) => listAssessments(tx, USER_A))).toEqual([]);
-    expect(await asUser(USER_B, (tx) => listAssessments(tx, USER_B))).toHaveLength(1);
+    expect(await listed(USER_A)).toEqual({ items: [], total: 0, page: 1, pageCount: 1 });
+    expect((await listed(USER_B)).items).toHaveLength(1);
+  });
+  it("searches the title literally and filters by kind, grade and status", async () => {
+    await create(USER_A, { title: "Nilai 100% SPLDV", kind: "sts", grade: 7 });
+    await create(USER_A, { title: "Latihan lingkaran", kind: "latihan", grade: 9 });
+    const approved = await create(USER_A, { title: "Ulangan pola", grade: 9 });
+    await database.db
+      .update(assessments)
+      .set({ status: "approved", approvedAt: new Date(), approvedSnapshotHash: "h" })
+      .where(eq(assessments.id, approved.id));
+    const titles = async (params: Record<string, string>) =>
+      (await listed(USER_A, params)).items.map((row) => row.title);
+
+    expect(await titles({ q: "spldv" })).toEqual(["Nilai 100% SPLDV"]);
+    expect(await titles({ q: "100%" })).toEqual(["Nilai 100% SPLDV"]);
+    expect(await titles({ q: "1_0" })).toEqual([]);
+    expect(await titles({ kind: "latihan" })).toEqual(["Latihan lingkaran"]);
+    expect(await titles({ status: "approved" })).toEqual(["Ulangan pola"]);
+    expect(await titles({ grade: "9", status: "draft" })).toEqual(["Latihan lingkaran"]);
+    expect((await listed(USER_A, { grade: "9" })).total).toBe(2);
+  });
+
+  it("returns one page at a time and clamps a page past the end", async () => {
+    expect(ASSESSMENT_PAGE_SIZE).toBe(10);
+    for (let i = 0; i < ASSESSMENT_PAGE_SIZE + 2; i += 1) {
+      await create(USER_A, { title: `Asesmen ${String(i).padStart(2, "0")}` });
+    }
+    const first = await listed(USER_A);
+    expect(first).toMatchObject({
+      total: ASSESSMENT_PAGE_SIZE + 2,
+      page: 1,
+      pageCount: 2,
+    });
+    expect(first.items).toHaveLength(ASSESSMENT_PAGE_SIZE);
+    const last = await listed(USER_A, { page: "99" });
+    expect(last.page).toBe(2);
+    expect(last.items).toHaveLength(2);
+    const ids = [...first.items, ...last.items].map((row) => row.id);
+    expect(new Set(ids).size).toBe(ASSESSMENT_PAGE_SIZE + 2);
   });
 });
-
 describe("getAssessmentEditor", () => {
   it("returns the assessment and its sections in order; null for foreign, trashed or malformed ids", async () => {
     const { id } = await create(USER_A);

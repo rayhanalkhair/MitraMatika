@@ -193,18 +193,20 @@ describe("GenerationForm", () => {
     expect(data.get("style")).toBe("langsung");
   });
 
-  it("allows figures until the teacher turns them off", async () => {
+  it("asks for no figures until the teacher allows them", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     await toQuestions();
     await userEvent.click(screen.getByText("Opsi lain"));
     const figures = screen.getByRole("group", { name: "Gambar" });
     expect(
-      within(figures).getByRole<HTMLInputElement>("radio", { name: "Boleh bergambar" })
+      within(figures).getByRole<HTMLInputElement>("radio", { name: "Tanpa gambar" })
         .checked,
     ).toBe(true);
-    await userEvent.click(within(figures).getByRole("radio", { name: "Tanpa gambar" }));
+    await userEvent.click(
+      within(figures).getByRole("radio", { name: "Boleh bergambar" }),
+    );
     await send();
-    expect(actionMock.fn.mock.calls[0][1].get("figures")).toBe("off");
+    expect(actionMock.fn.mock.calls[0][1].get("figures")).toBe("auto");
   });
 
   it("offers decorative pictures only when the feature is on, off by default", async () => {
@@ -230,10 +232,28 @@ describe("GenerationForm", () => {
     expect(actionMock.fn.mock.calls[0][1].get("pictures")).toBe("on");
   });
 
+  it.each([
+    ["Tingkat berpikir", /^LOTS: mengingat/],
+    ["Gaya soal", /^Kontekstual: soal cerita/],
+    ["Gambar", /^Boleh bergambar: soal yang cocok/],
+    ["Gambar ilustrasi", /^Ya: soal cerita/],
+  ])("keeps the explanation of %s behind a help button", async (label, text) => {
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" pictures>
+        {null}
+      </GenerationForm>,
+    );
+    await toQuestions();
+    await userEvent.click(screen.getByText("Opsi lain"));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await press(`Penjelasan: ${label}`);
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(text);
+  });
+
   it("announces how the chosen number of questions is split over the levels", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     await toQuestions();
-    const plan = screen.getByText("1 LOTS, 2 MOTS, 2 HOTS");
+    const plan = screen.getByText("1 LOTS, 2 MOTS, 2 HOTS", { selector: "p" });
     expect(plan.getAttribute("aria-live")).toBe("polite");
     await fewer(3);
     expect(plan.textContent).toBe("0 LOTS, 1 MOTS, 1 HOTS");
@@ -515,7 +535,7 @@ describe("GenerationForm", () => {
     expect(panelText()).toContain("Pilihan ganda3 soal");
     expect(panelText()).toContain("Jumlah soal3 soal");
     await toQuestions();
-    expect(screen.getByText("1 LOTS, 1 MOTS, 1 HOTS")).toBeTruthy();
+    expect(screen.getByText("1 LOTS, 1 MOTS, 1 HOTS", { selector: "p" })).toBeTruthy();
     await send();
     expect(actionMock.fn.mock.calls[0][1].get("count")).toBe("3");
   });
@@ -616,8 +636,8 @@ describe("GenerationForm steps", () => {
   );
   const current = () =>
     within(screen.getByRole("list", { name: "Langkah" }))
-      .getAllByRole("listitem")
-      .find((item) => item.getAttribute("aria-current") === "step")?.textContent;
+      .getAllByRole("button")
+      .find((step) => step.getAttribute("aria-current") === "step")?.textContent;
 
   it("lists the three steps and marks the current one", async () => {
     renderWithIntl(form());
@@ -648,6 +668,29 @@ describe("GenerationForm steps", () => {
     expect(names()).toEqual(first);
   });
 
+  it("points the step buttons backward and forward with arrows", () => {
+    renderWithIntl(form());
+    const button = (name: string) => screen.getByRole("button", { name, hidden: true });
+    for (const name of ["Lanjut ke Soal", "Lanjut ke Ringkasan"]) {
+      expect(button(name).lastElementChild?.getAttribute("class")).toContain(
+        "lucide-arrow-right",
+      );
+    }
+    for (const name of ["Kembali ke Topik", "Kembali ke Soal"]) {
+      expect(button(name).firstElementChild?.getAttribute("class")).toContain(
+        "lucide-arrow-left",
+      );
+    }
+  });
+
+  it("keeps each step's name for screen readers only", () => {
+    renderWithIntl(form());
+    for (const name of ["Topik", "Soal", "Ringkasan"]) {
+      const heading = screen.getByRole("heading", { level: 2, name, hidden: true });
+      expect(heading.className).toBe("sr-only");
+    }
+  });
+
   it("moves focus to the heading of the step it opens", async () => {
     renderWithIntl(form());
     const heading = (name: string) => screen.getByRole("heading", { level: 2, name });
@@ -661,16 +704,95 @@ describe("GenerationForm steps", () => {
     expect(document.activeElement).toBe(heading("Topik"));
   });
 
-  it("offers only the steps already passed in the step list", async () => {
+  const stepButton = (name: RegExp) =>
+    within(screen.getByRole("list", { name: "Langkah" })).getByRole("button", { name });
+
+  it("draws every step as a button, joined by a line filled up to the current one", async () => {
     renderWithIntl(form());
-    const list = () => within(screen.getByRole("list", { name: "Langkah" }));
-    expect(list().queryAllByRole("button")).toHaveLength(0);
+    const list = screen.getByRole("list", { name: "Langkah" });
+    expect(within(list).getAllByRole("button")).toHaveLength(3);
+    const lines = () =>
+      [...list.querySelectorAll("[data-connector]")].map((line) =>
+        line.getAttribute("data-connector"),
+      );
+    expect(lines()).toEqual(["ahead", "ahead"]);
+    await toQuestions();
+    expect(lines()).toEqual(["done", "ahead"]);
+  });
+
+  it("goes back to any earlier step from the step list", async () => {
+    renderWithIntl(form());
     await toQuestions();
     await toSummary();
-    expect(list().getAllByRole("button")).toHaveLength(2);
-    await userEvent.click(list().getByRole("button", { name: /Topik/ }));
+    await userEvent.click(stepButton(/Topik/));
     expect(current()).toBe("1Topik");
-    expect(list().queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("goes forward from the step list past the steps that are filled in", async () => {
+    renderWithIntl(form());
+    await userEvent.click(stepButton(/Ringkasan/));
+    await waitFor(() => {
+      expect(current()).toBe("3Ringkasan");
+    });
+    expect(actionMock.fn).not.toHaveBeenCalled();
+  });
+
+  it("stops at the first step that fails, with its error", async () => {
+    renderWithIntl(<GenerationForm selectedTopic={null}>{null}</GenerationForm>);
+    await userEvent.click(stepButton(/Ringkasan/));
+    expect(await screen.findByText("Pilih satu topik terlebih dahulu.")).toBeTruthy();
+    expect(current()).toBe("1Topik");
+  });
+
+  it("puts the topic error above the topics and brings it into view", async () => {
+    const scrolled: Element[] = [];
+    // jsdom has no scrollIntoView.
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value(this: Element) {
+        scrolled.push(this);
+      },
+    });
+    try {
+      renderWithIntl(
+        <GenerationForm selectedTopic={null}>
+          <p>Daftar topik</p>
+        </GenerationForm>,
+      );
+      await userEvent.click(stepButton(/Ringkasan/));
+      const error = await screen.findByText("Pilih satu topik terlebih dahulu.");
+      expect(
+        error.compareDocumentPosition(screen.getByText("Daftar topik")) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      await waitFor(() => {
+        expect(scrolled).toContain(error);
+      });
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
+  it("stops at the questions when they fail on the way to the summary", async () => {
+    renderWithIntl(form());
+    await toQuestions();
+    await fewer(5);
+    await userEvent.click(stepButton(/Topik/));
+    await userEvent.click(stepButton(/Ringkasan/));
+    expect(await screen.findByText("Pilih jumlah soal 1 sampai 20.")).toBeTruthy();
+    expect(current()).toBe("2Soal");
+  });
+
+  it("goes no further than the questions from the step list when nothing is left today", async () => {
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" quota={{ limit: 30, remaining: 0 }}>
+        <input type="hidden" name="topic" value="spldv" />
+      </GenerationForm>,
+    );
+    await userEvent.click(stepButton(/Ringkasan/));
+    await waitFor(() => {
+      expect(current()).toBe("2Soal");
+    });
   });
 
   it("summarises the choices, and Ubah opens a step on its first field", async () => {
@@ -696,7 +818,7 @@ describe("GenerationForm steps", () => {
     await press("Ubah bagian Soal");
     expect(current()).toBe("2Soal");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Kurangi Pilihan ganda" }),
+      screen.getByRole("button", { name: "Tambah jenis soal" }),
     );
   });
 
@@ -1028,7 +1150,7 @@ describe("GenerationForm with the real topic picker", () => {
         ["topic", "spldv"],
         ["topic-choice", "spldv"],
         ...questionEntries,
-        ["figures", "auto"],
+        ["figures", "off"],
       ]);
     });
   });
@@ -1054,7 +1176,7 @@ describe("GenerationForm with the real topic picker", () => {
     await press("Kembali ke Topik");
     await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
     await toQuestions();
-    expect(radio("Boleh bergambar").checked).toBe(true);
+    expect(radio("Tanpa gambar").checked).toBe(true);
     expect(radio("Boleh bergambar").disabled).toBe(false);
   });
 
@@ -1302,6 +1424,7 @@ describe("GenerationForm with the real topic picker", () => {
       await chooseOption(screen.getByRole("combobox", { name: "Materi" }), "Buku SPLDV");
       await foundLine();
       expect(cardTitle("Pilih topik")).toHaveLength(0);
+      expect(cardTitle("Topik")[0].className).toContain("sr-only");
       await userEvent.click(change());
       expect(cardTitle("Pilih topik")).toHaveLength(1);
     });
@@ -1491,6 +1614,17 @@ describe("GenerationForm with the real topic picker", () => {
       await next();
       expect(await screen.findByText("Pilih satu topik terlebih dahulu.")).toBeTruthy();
       expect(heading()).toBeNull();
+    });
+
+    it("waits for the topic when the summary step is pressed early, then continues", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await userEvent.click(
+        within(screen.getByRole("list", { name: "Langkah" })).getByRole("button", {
+          name: /Ringkasan/,
+        }),
+      );
+      expect(await screen.findByRole("button", { name: "Buat soal" })).toBeTruthy();
     });
 
     it("asks only for the material while the selection is incomplete", async () => {

@@ -53,7 +53,7 @@ export default async function SolveSessionPage({
         title={t("sessionTitle")}
         actions={<TrashSolverSessionButton sessionId={session.id} />}
       />
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <SolutionView session={session} />
         <RecentSessions sessions={recent} currentId={session.id} />
       </div>

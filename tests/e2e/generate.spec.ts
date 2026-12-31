@@ -127,7 +127,10 @@ test.describe("Buat Soal topic picker", () => {
     await expect(page.getByRole("radio", { name: "Sedang" })).toBeChecked();
     await expect(page.getByRole("group", { name: "Tingkat berpikir" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Campuran" })).toBeChecked();
-    await expect(page.getByText("1 LOTS, 2 MOTS, 2 HOTS", { exact: true })).toBeVisible();
+    // The summary beside the steps says the same; this is the line under the choices.
+    await expect(
+      page.locator("p", { hasText: /^1 LOTS, 2 MOTS, 2 HOTS$/ }),
+    ).toBeVisible();
     // The style sits under "Opsi lain"; the opened section is scanned too.
     await page.getByText("Opsi lain").click();
     await expect(page.getByRole("radio", { name: "Kontekstual" })).toBeChecked();

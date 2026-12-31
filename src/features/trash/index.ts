@@ -70,3 +70,7 @@ export type {
   SolverSessionPurgeCounts,
   TrashedSolverSession,
 } from "./service/solver-trash";
+export { getTrashPage } from "./service/trash-page";
+export type { TrashEntry, TrashPage } from "./service/trash-page";
+export { TRASH_PAGE_SIZE, trashQuerySchema } from "./schema/trash-query";
+export type { TrashKind, TrashQuery } from "./schema/trash-query";

@@ -246,7 +246,7 @@ function excerpt(text: string): string {
 /** The owner's trashed sessions, most recently deleted first. */
 export async function listTrashedSolverSessions(
   db: AnyDb,
-  input: { ownerId: string; now: Date },
+  input: { ownerId: string; now: Date; ids?: string[] },
 ): Promise<TrashedSolverSession[]> {
   const { ownerId, now } = input;
   const rows = await db
@@ -260,7 +260,13 @@ export async function listTrashedSolverSessions(
       purgeAfter: solverSessions.purgeAfter,
     })
     .from(solverSessions)
-    .where(and(eq(solverSessions.ownerId, ownerId), isNotNull(solverSessions.deletedAt)))
+    .where(
+      and(
+        eq(solverSessions.ownerId, ownerId),
+        isNotNull(solverSessions.deletedAt),
+        input.ids && inArray(solverSessions.id, input.ids),
+      ),
+    )
     .orderBy(desc(solverSessions.deletedAt), asc(solverSessions.id));
   if (rows.length === 0) return [];
   const solutions = await db

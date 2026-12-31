@@ -193,11 +193,11 @@ export const generationFormSchema = z
     style: z
       .string()
       .transform((v) => GENERATION_STYLES.find((s) => s === v) ?? "kontekstual"),
-    // On unless turned off: every document carries the figures.
+    // Off unless allowed.
     figures: z
       .string()
-      .default("auto")
-      .transform((v) => FIGURE_MODES.find((m) => m === v) ?? "auto"),
+      .default("off")
+      .transform((v) => FIGURE_MODES.find((m) => m === v) ?? "off"),
     // Off unless turned on.
     pictures: z
       .string()
@@ -302,7 +302,7 @@ export function generationFormDefaults(
     difficulty: "sedang",
     level: "mix",
     style: "kontekstual",
-    figures: "auto",
+    figures: "off",
     pictures: "off",
     source: "topic",
     materialId: "",
@@ -334,7 +334,7 @@ export function generationFormValues(data: FormData): GenerationFormValues {
     difficulty: stringOr(data.get("difficulty"), "sedang"),
     level: stringOr(data.get("level"), "mix"),
     style: stringOr(data.get("style"), "kontekstual"),
-    figures: stringOr(data.get("figures"), "auto"),
+    figures: stringOr(data.get("figures"), "off"),
     pictures: stringOr(data.get("pictures"), "off"),
     source: text(data, "source") === "material" ? "material" : "topic",
     materialId: text(data, "materialId"),

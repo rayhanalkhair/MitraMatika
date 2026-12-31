@@ -61,8 +61,15 @@ export function unescapeLiteralBreaks(text: string): string {
   return text.includes("\\") ? text.replace(ESCAPE, replacement) : text;
 }
 
-/** The escapes of a whole text, leaving the contents of `$...$` and `$$...$$` as they are. */
-export function normalizeAiText(text: string): string {
+// "Berapa panjangnya?." is one mark too many; "?..." is meant.
+const EXTRA_STOP = /([?!])\.(?=\s|$)/g;
+
+/**
+ * The escapes of a whole text, leaving the contents of `$...$` and `$$...$$` as they are, and
+ * without a full stop after a question or exclamation mark.
+ */
+export function normalizeAiText(raw: string): string {
+  const text = raw.replace(EXTRA_STOP, "$1");
   if (!text.includes("\\")) return text;
   const guarded = text.replace(/\\\$/g, ESCAPED_DOLLAR);
   const converted = guarded.replace(

@@ -24,7 +24,15 @@ const KEY = "materials/u/m/source.pdf";
 const pdf = (name = "Buku guru.pdf", size = 4) =>
   new File([new Uint8Array(size)], name, { type: "application/pdf" });
 
+let touch = false;
+
 beforeEach(() => {
+  touch = false;
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: touch && query === "(pointer: coarse)",
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   vi.clearAllMocks();
   mocks.start.mockResolvedValue({
     ok: true,
@@ -44,17 +52,30 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe("UploadDropzone", () => {
-  it("shows the privacy notice, the storage meter and labelled inputs (file and camera)", () => {
+  it("shows the privacy notice, the storage meter and a labelled file input", () => {
     renderWithIntl(<UploadDropzone usedBytes={120 * 1024 * 1024} />);
     expect(screen.getByText(/data pribadi siswa/)).toBeTruthy();
     expect(screen.getByText(/120 MB dari 300 MB terpakai/)).toBeTruthy();
     const file = screen.getByLabelText("Pilih berkas");
     expect(file.getAttribute("type")).toBe("file");
-    expect(file.getAttribute("accept")).toContain(".docx");
-    expect(file.getAttribute("accept")).toContain("application/pdf");
+    expect(file.getAttribute("accept")?.split(",").sort()).toEqual([
+      ".docx",
+      ".jpeg",
+      ".jpg",
+      ".pdf",
+      ".png",
+    ]);
+    // A computer's camera button would open the same window.
+    expect(screen.queryByLabelText("Ambil foto")).toBeNull();
+  });
+
+  it("offers the camera on a phone", () => {
+    touch = true;
+    renderWithIntl(<UploadDropzone usedBytes={0} />);
     const camera = screen.getByLabelText("Ambil foto");
     expect(camera.getAttribute("capture")).toBe("environment");
     expect(camera.getAttribute("accept")).toBe("image/jpeg,image/png");

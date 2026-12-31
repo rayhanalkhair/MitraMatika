@@ -14,7 +14,6 @@
     "skipToContent": "Skip to main content",
     "sidebarNavLabel": "Main menu",
     "collapseMenu": "Collapse menu",
-    "expandMenu": "Expand menu",
     "hideMenu": "Hide menu",
     "showMenu": "Show menu",
     "bottomNavLabel": "Bottom menu",
@@ -40,7 +39,42 @@
     "comingSoon": "Coming soon",
     "soonBadge": "Soon",
     "selectSearch": "Search options",
-    "selectEmpty": "Nothing matches"
+    "selectEmpty": "Nothing matches",
+    "date": {
+      "pick": "Choose a date",
+      "format": "dd/mm/yyyy",
+      "previous": "Previous month",
+      "next": "Next month",
+      "clear": "Clear",
+      "today": "Today",
+      "invalid": "Not a date. Write it as dd/mm/yyyy, for example 25/08/2026."
+    },
+    "filterBar": {
+      "title": "Filter",
+      "close": "Close filters",
+      "cancel": "Cancel",
+      "apply": "Apply",
+      "active": "Active filters",
+      "remove": "Remove filter: {label}",
+      "reset": "Reset"
+    },
+    "view": {
+      "label": "View",
+      "card": "Cards",
+      "list": "List"
+    },
+    "modal": {
+      "close": "Close",
+      "unsaved": "Your input is not saved.",
+      "stay": "Go back",
+      "discard": "Close without saving"
+    },
+    "pagination": {
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page, number, ::group-off}"
+    },
+    "hintLabel": "Explanation: {label}"
   },
   "buatSoal": {
     "gradeLegend": "Grade",
@@ -61,7 +95,6 @@
     "clearSearch": "Clear search",
     "selectedHeading": "Selected topic",
     "selectedElement": "Element",
-    "clearSelection": "Clear selection",
     "nothingSelected": "No topic selected yet.",
     "sourcePrefix": "Source:",
     "versionWord": "version",
@@ -70,8 +103,7 @@
     "unavailableEmpty": "The topic list is not available yet. The curriculum has not been activated; contact the developer.",
     "unavailableError": "The topic list could not be loaded. Try reloading the page.",
     "elementsLegend": "Element",
-    "topicCount": "{count, plural, one {# topic} other {# topics}}",
-    "changeElement": "Change element"
+    "topicCount": "{count, plural, one {# topic} other {# topics}}"
   },
   "generate": {
     "pageDescription": "Choose a grade and a topic, then set the number and difficulty of the questions.",
@@ -264,8 +296,8 @@
       "count": "Number of questions",
       "countValue": "{count, plural, one {# question} other {# questions}}",
       "none": "Not chosen yet",
-      "notFromMaterial": "Not used when questions come from a material",
-      "remainderAfter": "Left today after this request: {remaining, number} of {limit, number} questions",
+      "notFromMaterial": "Not used",
+      "remainderAfter": "Left after this request: {remaining, number} of {limit, number} questions",
       "edit": "Change",
       "editTopic": "Change the Topic section",
       "editQuestions": "Change the Questions section",
@@ -288,20 +320,13 @@
     "emptyAction": "Create questions",
     "search": {
       "label": "Search questions",
-      "placeholder": "Search question words or TP code",
-      "submit": "Search"
+      "placeholder": "Search question words or TP code"
     },
     "pagination": {
       "label": "Question bank pages",
-      "previous": "Previous",
-      "next": "Next",
-      "page": "Page {page, number, ::group-off}",
       "showing": "Showing {first, number, ::group-off}–{last, number, ::group-off} of {total, number, ::group-off} questions"
     },
     "filters": {
-      "heading": "Filter",
-      "open": "Filter",
-      "close": "Close filters",
       "apply": "Apply",
       "reset": "Reset",
       "all": "All",
@@ -321,8 +346,6 @@
         "oldest": "Oldest",
         "difficulty": "Difficulty"
       },
-      "active": "Active filters",
-      "remove": "Remove filter: {label}",
       "unknown": "Unknown",
       "origins": {
         "generated": "AI generated",
@@ -334,7 +357,8 @@
         "from": "From {date}",
         "to": "To {date}"
       },
-      "stimulus": "Stimulus sets only"
+      "stimulus": "Stimulus sets only",
+      "form": "Search and filter questions"
     },
     "noMatch": "No questions match",
     "noMatchHint": "Try other keywords or remove some filters.",
@@ -377,27 +401,24 @@
       }
     },
     "historyLink": "Version history",
-    "set": "Stimulus set"
+    "set": "Stimulus set",
+    "table": {
+      "question": "Question",
+      "type": "Type",
+      "level": "Level",
+      "status": "Status",
+      "saved": "Saved",
+      "actions": "Actions",
+      "passed": "Passed"
+    }
   },
   "trash": {
     "title": "Trash",
     "heading": "Trash",
-    "description": "Questions, assessments, document templates, materials and folders you delete stay here for 30 days, then are deleted for good.",
+    "description": "Questions, assessments, document templates, materials, folders and solved problems you delete are kept here for 30 days, then deleted for good.",
     "empty": "The trash is empty",
-    "emptyHint": "Questions, assessments, templates, materials and folders you move to the trash show here for 30 days.",
-    "listLabel": "Questions in the trash",
-    "sections": {
-      "questions": "Questions",
-      "assessments": "Assessments",
-      "templates": "Document templates",
-      "materials": "Learning materials",
-      "folders": "Material folders",
-      "solverSessions": "Solved problems"
-    },
-    "assessmentListLabel": "Assessments in the trash",
-    "templateListLabel": "Templates in the trash",
-    "deletedOn": "Deleted {date}",
-    "daysLeft": "{days, plural, =0 {Deleted at the next cleanup} one {# day left before it is deleted for good} other {# days left before it is deleted for good}}",
+    "emptyHint": "What you move to the trash shows here for 30 days.",
+    "daysLeft": "{days, plural, =0 {At the next cleanup} one {# day left} other {# days left}}",
     "keptWhilePinned": "Kept while the assessments {assessments} use it",
     "restore": "Restore",
     "restoreLabel": "Restore question: {topic}",
@@ -487,9 +508,6 @@
       "folderNotEmpty": "This folder still holds materials or subfolders. Move them or trash them first.",
       "solverSessionGone": "This problem is no longer in the trash. Reload the page."
     },
-    "materialListLabel": "Materials in the trash",
-    "folderListLabel": "Folders in the trash",
-    "solverSessionListLabel": "Solved problems in the trash",
     "material": {
       "restoreLabel": "Restore material: {title}",
       "deleteForeverLabel": "Delete for good, material: {title}",
@@ -525,8 +543,6 @@
       "working": "Moving…"
     },
     "moveFolder": {
-      "button": "Move to trash",
-      "buttonLabel": "Move to trash: {name}",
       "title": "Move the folder to the trash?",
       "description": "This empty folder leaves the list. You can restore it from the trash for 30 days.",
       "cancel": "Cancel",
@@ -554,6 +570,47 @@
       "cancel": "Cancel",
       "confirm": "Move to trash",
       "working": "Moving…"
+    },
+    "kept": "Kept",
+    "table": {
+      "label": "Items in the trash",
+      "kind": "Type",
+      "name": "Name",
+      "deleted": "Deleted",
+      "left": "Time left",
+      "actions": "Actions",
+      "deletedPrefix": "Deleted"
+    },
+    "kinds": {
+      "question": "Question",
+      "assessment": "Assessment",
+      "template": "Template",
+      "material": "Material",
+      "folder": "Folder",
+      "solver_session": "Solved problem"
+    },
+    "noMatch": "Nothing matches",
+    "noMatchHint": "Change the search words or the filters.",
+    "noMatchAction": "Remove all filters",
+    "pagination": {
+      "label": "Trash pages",
+      "showing": "{first}-{last} of {total}"
+    },
+    "filters": {
+      "form": "Search and filter the trash",
+      "search": "Search by name",
+      "kind": "Type",
+      "all": "All",
+      "from": "Deleted from",
+      "to": "Deleted to",
+      "sort": "Sort",
+      "newest": "Recently deleted",
+      "soonest": "Purged soonest",
+      "count": "{count, plural, one {# item} other {# items}}",
+      "countFiltered": "{matching} of {total} items",
+      "pillQ": "Search: {q}",
+      "pillFrom": "From {date}",
+      "pillTo": "To {date}"
     }
   },
   "beranda": {
@@ -1188,15 +1245,12 @@
     "templates": {
       "heading": "Document templates",
       "description": "School letterhead, logo and print format for question papers, answer keys and solutions. The default template is used for new assessments.",
-      "empty": "No templates yet. Create the first one below.",
+      "empty": "No templates yet.",
       "loadFailed": "The document templates could not be loaded. Reload this page to try again.",
       "listLabel": "Templates",
       "defaultBadge": "Default",
       "makeDefault": "Make default: {name}",
-      "makeDefaultShort": "Make default",
       "edit": "Edit: {name}",
-      "editShort": "Edit",
-      "newTemplate": "New template",
       "editHeading": "Edit template",
       "newHeading": "New template",
       "submit": "Save template",
@@ -1274,12 +1328,17 @@
         "schoolPlaceholder": "School name",
         "logoAlt": "School logo",
         "subject": "Subject: {subject}"
-      }
+      },
+      "create": "New template"
     },
     "language": {
       "heading": "Language",
       "description": "Choose the display language of the app. Generated questions stay in Indonesian.",
       "groupLabel": "Display language"
+    },
+    "tabs": {
+      "label": "Settings sections",
+      "delete": "Delete account"
     }
   },
   "privacy": {
@@ -1307,17 +1366,16 @@
     "studentsTitle": "No student data",
     "students": "MitraMatika does not collect student data. Do not write student names or other personal student data in the app; such data must never be sent to any AI service.",
     "deleteTitle": "Deleting your account",
-    "delete": "You can delete your account at any time in Settings, under Account. Your account, your sessions, your questions and the rest of your work are deleted with it, including your files in Cloudflare R2; if some files fail to be deleted, the rest can no longer be opened through the app. What remains: a record that an account was deleted, which holds no name or email, only a one-way scrambled form of the account ID; earlier activity and error records, with your account ID removed; and the weekly database backups, which keep a copy of your data for up to 8 weeks until they are deleted. Resend keeps its own log of the emails it sent you.",
+    "delete": "You can delete your account at any time in Settings, under Delete account. Your account, your sessions, your questions and the rest of your work are deleted with it, including your files in Cloudflare R2; if some files fail to be deleted, the rest can no longer be opened through the app. What remains: a record that an account was deleted, which holds no name or email, only a one-way scrambled form of the account ID; earlier activity and error records, with your account ID removed; and the weekly database backups, which keep a copy of your data for up to 8 weeks until they are deleted. Resend keeps its own log of the emails it sent you.",
     "back": "Back to sign in"
   },
   "assessments": {
     "list": {
       "description": "Assemble questions from the question bank into an exam paper.",
       "newHeading": "New assessment",
-      "listHeading": "Your assessments",
       "listLabel": "Assessment list",
       "empty": "No assessments yet",
-      "emptyHint": "Create your first assessment above, then add questions from the question bank.",
+      "emptyHint": "Press “Create assessment”, then add questions from the question bank.",
       "itemCount": "{count, plural, =0 {No questions yet} one {# question} other {# questions}}",
       "sectionCount": "{count, plural, one {# section} other {# sections}}",
       "updated": "Changed {date}",
@@ -1325,6 +1383,30 @@
       "status": {
         "draft": "Draft",
         "approved": "Approved"
+      },
+      "search": "Search titles",
+      "searchHint": "Search assessment titles",
+      "form": "Assessment filters",
+      "count": "{count, plural, one {# assessment} other {# assessments}}",
+      "countFiltered": "{matching} of {total} assessments",
+      "all": "All",
+      "noMatch": "No assessment matches",
+      "noMatchHint": "Change or reset the filters.",
+      "noMatchAction": "Reset filters",
+      "searchPill": "Search: {q}",
+      "table": {
+        "title": "Title",
+        "kind": "Type",
+        "grade": "Grade",
+        "items": "Questions",
+        "status": "Status",
+        "updated": "Changed",
+        "actions": "Actions"
+      },
+      "statusLabel": "Status",
+      "pagination": {
+        "label": "Assessment pages",
+        "showing": "Showing {first}–{last} of {total}"
       }
     },
     "kinds": {
@@ -1345,7 +1427,6 @@
       "templateHint": "Manage templates in Settings.",
       "examDate": "Date",
       "examDateHint": "Format dd/mm/yyyy, for example 25/08/2026 or 25082026.",
-      "examDatePick": "Pick a date",
       "duration": "Duration (minutes)",
       "instructions": "Instructions for students",
       "create": "Create assessment",
@@ -1414,7 +1495,16 @@
       "outline": "Question order",
       "outlineHint": "Use the buttons on each question to reorder or move it.",
       "locked": "This assessment is approved, so it cannot be changed. Reopen its approval to edit.",
-      "total": "{count, plural, =0 {No questions yet} one {# question} other {# questions}} in {sections, plural, one {# section} other {# sections}}"
+      "total": "{count, plural, =0 {No questions yet} one {# question} other {# questions}} in {sections, plural, one {# section} other {# sections}}",
+      "unsaved": "unsaved changes",
+      "tabsLabel": "Assessment sections",
+      "tabs": {
+        "questions": "Questions",
+        "details": "Details",
+        "scoring": "Scoring",
+        "approval": "Approval and export"
+      },
+      "more": "More actions"
     },
     "section": {
       "titleLabel": "Section title",
@@ -1429,7 +1519,8 @@
       "added": "Section added.",
       "empty": "No questions in this section yet.",
       "addQuestions": "Add questions from the question bank",
-      "removeNamed": "Remove section: {title}"
+      "removeNamed": "Remove section: {title}",
+      "toggle": "Show the questions of {title}"
     },
     "item": {
       "number": "Question {n}",
@@ -1452,7 +1543,6 @@
     },
     "picker": {
       "heading": "Add questions to {section}",
-      "close": "Close",
       "targetLabel": "Add to section",
       "select": "Select question {n}",
       "alreadyAdded": "Already in the assessment",
@@ -1533,6 +1623,7 @@
         "badTotalManual": "The total must be more than 0.",
         "unscored": "Question {n} has no points yet."
       },
+      "unsaved": "There are unsaved changes on the <link>{tab}</link> tab.",
       "refusedNotReady": "The assessment is not ready to approve. See the list of what needs fixing.",
       "refusedConflict": "The assessment changed since the page loaded. Check it again, then approve."
     },
@@ -1627,15 +1718,18 @@
         "busy": "The server is reading another file. Try again in a moment.",
         "appFull": "MitraMatika storage is full, so new uploads are paused for now. The admin has been told. Try again later.",
         "storageBusy": "Many files are being uploaded right now. Try again in a moment."
-      }
+      },
+      "folder": "Save in folder",
+      "noFolder": "No folder",
+      "running": "{count, plural, one {Uploading # file} other {Uploading # files}}: {percent}%",
+      "failedCount": "{count, plural, one {# file failed to upload} other {# files failed to upload}}"
     },
     "library": {
       "description": "Keep textbooks, teaching modules and scans as references for creating questions.",
       "openTrash": "Open the trash",
       "listLabel": "Materials",
-      "listHeading": "Your materials",
       "empty": "No materials yet.",
-      "emptyHint": "Upload your first textbook or teaching module with the upload box.",
+      "emptyHint": "Upload your first textbook or teaching module with the Upload material button.",
       "noMatches": "No materials match.",
       "resetFilters": "Clear filters",
       "pages": "{count, plural, one {# page} other {# pages}}",
@@ -1657,15 +1751,11 @@
       },
       "showing": "{first}–{last} of {total} materials",
       "pagination": {
-        "label": "Pages of the materials list",
-        "previous": "Previous",
-        "next": "Next",
-        "page": "Page {page}"
+        "label": "Pages of the materials list"
       },
       "search": {
         "label": "Search materials",
-        "placeholder": "Search titles or text",
-        "submit": "Search"
+        "placeholder": "Search titles or text"
       },
       "filters": {
         "label": "Filter materials",
@@ -1673,7 +1763,18 @@
         "year": "Academic year",
         "status": "Status",
         "any": "All",
-        "apply": "Apply"
+        "words": "Search: {q}"
+      },
+      "count": "{count, plural, one {# material} other {# materials}}",
+      "countFiltered": "{matching} of {total} materials",
+      "emptyFolder": "No materials in this folder yet.",
+      "emptyFolderHint": "Upload into this folder, or move a material here from its own page.",
+      "table": {
+        "title": "Title",
+        "kind": "File type",
+        "grade": "Grade",
+        "status": "Status",
+        "actions": "Actions"
       }
     },
     "storage": {
@@ -1696,15 +1797,6 @@
         "submit": "Create folder",
         "created": "Folder created."
       },
-      "current": {
-        "heading": "Manage this folder",
-        "name": "New name",
-        "rename": "Rename",
-        "renamed": "Folder renamed.",
-        "move": "Move to",
-        "moveSubmit": "Move folder",
-        "moved": "Folder moved."
-      },
       "errors": {
         "name": "A folder name is required (at most 80 characters).",
         "notFound": "This folder was not found. Reload the page.",
@@ -1714,6 +1806,29 @@
         "unauthenticated": "Your session has ended. Sign in again, then try again.",
         "generic": "Something went wrong. Try again.",
         "trashedSubfolders": "This folder still has a subfolder in the trash. Restore it or delete it for good first, then move the folder."
+      },
+      "hint": "Folders group your materials, like folders on a computer. They are optional.",
+      "open": "Open subfolders of {name}",
+      "close": "Close subfolders of {name}",
+      "choose": "Choose folder: {name}",
+      "menu": "Manage folder {name}",
+      "cancel": "Cancel",
+      "actions": {
+        "rename": "Rename",
+        "move": "Move",
+        "trash": "Delete"
+      },
+      "rename": {
+        "title": "Rename folder",
+        "name": "New name",
+        "submit": "Save name",
+        "done": "Folder renamed."
+      },
+      "move": {
+        "title": "Move folder {name}",
+        "parent": "Move to",
+        "submit": "Move folder",
+        "done": "Folder moved."
       }
     },
     "detail": {
@@ -1889,7 +2004,7 @@
     "left": "{left} of {limit} solves left today",
     "how": {
       "heading": "How it works",
-      "input": "Type the problem with a formula preview, or take a photo of it.",
+      "input": "Type the problem the usual way, or send a photo of it.",
       "confirm": "When part of a photo is not read clearly, you check and correct it first.",
       "verify": "You get the steps, the final answer, its units and rounding; the arithmetic is checked by machine where possible.",
       "another": "Ask for another method when you need one. Every solve counts toward the daily limit."
@@ -1900,22 +2015,23 @@
       "typeTab": "Type it",
       "photoTab": "Photo or image",
       "textLabel": "Problem text",
-      "textHint": "Write formulas between $ signs, for example $x^2 + 3x = 10$.",
       "count": "{count} of {max} characters",
-      "preview": "Formula preview",
-      "previewEmpty": "The problem preview appears here.",
       "submit": "Solve and check",
       "sending": "Sending the problem…",
-      "photoHint": "One problem per photo, upright and well lit. PNG or JPG.",
-      "privacy": "Do not photograph students' personal data.",
+      "photoHint": "One problem per photo, upright and well lit. JPG, JPEG or PNG.",
+      "privacy": "Make sure no student's name or marks are in the photo.",
       "camera": "Take a photo",
-      "gallery": "Choose an image",
+      "gallery": "Choose from gallery",
       "chosen": "Chosen: {name}",
       "sendPhoto": "Read the problem from the photo",
       "preparing": "Preparing the photo…",
       "uploading": "Uploading the photo… {percent}%",
       "checking": "Checking the photo…",
-      "visionLeft": "{left} of {cap} picture reads left today (OCR and problem photos)"
+      "visionLeft": "{left} of {cap} picture reads left today (OCR and problem photos)",
+      "placeholder": "Example: x^2 + 3x = 10, what is x?",
+      "pick": "Choose a photo",
+      "drop": "Drop a photo here, or paste it with Ctrl+V.",
+      "photoPreview": "Chosen photo"
     },
     "errors": {
       "empty": "Write the problem first.",
@@ -1923,7 +2039,7 @@
       "limit": "All {limit} solves for today are used up. Try again tomorrow.",
       "noMore": "This problem already has {max} methods.",
       "pending": "Too many photos are still unfinished. Wait a moment, then try again.",
-      "type": "This file is not a PNG or JPG image.",
+      "type": "This file cannot be used. Choose a JPG, JPEG or PNG file.",
       "size": "The image is too large and cannot be made smaller. Choose another photo.",
       "image": "The image size cannot be read or is over the limit.",
       "missing": "The photo has not arrived yet. Try again.",
@@ -1996,6 +2112,40 @@
         "solving": "Being solved",
         "solved": "Solved",
         "failed": "Not solved"
+      },
+      "all": "See all"
+    },
+    "history": {
+      "title": "History",
+      "description": "Every problem you have sent.",
+      "form": "Search and filter the history",
+      "search": "Search problems",
+      "searchHint": "Search problems",
+      "status": "Status",
+      "kind": "Kind",
+      "from": "From date",
+      "to": "To date",
+      "all": "All",
+      "count": "{count, plural, one {# problem} other {# problems}}",
+      "countFiltered": "{matching} of {total} problems",
+      "pill": {
+        "q": "Search: {q}",
+        "from": "From {date}",
+        "to": "To {date}"
+      },
+      "solve": "Solve a problem",
+      "noMatch": "No problem matches",
+      "noMatchHint": "Change the search words or the filters.",
+      "noMatchAction": "Clear all filters",
+      "table": {
+        "problem": "Problem",
+        "kind": "Kind",
+        "status": "Status",
+        "sent": "Sent"
+      },
+      "pagination": {
+        "label": "History pages",
+        "showing": "{first}-{last} of {total}"
       }
     }
   }

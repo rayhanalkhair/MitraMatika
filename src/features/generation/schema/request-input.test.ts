@@ -46,14 +46,19 @@ describe("parseGenerationInput", () => {
     }
   });
 
-  it("asks for figures unless the teacher turns them off", () => {
-    const parse = (figures: string) =>
-      parseGenerationInput(form({ grade: "8", topic: "spldv", ...QUALITY, figures }));
-    for (const on of ["auto", "always", ""]) {
-      expect(parse(on)).toMatchObject({ value: { figures: "auto" } });
+  it("asks for figures only when the teacher allows them", () => {
+    const parse = (extra: Record<string, string>) => {
+      const parsed = parseGenerationInput(
+        form({ grade: "8", topic: "spldv", ...QUALITY, ...extra }),
+      );
+      return parsed.ok ? parsed.value : null;
+    };
+    expect(parse({ figures: "auto" })).toMatchObject({ figures: "auto" });
+    for (const figures of [undefined, "off", "always", ""]) {
+      expect(parse(figures === undefined ? {} : { figures })).not.toHaveProperty(
+        "figures",
+      );
     }
-    const off = parse("off");
-    expect(off.ok && off.value).not.toHaveProperty("figures");
   });
 
   it("reads the thinking level and the style, and falls back on unknown values", () => {
@@ -79,7 +84,6 @@ describe("parseGenerationInput", () => {
         count: 3,
         difficulty: "sulit",
         ...QUALITY,
-        figures: "auto",
       },
     });
   });
@@ -93,7 +97,6 @@ describe("parseGenerationInput", () => {
         count: 5,
         difficulty: "sedang",
         ...QUALITY,
-        figures: "auto",
       },
     });
   });
@@ -259,7 +262,7 @@ describe("generationFormSchema: client and server agree", () => {
       difficulty: "sedang",
       level: "mix",
       style: "kontekstual",
-      figures: "auto",
+      figures: "off",
       pictures: "off",
       source: "topic",
       materialId: "",

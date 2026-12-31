@@ -95,6 +95,8 @@ describe("RequestStatus", () => {
     const region = screen.getByRole("status");
     expect(region.textContent).toBe("Selesai");
     expect(region.querySelector(".sr-only")?.textContent).toBe("Selesai");
+    // A region with nothing to show takes no place (and no gap) on the page.
+    expect(region.className).toContain("has-[>.sr-only]:sr-only");
   });
 
   it("draws a progress bar for a running job beside its text", () => {

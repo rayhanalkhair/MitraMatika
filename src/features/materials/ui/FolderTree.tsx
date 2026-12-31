@@ -1,39 +1,49 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useId, useState, type SubmitEvent } from "react";
-import { ChevronDown, Folder, FolderOpen } from "lucide-react";
-import { SearchableSelect } from "@/components/ui/combobox";
-import { TrashFolderButton } from "@/features/trash/ui/TrashFolderButton";
-import { cn } from "@/lib/utils";
+import { Menu } from "@base-ui/react/menu";
 import {
-  createFolderAction,
-  moveFolderAction,
-  renameFolderAction,
-  type FolderActionState,
-} from "../actions/folders";
-import { MAX_FOLDER_NAME, type MaterialQuery } from "../schema/library";
+  ChevronRight,
+  Ellipsis,
+  Folder,
+  FolderInput,
+  FolderOpen,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { destructiveTextClass } from "@/components/ui/destructive";
+import { HintTip } from "@/components/ui/hint-tip";
+import { Modal } from "@/components/ui/modal";
+import { TrashFolderDialog } from "@/features/trash/ui/TrashFolderDialog";
+import { cn } from "@/lib/utils";
+import type { MaterialQuery } from "../schema/library";
 import type { FolderItem } from "../service/library";
-import { fieldOf } from "./form-field";
+import { FolderForm, type FolderTask } from "./FolderForm";
 import { LiveNotice, type Notice } from "./LiveNotice";
 import { materialsHref } from "./materials-href";
-import { control, primaryButton, secondaryButton } from "./styles";
-
-const TOP = "";
+import { iconButton, secondaryButton } from "./styles";
 
 const linkClass = (current: boolean) =>
   cn(
-    "flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+    "flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
     current ? "bg-accent text-primary" : "text-foreground",
   );
 
+const squareClass =
+  "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-popup-open:bg-accent";
+
+const itemClass =
+  "flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm font-medium select-none data-highlighted:bg-secondary";
+
+type Task = FolderTask | { type: "trash"; folder: FolderItem };
+
 /**
- * The folders (one level of subfolders): links that filter the list, and for the folder being
- * viewed, rename, move and move-to-trash (an empty folder only). A form adds a folder at the top
- * level or inside a top-level folder. Outcomes are announced in the live regions. The whole block is
- * folded unless the page opens on a folder, and then stays as the teacher leaves it.
+ * The folders (one level of subfolders): links that filter the list. Parents start closed, except
+ * the one around the folder being viewed. Each folder has a menu to rename, move and trash it; the
+ * head's button adds one. On a phone the list opens in a sheet.
  */
 export function FolderTree({
   folders,
@@ -43,260 +53,258 @@ export function FolderTree({
   query: MaterialQuery;
 }) {
   const t = useTranslations("materials.folders");
-  const router = useRouter();
-  const id = useId();
-  const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState(0);
-
-  const top = folders.filter((folder) => folder.parentId === null);
-  const childrenOf = (parentId: string) =>
-    folders.filter((folder) => folder.parentId === parentId);
   const current = folders.find((folder) => folder.id === query.folder) ?? null;
-  // Kept here, not derived from `current`: going back to "all materials" must not close the block
-  // under the teacher's pointer.
-  const [open, setOpen] = useState(current !== null);
+  const around = current?.parentId ?? null;
+  const [opened, setOpened] = useState<ReadonlySet<string>>(
+    () => new Set(around ? [around] : []),
+  );
+  const [seen, setSeen] = useState(around);
+  const [sheet, setSheet] = useState(false);
+  const [task, setTask] = useState<Task | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLButtonElement>(null);
 
-  const insideOptions = (parents: FolderItem[]) =>
-    parents.map((folder) => ({
-      value: folder.id,
-      label: t("create.inside", { name: folder.name }),
-    }));
+  // Arriving in another subfolder opens its parent; what the teacher opened stays open.
+  if (seen !== around) {
+    setSeen(around);
+    if (around) setOpened(new Set([...opened, around]));
+  }
 
-  async function run(
-    action: () => Promise<FolderActionState>,
-    success: string,
-    form?: HTMLFormElement,
-  ) {
-    setBusy(true);
+  // The pop-ups have no button of their own, so focus is put back by hand.
+  useEffect(() => {
+    if (task !== null) return;
+    const target = opener.current;
+    opener.current = null;
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      (target.isConnected ? target : addRef.current)?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [task]);
+
+  function start(next: Task) {
+    // From the sheet, the sheet closes first: its button is where focus can come back to.
+    if (sheet) opener.current = sheetRef.current;
+    setSheet(false);
     setNotice(null);
-    let result: FolderActionState;
-    try {
-      result = await action();
-    } catch {
-      // The request itself failed (network, a new deploy): nothing was confirmed.
-      result = { ok: false, error: "generic" };
-    } finally {
-      setBusy(false);
-    }
-    if (!result.ok) {
-      setNotice({ kind: "alert", text: t(`errors.${result.error}`) });
-      return;
-    }
-    if (form) {
-      form.reset();
-      setCreated((count) => count + 1);
-    }
-    setNotice({ kind: "status", text: success });
-    router.refresh();
+    setTask(next);
   }
 
-  function create(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const parent = fieldOf(form, "parentId", TOP);
-    void run(
-      () =>
-        createFolderAction({
-          name: fieldOf(form, "name"),
-          parentId: parent === TOP ? null : parent,
-        }),
-      t("create.created"),
-      form,
+  function toggle(id: string) {
+    const next = new Set(opened);
+    if (!next.delete(id)) next.add(id);
+    setOpened(next);
+  }
+
+  function row(folder: FolderItem, children: FolderItem[]) {
+    const open = opened.has(folder.id);
+    const active = query.folder === folder.id;
+    return (
+      <li key={folder.id} className="min-w-0">
+        <div className="flex min-w-0 items-center">
+          {children.length > 0 ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={t(open ? "close" : "open", { name: folder.name })}
+              onClick={() => {
+                toggle(folder.id);
+              }}
+              className={squareClass}
+            >
+              <ChevronRight
+                aria-hidden="true"
+                className={cn("size-4", open && "rotate-90")}
+              />
+            </button>
+          ) : (
+            folder.parentId === null && (
+              <span aria-hidden="true" className="w-11 shrink-0" />
+            )
+          )}
+          <Link
+            href={materialsHref(query, { folder: folder.id })}
+            aria-current={active ? "page" : undefined}
+            onClick={() => {
+              setSheet(false);
+            }}
+            className={linkClass(active)}
+          >
+            <Folder aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 break-words">{folder.name}</span>{" "}
+            <span aria-hidden="true" className="text-xs text-muted-foreground">
+              {folder.materialCount}
+            </span>
+            <span className="sr-only">{t("count", { count: folder.materialCount })}</span>
+          </Link>
+          <FolderMenu
+            folder={folder}
+            onOpen={(trigger) => {
+              opener.current = trigger;
+            }}
+            onPick={start}
+          />
+        </div>
+        {open && children.length > 0 && (
+          <ul className="ms-5 flex min-w-0 flex-col gap-1 border-s ps-7 pt-1">
+            {children.map((child) => row(child, []))}
+          </ul>
+        )}
+      </li>
     );
   }
 
-  function rename(event: SubmitEvent<HTMLFormElement>, folderId: string) {
-    event.preventDefault();
-    const name = fieldOf(event.currentTarget, "name");
-    void run(() => renameFolderAction({ folderId, name }), t("current.renamed"));
-  }
-
-  function move(event: SubmitEvent<HTMLFormElement>, folderId: string) {
-    event.preventDefault();
-    const parent = fieldOf(event.currentTarget, "parentId", TOP);
-    void run(
-      () => moveFolderAction({ folderId, parentId: parent === TOP ? null : parent }),
-      t("current.moved"),
-    );
-  }
+  const list = (
+    <nav aria-label={t("navLabel")} className="min-w-0">
+      <ul className="flex min-w-0 flex-col gap-1">
+        <li className="flex">
+          <Link
+            href={materialsHref(query, { folder: undefined })}
+            aria-current={query.folder === undefined ? "page" : undefined}
+            onClick={() => {
+              setSheet(false);
+            }}
+            className={linkClass(query.folder === undefined)}
+          >
+            <FolderOpen aria-hidden="true" className="size-4 shrink-0" />
+            {t("all")}
+          </Link>
+        </li>
+        {folders
+          .filter((folder) => folder.parentId === null)
+          .map((parent) =>
+            row(
+              parent,
+              folders.filter((folder) => folder.parentId === parent.id),
+            ),
+          )}
+      </ul>
+      {folders.length === 0 && (
+        <p className="px-2 py-2 text-sm text-muted-foreground">{t("empty")}</p>
+      )}
+    </nav>
+  );
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="min-w-0">
-      <details
-        open={open}
-        onToggle={(event) => {
-          setOpen(event.currentTarget.open);
+    <section aria-labelledby="folders-heading" className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 items-center gap-1">
+        <h2 id="folders-heading" className="font-heading text-lg font-semibold">
+          {t("heading")}
+        </h2>
+        <HintTip label={t("heading")}>{t("hint")}</HintTip>
+        <button
+          ref={addRef}
+          type="button"
+          aria-label={t("create.heading")}
+          title={t("create.heading")}
+          onClick={(event) => {
+            opener.current = event.currentTarget;
+            start({ type: "create" });
+          }}
+          className={`${iconButton} ml-auto`}
+        >
+          <Plus aria-hidden="true" className="size-4" />
+        </button>
+      </div>
+      <button
+        ref={sheetRef}
+        type="button"
+        aria-label={t("choose", { name: current?.name ?? t("all") })}
+        onClick={() => {
+          setSheet(true);
         }}
-        className="group min-w-0"
+        className={`${secondaryButton} justify-between xl:hidden`}
       >
-        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-          <h2 id={`${id}-heading`} className="font-heading text-lg font-semibold">
-            {t("heading")}
-          </h2>
-          <ChevronDown
-            aria-hidden="true"
-            className="size-4 shrink-0 group-open:rotate-180"
-          />
-        </summary>
-        <div className="mt-3 flex min-w-0 flex-col gap-4">
-          <nav aria-label={t("navLabel")}>
-            <ul className="flex min-w-0 flex-col gap-1">
-              <li>
-                <Link
-                  href={materialsHref(query, { folder: undefined })}
-                  aria-current={query.folder === undefined ? "page" : undefined}
-                  className={linkClass(query.folder === undefined)}
-                >
-                  <FolderOpen aria-hidden="true" className="size-4 shrink-0" />
-                  {t("all")}
-                </Link>
-              </li>
-              {top.map((folder) => (
-                <li key={folder.id} className="flex min-w-0 flex-col gap-1">
-                  <FolderLink folder={folder} query={query} />
-                  {childrenOf(folder.id).length > 0 && (
-                    <ul className="flex min-w-0 flex-col gap-1 ps-6">
-                      {childrenOf(folder.id).map((child) => (
-                        <li key={child.id}>
-                          <FolderLink folder={child} query={query} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {folders.length === 0 && (
-              <p className="px-3 text-sm text-muted-foreground">{t("empty")}</p>
-            )}
-          </nav>
+        <span className="flex min-w-0 items-center gap-2">
+          <Folder aria-hidden="true" className="size-4 shrink-0" />
+          <span className="truncate">{current?.name ?? t("all")}</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+      </button>
+      <LiveNotice notice={notice} />
+      <div className="max-xl:hidden">{list}</div>
 
-          <LiveNotice notice={notice} />
-
-          {current && (
-            <section
-              aria-labelledby={`${id}-current`}
-              className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 shadow-card"
-            >
-              <h3 id={`${id}-current`} className="font-heading font-semibold break-words">
-                {t("current.heading")}: {current.name}
-              </h3>
-              <form
-                key={`rename-${current.id}`}
-                onSubmit={(event) => {
-                  rename(event, current.id);
-                }}
-                className="flex min-w-0 flex-col gap-2"
-              >
-                <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-                  {t("current.name")}
-                  <input
-                    name="name"
-                    required
-                    maxLength={MAX_FOLDER_NAME}
-                    defaultValue={current.name}
-                    className={control}
-                  />
-                </label>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className={`${secondaryButton} self-start`}
-                >
-                  {t("current.rename")}
-                </button>
-              </form>
-              <form
-                key={`move-${current.id}`}
-                onSubmit={(event) => {
-                  move(event, current.id);
-                }}
-                className="flex min-w-0 flex-col gap-2"
-              >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <label htmlFor={`${id}-move`} className="text-sm font-medium">
-                    {t("current.move")}
-                  </label>
-                  <SearchableSelect
-                    id={`${id}-move`}
-                    name="parentId"
-                    defaultValue={current.parentId ?? TOP}
-                    options={[
-                      { value: TOP, label: t("create.topLevel") },
-                      ...insideOptions(top.filter((folder) => folder.id !== current.id)),
-                    ]}
-                    className={control}
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className={`${secondaryButton} self-start`}
-                >
-                  {t("current.moveSubmit")}
-                </button>
-              </form>
-              <TrashFolderButton folderId={current.id} name={current.name} />
-            </section>
-          )}
-
-          <form onSubmit={create} className="flex min-w-0 flex-col gap-2">
-            <h3 className="font-heading font-semibold">{t("create.heading")}</h3>
-            <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
-              {t("create.name")}
-              <input
-                name="name"
-                required
-                maxLength={MAX_FOLDER_NAME}
-                className={control}
-              />
-            </label>
-            <div className="flex min-w-0 flex-col gap-1">
-              <label htmlFor={`${id}-parent`} className="text-sm font-medium">
-                {t("create.parent")}
-              </label>
-              <SearchableSelect
-                // A native form reset does not reach it: a new one starts at the default again.
-                key={created}
-                id={`${id}-parent`}
-                name="parentId"
-                defaultValue={current?.parentId ?? current?.id ?? TOP}
-                options={[
-                  { value: TOP, label: t("create.topLevel") },
-                  ...insideOptions(top),
-                ]}
-                className={control}
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className={`${primaryButton} self-start`}
-            >
-              {t("create.submit")}
-            </button>
-          </form>
-        </div>
-      </details>
+      {sheet && (
+        <Modal open onOpenChange={setSheet} title={t("heading")}>
+          {list}
+        </Modal>
+      )}
+      {task?.type === "trash" && (
+        <TrashFolderDialog
+          folderId={task.folder.id}
+          viewed={task.folder.id === query.folder}
+          onClose={() => {
+            setTask(null);
+          }}
+        />
+      )}
+      {task && task.type !== "trash" && (
+        <FolderForm
+          task={task}
+          folders={folders}
+          current={current}
+          onClose={() => {
+            setTask(null);
+          }}
+          onDone={(text) => {
+            setTask(null);
+            setNotice({ kind: "status", text });
+          }}
+        />
+      )}
     </section>
   );
 }
 
-function FolderLink({ folder, query }: { folder: FolderItem; query: MaterialQuery }) {
+function FolderMenu({
+  folder,
+  onOpen,
+  onPick,
+}: {
+  folder: FolderItem;
+  onOpen: (trigger: HTMLElement) => void;
+  onPick: (task: Task) => void;
+}) {
   const t = useTranslations("materials.folders");
-  const current = query.folder === folder.id;
+  const pick = (type: "rename" | "move" | "trash") => () => {
+    onPick({ type, folder });
+  };
   return (
-    <Link
-      href={materialsHref(query, { folder: folder.id })}
-      aria-current={current ? "page" : undefined}
-      className={linkClass(current)}
-    >
-      <Folder aria-hidden="true" className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 break-words">{folder.name}</span>
-      <span className="shrink-0 text-xs text-muted-foreground">
-        {t("count", { count: folder.materialCount })}
-      </span>
-    </Link>
+    <Menu.Root>
+      <Menu.Trigger
+        onClick={(event) => {
+          onOpen(event.currentTarget);
+        }}
+        aria-label={t("menu", { name: folder.name })}
+        className={squareClass}
+      >
+        <Ellipsis aria-hidden="true" className="size-4" />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner align="end" sideOffset={4} className="z-50">
+          <Menu.Popup className="flex min-w-44 flex-col rounded-lg border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            <Menu.Item onClick={pick("rename")} className={itemClass}>
+              <Pencil aria-hidden="true" className="size-4 shrink-0" />
+              {t("actions.rename")}
+            </Menu.Item>
+            <Menu.Item onClick={pick("move")} className={itemClass}>
+              <FolderInput aria-hidden="true" className="size-4 shrink-0" />
+              {t("actions.move")}
+            </Menu.Item>
+            <Menu.Item
+              onClick={pick("trash")}
+              className={cn(itemClass, destructiveTextClass)}
+            >
+              <Trash2 aria-hidden="true" className="size-4 shrink-0" />
+              {t("actions.trash")}
+            </Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }

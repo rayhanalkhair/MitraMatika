@@ -3,7 +3,7 @@
 // the pages and forms.
 import { z } from "zod";
 
-export const MATERIAL_PAGE_SIZE = 20;
+export const MATERIAL_PAGE_SIZE = 10;
 export const MATERIAL_STATUSES = [
   "uploaded",
   "processing",

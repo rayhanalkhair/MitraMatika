@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { PageContainer } from "@/components/shell/PageContainer";
-import { PageHeader } from "@/components/shell/PageHeader";
 import {
   getApprovalState,
   getAssessmentEditor,
@@ -15,6 +14,7 @@ import {
   AssessmentEditor,
   type PickerData,
 } from "@/features/assessments/ui/AssessmentEditor";
+import { parseTab } from "@/features/assessments/ui/editor-href";
 import { requireAllowedUser } from "@/features/auth";
 import { bankQuerySchema } from "@/features/bank";
 import { getExportPanel } from "@/features/export";
@@ -49,6 +49,8 @@ export default async function AssessmentEditorPage({
   const raw = await searchParams;
   const pick = typeof raw.pick === "string" ? raw.pick : undefined;
   const since = parseSince(raw.since);
+  // The picker belongs to the questions, whatever the link says.
+  const tab = pick ? "questions" : parseTab(raw.tab);
   const query = bankQuerySchema.parse(raw);
 
   // One transaction under RLS as the signed-in teacher; every read also names the owner.
@@ -98,12 +100,10 @@ export default async function AssessmentEditorPage({
   const { view, picker, offered, templates, approval, exportPanel } = loaded;
   return (
     <PageContainer>
-      <PageHeader
-        title={view.assessment.title}
-        eyebrow={(await getTranslations("nav"))("penyusunAsesmen")}
-      />
       <AssessmentEditor
         view={view}
+        tab={tab}
+        since={since?.toISOString()}
         templates={templates.map(({ id: templateId, name, isDefault }) => ({
           id: templateId,
           name,

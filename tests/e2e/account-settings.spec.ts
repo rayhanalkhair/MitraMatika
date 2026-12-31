@@ -21,8 +21,8 @@ function dangerZone(page: Page) {
   return page.getByRole("region", { name: "Zona berbahaya" });
 }
 
-async function openSettings(page: Page) {
-  await page.goto("/settings");
+async function openSettings(page: Page, tab: "account" | "delete" = "account") {
+  await page.goto(`/settings?tab=${tab}`);
   await expect(page.getByRole("heading", { level: 1, name: "Pengaturan" })).toBeVisible({
     timeout: NAVIGATION_TIMEOUT,
   });
@@ -49,6 +49,10 @@ test.describe("Settings: account card", () => {
     await expect(card.getByLabel("Nama sekolah (opsional)")).toBeVisible();
     await expect(card.getByRole("heading", { name: "Ganti kata sandi" })).toHaveCount(0);
     await expect(card.getByLabel("Kata sandi saat ini")).toHaveCount(0);
+    await page
+      .getByRole("navigation", { name: "Bagian pengaturan" })
+      .getByRole("link", { name: "Hapus akun" })
+      .click();
     await expect(
       dangerZone(page).getByRole("button", { name: "Hapus akun", exact: true }),
     ).toBeVisible();
@@ -93,7 +97,7 @@ test.describe("Settings: account card", () => {
   test("the delete dialog refuses an address that is not the account's and can be cancelled", async ({
     page,
   }) => {
-    await openSettings(page);
+    await openSettings(page, "delete");
     const opener = dangerZone(page).getByRole("button", {
       name: "Hapus akun",
       exact: true,
@@ -112,7 +116,7 @@ test.describe("Settings: account card", () => {
     ).toBeVisible();
     await expect(input).toHaveAttribute("aria-invalid", "true");
     await expect(input).toBeFocused();
-    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page).toHaveURL(/\/settings\?tab=delete$/);
 
     await dialog.getByRole("button", { name: "Batal" }).click();
     await expect(dialog).toHaveCount(0);
@@ -136,12 +140,17 @@ test.describe("Settings: account card", () => {
       card.getByLabel("Nama lengkap", { exact: true }),
       card.getByLabel("Nama sekolah (opsional)"),
       card.getByRole("button", { name: "Simpan profil" }),
-      dangerZone(page).getByRole("button", { name: "Hapus akun", exact: true }),
     ];
     for (const control of controls) {
       const box = await control.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
+    await openSettings(page, "delete");
+    const opener = dangerZone(page).getByRole("button", {
+      name: "Hapus akun",
+      exact: true,
+    });
+    expect((await opener.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await dangerZone(page)
       .getByRole("button", { name: "Hapus akun", exact: true })
       .click();
@@ -160,6 +169,7 @@ test.describe("Settings: account card", () => {
         await openSettings(page);
         await expectNoAxeViolations(page, `/settings ${String(viewport.width)}`);
         await expectNoHorizontalScroll(page, `/settings ${String(viewport.width)}`);
+        await openSettings(page, "delete");
         await dangerZone(page)
           .getByRole("button", { name: "Hapus akun", exact: true })
           .click();

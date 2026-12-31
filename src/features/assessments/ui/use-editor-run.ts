@@ -71,5 +71,6 @@ export function useEditorRun() {
     setFocusIds([]);
   }, []);
 
-  return { pending, notice, problem, focusIds, clearFocus, run };
+  // `focusOn` asks for the same focus return without an action: a jump, a closed dialog.
+  return { pending, notice, problem, focusIds, focusOn: setFocusIds, clearFocus, run };
 }

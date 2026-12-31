@@ -357,7 +357,7 @@ export interface TrashedAssessment {
 /** The owner's trashed assessments, most recently deleted first, with what a delete takes. */
 export async function listTrashedAssessments(
   db: AnyDb,
-  input: { ownerId: string; now: Date },
+  input: { ownerId: string; now: Date; ids?: string[] },
 ): Promise<TrashedAssessment[]> {
   const { ownerId, now } = input;
   const rows = await db
@@ -369,7 +369,13 @@ export async function listTrashedAssessments(
       purgeAfter: assessments.purgeAfter,
     })
     .from(assessments)
-    .where(and(eq(assessments.ownerId, ownerId), isNotNull(assessments.deletedAt)))
+    .where(
+      and(
+        eq(assessments.ownerId, ownerId),
+        isNotNull(assessments.deletedAt),
+        input.ids && inArray(assessments.id, input.ids),
+      ),
+    )
     .orderBy(desc(assessments.deletedAt), asc(assessments.id));
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);

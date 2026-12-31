@@ -1,18 +1,25 @@
 "use client";
 
-import { useId, useRef, useState, type SubmitEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Camera, ImageUp, Keyboard, Sparkles } from "lucide-react";
-import { MathText } from "@/components/math/MathText";
+import { HintTip } from "@/components/ui/hint-tip";
 import { putFile } from "@/features/materials/ui/put-file";
 import {
   card,
-  control,
   noticeClass,
   primaryButton,
   secondaryButton,
 } from "@/features/materials/ui/styles";
+import { useTouchDevice } from "@/lib/use-touch-device";
 import { cn } from "@/lib/utils";
 import {
   finalizePhotoAction,
@@ -30,15 +37,20 @@ import { useSolverErrorText } from "./error-text";
 import { shrinkPhoto } from "./shrink-photo";
 
 type Tab = "text" | "photo";
+type PhotoKind = "photo" | "file";
 type Notice = { kind: "status" | "alert"; text: string } | null;
 
 const isPhotoMime = (type: string): type is SolverPhotoMime =>
   type === "image/png" || type === "image/jpeg";
 
+const allowed = (file: File) =>
+  isPhotoMime(file.type) &&
+  SOLVER_PHOTO_ACCEPT.split(",").some((end) => file.name.toLowerCase().endsWith(end));
+
 /**
- * The problem, typed (with a KaTeX preview) or as a photo (camera or gallery). A typed problem is
- * solved at once; a photo goes straight to storage with a signed PUT and is then read by the
- * vision model. Both take the teacher to the session page.
+ * The problem, typed plainly or as a photo. A typed problem is solved at once; a photo goes
+ * straight to storage with a signed PUT and is then read by the vision model. Both take the
+ * teacher to the session page.
  */
 export function SolverInput({
   solvesLeft,
@@ -53,11 +65,16 @@ export function SolverInput({
   const errorText = useSolverErrorText();
   const router = useRouter();
   const id = useId();
+  const touch = useTouchDevice();
   const [tab, setTab] = useState<Tab>("text");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const [photo, setPhoto] = useState<{ file: File; kind: "photo" | "file" } | null>(null);
+  const [photo, setPhoto] = useState<{
+    file: File;
+    kind: PhotoKind;
+    url: string;
+  } | null>(null);
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
     text: null,
     photo: null,
@@ -93,17 +110,42 @@ export function SolverInput({
     }
   }
 
-  function pick(kind: "photo" | "file", files: FileList | null) {
+  function pick(kind: PhotoKind, files: FileList | null | undefined) {
     const file = files?.[0];
-    if (!file) return;
-    if (!isPhotoMime(file.type)) {
+    if (!file || busy) return;
+    if (!allowed(file)) {
       setPhoto(null);
       setNotice({ kind: "alert", text: errorText("type") });
       return;
     }
     setNotice(null);
-    setPhoto({ file, kind });
+    setPhoto({ file, kind, url: URL.createObjectURL(file) });
   }
+
+  const url = photo?.url;
+  useEffect(() => {
+    if (!url) return;
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [url]);
+
+  const paste = useEffectEvent((event: ClipboardEvent) => {
+    const files = event.clipboardData?.files;
+    if (!files?.length) return;
+    event.preventDefault();
+    pick("file", files);
+  });
+  useEffect(() => {
+    if (tab !== "photo") return;
+    const onPaste = (event: ClipboardEvent) => {
+      paste(event);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+    };
+  }, [tab]);
 
   async function sendPhoto() {
     if (!photo) return;
@@ -159,12 +201,51 @@ export function SolverInput({
         : "text-muted-foreground hover:text-foreground",
     );
 
+  const fileButton = (
+    kind: PhotoKind,
+    label: string,
+    Icon: typeof Camera,
+    capture?: "environment",
+  ) => (
+    <label
+      className={cn(
+        secondaryButton,
+        "cursor-pointer focus-within:ring-2 focus-within:ring-ring",
+      )}
+    >
+      <Icon aria-hidden="true" className="size-4" />
+      {label}
+      <input
+        type="file"
+        accept={SOLVER_PHOTO_ACCEPT}
+        capture={capture}
+        className="sr-only"
+        disabled={busy}
+        onChange={(event) => {
+          pick(kind, event.target.files);
+          // The same file may be chosen again.
+          event.target.value = "";
+        }}
+      />
+    </label>
+  );
+
   return (
     <section aria-labelledby={`${id}-heading`} className={card}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={`${id}-heading`} className="font-heading text-lg font-bold">
-          {t("heading")}
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <h2 id={`${id}-heading`} className="font-heading text-lg font-bold">
+            {t("heading")}
+          </h2>
+          <HintTip label={tSolve("how.heading")}>
+            <ol className="list-decimal space-y-2 ps-4">
+              <li>{tSolve("how.input")}</li>
+              <li>{tSolve("how.confirm")}</li>
+              <li>{tSolve("how.verify")}</li>
+              <li>{tSolve("how.another")}</li>
+            </ol>
+          </HintTip>
+        </div>
         <p className="text-sm text-muted-foreground">
           {tSolve("left", { left: solvesLeft, limit: USER_DAILY_SOLVES })}
         </p>
@@ -218,36 +299,31 @@ export function SolverInput({
           <label htmlFor={`${id}-text`} className="text-sm font-semibold">
             {t("textLabel")}
           </label>
-          <textarea
-            id={`${id}-text`}
-            value={text}
-            maxLength={MAX_PROBLEM_CHARS}
-            rows={6}
-            aria-describedby={`${id}-hint ${id}-count`}
-            onChange={(event) => {
-              setText(event.target.value);
-            }}
-            className={cn(control, "min-h-36 py-2 leading-relaxed")}
-          />
-          <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
-            <p id={`${id}-hint`}>{t("textHint")}</p>
-            <p id={`${id}-count`}>
+          {/* The counter has its own line inside the box, so it never covers the text. */}
+          <div className="rounded-lg border border-input bg-card focus-within:ring-2 focus-within:ring-ring">
+            <textarea
+              id={`${id}-text`}
+              value={text}
+              maxLength={MAX_PROBLEM_CHARS}
+              placeholder={t("placeholder")}
+              aria-describedby={`${id}-count`}
+              onChange={(event) => {
+                setText(event.target.value);
+              }}
+              className="block h-56 w-full min-w-0 resize-none rounded-t-lg bg-transparent px-3 py-2 text-base leading-relaxed text-foreground outline-none"
+            />
+            <p
+              id={`${id}-count`}
+              className="px-3 pb-2 text-right text-sm text-muted-foreground"
+            >
               {t("count", { count: text.length, max: MAX_PROBLEM_CHARS })}
             </p>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-dashed bg-muted/50 p-3">
-            <p className="text-sm font-semibold text-primary">{t("preview")}</p>
-            {text.trim() === "" ? (
-              <p className="text-sm text-muted-foreground">{t("previewEmpty")}</p>
-            ) : (
-              <MathText text={text} className="block min-w-0 text-sm" />
-            )}
           </div>
           <button
             type="submit"
             disabled={busy || noneLeft}
             aria-busy={busy}
-            className={primaryButton}
+            className={cn(primaryButton, "sm:self-end")}
           >
             <Sparkles aria-hidden="true" className="size-4" />
             {t("submit")}
@@ -261,63 +337,55 @@ export function SolverInput({
           className="flex min-w-0 flex-col gap-3"
         >
           <p className="text-sm text-muted-foreground">{t("photoHint")}</p>
+          <div
+            data-testid="photo-drop"
+            onDragOver={(event) => {
+              event.preventDefault();
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              pick("file", event.dataTransfer.files);
+            }}
+            className="flex min-w-0 flex-col items-center gap-3 rounded-lg border border-dashed bg-muted/50 p-4 text-center"
+          >
+            {photo && (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
+                <img
+                  src={photo.url}
+                  alt={t("photoPreview")}
+                  className="max-h-64 max-w-full rounded-lg border bg-card object-contain"
+                />
+                <p className="max-w-full text-sm break-words">
+                  {t("chosen", { name: photo.file.name })}
+                </p>
+              </>
+            )}
+            {touch ? (
+              <div className="flex w-full flex-col justify-center gap-2 sm:flex-row">
+                {fileButton("photo", t("camera"), Camera, "environment")}
+                {fileButton("file", t("gallery"), ImageUp)}
+              </div>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">{t("drop")}</p>
+                {fileButton("file", t("pick"), ImageUp)}
+              </>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">{t("privacy")}</p>
           <p className="text-sm font-semibold">
             {t("visionLeft", { left: visionLeft, cap: USER_DAILY_VISION_READS })}
           </p>
           {noVisionLeft && !noneLeft && (
             <p className={noticeClass("alert")}>{errorText("visionLimit")}</p>
           )}
-          <p className="text-sm font-medium">{t("privacy")}</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <label
-              className={cn(
-                secondaryButton,
-                "cursor-pointer focus-within:ring-2 focus-within:ring-ring",
-              )}
-            >
-              <Camera aria-hidden="true" className="size-4" />
-              {t("camera")}
-              <input
-                type="file"
-                accept={SOLVER_PHOTO_ACCEPT}
-                capture="environment"
-                className="sr-only"
-                disabled={busy}
-                onChange={(event) => {
-                  pick("photo", event.target.files);
-                }}
-              />
-            </label>
-            <label
-              className={cn(
-                secondaryButton,
-                "cursor-pointer focus-within:ring-2 focus-within:ring-ring",
-              )}
-            >
-              <ImageUp aria-hidden="true" className="size-4" />
-              {t("gallery")}
-              <input
-                type="file"
-                accept={SOLVER_PHOTO_ACCEPT}
-                className="sr-only"
-                disabled={busy}
-                onChange={(event) => {
-                  pick("file", event.target.files);
-                }}
-              />
-            </label>
-          </div>
-          {photo && (
-            <p className="text-sm break-words">
-              {t("chosen", { name: photo.file.name })}
-            </p>
-          )}
           <button
             type="button"
             disabled={busy || photo === null || noneLeft || noVisionLeft}
             aria-busy={busy}
             onClick={() => void sendPhoto()}
-            className={primaryButton}
+            className={cn(primaryButton, "sm:self-end")}
           >
             <Sparkles aria-hidden="true" className="size-4" />
             {t("sendPhoto")}

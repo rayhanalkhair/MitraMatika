@@ -189,9 +189,7 @@ test.describe("/sign-in", () => {
 });
 
 test.describe("sign-out", () => {
-  test("desktop: the sidebar has a Keluar button that returns to /sign-in", async ({
-    browser,
-  }) => {
+  test("desktop: Keluar in the account menu returns to /sign-in", async ({ browser }) => {
     const context = await browser.newContext({
       storageState: signedInState(),
       viewport: { width: 1280, height: 800 },
@@ -199,7 +197,15 @@ test.describe("sign-out", () => {
     });
     const page = await context.newPage();
     await page.goto("/home");
-    await page.getByRole("button", { name: "Keluar" }).click();
+    const item = page.getByRole("menuitem", { name: "Keluar" });
+    // A click before React hydrates does nothing, so it is repeated until the menu opens.
+    await expect(async () => {
+      if (!(await item.isVisible())) {
+        await page.getByRole("button", { name: /^Akun / }).click();
+      }
+      await expect(item).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    await item.click();
     await expect(page).toHaveURL(/\/sign-in$/);
     await context.close();
   });
@@ -229,7 +235,7 @@ test.describe("sign-out without client JavaScript", () => {
     await context.close();
   });
 
-  test("desktop: the sidebar Keluar button works with JS disabled", async ({
+  test("desktop: the top bar's Keluar button works with JS disabled", async ({
     browser,
   }) => {
     const context = await browser.newContext({

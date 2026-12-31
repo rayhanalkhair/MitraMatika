@@ -72,6 +72,7 @@ export function TopicStep({
       <StepCard
         title={showCascade ? t("steps.topic") : t("stepper.topic")}
         named={showCascade}
+        hideTitle={!showCascade}
       >
         {material.fromMaterial && (
           <div
@@ -134,6 +135,15 @@ export function TopicStep({
             )}
           </div>
         )}
+        {error && (
+          <p
+            id="error-topic"
+            role="alert"
+            className="text-sm font-medium text-destructive"
+          >
+            {error}
+          </p>
+        )}
         {/* Hidden, not removed: the picker posts the topic and keeps the curriculum choice. */}
         <div ref={cascade} hidden={!showCascade}>
           <MaterialTopicContext.Provider value={material.fromMaterial ? material : null}>
@@ -144,11 +154,6 @@ export function TopicStep({
             </TopicErrorContext.Provider>
           </MaterialTopicContext.Provider>
         </div>
-        {error && (
-          <p id="error-topic" role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
       </StepCard>
     </>
   );

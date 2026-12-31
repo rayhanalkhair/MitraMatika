@@ -1,20 +1,13 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Camera, Keyboard } from "lucide-react";
-import { MathText } from "@/components/math/MathText";
+import { ArrowRight } from "lucide-react";
+import { MathLine } from "@/components/math/MathLine";
 import { card } from "@/features/materials/ui/styles";
-import { VerificationBadge } from "@/features/review/ui/VerificationBadge";
 import type { RecentSession } from "../service/sessions";
+import { HISTORY_PATH } from "./history-href";
+import { SessionKind, sessionHref, SessionStatusText } from "./session-meta";
 
-const STATUS_KEYS = {
-  extracting: "reading",
-  needs_confirmation: "confirm",
-  ready: "solving",
-  solved: "solved",
-  failed: "failed",
-} as const;
-
-/** The teacher's last 20 sessions (decision 10), newest first, each a link to its page. */
+/** The teacher's newest problems, one row each, with a link to all of them. */
 export function RecentSessions({
   sessions,
   currentId,
@@ -31,43 +24,34 @@ export function RecentSessions({
       {sessions.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("empty")}</p>
       ) : (
-        <ul aria-labelledby="recent-sessions" className="flex min-w-0 flex-col gap-2">
-          {sessions.map((session) => {
-            const statusKey =
-              session.status in STATUS_KEYS
-                ? STATUS_KEYS[session.status as keyof typeof STATUS_KEYS]
-                : "failed";
-            return (
-              <li key={session.id}>
+        <>
+          <ul aria-labelledby="recent-sessions" className="flex min-w-0 flex-col">
+            {sessions.map((session) => (
+              <li key={session.id} className="min-w-0 border-b last:border-b-0">
                 <Link
-                  href={`/solve/${session.id}`}
+                  href={sessionHref(session.id)}
                   aria-current={session.id === currentId ? "page" : undefined}
-                  className="flex min-h-11 min-w-0 flex-col gap-1 rounded-lg border p-3 transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:border-primary"
+                  className="flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:bg-accent"
                 >
-                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {session.inputKind === "text" ? (
-                      <Keyboard aria-hidden="true" className="size-3.5" />
-                    ) : (
-                      <Camera aria-hidden="true" className="size-3.5" />
-                    )}
-                    <span>{session.inputKind === "text" ? t("typed") : t("photo")}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{t(`statuses.${statusKey}`)}</span>
+                  <SessionKind inputKind={session.inputKind} hideName />
+                  <span className="min-w-0 flex-1">
+                    <MathLine text={session.excerptMd || t("untitled")} />
                   </span>
-                  <MathText
-                    text={session.excerptMd || t("untitled")}
-                    className="block min-w-0 text-sm break-words"
-                  />
-                  {session.verificationStatus && (
-                    <span>
-                      <VerificationBadge status={session.verificationStatus} />
-                    </span>
-                  )}
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    <SessionStatusText session={session} />
+                  </span>
                 </Link>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+          <Link
+            href={HISTORY_PATH}
+            className="inline-flex min-h-11 items-center gap-2 self-start rounded-md text-sm font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {t("all")}
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        </>
       )}
     </section>
   );

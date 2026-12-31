@@ -129,13 +129,41 @@ test.describe("problem solver", () => {
     ).toBeVisible();
   });
 
+  test("the history lists, searches and switches to a table", async ({ page }) => {
+    await openSolve(page);
+    await page.getByRole("link", { name: "Lihat semua" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Riwayat" })).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await page.getByRole("searchbox", { name: "Cari soal" }).fill("17 + 25");
+    await page.getByRole("searchbox", { name: "Cari soal" }).press("Enter");
+    await expect(page.getByText("1 dari 1 soal", { exact: true })).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await page.getByRole("button", { name: "Daftar" }).click();
+    await expect(
+      page.getByRole("table", { name: "Riwayat" }).locator(`a[href="${typedPath}"]`),
+    ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    // Cards again: the choice is kept in a cookie.
+    await page.getByRole("button", { name: "Kartu" }).click();
+    await expect(page.getByRole("table")).toHaveCount(0);
+  });
+
   test("a photo with an uncertain reading waits for the teacher's confirmation", async ({
     page,
     browser,
   }) => {
     await openSolve(page);
     await page.getByRole("tab", { name: "Foto atau gambar" }).click();
-    await page.getByLabel("Pilih gambar", { exact: true }).setInputFiles({
+    // A phone chooses between its camera and its gallery; a computer has one button.
+    const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+    await expect(page.getByLabel("Ambil foto", { exact: true })).toHaveCount(
+      touch ? 1 : 0,
+    );
+    const photo = page.getByLabel(touch ? "Pilih dari galeri" : "Pilih foto", {
+      exact: true,
+    });
+    await photo.setInputFiles({
       name: "soal-foto.png",
       mimeType: "image/png",
       buffer: scannedPagePng(),
@@ -194,7 +222,7 @@ test.describe("problem solver", () => {
   }) => {
     for (const viewport of [DESKTOP, PHONE]) {
       await withViewport(browser, { viewport }, async (page) => {
-        for (const path of ["/solve", typedPath]) {
+        for (const path of ["/solve", "/solve/history", typedPath]) {
           const label = `${path} at ${String(viewport.width)} px`;
           await page.goto(path);
           await expect(page.locator("h1")).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
@@ -228,12 +256,11 @@ test.describe("problem solver", () => {
 
     await page.goto("/trash");
     const trashed = page
-      .getByRole("list", { name: "Soal yang diselesaikan di Sampah" })
-      .getByRole("listitem");
+      .getByRole("table", { name: "Isi Sampah" })
+      .getByRole("row")
+      .filter({ hasText: "Penyelesaian" });
     await expect(trashed).toHaveCount(1, { timeout: NAVIGATION_TIMEOUT });
-    await expect(
-      trashed.getByText(/30 hari lagi sebelum dihapus untuk selamanya/),
-    ).toBeVisible();
+    await expect(trashed.getByText(/30 hari lagi/)).toBeVisible();
     for (const viewport of [DESKTOP, PHONE]) {
       await withViewport(browser, { viewport }, async (narrow) => {
         await narrow.goto("/trash");

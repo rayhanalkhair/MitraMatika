@@ -1,4 +1,4 @@
-// A client component through its importers (ReviewList, BankRegenerate), which are "use client"
+// A client component through its importers (ReviewList, BankCard), which are "use client"
 // modules; its own function props never cross the server boundary.
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useFormatter, useLocale, useTimeZone, useTranslations } from "next-intl";
@@ -30,22 +30,6 @@ type Choice = (typeof CHOICES)[number];
 
 type Failure = Extract<RegenerateQuestionResult, { ok: false }>;
 
-/**
- * "Regenerate" for one question: an optional hint, the job's progress (deferral with its resume
- * time included), then the old version next to the new one with "keep new" (default) or "restore
- * previous". `onSettled` refreshes the question once the job (or a restore) has finished; it gets
- * the job's last step.
- */
-export function RegenerateControl(props: RegenerateProps) {
-  const { toggle, panel } = useRegenerateControl(props);
-  return (
-    <div className="flex min-w-0 flex-col gap-3 border-t pt-4">
-      <div className="flex flex-wrap items-center gap-2">{toggle}</div>
-      {panel}
-    </div>
-  );
-}
-
 interface RegenerateProps {
   question: ReviewQuestion;
   onSettled: (step?: string) => void;
@@ -54,8 +38,11 @@ interface RegenerateProps {
 }
 
 /**
- * The same control in two parts, so the review card can put "Buat ulang" in its one action row and
- * the form, the progress and the comparison under it.
+ * "Regenerate" for one question: an optional hint, the job's progress (deferral with its resume
+ * time included), then the old version next to the new one with "keep new" (default) or "restore
+ * previous". In two parts, so a card can put the button in its row of actions and the rest under
+ * it. `onSettled` refreshes the question once the job (or a restore) has finished; it gets the
+ * job's last step.
  */
 export function useRegenerateControl({
   question,

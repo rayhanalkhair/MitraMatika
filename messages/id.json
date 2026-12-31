@@ -14,7 +14,6 @@
     "skipToContent": "Lewati ke konten utama",
     "sidebarNavLabel": "Menu utama",
     "collapseMenu": "Ciutkan menu",
-    "expandMenu": "Lebarkan menu",
     "hideMenu": "Sembunyikan menu",
     "showMenu": "Tampilkan menu",
     "bottomNavLabel": "Menu bawah",
@@ -40,7 +39,42 @@
     "comingSoon": "Segera hadir",
     "soonBadge": "Segera",
     "selectSearch": "Cari pilihan",
-    "selectEmpty": "Tidak ada yang cocok"
+    "selectEmpty": "Tidak ada yang cocok",
+    "date": {
+      "pick": "Pilih tanggal",
+      "format": "dd/mm/yyyy",
+      "previous": "Bulan sebelumnya",
+      "next": "Bulan berikutnya",
+      "clear": "Hapus",
+      "today": "Hari ini",
+      "invalid": "Tanggal tidak dikenali. Tulis sebagai dd/mm/yyyy, misalnya 25/08/2026."
+    },
+    "filterBar": {
+      "title": "Filter",
+      "close": "Tutup filter",
+      "cancel": "Batal",
+      "apply": "Terapkan",
+      "active": "Filter aktif",
+      "remove": "Hapus filter: {label}",
+      "reset": "Atur ulang"
+    },
+    "view": {
+      "label": "Tampilan",
+      "card": "Kartu",
+      "list": "Daftar"
+    },
+    "modal": {
+      "close": "Tutup",
+      "unsaved": "Isian belum disimpan.",
+      "stay": "Kembali",
+      "discard": "Tutup tanpa menyimpan"
+    },
+    "pagination": {
+      "previous": "Sebelumnya",
+      "next": "Berikutnya",
+      "page": "Halaman {page, number, ::group-off}"
+    },
+    "hintLabel": "Penjelasan: {label}"
   },
   "buatSoal": {
     "gradeLegend": "Kelas",
@@ -61,7 +95,6 @@
     "clearSearch": "Hapus pencarian",
     "selectedHeading": "Topik dipilih",
     "selectedElement": "Elemen",
-    "clearSelection": "Hapus pilihan",
     "nothingSelected": "Belum ada topik dipilih.",
     "sourcePrefix": "Sumber:",
     "versionWord": "versi",
@@ -70,8 +103,7 @@
     "unavailableEmpty": "Daftar topik belum tersedia. Kurikulum belum diaktifkan; hubungi pengembang.",
     "unavailableError": "Daftar topik belum dapat dimuat. Coba muat ulang halaman.",
     "elementsLegend": "Elemen",
-    "topicCount": "{count, number} topik",
-    "changeElement": "Ganti elemen"
+    "topicCount": "{count, number} topik"
   },
   "generate": {
     "pageDescription": "Pilih kelas dan topik, lalu atur jumlah dan tingkat kesulitan soal.",
@@ -264,8 +296,8 @@
       "count": "Jumlah soal",
       "countValue": "{count, number} soal",
       "none": "Belum dipilih",
-      "notFromMaterial": "Tidak dipakai bila soal dibuat dari materi",
-      "remainderAfter": "Sisa hari ini setelah permintaan ini: {remaining, number} dari {limit, number} soal",
+      "notFromMaterial": "Tidak dipakai",
+      "remainderAfter": "Sisa setelah permintaan ini: {remaining, number} dari {limit, number} soal",
       "edit": "Ubah",
       "editTopic": "Ubah bagian Topik",
       "editQuestions": "Ubah bagian Soal",
@@ -288,20 +320,13 @@
     "emptyAction": "Buat soal",
     "search": {
       "label": "Cari soal",
-      "placeholder": "Cari kata soal atau kode TP",
-      "submit": "Cari"
+      "placeholder": "Cari kata soal atau kode TP"
     },
     "pagination": {
       "label": "Halaman Bank Soal",
-      "previous": "Sebelumnya",
-      "next": "Berikutnya",
-      "page": "Halaman {page, number, ::group-off}",
       "showing": "Menampilkan {first, number, ::group-off}–{last, number, ::group-off} dari {total, number, ::group-off} soal"
     },
     "filters": {
-      "heading": "Filter",
-      "open": "Filter",
-      "close": "Tutup filter",
       "apply": "Terapkan",
       "reset": "Atur ulang",
       "all": "Semua",
@@ -321,8 +346,6 @@
         "oldest": "Terlama",
         "difficulty": "Tingkat kesulitan"
       },
-      "active": "Filter aktif",
-      "remove": "Hapus filter: {label}",
       "unknown": "Tidak diketahui",
       "origins": {
         "generated": "Dibuat AI",
@@ -334,7 +357,8 @@
         "from": "Dari {date}",
         "to": "Sampai {date}"
       },
-      "stimulus": "Berstimulus saja"
+      "stimulus": "Berstimulus saja",
+      "form": "Cari dan saring soal"
     },
     "noMatch": "Tidak ada soal yang cocok",
     "noMatchHint": "Coba ubah kata kunci atau kurangi filter.",
@@ -377,27 +401,24 @@
       }
     },
     "historyLink": "Riwayat versi",
-    "set": "Soal berstimulus"
+    "set": "Soal berstimulus",
+    "table": {
+      "question": "Soal",
+      "type": "Jenis",
+      "level": "Tingkat",
+      "status": "Status",
+      "saved": "Disimpan",
+      "actions": "Aksi",
+      "passed": "Lolos"
+    }
   },
   "trash": {
     "title": "Sampah",
     "heading": "Sampah",
-    "description": "Soal, asesmen, templat dokumen, materi dan folder yang Anda hapus disimpan di sini selama 30 hari, lalu dihapus untuk selamanya.",
+    "description": "Soal, asesmen, templat dokumen, materi, folder, dan soal yang diselesaikan yang Anda hapus disimpan di sini selama 30 hari, lalu dihapus untuk selamanya.",
     "empty": "Sampah kosong",
-    "emptyHint": "Soal, asesmen, templat, materi dan folder yang Anda pindahkan ke Sampah tampil di sini selama 30 hari.",
-    "listLabel": "Soal di Sampah",
-    "sections": {
-      "questions": "Soal",
-      "assessments": "Asesmen",
-      "templates": "Templat dokumen",
-      "materials": "Materi pembelajaran",
-      "folders": "Folder materi",
-      "solverSessions": "Soal yang diselesaikan"
-    },
-    "assessmentListLabel": "Asesmen di Sampah",
-    "templateListLabel": "Templat di Sampah",
-    "deletedOn": "Dihapus {date}",
-    "daysLeft": "{days, plural, =0 {Dihapus pada pembersihan berikutnya} other {# hari lagi sebelum dihapus untuk selamanya}}",
+    "emptyHint": "Yang Anda pindahkan ke Sampah tampil di sini selama 30 hari.",
+    "daysLeft": "{days, plural, =0 {Pembersihan berikutnya} other {# hari lagi}}",
     "keptWhilePinned": "Disimpan selama masih dipakai di asesmen {assessments}",
     "restore": "Pulihkan",
     "restoreLabel": "Pulihkan soal: {topic}",
@@ -487,9 +508,6 @@
       "folderNotEmpty": "Folder ini masih berisi materi atau subfolder. Pindahkan atau buang isinya dulu.",
       "solverSessionGone": "Soal ini sudah tidak ada di Sampah. Muat ulang halaman."
     },
-    "materialListLabel": "Materi di Sampah",
-    "folderListLabel": "Folder di Sampah",
-    "solverSessionListLabel": "Soal yang diselesaikan di Sampah",
     "material": {
       "restoreLabel": "Pulihkan materi: {title}",
       "deleteForeverLabel": "Hapus selamanya materi: {title}",
@@ -525,8 +543,6 @@
       "working": "Memindahkan…"
     },
     "moveFolder": {
-      "button": "Pindahkan ke Sampah",
-      "buttonLabel": "Pindahkan ke Sampah: {name}",
       "title": "Pindahkan folder ke Sampah?",
       "description": "Folder kosong ini hilang dari daftar. Anda bisa memulihkannya dari Sampah selama 30 hari.",
       "cancel": "Batal",
@@ -554,6 +570,47 @@
       "cancel": "Batal",
       "confirm": "Pindahkan ke Sampah",
       "working": "Memindahkan…"
+    },
+    "kept": "Disimpan",
+    "table": {
+      "label": "Isi Sampah",
+      "kind": "Jenis",
+      "name": "Nama",
+      "deleted": "Dihapus",
+      "left": "Sisa waktu",
+      "actions": "Aksi",
+      "deletedPrefix": "Dihapus"
+    },
+    "kinds": {
+      "question": "Soal",
+      "assessment": "Asesmen",
+      "template": "Templat",
+      "material": "Materi",
+      "folder": "Folder",
+      "solver_session": "Penyelesaian"
+    },
+    "noMatch": "Tidak ada yang cocok",
+    "noMatchHint": "Ubah kata pencarian atau filternya.",
+    "noMatchAction": "Hapus semua filter",
+    "pagination": {
+      "label": "Halaman Sampah",
+      "showing": "{first}-{last} dari {total}"
+    },
+    "filters": {
+      "form": "Cari dan saring Sampah",
+      "search": "Cari nama",
+      "kind": "Jenis",
+      "all": "Semua",
+      "from": "Dihapus dari",
+      "to": "Dihapus sampai",
+      "sort": "Urutkan",
+      "newest": "Terbaru dihapus",
+      "soonest": "Paling cepat hilang",
+      "count": "{count} item",
+      "countFiltered": "{matching} dari {total} item",
+      "pillQ": "Cari: {q}",
+      "pillFrom": "Dari {date}",
+      "pillTo": "Sampai {date}"
     }
   },
   "beranda": {
@@ -1188,15 +1245,12 @@
     "templates": {
       "heading": "Templat dokumen",
       "description": "Kop sekolah, logo, dan format cetak untuk naskah soal, kunci jawaban, dan pembahasan. Templat default dipakai untuk asesmen baru.",
-      "empty": "Belum ada templat. Buat yang pertama di bawah ini.",
+      "empty": "Belum ada templat.",
       "loadFailed": "Templat dokumen tidak bisa dimuat. Muat ulang halaman ini untuk mencoba lagi.",
       "listLabel": "Daftar templat",
       "defaultBadge": "Default",
       "makeDefault": "Jadikan default: {name}",
-      "makeDefaultShort": "Jadikan default",
       "edit": "Ubah: {name}",
-      "editShort": "Ubah",
-      "newTemplate": "Templat baru",
       "editHeading": "Ubah templat",
       "newHeading": "Templat baru",
       "submit": "Simpan templat",
@@ -1274,12 +1328,17 @@
         "schoolPlaceholder": "Nama sekolah",
         "logoAlt": "Logo sekolah",
         "subject": "Mata pelajaran: {subject}"
-      }
+      },
+      "create": "Buat templat"
     },
     "language": {
       "heading": "Bahasa",
       "description": "Pilih bahasa tampilan aplikasi. Soal yang dibuat tetap berbahasa Indonesia.",
       "groupLabel": "Bahasa tampilan"
+    },
+    "tabs": {
+      "label": "Bagian pengaturan",
+      "delete": "Hapus akun"
     }
   },
   "privacy": {
@@ -1307,17 +1366,16 @@
     "studentsTitle": "Tanpa data siswa",
     "students": "MitraMatika tidak mengumpulkan data siswa. Jangan menulis nama atau data pribadi siswa di dalam aplikasi; data seperti itu tidak boleh dikirim ke layanan AI mana pun.",
     "deleteTitle": "Menghapus akun",
-    "delete": "Anda bisa menghapus akun kapan saja di Pengaturan, bagian Akun. Akun, sesi, soal, dan semua pekerjaan Anda ikut terhapus, termasuk berkas Anda di Cloudflare R2; jika sebagian berkas gagal terhapus, sisanya tidak lagi bisa dibuka lewat aplikasi. Yang tersisa: catatan bahwa sebuah akun telah dihapus, tanpa nama atau email, hanya berisi bentuk acak satu arah dari ID akun; catatan aktivitas dan galat sebelumnya, dengan ID akun Anda dihapus; dan cadangan basis data mingguan, yang menyimpan salinan data Anda paling lama 8 minggu sampai cadangan itu dihapus. Resend menyimpan catatannya sendiri tentang email yang dikirim kepada Anda.",
+    "delete": "Anda bisa menghapus akun kapan saja di Pengaturan, bagian Hapus akun. Akun, sesi, soal, dan semua pekerjaan Anda ikut terhapus, termasuk berkas Anda di Cloudflare R2; jika sebagian berkas gagal terhapus, sisanya tidak lagi bisa dibuka lewat aplikasi. Yang tersisa: catatan bahwa sebuah akun telah dihapus, tanpa nama atau email, hanya berisi bentuk acak satu arah dari ID akun; catatan aktivitas dan galat sebelumnya, dengan ID akun Anda dihapus; dan cadangan basis data mingguan, yang menyimpan salinan data Anda paling lama 8 minggu sampai cadangan itu dihapus. Resend menyimpan catatannya sendiri tentang email yang dikirim kepada Anda.",
     "back": "Kembali ke halaman masuk"
   },
   "assessments": {
     "list": {
       "description": "Susun soal dari Bank Soal menjadi naskah ujian.",
       "newHeading": "Asesmen baru",
-      "listHeading": "Asesmen Anda",
       "listLabel": "Daftar asesmen",
       "empty": "Belum ada asesmen",
-      "emptyHint": "Buat asesmen pertama di atas, lalu tambahkan soal dari Bank Soal.",
+      "emptyHint": "Tekan “Buat asesmen”, lalu tambahkan soal dari Bank Soal.",
       "itemCount": "{count, plural, =0 {Belum ada soal} other {# soal}}",
       "sectionCount": "{count, plural, other {# bagian}}",
       "updated": "Diubah {date}",
@@ -1325,6 +1383,30 @@
       "status": {
         "draft": "Draf",
         "approved": "Disetujui"
+      },
+      "search": "Cari judul",
+      "searchHint": "Cari judul asesmen",
+      "form": "Filter asesmen",
+      "count": "{count, plural, other {# asesmen}}",
+      "countFiltered": "{matching} dari {total} asesmen",
+      "all": "Semua",
+      "noMatch": "Tidak ada asesmen yang cocok",
+      "noMatchHint": "Ubah atau atur ulang filternya.",
+      "noMatchAction": "Atur ulang filter",
+      "searchPill": "Cari: {q}",
+      "table": {
+        "title": "Judul",
+        "kind": "Jenis",
+        "grade": "Kelas",
+        "items": "Soal",
+        "status": "Status",
+        "updated": "Diubah",
+        "actions": "Aksi"
+      },
+      "statusLabel": "Status",
+      "pagination": {
+        "label": "Halaman asesmen",
+        "showing": "Menampilkan {first}–{last} dari {total}"
       }
     },
     "kinds": {
@@ -1345,7 +1427,6 @@
       "templateHint": "Atur templat di Pengaturan.",
       "examDate": "Tanggal",
       "examDateHint": "Format dd/mm/yyyy, misalnya 25/08/2026 atau 25082026.",
-      "examDatePick": "Pilih tanggal",
       "duration": "Durasi (menit)",
       "instructions": "Petunjuk pengerjaan",
       "create": "Buat asesmen",
@@ -1414,7 +1495,16 @@
       "outline": "Susunan soal",
       "outlineHint": "Gunakan tombol di setiap soal untuk mengurutkan atau memindahkannya.",
       "locked": "Asesmen ini sudah disetujui, sehingga tidak dapat diubah. Buka kembali persetujuannya untuk mengedit.",
-      "total": "{count, plural, =0 {Belum ada soal} other {# soal}} dalam {sections, plural, other {# bagian}}"
+      "total": "{count, plural, =0 {Belum ada soal} other {# soal}} dalam {sections, plural, other {# bagian}}",
+      "unsaved": "ada perubahan belum disimpan",
+      "tabsLabel": "Bagian asesmen",
+      "tabs": {
+        "questions": "Soal",
+        "details": "Detail",
+        "scoring": "Penilaian",
+        "approval": "Persetujuan dan ekspor"
+      },
+      "more": "Tindakan lain"
     },
     "section": {
       "titleLabel": "Judul bagian",
@@ -1429,7 +1519,8 @@
       "added": "Bagian ditambahkan.",
       "empty": "Belum ada soal di bagian ini.",
       "addQuestions": "Tambah soal dari Bank Soal",
-      "removeNamed": "Hapus bagian: {title}"
+      "removeNamed": "Hapus bagian: {title}",
+      "toggle": "Tampilkan soal di {title}"
     },
     "item": {
       "number": "Soal {n}",
@@ -1452,7 +1543,6 @@
     },
     "picker": {
       "heading": "Tambah soal ke {section}",
-      "close": "Tutup",
       "targetLabel": "Tambahkan ke bagian",
       "select": "Pilih soal {n}",
       "alreadyAdded": "Sudah ada di asesmen",
@@ -1533,6 +1623,7 @@
         "badTotalManual": "Total skor harus lebih dari 0.",
         "unscored": "Soal {n} belum punya skor."
       },
+      "unsaved": "Ada perubahan yang belum disimpan di tab <link>{tab}</link>.",
       "refusedNotReady": "Asesmen belum siap disetujui. Lihat daftar yang perlu diselesaikan.",
       "refusedConflict": "Asesmen berubah sejak halaman dimuat. Periksa lagi, lalu setujui."
     },
@@ -1627,15 +1718,18 @@
         "busy": "Server sedang membaca berkas lain. Coba lagi sebentar lagi.",
         "appFull": "Penyimpanan MitraMatika sedang penuh, jadi unggahan baru ditutup sementara. Admin sudah diberi tahu. Coba lagi nanti.",
         "storageBusy": "Sedang banyak unggahan masuk. Coba lagi sebentar lagi."
-      }
+      },
+      "folder": "Simpan di folder",
+      "noFolder": "Tanpa folder",
+      "running": "Mengunggah {count} berkas: {percent}%",
+      "failedCount": "{count} berkas gagal diunggah"
     },
     "library": {
       "description": "Simpan buku, modul ajar dan pindaian sebagai acuan untuk membuat soal.",
       "openTrash": "Buka Sampah",
       "listLabel": "Daftar materi",
-      "listHeading": "Materi Anda",
       "empty": "Belum ada materi.",
-      "emptyHint": "Unggah buku atau modul ajar pertama Anda lewat kotak unggah.",
+      "emptyHint": "Unggah buku atau modul ajar pertama Anda lewat tombol Unggah materi.",
       "noMatches": "Tidak ada materi yang cocok.",
       "resetFilters": "Hapus filter",
       "pages": "{count, plural, other {# halaman}}",
@@ -1657,15 +1751,11 @@
       },
       "showing": "{first}–{last} dari {total} materi",
       "pagination": {
-        "label": "Halaman daftar materi",
-        "previous": "Sebelumnya",
-        "next": "Berikutnya",
-        "page": "Halaman {page}"
+        "label": "Halaman daftar materi"
       },
       "search": {
         "label": "Cari materi",
-        "placeholder": "Cari judul atau isi materi",
-        "submit": "Cari"
+        "placeholder": "Cari judul atau isi materi"
       },
       "filters": {
         "label": "Saring materi",
@@ -1673,7 +1763,18 @@
         "year": "Tahun ajaran",
         "status": "Status",
         "any": "Semua",
-        "apply": "Terapkan"
+        "words": "Cari: {q}"
+      },
+      "count": "{count, plural, other {# materi}}",
+      "countFiltered": "{matching} dari {total} materi",
+      "emptyFolder": "Belum ada materi di folder ini.",
+      "emptyFolderHint": "Unggah materi ke folder ini, atau pindahkan materi dari halaman rinciannya.",
+      "table": {
+        "title": "Judul",
+        "kind": "Jenis berkas",
+        "grade": "Kelas",
+        "status": "Status",
+        "actions": "Aksi"
       }
     },
     "storage": {
@@ -1696,15 +1797,6 @@
         "submit": "Buat folder",
         "created": "Folder dibuat."
       },
-      "current": {
-        "heading": "Atur folder ini",
-        "name": "Nama baru",
-        "rename": "Ganti nama",
-        "renamed": "Nama folder diganti.",
-        "move": "Pindahkan ke",
-        "moveSubmit": "Pindahkan folder",
-        "moved": "Folder dipindahkan."
-      },
       "errors": {
         "name": "Nama folder wajib diisi (paling banyak 80 karakter).",
         "notFound": "Folder ini tidak ditemukan. Muat ulang halaman.",
@@ -1714,6 +1806,29 @@
         "unauthenticated": "Sesi Anda berakhir. Masuk lagi, lalu coba lagi.",
         "generic": "Terjadi kesalahan. Coba lagi.",
         "trashedSubfolders": "Folder ini masih punya subfolder di Sampah. Pulihkan subfolder itu atau hapus untuk selamanya dulu, lalu pindahkan foldernya."
+      },
+      "hint": "Folder mengelompokkan materi, seperti map di komputer. Tidak wajib.",
+      "open": "Buka subfolder {name}",
+      "close": "Tutup subfolder {name}",
+      "choose": "Pilih folder: {name}",
+      "menu": "Atur folder {name}",
+      "cancel": "Batal",
+      "actions": {
+        "rename": "Ganti nama",
+        "move": "Pindahkan",
+        "trash": "Hapus"
+      },
+      "rename": {
+        "title": "Ganti nama folder",
+        "name": "Nama baru",
+        "submit": "Simpan nama",
+        "done": "Nama folder diganti."
+      },
+      "move": {
+        "title": "Pindahkan folder {name}",
+        "parent": "Pindahkan ke",
+        "submit": "Pindahkan folder",
+        "done": "Folder dipindahkan."
       }
     },
     "detail": {
@@ -1889,7 +2004,7 @@
     "left": "{left} dari {limit} penyelesaian tersisa hari ini",
     "how": {
       "heading": "Cara kerjanya",
-      "input": "Ketik soal dengan pratinjau rumus, atau ambil foto soal.",
+      "input": "Ketik soalnya seperti biasa, atau kirim foto soal.",
       "confirm": "Bila ada bagian foto yang belum pasti terbaca, Anda memeriksa dan memperbaikinya dulu.",
       "verify": "Langkah, jawaban akhir, satuan dan pembulatan ditampilkan; perhitungannya diperiksa mesin bila bisa.",
       "another": "Minta metode lain bila perlu. Setiap penyelesaian dihitung dalam jatah harian."
@@ -1900,22 +2015,23 @@
       "typeTab": "Ketik soal",
       "photoTab": "Foto atau gambar",
       "textLabel": "Teks soal",
-      "textHint": "Tulis rumus di antara tanda $, misalnya $x^2 + 3x = 10$.",
       "count": "{count} dari {max} karakter",
-      "preview": "Pratinjau rumus",
-      "previewEmpty": "Pratinjau soal muncul di sini.",
       "submit": "Selesaikan dan periksa",
       "sending": "Mengirim soal…",
-      "photoHint": "Satu soal saja per foto, tegak dan terang. PNG atau JPG.",
-      "privacy": "Jangan memotret data pribadi siswa.",
+      "photoHint": "Satu soal saja per foto, tegak dan terang. JPG, JPEG, atau PNG.",
+      "privacy": "Pastikan nama atau nilai siswa tidak ikut terfoto.",
       "camera": "Ambil foto",
-      "gallery": "Pilih gambar",
+      "gallery": "Pilih dari galeri",
       "chosen": "Dipilih: {name}",
       "sendPhoto": "Baca soal dari foto",
       "preparing": "Menyiapkan foto…",
       "uploading": "Mengunggah foto… {percent}%",
       "checking": "Memeriksa foto…",
-      "visionLeft": "{left} dari {cap} pembacaan gambar tersisa hari ini (OCR dan foto soal)"
+      "visionLeft": "{left} dari {cap} pembacaan gambar tersisa hari ini (OCR dan foto soal)",
+      "placeholder": "Contoh: x^2 + 3x = 10, berapa nilai x?",
+      "pick": "Pilih foto",
+      "drop": "Seret foto ke sini, atau tempel dengan Ctrl+V.",
+      "photoPreview": "Foto yang dipilih"
     },
     "errors": {
       "empty": "Tulis soalnya dulu.",
@@ -1923,7 +2039,7 @@
       "limit": "Jatah {limit} penyelesaian hari ini sudah habis. Coba lagi besok.",
       "noMore": "Soal ini sudah punya {max} metode.",
       "pending": "Terlalu banyak foto yang belum selesai diunggah. Tunggu sebentar, lalu coba lagi.",
-      "type": "Berkas ini bukan gambar PNG atau JPG.",
+      "type": "Berkas ini tidak bisa dipakai. Pilih berkas JPG, JPEG, atau PNG.",
       "size": "Gambar terlalu besar dan tidak dapat diperkecil. Pilih foto lain.",
       "image": "Ukuran gambar tidak dapat dibaca atau melebihi batas.",
       "missing": "Foto belum sampai. Coba lagi.",
@@ -1996,6 +2112,40 @@
         "solving": "Sedang diselesaikan",
         "solved": "Selesai",
         "failed": "Belum selesai"
+      },
+      "all": "Lihat semua"
+    },
+    "history": {
+      "title": "Riwayat",
+      "description": "Semua soal yang pernah Anda kirim.",
+      "form": "Cari dan saring riwayat",
+      "search": "Cari soal",
+      "searchHint": "Cari soal",
+      "status": "Status",
+      "kind": "Jenis",
+      "from": "Dari tanggal",
+      "to": "Sampai tanggal",
+      "all": "Semua",
+      "count": "{count} soal",
+      "countFiltered": "{matching} dari {total} soal",
+      "pill": {
+        "q": "Cari: {q}",
+        "from": "Dari {date}",
+        "to": "Sampai {date}"
+      },
+      "solve": "Selesaikan soal",
+      "noMatch": "Tidak ada soal yang cocok",
+      "noMatchHint": "Ubah kata pencarian atau filternya.",
+      "noMatchAction": "Hapus semua filter",
+      "table": {
+        "problem": "Soal",
+        "kind": "Jenis",
+        "status": "Status",
+        "sent": "Dikirim"
+      },
+      "pagination": {
+        "label": "Halaman riwayat",
+        "showing": "{first}-{last} dari {total}"
       }
     }
   }

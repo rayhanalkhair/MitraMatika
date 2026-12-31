@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
+import { HintTip } from "@/components/ui/hint-tip";
 import {
   FIGURE_MODES,
   GENERATION_STYLES,
@@ -13,6 +14,16 @@ import {
 import type { GenerationFormValues } from "@/features/generation/schema/request-input";
 import { levelSlots } from "@/features/generation/service/level-slots";
 import { choiceClass } from "./choice-class";
+
+// A group's visible name, with its help button.
+function Legend({ id, label, hint }: { id: string; label: string; hint: string | null }) {
+  return (
+    <legend className="mb-2 flex items-center gap-1 text-sm font-semibold text-foreground">
+      <span id={id}>{label}</span>
+      {hint && <HintTip label={label}>{hint}</HintTip>}
+    </legend>
+  );
+}
 
 /**
  * "Tingkat berpikir" (D-052): the default mix or one level, with the split of the chosen number of
@@ -32,7 +43,7 @@ export function LevelPicker({ pictures = false }: { pictures?: boolean }) {
 
   return (
     <>
-      <fieldset aria-describedby="level-hint" className="flex flex-col gap-2">
+      <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">{t("levelLegend")}</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {LEVEL_PRESETS.map((value) => (
@@ -54,9 +65,6 @@ export function LevelPicker({ pictures = false }: { pictures?: boolean }) {
         <p aria-live="polite" className="text-sm font-medium text-secondary-foreground">
           {t("levelPlan", { lots: of("lots"), mots: of("mots"), hots: of("hots") })}
         </p>
-        <p id="level-hint" className="text-sm text-muted-foreground">
-          {t("levelHint")}
-        </p>
       </fieldset>
 
       <details className="group">
@@ -67,10 +75,8 @@ export function LevelPicker({ pictures = false }: { pictures?: boolean }) {
             className="size-4 shrink-0 transition-transform group-open:rotate-180"
           />
         </summary>
-        <fieldset aria-describedby="style-hint" className="mt-2 flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-semibold text-foreground">
-            {t("styleLegend")}
-          </legend>
+        <fieldset aria-labelledby="style-label" className="mt-2 flex flex-col gap-2">
+          <Legend id="style-label" label={t("styleLegend")} hint={t("styleHint")} />
           <div className="grid grid-cols-2 gap-2">
             {GENERATION_STYLES.map((value) => (
               <div key={value}>
@@ -88,14 +94,17 @@ export function LevelPicker({ pictures = false }: { pictures?: boolean }) {
               </div>
             ))}
           </div>
-          <p id="style-hint" className="text-sm text-muted-foreground">
-            {t("styleHint")}
-          </p>
         </fieldset>
-        <fieldset aria-describedby="figures-hint" className="mt-4 flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-semibold text-foreground">
-            {t("figuresLegend")}
-          </legend>
+        <fieldset
+          aria-labelledby="figures-label"
+          aria-describedby={fromMaterial ? "figures-material" : undefined}
+          className="mt-4 flex flex-col gap-2"
+        >
+          <Legend
+            id="figures-label"
+            label={t("figuresLegend")}
+            hint={fromMaterial ? null : t("figuresHint")}
+          />
           {fromMaterial && (
             <div className="grid grid-cols-2 gap-2">
               {FIGURE_MODES.map((value) => (
@@ -136,15 +145,23 @@ export function LevelPicker({ pictures = false }: { pictures?: boolean }) {
               </div>
             ))}
           </div>
-          <p id="figures-hint" className="text-sm text-muted-foreground">
-            {t(fromMaterial ? "figuresMaterialHint" : "figuresHint")}
-          </p>
+          {fromMaterial && (
+            <p id="figures-material" className="text-sm text-muted-foreground">
+              {t("figuresMaterialHint")}
+            </p>
+          )}
         </fieldset>
         {pictures && (
-          <fieldset aria-describedby="pictures-hint" className="mt-4 flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-semibold text-foreground">
-              {t("picturesLegend")}
-            </legend>
+          <fieldset
+            aria-labelledby="pictures-label"
+            aria-describedby={fromMaterial ? "pictures-material" : undefined}
+            className="mt-4 flex flex-col gap-2"
+          >
+            <Legend
+              id="pictures-label"
+              label={t("picturesLegend")}
+              hint={fromMaterial ? null : t("picturesHint")}
+            />
             {/* Material text never leaves for the picture service: none from a material. */}
             {!fromMaterial && (
               <div className="grid grid-cols-2 gap-2">
@@ -165,9 +182,11 @@ export function LevelPicker({ pictures = false }: { pictures?: boolean }) {
                 ))}
               </div>
             )}
-            <p id="pictures-hint" className="text-sm text-muted-foreground">
-              {t(fromMaterial ? "picturesMaterialHint" : "picturesHint")}
-            </p>
+            {fromMaterial && (
+              <p id="pictures-material" className="text-sm text-muted-foreground">
+                {t("picturesMaterialHint")}
+              </p>
+            )}
           </fieldset>
         )}
       </details>

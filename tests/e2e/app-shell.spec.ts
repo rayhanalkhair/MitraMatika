@@ -57,7 +57,12 @@ test.describe("App shell", () => {
     ).toHaveCount(8);
     // Every section is live (Selesaikan since the problem solver): no "Segera hadir" group.
     await expect(page.getByRole("list", { name: "Segera hadir" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Keluar" })).toBeVisible();
+    // Sign-out is behind the avatar, not in the sidebar.
+    await expect(page.getByRole("button", { name: "Keluar" })).toHaveCount(0);
+    const menu = page.getByRole("menu");
+    await press(page.getByRole("button", { name: /^Akun / }), menu);
+    await expect(menu.getByRole("menuitem", { name: "Pengaturan" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Keluar" })).toBeVisible();
     await context.close();
   });
 
@@ -263,7 +268,7 @@ test.describe("App shell", () => {
   const widthOf = async (locator: Locator) =>
     Math.round((await locator.boundingBox())?.width ?? 0);
 
-  test("the sidebar collapses, hides and comes back, and a reload keeps it", async ({
+  test("the sidebar button cycles full, icons and hidden, and a reload keeps it", async ({
     browser,
   }) => {
     test.setTimeout(120_000);
@@ -271,16 +276,15 @@ test.describe("App shell", () => {
       await page.goto("/home");
       const sidebar = page.getByRole("navigation", { name: "Menu utama" });
       const collapse = page.getByRole("button", { name: "Ciutkan menu" });
-      const expand = page.getByRole("button", { name: "Lebarkan menu" });
       const hide = page.getByRole("button", { name: "Sembunyikan menu" });
       const show = page.getByRole("button", { name: "Tampilkan menu" });
 
-      await press(collapse, expand);
-      await expect(expand).toBeFocused();
+      await press(collapse, hide);
+      await expect(hide).toBeFocused();
       await expect.poll(() => widthOf(sidebar)).toBe(64);
 
       await page.reload();
-      await expect(expand).toBeVisible();
+      await expect(hide).toBeVisible();
       expect(await widthOf(sidebar)).toBe(64);
       await expect(async () => {
         await page.mouse.move(600, 600);

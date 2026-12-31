@@ -16,6 +16,7 @@ import {
   MAX_METHODS,
   MAX_PENDING_PHOTOS,
   MAX_PROBLEM_CHARS,
+  RECENT_SESSIONS,
   SOLVE_PROBLEM_JOB,
   USER_DAILY_SOLVES,
 } from "../schema/solver";
@@ -101,6 +102,32 @@ describe("createTextSession", () => {
     );
   });
 
+  it("stores plainly typed maths as formulas, keeping what was typed", async () => {
+    const typed = "Selesaikan x^2 + 3x = 10, lalu hitung 3/4.";
+    const created = await createTextSession(db(), {
+      ownerId: USER_A,
+      text: typed,
+      now: NOW,
+    });
+    if (!created.ok) throw new Error(created.error);
+    expect(await sessionRow(created.data.sessionId)).toMatchObject({
+      inputText: typed,
+      confirmedMd: "Selesaikan $x^2 + 3x = 10$, lalu hitung $\\frac{3}{4}$.",
+    });
+  });
+
+  it("keeps the typed text when the formulas would pass the length limit", async () => {
+    const typed = "1/2, ".repeat(MAX_PROBLEM_CHARS / 5).slice(0, -1);
+    const created = await createTextSession(db(), {
+      ownerId: USER_A,
+      text: typed,
+      now: NOW,
+    });
+    if (!created.ok) throw new Error(created.error);
+    const row = await sessionRow(created.data.sessionId);
+    expect(row?.confirmedMd).toBe(typed.trim());
+    expect(row?.confirmedMd?.length).toBeLessThanOrEqual(MAX_PROBLEM_CHARS);
+  });
   it("refuses an empty or too long problem without counting it", async () => {
     expect(
       await createTextSession(db(), { ownerId: USER_A, text: "  ", now: NOW }),
@@ -424,6 +451,22 @@ describe("confirmExtraction (SOL-02)", () => {
     );
   });
 
+  it("stores maths typed plainly in the confirmation as formulas", async () => {
+    const waiting = await seedSession(db(), {
+      ownerId: USER_A,
+      inputKind: "photo",
+      status: "needs_confirmation",
+      extractedMd: "[[?]]",
+    });
+    const confirmed = await confirmExtraction(db(), {
+      ownerId: USER_A,
+      sessionId: waiting,
+      text: "Hitung 2^5.",
+      now: NOW,
+    });
+    expect(confirmed.ok).toBe(true);
+    expect(await sessionRow(waiting)).toMatchObject({ confirmedMd: "Hitung $2^5$." });
+  });
   it("refuses a session that is not waiting for a confirmation, and another teacher's", async () => {
     const ready = await seedSession(db(), { ownerId: USER_A, status: "ready" });
     expect(
@@ -526,7 +569,7 @@ describe("solveAgain and requestAlternative", () => {
 });
 
 describe("reads", () => {
-  it("lists the owner's newest 20 sessions, without trashed or unfinished uploads", async () => {
+  it("lists the owner's newest 5 sessions, without trashed or unfinished uploads", async () => {
     for (let i = 0; i < 22; i += 1) {
       await seedSession(db(), {
         ownerId: USER_A,
@@ -543,7 +586,8 @@ describe("reads", () => {
     });
     await seedSession(db(), { ownerId: USER_B, text: "Milik B", createdAt: NOW });
     const recent = await listRecentSessions(db(), { ownerId: USER_A });
-    expect(recent).toHaveLength(20);
+    expect(RECENT_SESSIONS).toBe(5);
+    expect(recent).toHaveLength(RECENT_SESSIONS);
     expect(recent[0].excerptMd).toBe("Soal 21");
     expect(recent.map((item) => item.excerptMd)).not.toContain("Dibuang");
     expect(recent.map((item) => item.excerptMd)).not.toContain("Milik B");

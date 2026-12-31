@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
 
@@ -40,6 +40,9 @@ const SESSION = "33333333-3333-4333-8333-333333333333";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  pointer(false);
+  URL.createObjectURL = vi.fn((file: Blob) => `blob:${(file as File).name}`);
+  URL.revokeObjectURL = vi.fn();
   mocks.jobStatus.mockReturnValue({ data: undefined, isError: false });
 });
 afterEach(cleanup);
@@ -80,21 +83,48 @@ function view(overrides: Partial<SessionView> = {}): SessionView {
   };
 }
 
+/** A computer by default; `true` for a phone or tablet. */
+function pointer(coarse: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: coarse && query === "(pointer: coarse)",
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
+const jpg = () => new File([new Uint8Array(10)], "soal.jpg", { type: "image/jpeg" });
+const WRONG_FILE = "Berkas ini tidak bisa dipakai. Pilih berkas JPG, JPEG, atau PNG.";
+
+async function openPhotoTab(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("tab", { name: "Foto atau gambar" }));
+}
+
 describe("SolverInput", () => {
-  it("previews the typed problem with KaTeX and solves it as the teacher", async () => {
+  it("takes plain typing, counts it inside the box and solves it", async () => {
     const user = userEvent.setup();
     mocks.solveText.mockResolvedValue({ ok: true, sessionId: SESSION });
-    const { container } = renderWithIntl(<SolverInput solvesLeft={28} visionLeft={25} />);
+    renderWithIntl(<SolverInput solvesLeft={28} visionLeft={25} />);
     expect(screen.getByText("28 dari 30 penyelesaian tersisa hari ini")).toBeTruthy();
-    expect(
-      screen.getByRole("tab", { name: "Ketik soal" }).getAttribute("aria-selected"),
-    ).toBe("true");
-    await user.type(screen.getByLabelText("Teks soal"), "Hitung $x^2$");
-    expect(container.querySelector(".katex")).not.toBeNull();
-    expect(screen.getByText("12 dari 4000 karakter")).toBeTruthy();
+    const box = screen.getByLabelText<HTMLTextAreaElement>("Teks soal");
+    expect(box.placeholder).toBe("Contoh: x^2 + 3x = 10, berapa nilai x?");
+    await user.type(box, "Hitung x^2");
+    expect(box.parentElement?.textContent).toContain("10 dari 4000 karakter");
+    expect(box.className.split(" ")).toEqual(
+      expect.arrayContaining(["h-56", "resize-none"]),
+    );
+    expect(screen.queryByText("Pratinjau rumus")).toBeNull();
+    expect(screen.queryByText(/di antara tanda/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Selesaikan dan periksa" }));
-    expect(mocks.solveText).toHaveBeenCalledWith({ text: "Hitung $x^2$" });
+    expect(mocks.solveText).toHaveBeenCalledWith({ text: "Hitung x^2" });
     expect(mocks.push).toHaveBeenCalledWith(`/solve/${SESSION}`);
+  });
+
+  it("explains how solving works behind a help button", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<SolverInput solvesLeft={28} visionLeft={25} />);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Penjelasan: Cara kerjanya" }));
+    expect(screen.getByRole("tooltip").textContent).toMatch(/Bila ada bagian foto/);
   });
 
   it("says why a solve was refused, and refuses an empty problem before any request", async () => {
@@ -111,7 +141,7 @@ describe("SolverInput", () => {
     );
   });
 
-  it("offers the camera and the gallery, uploads the photo with a signed PUT, then reads it", async () => {
+  it("offers one area on a computer, shows the chosen photo, uploads it and reads it", async () => {
     const user = userEvent.setup();
     mocks.startPhoto.mockResolvedValue({
       ok: true,
@@ -121,22 +151,29 @@ describe("SolverInput", () => {
     mocks.putFile.mockResolvedValue(true);
     mocks.finalizePhoto.mockResolvedValue({ ok: true, jobId: "j" });
     renderWithIntl(<SolverInput solvesLeft={5} visionLeft={7} />);
-    await user.click(screen.getByRole("tab", { name: "Foto atau gambar" }));
+    await openPhotoTab(user);
     expect(
       screen.getByText("7 dari 25 pembacaan gambar tersisa hari ini (OCR dan foto soal)"),
     ).toBeTruthy();
-    const camera = screen.getByLabelText<HTMLInputElement>("Ambil foto");
-    expect(camera.getAttribute("capture")).toBe("environment");
-    expect(camera.accept).toBe("image/jpeg,image/png");
-    expect(screen.getByText("Ambil foto").closest("label")?.className).toContain(
+    expect(
+      screen.getByText("Pastikan nama atau nilai siswa tidak ikut terfoto."),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Ambil foto")).toBeNull();
+    expect(screen.queryByLabelText("Pilih dari galeri")).toBeNull();
+    const input = screen.getByLabelText<HTMLInputElement>("Pilih foto");
+    expect(input.accept).toBe(".jpg,.jpeg,.png");
+    expect(screen.getByText("Pilih foto").closest("label")?.className).toContain(
       "min-h-11",
     );
-    const photo = new File([new Uint8Array(10)], "soal.jpg", { type: "image/jpeg" });
-    await user.upload(camera, photo);
+    const photo = jpg();
+    await user.upload(input, photo);
     expect(screen.getByText("Dipilih: soal.jpg")).toBeTruthy();
+    expect(
+      screen.getByRole("img", { name: "Foto yang dipilih" }).getAttribute("src"),
+    ).toBe("blob:soal.jpg");
     await user.click(screen.getByRole("button", { name: "Baca soal dari foto" }));
     expect(mocks.startPhoto).toHaveBeenCalledWith({
-      kind: "photo",
+      kind: "file",
       mime: "image/jpeg",
       size: 10,
     });
@@ -150,23 +187,66 @@ describe("SolverInput", () => {
     expect(mocks.push).toHaveBeenCalledWith(`/solve/${SESSION}`);
   });
 
-  it("refuses a file that is not PNG or JPG, and a failed upload, with an alert", async () => {
+  it("offers the camera and the gallery on a touch device", async () => {
+    pointer(true);
+    const user = userEvent.setup();
+    mocks.startPhoto.mockResolvedValue({ ok: false, error: "quota" });
+    renderWithIntl(<SolverInput solvesLeft={5} visionLeft={7} />);
+    await openPhotoTab(user);
+    expect(screen.queryByLabelText("Pilih foto")).toBeNull();
+    expect(screen.getByLabelText("Pilih dari galeri").getAttribute("accept")).toBe(
+      ".jpg,.jpeg,.png",
+    );
+    const camera = screen.getByLabelText("Ambil foto");
+    expect(camera.getAttribute("capture")).toBe("environment");
+    await user.upload(camera, jpg());
+    await user.click(screen.getByRole("button", { name: "Baca soal dari foto" }));
+    expect(mocks.startPhoto).toHaveBeenCalledWith({
+      kind: "photo",
+      mime: "image/jpeg",
+      size: 10,
+    });
+  });
+
+  it("takes a dropped or pasted photo", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<SolverInput solvesLeft={5} visionLeft={7} />);
+    await openPhotoTab(user);
+    fireEvent.drop(screen.getByTestId("photo-drop"), {
+      dataTransfer: { files: [jpg()] },
+    });
+    expect(screen.getByText("Dipilih: soal.jpg")).toBeTruthy();
+    fireEvent.paste(window, {
+      clipboardData: {
+        files: [new File(["p"], "image.png", { type: "image/png" })],
+      },
+    });
+    expect(screen.getByText("Dipilih: image.png")).toBeTruthy();
+  });
+
+  it.each([
+    ["soal.html", "text/html"],
+    ["soal.webp", "image/webp"],
+    ["soal.jfif", "image/jpeg"],
+  ])("refuses %s at once and names the allowed kinds", async (name, type) => {
     const user = userEvent.setup({ applyAccept: false });
     renderWithIntl(<SolverInput solvesLeft={5} visionLeft={7} />);
-    await user.click(screen.getByRole("tab", { name: "Foto atau gambar" }));
+    await openPhotoTab(user);
     await user.upload(
-      screen.getByLabelText("Pilih gambar"),
-      new File(["<html>"], "soal.html", { type: "text/html" }),
+      screen.getByLabelText("Pilih foto"),
+      new File(["x"], name, { type }),
     );
-    expect(screen.getByRole("alert").textContent).toBe(
-      "Berkas ini bukan gambar PNG atau JPG.",
-    );
+    expect(screen.getByRole("alert").textContent).toBe(WRONG_FILE);
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("says when the upload fails", async () => {
+    const user = userEvent.setup();
     mocks.startPhoto.mockResolvedValue({ ok: true, sessionId: SESSION, uploadUrl: "u" });
     mocks.putFile.mockResolvedValue(false);
-    await user.upload(
-      screen.getByLabelText("Pilih gambar"),
-      new File([new Uint8Array(4)], "a.png", { type: "image/png" }),
-    );
+    renderWithIntl(<SolverInput solvesLeft={5} visionLeft={7} />);
+    await openPhotoTab(user);
+    await user.upload(screen.getByLabelText("Pilih foto"), jpg());
     await user.click(screen.getByRole("button", { name: "Baca soal dari foto" }));
     expect(screen.getByRole("alert").textContent).toBe("Foto gagal diunggah. Coba lagi.");
     expect(mocks.finalizePhoto).not.toHaveBeenCalled();
@@ -180,7 +260,6 @@ describe("SolverInput", () => {
     ).toBe(true);
   });
 });
-
 describe("ExtractionConfirm", () => {
   it("shows the photo beside the editable reading and lists what is uncertain", async () => {
     const user = userEvent.setup();
@@ -203,12 +282,17 @@ describe("ExtractionConfirm", () => {
     expect(screen.getByText("Belum pasti terbaca: $\\frac{3}{4}$")).toBeTruthy();
     expect(screen.getByText("Rumus tidak dapat ditampilkan: $\\frac{3}{$")).toBeTruthy();
     const box = screen.getByLabelText<HTMLTextAreaElement>("Teks soal");
+    expect(box.className.split(" ")).toEqual(
+      expect.arrayContaining(["h-56", "resize-none"]),
+    );
     await user.click(screen.getByRole("button", { name: "Konfirmasi dan selesaikan" }));
     expect(screen.getByRole("alert").textContent).toBe(
       "Masih ada bagian bertanda [[?]]. Perbaiki bagian itu, lalu hapus tandanya.",
     );
     await user.clear(box);
     await user.type(box, "Hitung 3/4 dari 20.");
+    // The preview shows the formula as it will be saved.
+    expect(document.querySelector(".katex")).not.toBeNull();
     mocks.confirm.mockResolvedValueOnce({ ok: true, jobId: "j" });
     await user.click(screen.getByRole("button", { name: "Konfirmasi dan selesaikan" }));
     expect(mocks.confirm).toHaveBeenLastCalledWith({
@@ -390,35 +474,45 @@ describe("SolutionView, the cross-check (R26)", () => {
 });
 
 describe("RecentSessions", () => {
-  it("links each recent session with its excerpt, input and status", () => {
-    const sessions: RecentSession[] = [
-      {
-        id: SESSION,
-        inputKind: "photo",
-        status: "solved",
-        excerptMd: "Hitung $x$",
-        createdAt: "2026-11-20T03:00:00.000Z",
-        verificationStatus: "terverifikasi",
-      },
-    ];
-    renderWithIntl(<RecentSessions sessions={sessions} currentId={SESSION} />);
-    const link = screen.getByRole("link");
+  const session = (overrides: Partial<RecentSession> = {}): RecentSession => ({
+    id: SESSION,
+    inputKind: "photo",
+    status: "solved",
+    excerptMd: "Hitung $x$",
+    createdAt: "2026-11-20T03:00:00.000Z",
+    verificationStatus: "terverifikasi",
+    ...overrides,
+  });
+
+  it("shows one row per problem with its kind and status, and links to all of them", () => {
+    renderWithIntl(<RecentSessions sessions={[session()]} currentId={SESSION} />);
+    const link = within(screen.getByRole("list", { name: "Soal terbaru" })).getByRole(
+      "link",
+    );
     expect(link.getAttribute("href")).toBe(`/solve/${SESSION}`);
     expect(link.getAttribute("aria-current")).toBe("page");
-    expect(link.textContent).toContain("Dari foto");
-    expect(link.textContent).toContain("Selesai");
     // Each is an element of its own, so the e2e spec (and a reader) can pick one out by its text.
     expect(within(link).getByText("Dari foto", { exact: true })).toBeTruthy();
     expect(within(link).getByText("Selesai", { exact: true })).toBeTruthy();
-    expect(link.textContent).toContain("Terverifikasi otomatis");
+    expect(screen.getByRole("link", { name: "Lihat semua" }).getAttribute("href")).toBe(
+      "/solve/history",
+    );
+  });
+
+  it("shows a warning in place of Selesai when the answer did not pass its checks", () => {
+    renderWithIntl(
+      <RecentSessions sessions={[session({ verificationStatus: "ketidaksesuaian" })]} />,
+    );
+    expect(screen.getByText("Bertentangan")).toBeTruthy();
+    expect(screen.queryByText("Selesai")).toBeNull();
   });
 
   it("says when there is nothing yet", () => {
     renderWithIntl(<RecentSessions sessions={[]} />);
     expect(screen.getByText("Belum ada soal yang diselesaikan.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Lihat semua" })).toBeNull();
   });
 });
-
 describe("SolverInput, the vision cap (R28)", () => {
   it("disables reading a photo when no vision read is left today, and says why", async () => {
     const user = userEvent.setup();

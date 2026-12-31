@@ -10,7 +10,7 @@ export function CurriculumPanel({
 }) {
   const t = useTranslations("review.curriculum");
   return (
-    <details className="group rounded-lg border bg-card p-4 shadow-card">
+    <details className="group rounded-lg border bg-card px-4 shadow-card">
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-medium">
         {t("summary")}
         <ChevronDown
@@ -18,7 +18,7 @@ export function CurriculumPanel({
           className="size-4 shrink-0 transition-transform group-open:rotate-180"
         />
       </summary>
-      <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 pb-4 text-sm sm:grid-cols-[auto_1fr]">
         <dt className="text-muted-foreground">{t("element")}</dt>
         <dd className="min-w-0 break-words">{curriculum.elementName}</dd>
         <dt className="text-muted-foreground">{t("topic")}</dt>

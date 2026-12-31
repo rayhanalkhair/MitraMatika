@@ -6,7 +6,21 @@ import "server-only";
 // names a stored photo and every run counts toward the daily cap). Each request takes the owner's
 // solver lock, so the cap and the one-run-at-a-time rule cannot be raced.
 import { randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { jobs, solverSessions, solverSolutions } from "@/lib/db/schema";
 import { jpegSize, pngSize } from "@/lib/images/dimensions";
 import { stripImageMetadata } from "@/lib/images/strip-metadata";
@@ -49,6 +63,8 @@ import {
   type StartPhotoError,
   type TextSessionError,
 } from "../schema/solver";
+import { HISTORY_PAGE_SIZE, type HistoryQuery } from "../schema/history-query";
+import { withPlainMath } from "../schema/plain-math";
 import { extractionIssues, MARKER, type ExtractionIssue } from "./issues";
 import { mimeOfExt, parseSessionKey, photoKey, photoStagingKey } from "./keys";
 import {
@@ -82,6 +98,15 @@ function problemText(text: string): Result<string, "empty" | "tooLong"> {
   if (trimmed === "") return err("empty");
   if (trimmed.length > MAX_PROBLEM_CHARS) return err("tooLong");
   return ok(trimmed);
+}
+
+/**
+ * The problem the solver reads: plainly typed maths written as formulas, unless that would push it
+ * past the length limit.
+ */
+function withFormulas(text: string): string {
+  const written = withPlainMath(text);
+  return written.length <= MAX_PROBLEM_CHARS ? written : text;
 }
 
 /** The session's solver jobs that are queued, running or deferred. */
@@ -165,7 +190,7 @@ export async function createTextSession(
         ownerId,
         inputKind: "text",
         inputText: text.data,
-        confirmedMd: text.data,
+        confirmedMd: withFormulas(text.data),
         status: "ready",
         createdAt: now,
         updatedAt: now,
@@ -448,7 +473,7 @@ export async function confirmExtraction(
     }
     await tx
       .update(solverSessions)
-      .set({ confirmedMd: text.data, status: "ready", updatedAt: now })
+      .set({ confirmedMd: withFormulas(text.data), status: "ready", updatedAt: now })
       .where(ofSession(ownerId, sessionId));
     const job = await enqueue(tx, {
       ownerId,
@@ -736,27 +761,37 @@ export function problemExcerpt(text: string): string {
   return `${cut.trimEnd()}…`;
 }
 
-/** The owner's newest RECENT_SESSIONS sessions (decision 10), without trashed or unsent ones. */
-export async function listRecentSessions(
+// The sessions a list shows: the owner's, without trashed ones or uploads that never finished.
+const listed = (ownerId: string) => [
+  eq(solverSessions.ownerId, ownerId),
+  isNull(solverSessions.deletedAt),
+  ne(solverSessions.status, "pending"),
+];
+
+// Reading or solving with no live run: the run died (as on the session page).
+const shownStatus = sql<string>`case
+  when ${solverSessions.status} in ('extracting', 'ready') and not exists (
+    select 1 from ${jobs}
+    where ${jobs.ownerId} = ${solverSessions.ownerId}
+      and ${inArray(jobs.type, [...SOLVER_JOB_TYPES])}
+      and ${inArray(jobs.status, LIVE)}
+      and ${jobs.payload}->>'sessionId' = ${solverSessions.id}::text)
+  then 'failed' else ${solverSessions.status} end`;
+
+async function readSessions(
   db: SolverDb,
-  input: { ownerId: string },
+  input: { filters: SQL[]; limit: number; offset?: number },
 ): Promise<RecentSession[]> {
   const latestStatus = sql<string | null>`(select ${solverSolutions.verificationStatus}
     from ${solverSolutions}
     where ${solverSolutions.sessionId} = ${solverSessions.id}
       and ${solverSolutions.ownerId} = ${solverSessions.ownerId}
     order by ${solverSolutions.createdAt} desc, ${solverSolutions.id} desc limit 1)`;
-  const liveRun = sql<boolean>`exists (select 1 from ${jobs}
-    where ${jobs.ownerId} = ${solverSessions.ownerId}
-      and ${inArray(jobs.type, [...SOLVER_JOB_TYPES])}
-      and ${inArray(jobs.status, LIVE)}
-      and ${jobs.payload}->>'sessionId' = ${solverSessions.id}::text)`;
   const rows = await db
     .select({
       id: solverSessions.id,
       inputKind: solverSessions.inputKind,
-      status: solverSessions.status,
-      live: liveRun,
+      status: shownStatus,
       confirmedMd: solverSessions.confirmedMd,
       extractedMd: solverSessions.extractedMd,
       inputText: solverSessions.inputText,
@@ -764,23 +799,14 @@ export async function listRecentSessions(
       verificationStatus: latestStatus,
     })
     .from(solverSessions)
-    .where(
-      and(
-        eq(solverSessions.ownerId, input.ownerId),
-        isNull(solverSessions.deletedAt),
-        ne(solverSessions.status, "pending"),
-      ),
-    )
+    .where(and(...input.filters))
     .orderBy(desc(solverSessions.createdAt), desc(solverSessions.id))
-    .limit(RECENT_SESSIONS);
+    .limit(input.limit)
+    .offset(input.offset ?? 0);
   return rows.map((row) => ({
     id: row.id,
     inputKind: row.inputKind as RecentSession["inputKind"],
-    // Reading or solving with no live run: the run died (as on the session page).
-    status:
-      (row.status === "extracting" || row.status === "ready") && !row.live
-        ? "failed"
-        : row.status,
+    status: row.status,
     excerptMd: problemExcerpt(row.confirmedMd ?? row.extractedMd ?? row.inputText ?? ""),
     createdAt: row.createdAt.toISOString(),
     verificationStatus:
@@ -788,4 +814,71 @@ export async function listRecentSessions(
         ? null
         : (fromDbStatus(row.verificationStatus) as VerificationStatus),
   }));
+}
+
+/** The owner's newest RECENT_SESSIONS sessions, without trashed or unsent ones. */
+export async function listRecentSessions(
+  db: SolverDb,
+  input: { ownerId: string },
+): Promise<RecentSession[]> {
+  return readSessions(db, { filters: listed(input.ownerId), limit: RECENT_SESSIONS });
+}
+
+const STATUS_OF_FILTER = {
+  reading: "extracting",
+  confirm: "needs_confirmation",
+  solving: "ready",
+  solved: "solved",
+  failed: "failed",
+} as const;
+
+// Midnight in Jakarta, which has no daylight saving.
+const jakartaDay = (date: string, plusDays = 0) =>
+  new Date(Date.parse(`${date}T00:00:00+07:00`) + plusDays * 86_400_000);
+
+export interface SessionHistory {
+  items: RecentSession[];
+  /** How many sessions the filters keep. */
+  total: number;
+  page: number;
+  pageCount: number;
+}
+
+/** One page of all the owner's sessions, searched and filtered. */
+export async function getSessionHistory(
+  db: SolverDb,
+  input: { ownerId: string; query: HistoryQuery },
+): Promise<SessionHistory> {
+  const { query } = input;
+  const filters = listed(input.ownerId);
+  if (query.q !== undefined) {
+    // LIKE wildcards in the search words are matched literally.
+    const like = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`;
+    const shown = sql`coalesce(${solverSessions.confirmedMd}, ${solverSessions.extractedMd})`;
+    filters.push(
+      sql`(${shown} ilike ${like} or ${solverSessions.inputText} ilike ${like})`,
+    );
+  }
+  if (query.status) {
+    filters.push(sql`${shownStatus} = ${STATUS_OF_FILTER[query.status]}`);
+  }
+  if (query.kind) {
+    const kinds = query.kind === "text" ? ["text"] : ["photo", "file"];
+    filters.push(inArray(solverSessions.inputKind, kinds));
+  }
+  if (query.from) filters.push(gte(solverSessions.createdAt, jakartaDay(query.from)));
+  if (query.to) filters.push(lt(solverSessions.createdAt, jakartaDay(query.to, 1)));
+
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(solverSessions)
+    .where(and(...filters));
+  const pageCount = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+  const page = Math.min(query.page, pageCount);
+  const items = await readSessions(db, {
+    filters,
+    limit: HISTORY_PAGE_SIZE,
+    offset: (page - 1) * HISTORY_PAGE_SIZE,
+  });
+  return { items, total, page, pageCount };
 }
