@@ -73,12 +73,13 @@ export function MaterialList({
   );
 }
 
-function Status({ item }: { item: MaterialListItem }) {
+function Status({ item, bare }: { item: MaterialListItem; bare?: boolean }) {
   const t = useTranslations("materials.library");
   const status = statusOf(item.status);
   const { tone, icon: StatusIcon } = STATUS_META[status];
   return (
-    <StatusPill tone={tone}>
+    // In the table the words and colour alone: a pill would not fit beside the folders.
+    <StatusPill tone={tone} className={bare ? "border-0 bg-transparent px-0" : undefined}>
       <StatusIcon aria-hidden="true" className="size-4" />
       {t(`status.${status}`)}
     </StatusPill>
@@ -183,16 +184,22 @@ function MaterialTable({ items }: { items: MaterialListItem[] }) {
     {
       key: "grade",
       header: t("table.grade"),
-      cell: (item) =>
-        two(
-          item.grade === null ? "–" : t("grade", { grade: item.grade }),
-          item.academicYear,
-        ),
+      cell: (item) => {
+        if (item.grade !== null) {
+          return two(t("grade", { grade: item.grade }), item.academicYear);
+        }
+        // A lone dash says nothing in the stacked rows of a phone.
+        return item.academicYear === null ? (
+          <span className="max-sm:hidden">–</span>
+        ) : (
+          <span className="text-xs text-muted-foreground">{item.academicYear}</span>
+        );
+      },
     },
     {
       key: "status",
       header: t("table.status"),
-      cell: (item) => <Status item={item} />,
+      cell: (item) => <Status item={item} bare />,
     },
   ];
   return (

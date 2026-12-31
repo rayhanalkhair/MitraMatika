@@ -100,6 +100,7 @@ export function FolderTree({
     setOpened(next);
   }
 
+  // A subfolder has nothing to open, so its indent stands where a parent's chevron is.
   function row(folder: FolderItem, children: FolderItem[]) {
     const open = opened.has(folder.id);
     const active = query.folder === folder.id;
@@ -122,7 +123,9 @@ export function FolderTree({
               />
             </button>
           ) : (
-            <span aria-hidden="true" className="w-11 shrink-0" />
+            folder.parentId === null && (
+              <span aria-hidden="true" className="w-11 shrink-0" />
+            )
           )}
           <Link
             href={materialsHref(query, { folder: folder.id })}
@@ -148,7 +151,7 @@ export function FolderTree({
           />
         </div>
         {open && children.length > 0 && (
-          <ul className="flex min-w-0 flex-col gap-1 ps-6 pt-1">
+          <ul className="ms-5 flex min-w-0 flex-col gap-1 border-s ps-7 pt-1">
             {children.map((child) => row(child, []))}
           </ul>
         )}
@@ -215,7 +218,7 @@ export function FolderTree({
         onClick={() => {
           setSheet(true);
         }}
-        className={`${secondaryButton} justify-between lg:hidden`}
+        className={`${secondaryButton} justify-between xl:hidden`}
       >
         <span className="flex min-w-0 items-center gap-2">
           <Folder aria-hidden="true" className="size-4 shrink-0" />
@@ -224,7 +227,7 @@ export function FolderTree({
         <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
       </button>
       <LiveNotice notice={notice} />
-      <div className="max-lg:hidden">{list}</div>
+      <div className="max-xl:hidden">{list}</div>
 
       {sheet && (
         <Modal open onOpenChange={setSheet} title={t("heading")}>

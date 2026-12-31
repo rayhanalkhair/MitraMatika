@@ -84,7 +84,7 @@ export default async function MateriPage({
           />
         }
       />
-      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-4">
         <aside className="min-w-0">
           <FolderTree folders={folders} query={query} />
         </aside>
