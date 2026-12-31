@@ -47,6 +47,8 @@ export default defineConfig({
     baseURL: "http://localhost:3000",
     trace: "on-first-retry",
     storageState: signedInState(),
+    // Dialogs and folds are read where they settle: axe would measure the contrast of a fade.
+    contextOptions: { reducedMotion: "reduce" },
   },
   projects: [
     {

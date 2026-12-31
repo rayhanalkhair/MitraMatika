@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { holdAnimations } from "@/test/animations";
 import { renderWithIntl } from "@/test/intl";
 import { Modal } from "./modal";
 
@@ -104,5 +105,22 @@ describe("Modal", () => {
     await user.keyboard("{Escape}");
     await closed();
     expect(screen.getByLabelText<HTMLInputElement>("Nama").value).toBe("Peta");
+  });
+
+  it("puts a dialog that is still leaving out of reach", async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<Harness />);
+    const open = await openIt(user);
+    const held = holdAnimations();
+    try {
+      await user.keyboard("{Escape}");
+      expect(open.isConnected).toBe(true);
+      expect(open.hasAttribute("inert")).toBe(true);
+      expect(document.activeElement).toBe(opener());
+      held.finish();
+      await closed();
+    } finally {
+      held.restore();
+    }
   });
 });

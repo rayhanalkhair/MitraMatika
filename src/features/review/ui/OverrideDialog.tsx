@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Dialog } from "@base-ui/react/dialog";
 import { useEffect, useId, useRef, useState } from "react";
+import { useFocusBack } from "@/components/ui/use-focus-back";
 
 // Mirrors OVERRIDE_NOTE_MIN / OVERRIDE_NOTE_MAX in features/review/service/decision.ts, which cannot be
 // imported here (it pulls in the database schema). The server re-checks the same bounds.
@@ -108,13 +109,17 @@ export function OverrideDialog({
   useEffect(() => {
     if (open) confirmed.current = false;
   }, [open]);
+  const popupRef = useRef<HTMLDivElement>(null);
+  useFocusBack(open, popupRef, { skip: confirmed });
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/40" />
+        <Dialog.Backdrop className="motion-fade fixed inset-0 bg-black/40" />
         <Dialog.Popup
+          ref={popupRef}
+          inert={!open}
           finalFocus={() => !confirmed.current}
-          className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-xl border bg-card p-6 shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
+          className="motion-dialog fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-xl border bg-card p-6 shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
         >
           <OverrideForm
             onCancel={() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
+import { Collapse } from "@/components/ui/collapse";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { ChevronDown, Pencil } from "lucide-react";
@@ -204,62 +205,60 @@ export function QuestionCard({
               {t("keyFold")}
               <ChevronDown
                 aria-hidden="true"
-                className={`size-4 shrink-0 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+                className={`motion-arrow size-4 shrink-0 ${open ? "rotate-180" : ""}`}
               />
             </button>
-            <div id={foldId} hidden={!open}>
-              {open && (
-                <div className="flex min-w-0 flex-col gap-3 pt-1">
+            <Collapse id={foldId} open={open} unmount>
+              <div className="flex min-w-0 flex-col gap-3 pt-1">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <p className="text-sm font-medium text-muted-foreground">
+                    {question.type === "essay"
+                      ? t("essay.modelAnswer")
+                      : t("answerLabel")}
+                  </p>
+                  <MathText
+                    text={question.answerDisplayMd}
+                    className="block min-w-0 break-words"
+                  />
+                </div>
+                {question.explanationMd && (
                   <div className="flex min-w-0 flex-col gap-1">
                     <p className="text-sm font-medium text-muted-foreground">
-                      {question.type === "essay"
-                        ? t("essay.modelAnswer")
-                        : t("answerLabel")}
+                      {t("explanationLabel")}
                     </p>
                     <MathText
-                      text={question.answerDisplayMd}
+                      text={question.explanationMd}
                       className="block min-w-0 break-words"
                     />
                   </div>
-                  {question.explanationMd && (
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <p className="text-sm font-medium text-muted-foreground">
-                        {t("explanationLabel")}
-                      </p>
-                      <MathText
-                        text={question.explanationMd}
-                        className="block min-w-0 break-words"
-                      />
-                    </div>
-                  )}
-                  {matchType(question, {
-                    multiple_choice: (mc) => <McMistakes question={mc} inline />,
-                    short_answer: (short) => <ShortAnswerAccepted question={short} />,
-                    complex_choice: (complex) => (
-                      <ComplexMistakes question={complex} inline />
-                    ),
-                    essay: (essay) => <EssayKeyPoints question={essay} />,
-                    // The pairs are the answer above.
-                    matching: () => null,
-                    two_tier: (tiers) => <TwoTierMistakes question={tiers} inline />,
-                  })}
-                  {question.steps.length > 0 && (
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <p className="text-sm font-medium text-muted-foreground">
-                        {t("stepsHeading")}
-                      </p>
-                      <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
-                        {question.steps.map((step, index) => (
-                          <li key={index} className="min-w-0 break-words">
-                            <MathText text={step} />
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                )}
+                {matchType(question, {
+                  multiple_choice: (mc) => <McMistakes question={mc} inline />,
+                  short_answer: (short) => <ShortAnswerAccepted question={short} />,
+                  complex_choice: (complex) => (
+                    <ComplexMistakes question={complex} inline />
+                  ),
+                  essay: (essay) => <EssayKeyPoints question={essay} />,
+                  // The pairs are the answer above.
+                  matching: () => null,
+                  two_tier: (tiers) => <TwoTierMistakes question={tiers} inline />,
+                })}
+                {question.steps.length > 0 && (
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <p className="text-sm font-medium text-muted-foreground">
+                      {t("stepsHeading")}
+                    </p>
+                    <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
+                      {question.steps.map((step, index) => (
+                        <li key={index} className="min-w-0 break-words">
+                          <MathText text={step} />
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </div>
+            </Collapse>
           </div>
         </>
       )}

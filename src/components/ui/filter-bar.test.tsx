@@ -3,6 +3,7 @@ import type { SyntheticEvent } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { holdAnimations } from "@/test/animations";
 import { renderWithIntl } from "@/test/intl";
 import { chooseOption } from "@/test/select";
 import { DatePicker } from "./date-picker";
@@ -309,5 +310,29 @@ describe("FilterBar", () => {
     await userEvent.click(screen.getByRole("link", { name: "Atur ulang" }));
     view.rerender(element({ applied: "/things?c" }));
     expect(document.activeElement).toBe(toggle());
+  });
+});
+
+describe("FilterBar motion", () => {
+  it("gives focus back at once and keeps a leaving panel out of reach", async () => {
+    const user = userEvent.setup();
+    bar();
+    await user.click(toggle());
+    const fold = document.getElementById(toggle().getAttribute("aria-controls")!)!;
+    expect(fold.classList.contains("motion-sheet")).toBe(true);
+    const held = holdAnimations();
+    try {
+      await user.keyboard("{Escape}");
+      expect(document.activeElement).toBe(toggle());
+      expect(fold.hidden).toBe(false);
+      expect(fold.firstElementChild?.hasAttribute("inert")).toBe(true);
+      await act(async () => {
+        held.finish();
+        await Promise.resolve();
+      });
+      expect(fold.hidden).toBe(true);
+    } finally {
+      held.restore();
+    }
   });
 });

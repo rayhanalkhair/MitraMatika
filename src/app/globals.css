@@ -103,6 +103,11 @@
   --radius: 0.5rem;
   /* Height of the mobile bottom nav above the safe area; the content padding and the offsets of what floats above it derive from it. */
   --bottom-nav-h: 4.5rem;
+  /* Coming in and folding; leaving and colours are quicker. Only the side menu takes longer. */
+  --motion: 200ms;
+  --motion-fast: 150ms;
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --ease-leave: cubic-bezier(0.4, 0, 1, 1);
   --sidebar: #ffffff;
   --sidebar-foreground: #0f172a;
   --sidebar-primary: #3730a3;
@@ -132,5 +137,223 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * Movement. A popup carries one of motion-fade, motion-pop, motion-dialog or motion-toast; Base UI
+ * marks it with data-starting-style and data-ending-style, and waits for it to finish leaving.
+ * Folds use motion-collapse (the Collapse component) or are plain <details>.
+ */
+@layer components {
+  .motion-collapse {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+  }
+  .motion-collapse > * {
+    min-width: 0;
+    min-height: 0;
+  }
+  .motion-collapse[data-closed] {
+    grid-template-rows: 0fr;
+    /* Takes back the parent's gap, which would otherwise vanish in a jump at the end. */
+    margin-top: calc(-1 * var(--collapse-gap, 0px));
+  }
+  .motion-collapse[data-closed] > * {
+    overflow: clip;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .motion-fade,
+    .motion-pop,
+    .motion-dialog,
+    .motion-toast {
+      transition:
+        opacity var(--motion) var(--ease-enter),
+        transform var(--motion) var(--ease-enter);
+    }
+    :is(.motion-fade, .motion-pop, .motion-dialog, .motion-toast):is(
+      [data-starting-style],
+      [data-ending-style]
+    ) {
+      opacity: 0;
+    }
+    :is(.motion-fade, .motion-pop, .motion-dialog, .motion-toast)[data-ending-style] {
+      /* What is leaving does not take the next click. */
+      pointer-events: none;
+      transition-duration: var(--motion-fast);
+      transition-timing-function: var(--ease-leave);
+    }
+
+    /* A popup comes from the side of its button. */
+    .motion-pop:is([data-starting-style], [data-ending-style]) {
+      transform: translateY(-4px);
+    }
+    .motion-pop[data-side="top"]:is([data-starting-style], [data-ending-style]) {
+      transform: translateY(4px);
+    }
+    .motion-pop[data-side="right"]:is([data-starting-style], [data-ending-style]) {
+      transform: translateX(-4px);
+    }
+    .motion-pop[data-side="left"]:is([data-starting-style], [data-ending-style]) {
+      transform: translateX(4px);
+    }
+
+    .motion-toast:is([data-starting-style], [data-ending-style]) {
+      transform: translateY(8px);
+    }
+    .motion-dialog:is([data-starting-style], [data-ending-style]) {
+      transform: translateY(8px) scale(0.98);
+    }
+    /* On a phone a dialog is a sheet. */
+    @media (max-width: 639.98px) {
+      .motion-dialog:is([data-starting-style], [data-ending-style]) {
+        opacity: 1;
+        transform: translateY(100%);
+      }
+    }
+
+    /* A native <dialog> is removed as it closes, so it only has a way in. */
+    .motion-native[open] {
+      transition:
+        opacity var(--motion) var(--ease-enter),
+        transform var(--motion) var(--ease-enter);
+      @starting-style {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+      }
+    }
+    .motion-native[open]::backdrop {
+      transition: opacity var(--motion) var(--ease-enter);
+      @starting-style {
+        opacity: 0;
+      }
+    }
+
+    /* A menu of our own, shown and hidden with the hidden attribute. */
+    .motion-menu {
+      transition:
+        opacity var(--motion) var(--ease-enter),
+        transform var(--motion) var(--ease-enter),
+        display var(--motion) allow-discrete;
+      @starting-style {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+    }
+    .motion-menu[hidden] {
+      opacity: 0;
+      transform: translateY(-4px);
+      pointer-events: none;
+      transition-duration: var(--motion-fast);
+      transition-timing-function: var(--ease-leave);
+    }
+
+    /* The arrow of a fold turns with it. */
+    .motion-arrow {
+      transition: rotate var(--motion-fast) var(--ease-leave);
+    }
+    .motion-arrow:is(.rotate-90, .rotate-180),
+    details[open] > summary .motion-arrow {
+      transition: rotate var(--motion) var(--ease-enter);
+    }
+
+    .motion-line {
+      transition: scale var(--motion) var(--ease-enter);
+    }
+
+    .motion-collapse {
+      transition:
+        grid-template-rows var(--motion) var(--ease-enter),
+        margin-top var(--motion) var(--ease-enter);
+    }
+    .motion-collapse[data-closed] {
+      transition-duration: var(--motion-fast);
+      transition-timing-function: var(--ease-leave);
+    }
+    /* Clips only while it moves, so that open content keeps its focus rings and shadows. */
+    .motion-collapse:not([data-closed]) > * {
+      transition: overflow 0s linear var(--motion) allow-discrete;
+    }
+    .motion-collapse[data-moved]:not([data-closed]) {
+      @starting-style {
+        grid-template-rows: 0fr;
+        margin-top: calc(-1 * var(--collapse-gap, 0px));
+      }
+    }
+    .motion-collapse[data-moved]:not([data-closed]) > * {
+      @starting-style {
+        overflow: clip;
+      }
+    }
+
+    /* On a phone the filter panel is a sheet, which slides up and down instead. */
+    @media (max-width: 639.98px) {
+      .motion-sheet > * > * {
+        transition: transform var(--motion) var(--ease-enter);
+      }
+      .motion-sheet[data-closed] > * > * {
+        transform: translateY(100%);
+        transition-duration: var(--motion-fast);
+        transition-timing-function: var(--ease-leave);
+      }
+      .motion-sheet[data-moved]:not([data-closed]) > * > * {
+        @starting-style {
+          transform: translateY(100%);
+        }
+      }
+    }
+
+    /* Plain <details>. A browser without these opens and closes them at once. */
+    @supports (interpolate-size: allow-keywords) {
+      :root {
+        interpolate-size: allow-keywords;
+      }
+      details::details-content {
+        block-size: 0;
+        overflow: clip;
+        transition:
+          block-size var(--motion-fast) var(--ease-leave),
+          content-visibility var(--motion-fast) allow-discrete;
+      }
+      details[open]::details-content {
+        block-size: auto;
+        overflow: visible;
+        transition:
+          block-size var(--motion) var(--ease-enter),
+          content-visibility var(--motion) allow-discrete,
+          overflow 0s linear var(--motion) allow-discrete;
+      }
+      details:not([open])::details-content {
+        interactivity: inert;
+      }
+    }
+  }
+}
+
+/* A link's waiting sign comes late, so that a fast page never flashes it. */
+@layer components {
+  .motion-wait-in {
+    animation: motion-show 1ms linear 150ms both;
+  }
+  .motion-wait-out {
+    animation: motion-show 1ms linear 150ms reverse both;
+  }
+}
+@keyframes motion-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
   }
 }

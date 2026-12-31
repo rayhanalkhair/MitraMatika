@@ -36,9 +36,9 @@ export function HintTip({ label, children }: { label: string; children: ReactNod
       <Tooltip.Portal>
         <Tooltip.Positioner sideOffset={4} collisionPadding={8} className="z-50">
           <Tooltip.Popup
-            id={id}
+            id={open ? id : undefined}
             role="tooltip"
-            className="max-w-[min(20rem,var(--available-width))] rounded-lg border border-border bg-popover p-3 text-sm font-normal text-popover-foreground shadow-lg"
+            className="motion-fade max-w-[min(20rem,var(--available-width))] rounded-lg border border-border bg-popover p-3 text-sm font-normal text-popover-foreground shadow-lg"
           >
             {children}
           </Tooltip.Popup>

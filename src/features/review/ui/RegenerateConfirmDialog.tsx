@@ -2,6 +2,8 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { useTranslations } from "next-intl";
+import { useRef } from "react";
+import { useFocusBack } from "@/components/ui/use-focus-back";
 
 const BUTTON =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors duration-150";
@@ -20,11 +22,17 @@ export function RegenerateConfirmDialog({
   onConfirm: () => void;
 }) {
   const t = useTranslations("review.regenerate.confirm");
+  const popupRef = useRef<HTMLDivElement>(null);
+  useFocusBack(open, popupRef);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/40" />
-        <Dialog.Popup className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col gap-4 overflow-y-auto rounded-t-xl border bg-card p-6 shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
+        <Dialog.Backdrop className="motion-fade fixed inset-0 bg-black/40" />
+        <Dialog.Popup
+          ref={popupRef}
+          inert={!open}
+          className="motion-dialog fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col gap-4 overflow-y-auto rounded-t-xl border bg-card p-6 shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
+        >
           <Dialog.Title className="font-heading text-lg font-bold">
             {t("title")}
           </Dialog.Title>

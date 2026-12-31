@@ -21,7 +21,7 @@ export function CreateQuestionMenu() {
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4} collisionPadding={8} className="z-50">
-          <Menu.Popup className="flex min-w-48 flex-col rounded-lg border bg-card p-1 shadow-lg">
+          <Menu.Popup className="motion-pop flex min-w-48 flex-col rounded-lg border bg-card p-1 shadow-lg">
             <Menu.LinkItem
               closeOnClick
               render={<Link href="/generate" />}

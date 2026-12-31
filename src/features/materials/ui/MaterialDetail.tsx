@@ -13,6 +13,7 @@ import type { FolderItem, MaterialDetail as Detail } from "../service/library";
 import { fieldOf } from "./form-field";
 import { formatSize } from "./format-size";
 import { LiveNotice, type Notice } from "./LiveNotice";
+import { cn } from "@/lib/utils";
 import { STATUS_META, statusOf } from "./status-meta";
 import { card, control, noticeClass, secondaryButton } from "./styles";
 
@@ -49,7 +50,7 @@ export function MaterialDetail({
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const status = statusOf(detail.status);
-  const { tone, icon: StatusIcon } = STATUS_META[status];
+  const { tone, icon: StatusIcon, iconClass } = STATUS_META[status];
   const kind =
     detail.kind === "docx" || detail.kind === "image" ? detail.kind : ("pdf" as const);
 
@@ -91,7 +92,7 @@ export function MaterialDetail({
           <dt className="text-muted-foreground">{t("detail.statusLabel")}</dt>
           <dd>
             <StatusPill tone={tone}>
-              <StatusIcon aria-hidden="true" className="size-4" />
+              <StatusIcon aria-hidden="true" className={cn("size-4", iconClass)} />
               {t(`library.status.${status}`)}
             </StatusPill>
           </dd>

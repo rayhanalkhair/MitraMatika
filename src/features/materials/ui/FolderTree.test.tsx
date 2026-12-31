@@ -218,3 +218,13 @@ describe("FolderTree", () => {
     });
   });
 });
+
+describe("FolderTree motion", () => {
+  it("unfolds the subfolders, turning the arrow with them", async () => {
+    renderWithIntl(tree());
+    const chevron = screen.getByRole("button", { name: "Buka subfolder Kelas 8" });
+    expect(chevron.querySelector("svg")?.getAttribute("class")).toContain("motion-arrow");
+    await userEvent.click(chevron);
+    expect(screen.getByText("Bab 1").closest(".motion-collapse")).not.toBeNull();
+  });
+});

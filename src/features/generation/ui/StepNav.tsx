@@ -28,11 +28,15 @@ export function StepNav({
               <span
                 aria-hidden="true"
                 data-connector={index <= current ? "done" : "ahead"}
-                className={cn(
-                  "absolute top-5 right-[calc(50%+1.25rem)] h-0.5 w-[calc(100%-2.5rem)] -translate-y-1/2",
-                  index <= current ? "bg-primary" : "bg-border",
-                )}
-              />
+                className="absolute top-5 right-[calc(50%+1.25rem)] h-0.5 w-[calc(100%-2.5rem)] -translate-y-1/2 bg-border"
+              >
+                <span
+                  className={cn(
+                    "motion-line absolute inset-0 origin-left bg-primary",
+                    index <= current ? "scale-x-100" : "scale-x-0",
+                  )}
+                />
+              </span>
             )}
             <button
               type="button"
@@ -44,7 +48,7 @@ export function StepNav({
             >
               <span
                 className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-full border-2 font-heading text-sm font-bold",
+                  "flex size-8 shrink-0 items-center justify-center rounded-full border-2 font-heading text-sm font-bold transition-colors duration-(--motion)",
                   index === current &&
                     "border-primary bg-primary text-primary-foreground",
                   past && "border-primary bg-card text-primary",

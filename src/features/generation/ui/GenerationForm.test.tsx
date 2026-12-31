@@ -1402,7 +1402,9 @@ describe("GenerationForm with the real topic picker", () => {
         screen.getByText("Topik dicari otomatis setelah materi dipilih."),
       ).toBeTruthy();
       await chooseOption(screen.getByRole("combobox", { name: "Materi" }), "Buku SPLDV");
-      expect(screen.getByText("Mencari topik…")).toBeTruthy();
+      expect(
+        screen.getByText("Mencari topik…").querySelector("svg")?.getAttribute("class"),
+      ).toContain("motion-safe:animate-spin");
       await foundLine();
       expect(searchBox()).toBeNull();
       expect(lookupMock.fn).toHaveBeenCalledWith(

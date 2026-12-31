@@ -62,6 +62,7 @@ describe("server-to-client prop boundary", () => {
     files["src/components/shell/AppShell.tsx"] = PRE_FIX_APP_SHELL;
     const found = checkClientBoundary(files);
     expect(found.map((v) => `${v.file} <${v.component} ${v.prop}>`).sort()).toEqual([
+      "src/components/shell/AccountMenu.tsx <LinkIcon icon>",
       "src/components/shell/BottomNav.tsx <NavItem item>",
       "src/components/shell/Sidebar.tsx <NavItem item>",
     ]);

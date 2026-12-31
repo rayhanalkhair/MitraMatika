@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { Collapse } from "@/components/ui/collapse";
 import { destructiveTextClass } from "@/components/ui/destructive";
 import { HintTip } from "@/components/ui/hint-tip";
 import { Modal } from "@/components/ui/modal";
@@ -118,7 +119,7 @@ export function FolderTree({
             >
               <ChevronRight
                 aria-hidden="true"
-                className={cn("size-4", open && "rotate-90")}
+                className={cn("motion-arrow size-4", open && "rotate-90")}
               />
             </button>
           ) : (
@@ -149,10 +150,12 @@ export function FolderTree({
             onPick={start}
           />
         </div>
-        {open && children.length > 0 && (
-          <ul className="ms-5 flex min-w-0 flex-col gap-1 border-s ps-7 pt-1">
-            {children.map((child) => row(child, []))}
-          </ul>
+        {children.length > 0 && (
+          <Collapse open={open} unmount>
+            <ul className="ms-5 flex min-w-0 flex-col gap-1 border-s ps-7 pt-1">
+              {children.map((child) => row(child, []))}
+            </ul>
+          </Collapse>
         )}
       </li>
     );
@@ -286,7 +289,7 @@ function FolderMenu({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={4} className="z-50">
-          <Menu.Popup className="flex min-w-44 flex-col rounded-lg border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+          <Menu.Popup className="motion-pop flex min-w-44 flex-col rounded-lg border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <Menu.Item onClick={pick("rename")} className={itemClass}>
               <Pencil aria-hidden="true" className="size-4 shrink-0" />
               {t("actions.rename")}

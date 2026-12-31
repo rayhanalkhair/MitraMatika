@@ -72,7 +72,7 @@ export function LevelPicker({ pictures = false }: { pictures?: boolean }) {
           {t("moreOptions")}
           <ChevronDown
             aria-hidden="true"
-            className="size-4 shrink-0 transition-transform group-open:rotate-180"
+            className="motion-arrow size-4 shrink-0 group-open:rotate-180"
           />
         </summary>
         <fieldset aria-labelledby="style-label" className="mt-2 flex flex-col gap-2">

@@ -943,3 +943,18 @@ describe("AssessmentEditor unsaved input", () => {
     expect(marked()).toEqual([BASE]);
   });
 });
+
+describe("AssessmentEditor section motion", () => {
+  it("folds a section, turning one arrow instead of swapping two", async () => {
+    renderEditor();
+    const toggle = screen.getByRole("button", { name: "Tampilkan soal di B. Uraian" });
+    const arrow = () => toggle.querySelector("svg")!.getAttribute("class")!;
+    expect(arrow()).toContain("motion-arrow");
+    expect(arrow()).toContain("rotate-90");
+    expect(
+      screen.getByRole("listitem", { name: "Soal 3" }).closest(".motion-collapse"),
+    ).not.toBeNull();
+    await userEvent.click(toggle);
+    expect(arrow()).not.toContain("rotate-90");
+  });
+});

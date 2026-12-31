@@ -3,8 +3,9 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useFocusBack } from "./use-focus-back";
 
 const BUTTON =
   "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
@@ -37,6 +38,8 @@ export function Modal({
 }) {
   const t = useTranslations("common.modal");
   const [asking, setAsking] = useState(false);
+  const popupRef = useRef<HTMLDivElement>(null);
+  useFocusBack(open, popupRef);
 
   function close() {
     setAsking(false);
@@ -53,10 +56,12 @@ export function Modal({
       }}
     >
       <Dialog.Portal keepMounted={keepMounted}>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40" />
+        <Dialog.Backdrop className="motion-fade fixed inset-0 z-50 bg-black/40" />
         <Dialog.Popup
+          ref={popupRef}
+          inert={!open}
           className={cn(
-            "fixed inset-0 z-50 flex flex-col bg-card text-foreground shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border data-closed:hidden",
+            "motion-dialog fixed inset-0 z-50 flex flex-col bg-card text-foreground shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85dvh] sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border",
             className,
           )}
         >

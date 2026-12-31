@@ -208,7 +208,7 @@ export function CompositionRows({
             <Menu.Positioner align="end" sideOffset={4} className="z-50">
               <Menu.Popup
                 finalFocus={addedCount}
-                className="flex min-w-56 flex-col rounded-lg border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="motion-pop flex min-w-56 flex-col rounded-lg border bg-card p-1 shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {addable.map((row) => {
                   const Icon = QUESTION_KIND_ICONS[row.type];
