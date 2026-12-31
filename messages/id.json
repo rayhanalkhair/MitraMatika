@@ -1152,7 +1152,8 @@
         "noteInvalid": "Catatan harus 10 sampai 500 karakter.",
         "conflict": "Soal ini sudah berubah. Muat ulang halaman.",
         "cancel": "Batal",
-        "keepSave": "Simpan catatan"
+        "keepSave": "Simpan catatan",
+        "budget": "Kuota pemeriksaan bersama sedang habis. Coba lagi beberapa menit lagi."
       }
     }
   },

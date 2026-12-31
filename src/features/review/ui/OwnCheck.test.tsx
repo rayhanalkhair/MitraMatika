@@ -114,6 +114,20 @@ describe("OwnCheck", () => {
     );
   });
 
+  it("says why when the day's shared quota is gone", async () => {
+    const user = userEvent.setup();
+    mocks.recheckOwnQuestionAction.mockResolvedValue({ ok: true, queued: "budget" });
+    render({ state: "failed" });
+    await user.click(screen.getByRole("button", { name: "Periksa lagi" }));
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toContain(
+        "Kuota pemeriksaan bersama sedang habis. Coba lagi beberapa menit lagi.",
+      );
+    });
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(again()).not.toBeNull();
+  });
+
   const DISAGREED: Check = { state: "disagreed", sentence: "Aplikasi mendapat 24." };
   const NOTE = "Sudah saya hitung ulang.";
 

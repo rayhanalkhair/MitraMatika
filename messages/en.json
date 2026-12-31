@@ -1152,7 +1152,8 @@
         "noteInvalid": "The note must be 10 to 500 characters.",
         "conflict": "This question has changed. Reload the page.",
         "cancel": "Cancel",
-        "keepSave": "Save note"
+        "keepSave": "Save note",
+        "budget": "The shared check quota is used up. Try again in a few minutes."
       }
     }
   },

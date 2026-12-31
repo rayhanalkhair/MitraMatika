@@ -465,7 +465,7 @@ describe("checking an own question", () => {
   });
 
   it("does not wait for a day whose budget is gone", async () => {
-    const { questionId } = await save();
+    const { questionId, versionId } = await save();
     const [job] = await allJobs();
     await database.db.insert(aiCalls).values({
       ownerId: USER_B,
@@ -482,6 +482,27 @@ describe("checking an own question", () => {
     expect(await run(gatewayFor, job)).toMatchObject({ kind: "done" });
     expect(calls).toEqual([]);
     expect(await stateOf(questionId)).toEqual({ state: "failed" });
+
+    // Another try so soon would only add one more of the same.
+    const retry = (minutes: number) =>
+      recheckOwnQuestion(db(), { ownerId: USER_A, questionId, now: at(minutes) });
+    expect(await retry(2)).toBe("budget");
+    expect(await allJobs()).toHaveLength(1);
+
+    expect(await retry(7)).toBe("queued");
+    await run(gatewayFor);
+    expect(await runsOf(versionId)).toHaveLength(2);
+    expect(await retry(8)).toBe("budget");
+    expect(await stateOf(questionId)).toEqual({ state: "failed" });
+  });
+
+  it("records one failure of the service however often it is tried", async () => {
+    const { questionId, versionId } = await save();
+    await run(solver(new Error("down")).gatewayFor);
+    const input = { ownerId: USER_A, questionId, now: at(2) };
+    expect(await recheckOwnQuestion(db(), input)).toBe("queued");
+    await run(solver(new Error("down")).gatewayFor);
+    expect(await runsOf(versionId)).toHaveLength(2);
   });
 
   it("waits out a rate limit without writing a result", async () => {

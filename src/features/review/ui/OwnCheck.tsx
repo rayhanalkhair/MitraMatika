@@ -149,7 +149,8 @@ export function OwnCheck({
 }) {
   const t = useTranslations("review.own.check");
   const router = useRouter();
-  const [capped, setCapped] = useState(false);
+  // Why the last "Periksa lagi" was not taken up.
+  const [refused, setRefused] = useState<"cap" | "budget" | null>(null);
   const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
 
@@ -160,8 +161,9 @@ export function OwnCheck({
   }, [ended, router]);
 
   if (check.state === "none") return null;
-  const state = capped ? "cap" : check.state;
-  const retry = state === "failed" || state === "cap" || state === "never";
+  const state = refused ?? check.state;
+  const retry =
+    state === "failed" || state === "cap" || state === "budget" || state === "never";
   const contradicted = state === "disagreed" || state === "mismatch";
   const sentence =
     check.state === "disagreed" || check.state === "confirmed" ? check.sentence : null;
@@ -173,9 +175,10 @@ export function OwnCheck({
       try {
         const result = await recheckOwnQuestionAction({ questionId });
         if (!result.ok) setFailed(true);
-        else if (result.queued === "cap") setCapped(true);
-        else {
-          setCapped(false);
+        else if (result.queued === "cap" || result.queued === "budget") {
+          setRefused(result.queued);
+        } else {
+          setRefused(null);
           router.refresh();
         }
       } catch {

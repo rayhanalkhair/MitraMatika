@@ -71,8 +71,11 @@ const TASK = "check_own_question";
 const ROUTE = defaultRouting.solve_independent[0];
 const RESERVED = "reserved";
 const LIVE = ["queued", "running", "deferred"];
+// Why a check got no answer: the shared quota of the day was used up.
+const BUDGET = "budget";
+const BUDGET_PAUSE_MS = 5 * 60_000;
 
-export type QueueResult = "queued" | "cap" | "skipped";
+export type QueueResult = "queued" | "cap" | "skipped" | "budget";
 
 export type OwnCheck =
   | { state: "none" | "agreed" | "unclear" | "failed" | "cap" | "never" }
@@ -91,6 +94,7 @@ interface Target {
   crossCheck: {
     verdict?: unknown;
     reason?: unknown;
+    cause?: unknown;
     sentence?: unknown;
   } | null;
   /** Whether the solver can be asked: it sees the whole question and there is an answer. */
@@ -218,6 +222,15 @@ export async function queueOwnCheck(
     .where(and(jobsOf(ownerId, versionId), inArray(jobs.status, LIVE)))
     .limit(1);
   if (waiting.length > 0) return "skipped";
+  if (target.crossCheck?.cause === BUDGET) {
+    const [last] = await tx
+      .select({ createdAt: jobs.createdAt })
+      .from(jobs)
+      .where(jobsOf(ownerId, versionId))
+      .orderBy(desc(jobs.createdAt))
+      .limit(1);
+    if (now.getTime() - last.createdAt.getTime() < BUDGET_PAUSE_MS) return BUDGET;
+  }
   if ((await checksUsedToday(tx, ownerId, now)) >= OWN_CHECK_DAILY_LIMIT) return "cap";
   await tx.insert(jobs).values({
     ownerId,
@@ -359,15 +372,18 @@ export function createOwnCheckHandler(deps: OwnCheckDeps): JobHandler {
     }
 
     /** Writes the run under the question's lock, if the version is still the one to answer. */
-    const write = (result: CrossCheckResult | null) =>
+    const write = (result: CrossCheckResult | null, cause?: typeof BUDGET) =>
       db.transaction(async (tx) => {
         await tx
           .select({ id: questions.id })
           .from(questions)
           .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)))
           .for("update");
-        const fresh = (await pending(tx))?.version;
-        if (!fresh) return;
+        const found = await pending(tx);
+        if (!found) return;
+        const { version: fresh, crossCheck: before } = found;
+        // The same failure is already on record: one more row would say nothing new.
+        if (!result && before?.reason === "unavailable" && before.cause === cause) return;
         const claims = claimResultsOf(fresh);
         const verdict = result?.verdict ?? "unknown";
         const open = withUncheckedPart(
@@ -411,6 +427,7 @@ export function createOwnCheckHandler(deps: OwnCheckDeps): JobHandler {
                 model: ROUTE.model,
                 verdict,
                 reason: "unavailable",
+                ...(cause ? { cause } : {}),
               },
           now: clock(),
         });
@@ -462,7 +479,7 @@ export function createOwnCheckHandler(deps: OwnCheckDeps): JobHandler {
     }
     // The day's share is used up: the teacher can ask again, rather than watch it wait.
     if (booked.kind === "no_budget") {
-      await write(null);
+      await write(null, BUDGET);
       return done;
     }
 
