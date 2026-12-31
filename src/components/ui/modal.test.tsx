@@ -116,6 +116,7 @@ describe("Modal", () => {
       await user.keyboard("{Escape}");
       expect(open.isConnected).toBe(true);
       expect(open.hasAttribute("inert")).toBe(true);
+      expect(document.activeElement).toBe(opener());
       held.finish();
       await closed();
     } finally {

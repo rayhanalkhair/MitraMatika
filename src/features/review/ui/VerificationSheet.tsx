@@ -1,6 +1,7 @@
 import { useTranslations } from "next-intl";
 import { Dialog } from "@base-ui/react/dialog";
-import { useId, type RefObject } from "react";
+import { useId, useRef, type RefObject } from "react";
+import { useFocusBack } from "@/components/ui/use-focus-back";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { checkTypeKey, type DisplayStatus } from "./status-meta";
 import { VerificationBadge } from "./VerificationBadge";
@@ -25,6 +26,8 @@ export function VerificationSheet({
   const t = useTranslations("review");
   const checksHeadingId = useId();
   const controlled = open !== undefined;
+  const popupRef = useRef<HTMLDivElement>(null);
+  useFocusBack(open ?? false, popupRef, { to: returnFocus });
   return (
     <Dialog.Root
       {...(controlled ? { open } : {})}
@@ -44,6 +47,7 @@ export function VerificationSheet({
       <Dialog.Portal>
         <Dialog.Backdrop className="motion-fade fixed inset-0 bg-black/40" />
         <Dialog.Popup
+          ref={popupRef}
           inert={open === false}
           {...(returnFocus ? { finalFocus: returnFocus } : {})}
           className="motion-dialog fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-xl border bg-card p-6 shadow-lg sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
