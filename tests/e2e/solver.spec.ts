@@ -155,7 +155,9 @@ test.describe("problem solver", () => {
   }) => {
     await openSolve(page);
     await page.getByRole("tab", { name: "Foto atau gambar" }).click();
-    await page.getByLabel("Pilih foto", { exact: true }).setInputFiles({
+    // A phone chooses between its camera and its gallery.
+    await expect(page.getByLabel("Ambil foto", { exact: true })).toBeAttached();
+    await page.getByLabel("Pilih dari galeri", { exact: true }).setInputFiles({
       name: "soal-foto.png",
       mimeType: "image/png",
       buffer: scannedPagePng(),

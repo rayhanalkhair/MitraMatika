@@ -265,10 +265,18 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(status(page, "Folder dibuat.")).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
+    // On a phone the folders are behind a button that names the one being viewed.
     const folderLink = page
+      .getByRole("dialog", { name: "Folder" })
       .getByRole("navigation", { name: "Folder materi" })
       .getByRole("link", { name: new RegExp(FOLDER) });
-    await expect(folderLink).toBeVisible();
+    const openFolders = async () => {
+      await expect(async () => {
+        await page.getByRole("button", { name: /^Pilih folder/ }).click();
+        await expect(folderLink).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: NAVIGATION_TIMEOUT });
+    };
+    await openFolders();
 
     // The material moves into it from its detail page.
     await openMaterial(page, materialPath, TITLE);
@@ -283,9 +291,11 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(
       materialCard(page, TITLE).getByText(`Folder: ${FOLDER}`, { exact: true }),
     ).toBeVisible();
+    await openFolders();
     await folderLink.click();
     await expect(page).toHaveURL(/folder=/, { timeout: NAVIGATION_TIMEOUT });
     await expect(materialCard(page, TITLE)).toBeVisible();
+    await openFolders();
     await expect(folderLink).toHaveAttribute("aria-current", "page");
   });
 
