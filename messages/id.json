@@ -40,7 +40,15 @@
     "comingSoon": "Segera hadir",
     "soonBadge": "Segera",
     "selectSearch": "Cari pilihan",
-    "selectEmpty": "Tidak ada yang cocok"
+    "selectEmpty": "Tidak ada yang cocok",
+    "date": {
+      "pick": "Pilih tanggal",
+      "format": "dd/mm/yyyy",
+      "previous": "Bulan sebelumnya",
+      "next": "Bulan berikutnya",
+      "clear": "Hapus",
+      "today": "Hari ini"
+    }
   },
   "buatSoal": {
     "gradeLegend": "Kelas",
@@ -1345,7 +1353,6 @@
       "templateHint": "Atur templat di Pengaturan.",
       "examDate": "Tanggal",
       "examDateHint": "Format dd/mm/yyyy, misalnya 25/08/2026 atau 25082026.",
-      "examDatePick": "Pilih tanggal",
       "duration": "Durasi (menit)",
       "instructions": "Petunjuk pengerjaan",
       "create": "Buat asesmen",

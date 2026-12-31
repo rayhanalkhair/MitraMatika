@@ -40,7 +40,15 @@
     "comingSoon": "Coming soon",
     "soonBadge": "Soon",
     "selectSearch": "Search options",
-    "selectEmpty": "Nothing matches"
+    "selectEmpty": "Nothing matches",
+    "date": {
+      "pick": "Choose a date",
+      "format": "dd/mm/yyyy",
+      "previous": "Previous month",
+      "next": "Next month",
+      "clear": "Clear",
+      "today": "Today"
+    }
   },
   "buatSoal": {
     "gradeLegend": "Grade",
@@ -1345,7 +1353,6 @@
       "templateHint": "Manage templates in Settings.",
       "examDate": "Date",
       "examDateHint": "Format dd/mm/yyyy, for example 25/08/2026 or 25082026.",
-      "examDatePick": "Pick a date",
       "duration": "Duration (minutes)",
       "instructions": "Instructions for students",
       "create": "Create assessment",

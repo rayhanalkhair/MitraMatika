@@ -175,8 +175,8 @@ describe("AssessmentForm (edit)", () => {
     },
   );
 
-  it("opens the browser's picker from the button, and does not fail where it cannot", async () => {
-    const { container } = renderWithIntl(
+  it("takes a date picked from the shared calendar and posts it", async () => {
+    renderWithIntl(
       <AssessmentForm
         templates={[]}
         existing={existing}
@@ -184,34 +184,17 @@ describe("AssessmentForm (edit)", () => {
         rowVersion={4}
       />,
     );
-    const native = container.querySelector<HTMLInputElement>('input[type="date"]');
-    if (!native) throw new Error("no calendar input");
-    // A tap lands on the date input itself (it covers the button): iOS opens it only that way.
-    expect(native.className).not.toContain("pointer-events-none");
-    const button = screen.getByRole("button", { name: "Pilih tanggal" });
-    // No showPicker (jsdom, older browsers): nothing happens, nothing throws.
-    await userEvent.click(button);
-    const showPicker = vi.fn();
-    native.showPicker = showPicker;
-    await userEvent.click(button);
-    await userEvent.click(native);
-    expect(showPicker).toHaveBeenCalledTimes(2);
-  });
-
-  it("takes a date picked from the calendar", () => {
-    const { container } = renderWithIntl(
-      <AssessmentForm
-        templates={[]}
-        existing={existing}
-        assessmentId="a1"
-        rowVersion={4}
-      />,
+    expect(document.querySelector('input[type="date"]')).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Pilih tanggal" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "24 Desember 2026" }),
     );
-    const native = container.querySelector('input[type="date"]');
-    if (!native) throw new Error("no calendar input");
-    expect(screen.getByRole("button", { name: "Pilih tanggal" })).toBeTruthy();
-    fireEvent.change(native, { target: { value: "2026-12-24" } });
     expect(screen.getByLabelText<HTMLInputElement>("Tanggal").value).toBe("24/12/2026");
+    await userEvent.click(screen.getByRole("button", { name: "Simpan detail" }));
+    await waitFor(() => {
+      expect(mocks.update).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.update.mock.calls[0][1].get("examDate")).toBe("2026-12-24");
   });
 
   it("falls back to no template when the saved one is no longer an option, in the field and in the post", async () => {

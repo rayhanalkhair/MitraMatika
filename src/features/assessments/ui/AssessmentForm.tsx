@@ -7,6 +7,7 @@ import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { SearchableSelect } from "@/components/ui/combobox";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { formDataOf } from "@/lib/forms/form-data";
 import { useActionForm } from "@/lib/forms/use-action-form";
@@ -23,7 +24,6 @@ import {
   type AssessmentFormFields,
   type AssessmentFormState,
 } from "../schema/assessment";
-import { DateField } from "./DateField";
 import { primaryButton } from "./styles";
 
 export interface AssessmentFormValues {
@@ -245,12 +245,21 @@ export function AssessmentForm({
               error={fieldError("examDate")}
             >
               {(a11y) => (
-                <DateField
-                  id={`${id}-date`}
+                <Controller
                   control={form.control}
-                  disabled={off}
-                  a11y={a11y}
-                  pickLabel={t("form.examDatePick")}
+                  name="examDate"
+                  render={({ field }) => (
+                    <DatePicker
+                      id={`${id}-date`}
+                      ref={field.ref}
+                      name={field.name}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      disabled={off}
+                      {...a11y}
+                    />
+                  )}
                 />
               )}
             </Field>
