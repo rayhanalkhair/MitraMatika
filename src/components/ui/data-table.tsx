@@ -21,7 +21,8 @@ const HEADER =
   "border-b bg-muted px-3 py-3 text-left text-xs font-semibold whitespace-nowrap text-muted-foreground";
 
 // In a narrow place the rows are restyled as blocks, which drops the table roles in some browsers, so
-// they are spelled out. The lint rule takes a `td` for a grid cell, hence its exceptions.
+// they are spelled out. The lint rule finds some of them redundant and takes a `td` for a grid cell,
+// hence its exceptions.
 
 /**
  * The app's table: one style, short rows, actions at the right. In less than 576 px, whatever the
@@ -68,7 +69,8 @@ export function DataTable<T>({
           aria-label={label}
           className="w-full border-separate border-spacing-0 text-sm @max-xl:block"
         >
-          <thead className="@max-xl:sr-only">
+          {/* eslint-disable-next-line jsx-a11y/no-redundant-roles */}
+          <thead role="rowgroup" className="@max-xl:sr-only">
             <tr role="row">
               {columns.map((column) => (
                 <th
@@ -89,8 +91,10 @@ export function DataTable<T>({
             </tr>
           </thead>
           {[...bodies].map(([key, body]) => (
+            // eslint-disable-next-line jsx-a11y/no-redundant-roles
             <tbody
               key={key}
+              role="rowgroup"
               aria-labelledby={body.group ? `${id}-${key}` : undefined}
               className="@max-xl:flex @max-xl:flex-col @max-xl:gap-2 @max-xl:pb-2"
             >

@@ -42,6 +42,9 @@ describe("DataTable", () => {
     // The layout changes on a phone, so the roles are spelled out rather than left to the tags.
     expect(table.getAttribute("role")).toBe("table");
     expect(table.querySelector("tbody td")?.getAttribute("role")).toBe("cell");
+    for (const part of table.querySelectorAll("thead, tbody")) {
+      expect(part.getAttribute("role")).toBe("rowgroup");
+    }
   });
 
   it("adds a named column of actions when the page gives them", () => {
