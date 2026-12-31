@@ -84,7 +84,7 @@ export function ApproveAllPassed({
       onClick={() => {
         void approve();
       }}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm font-semibold text-foreground shadow-card transition-colors duration-150 hover:bg-secondary disabled:cursor-not-allowed disabled:text-muted-foreground"
     >
       <CheckCheck aria-hidden="true" className="hidden size-4 shrink-0 sm:block" />
       {/* The shorter phone label keeps the save bar to one row at 390 px; the hidden word stays

@@ -37,6 +37,27 @@ describe("CurriculumPanel", () => {
     }
   });
 
+  it("is one 44 px row when closed, with no padding above it", () => {
+    const { container } = renderWithIntl(
+      <CurriculumPanel
+        curriculum={{
+          versionCode: "KM-2025",
+          versionTitle: "Kurikulum Merdeka 2025",
+          elementCode: "aljabar",
+          elementName: "Aljabar",
+          topicTitle: "SPLDV",
+          objectives: [],
+          sourceAnchor: null,
+        }}
+      />,
+    );
+    const classes = (selector: string) =>
+      container.querySelector(selector)!.className.split(" ");
+    expect(classes("details")).toContain("px-4");
+    expect(classes("details").filter((name) => /^p[ty]?-/.test(name))).toEqual([]);
+    expect(classes("summary")).toContain("min-h-11");
+  });
+
   it("shows an objective code once even when it already starts with TP", () => {
     const { container } = renderWithIntl(
       <CurriculumPanel
