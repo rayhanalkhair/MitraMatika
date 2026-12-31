@@ -1659,7 +1659,11 @@
         "busy": "The server is reading another file. Try again in a moment.",
         "appFull": "MitraMatika storage is full, so new uploads are paused for now. The admin has been told. Try again later.",
         "storageBusy": "Many files are being uploaded right now. Try again in a moment."
-      }
+      },
+      "folder": "Save in folder",
+      "noFolder": "No folder",
+      "running": "{count, plural, one {Uploading # file} other {Uploading # files}}: {percent}%",
+      "failedCount": "{count, plural, one {# file failed to upload} other {# files failed to upload}}"
     },
     "library": {
       "description": "Keep textbooks, teaching modules and scans as references for creating questions.",
@@ -1667,7 +1671,7 @@
       "listLabel": "Materials",
       "listHeading": "Your materials",
       "empty": "No materials yet.",
-      "emptyHint": "Upload your first textbook or teaching module with the upload box.",
+      "emptyHint": "Upload your first textbook or teaching module with the Upload material button.",
       "noMatches": "No materials match.",
       "resetFilters": "Clear filters",
       "pages": "{count, plural, one {# page} other {# pages}}",

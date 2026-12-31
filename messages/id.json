@@ -1659,7 +1659,11 @@
         "busy": "Server sedang membaca berkas lain. Coba lagi sebentar lagi.",
         "appFull": "Penyimpanan MitraMatika sedang penuh, jadi unggahan baru ditutup sementara. Admin sudah diberi tahu. Coba lagi nanti.",
         "storageBusy": "Sedang banyak unggahan masuk. Coba lagi sebentar lagi."
-      }
+      },
+      "folder": "Simpan di folder",
+      "noFolder": "Tanpa folder",
+      "running": "Mengunggah {count} berkas: {percent}%",
+      "failedCount": "{count} berkas gagal diunggah"
     },
     "library": {
       "description": "Simpan buku, modul ajar dan pindaian sebagai acuan untuk membuat soal.",
@@ -1667,7 +1671,7 @@
       "listLabel": "Daftar materi",
       "listHeading": "Materi Anda",
       "empty": "Belum ada materi.",
-      "emptyHint": "Unggah buku atau modul ajar pertama Anda lewat kotak unggah.",
+      "emptyHint": "Unggah buku atau modul ajar pertama Anda lewat tombol Unggah materi.",
       "noMatches": "Tidak ada materi yang cocok.",
       "resetFilters": "Hapus filter",
       "pages": "{count, plural, other {# halaman}}",

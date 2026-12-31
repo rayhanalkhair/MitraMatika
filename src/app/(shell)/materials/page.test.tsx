@@ -29,7 +29,7 @@ vi.mock("@/features/materials", async () => ({
   listMaterials: () =>
     Promise.resolve({ items: [], total: 0, page: 1, pageCount: 1, years: [] }),
   storageUsage: () => Promise.resolve({ usedBytes: 0 }),
-  UploadDropzone: () => <p>Unggah di sini</p>,
+  UploadDialog: () => <button type="button">Unggah materi</button>,
 }));
 vi.mock("@/features/materials/actions/folders", () => ({
   createFolderAction: vi.fn(),
@@ -53,9 +53,9 @@ async function renderPage(params: Record<string, string> = {}) {
 }
 
 describe("Materi page order", () => {
-  it("puts the upload first, the folders folded after it and the trash link last", async () => {
+  it("puts the upload button first, the folders folded after it and the trash link last", async () => {
     const { container } = await renderPage();
-    const upload = screen.getByText("Unggah di sini");
+    const upload = screen.getByRole("button", { name: "Unggah materi" });
     const folders = screen.getByRole("heading", { name: "Folder" });
     const list = screen.getByRole("heading", { name: "Materi Anda" });
     expect(follows(upload, folders)).toBe(true);
@@ -65,7 +65,7 @@ describe("Materi page order", () => {
     const trash = screen.getByRole("link", { name: "Buka Sampah" });
     const controls = container.querySelectorAll("a, button, summary");
     expect(controls[controls.length - 1]).toBe(trash);
-    expect(controls[0].tagName).toBe("SUMMARY");
+    expect(controls[0]).toBe(upload);
   });
 
   it("opens the folders while one is being viewed", async () => {

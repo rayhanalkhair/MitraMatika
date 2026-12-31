@@ -12,7 +12,7 @@ import {
   MATERIAL_PAGE_SIZE,
   materialQuerySchema,
   storageUsage,
-  UploadDropzone,
+  UploadDialog,
   type MaterialDb,
 } from "@/features/materials";
 import { FolderTree } from "@/features/materials/ui/FolderTree";
@@ -67,11 +67,14 @@ export default async function MateriPage({
       <PageHeader
         title={t("nav.materi")}
         description={t("materials.library.description")}
+        actions={
+          <UploadDialog
+            usedBytes={usage.usedBytes}
+            folders={folders}
+            folderId={folderId}
+          />
+        }
       />
-      {/* The upload is the main action, so it comes first at every width. */}
-      <div className="mb-6 rounded-lg border bg-card p-4 shadow-card sm:p-6">
-        <UploadDropzone usedBytes={usage.usedBytes} folderId={folderId} />
-      </div>
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <aside className="flex min-w-0 flex-col gap-6">
           <FolderTree folders={folders} query={query} />
