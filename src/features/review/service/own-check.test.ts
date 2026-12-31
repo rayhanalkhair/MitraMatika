@@ -901,3 +901,31 @@ describe("repairing what made the check disagree", () => {
     });
   });
 });
+
+describe("a solver that names the key but works out another value", () => {
+  const keyed = (key: string) => ({ ...MC, options: options(["1", key, "2", "7"]) });
+
+  async function checked(key: string, machine: string) {
+    const saved = await save(keyed(key));
+    await run(solver(solved("B", machine)).gatewayFor);
+    return stateOf(saved.questionId);
+  }
+
+  it.each([
+    ["$\\frac{3}{4}$", "0.5"],
+    ["12 cm", "14"],
+    ["$\\sqrt{16}$", "5"],
+  ])("does not confirm the key %j with %j", async (key, machine) => {
+    expect(await checked(key, machine)).toEqual({ state: "unclear" });
+  });
+
+  it.each([
+    ["$\\frac{3}{4}$", "0.75"],
+    ["12 cm", "12"],
+    ["$\\sqrt{16}$", "4"],
+    ["25%", "0.25"],
+    ["segitiga siku-siku", "3"],
+  ])("still confirms the key %j with %j", async (key, machine) => {
+    expect(await checked(key, machine)).toEqual({ state: "agreed" });
+  });
+});

@@ -47,6 +47,7 @@ import {
   type Gateway,
 } from "@/features/generation";
 import {
+  compareValues,
   isEvaluable,
   machineValueOf,
   withUncheckedPart,
@@ -352,6 +353,20 @@ export async function confirmOwnKey(
   return updated.length > 0 ? "saved" : "conflict";
 }
 
+// The comparison of generated questions takes the marked option's letter for the answer when a
+// value is a formula or carries a unit. Where both values can be read, a teacher's key is
+// confirmed only if they do not contradict.
+function withValues(version: CurrentVersion, result: CrossCheckResult): CrossCheckResult {
+  const choice = version.type === "multiple_choice" || version.type === "two_tier";
+  const contradicts =
+    choice &&
+    result.verdict === "agree" &&
+    compareValues(result.details.machine, version.answer.display_md, {
+      a: "machine",
+    }) === "different";
+  return contradicts ? { ...result, verdict: "unknown" } : result;
+}
+
 export interface OwnCheckDeps {
   db: AnyDb;
   gatewayFor: (budget: TokenBudget, version: CurrentVersion) => Gateway;
@@ -557,7 +572,7 @@ export function createOwnCheckHandler(deps: OwnCheckDeps): JobHandler {
       return done;
     }
     await settle("ok", null);
-    await write(result);
+    await write(withValues(version, result));
     return done;
   };
 }
