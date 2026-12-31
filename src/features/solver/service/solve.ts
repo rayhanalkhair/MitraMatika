@@ -59,7 +59,7 @@ import { solutionAnswerSchema, type SolutionAnswer } from "../schema/answers";
 import { crossCheckSolution } from "./cross-check";
 import { MAX_METHODS } from "../schema/solver";
 import { buildSolvePrompt, sameMethod } from "./prompts/solve-problem.id";
-import { type SolverDb } from "./quota";
+import type { SolverDb } from "./quota";
 import { settleReport, verifySolution, type VerificationReport } from "./verify-solution";
 
 const ROUTE = defaultRouting.solve_problem[0];

@@ -66,7 +66,7 @@ import {
   buildExtractProblemPrompt,
   EXTRACT_PROBLEM_PROMPT_VERSION,
 } from "./prompts/extract-problem.id";
-import { type SolverDb } from "./quota";
+import type { SolverDb } from "./quota";
 
 const TASK = "ocr_page";
 const ROUTE = defaultRouting.ocr_page[0];
