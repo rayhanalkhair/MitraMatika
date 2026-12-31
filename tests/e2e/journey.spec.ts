@@ -396,9 +396,13 @@ test.describe("figures", () => {
   test("figures reach review, the editor, the assessment and its files", async ({
     page,
   }) => {
-    // Figures are on without the teacher asking.
     await page.goto("/generate");
     await pickTopic(page);
+    await toQuestions(page);
+    await page.getByText("Opsi lain").click();
+    const figureModes = page.getByRole("group", { name: "Gambar", exact: true });
+    await expect(figureModes.getByRole("radio", { name: "Tanpa gambar" })).toBeChecked();
+    await figureModes.getByText("Boleh bergambar", { exact: true }).click();
     await sendRequest(page);
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: GENERATION_WAIT });
     await waitForReviewReady(page, 5);

@@ -193,18 +193,20 @@ describe("GenerationForm", () => {
     expect(data.get("style")).toBe("langsung");
   });
 
-  it("allows figures until the teacher turns them off", async () => {
+  it("asks for no figures until the teacher allows them", async () => {
     renderWithIntl(<GenerationForm selectedTopic="spldv">{null}</GenerationForm>);
     await toQuestions();
     await userEvent.click(screen.getByText("Opsi lain"));
     const figures = screen.getByRole("group", { name: "Gambar" });
     expect(
-      within(figures).getByRole<HTMLInputElement>("radio", { name: "Boleh bergambar" })
+      within(figures).getByRole<HTMLInputElement>("radio", { name: "Tanpa gambar" })
         .checked,
     ).toBe(true);
-    await userEvent.click(within(figures).getByRole("radio", { name: "Tanpa gambar" }));
+    await userEvent.click(
+      within(figures).getByRole("radio", { name: "Boleh bergambar" }),
+    );
     await send();
-    expect(actionMock.fn.mock.calls[0][1].get("figures")).toBe("off");
+    expect(actionMock.fn.mock.calls[0][1].get("figures")).toBe("auto");
   });
 
   it("offers decorative pictures only when the feature is on, off by default", async () => {
@@ -1101,7 +1103,7 @@ describe("GenerationForm with the real topic picker", () => {
         ["topic", "spldv"],
         ["topic-choice", "spldv"],
         ...questionEntries,
-        ["figures", "auto"],
+        ["figures", "off"],
       ]);
     });
   });
@@ -1127,7 +1129,7 @@ describe("GenerationForm with the real topic picker", () => {
     await press("Kembali ke Topik");
     await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
     await toQuestions();
-    expect(radio("Boleh bergambar").checked).toBe(true);
+    expect(radio("Tanpa gambar").checked).toBe(true);
     expect(radio("Boleh bergambar").disabled).toBe(false);
   });
 
