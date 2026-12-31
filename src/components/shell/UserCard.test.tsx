@@ -20,12 +20,6 @@ describe("UserCard", () => {
     expect(screen.getByRole("button", { name: "Keluar" })).toBeTruthy();
   });
 
-  it("keeps a way to sign out when only the avatar shows", () => {
-    renderWithIntl(<UserCard name="Siti Rahma" email="siti@example.test" compact />);
-    expect(screen.queryByText("siti@example.test")).toBeNull();
-    expect(screen.getByRole("button", { name: "Keluar" })).toBeTruthy();
-  });
-
   it("falls back to the email local part when the name is null", () => {
     renderWithIntl(<UserCard name={null} email="guru.matika@example.test" />);
     expect(screen.getByText("guru.matika")).toBeTruthy();

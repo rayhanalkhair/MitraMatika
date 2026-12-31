@@ -1,8 +1,9 @@
 import { Menu } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { SignOutButton } from "@/features/auth/ui/SignOutButton";
+import { AccountMenu } from "./AccountMenu";
 import { SIDEBAR_SHOW_ID, useSidebar } from "./sidebar-context";
 import { SidebarButton } from "./SidebarButton";
-import { displayNameOf, initialsOf } from "./user-display";
 
 export function TopBar({ user }: { user: { name: string | null; email: string } }) {
   const t = useTranslations("shell");
@@ -32,13 +33,15 @@ export function TopBar({ user }: { user: { name: string | null; email: string } 
       <p className="hidden min-w-0 truncate text-sm font-medium text-muted-foreground md:block">
         {t("curriculumContext")}
       </p>
-      <span
-        role="img"
-        aria-label={t("accountAvatar", { name: displayNameOf(user.name, user.email) })}
-        className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-accent font-heading text-sm font-bold text-accent-foreground"
-      >
-        {initialsOf(user.name, user.email)}
-      </span>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {/* The menu needs scripts; phones also sign out from Lainnya. */}
+        <noscript>
+          <div className="hidden md:block">
+            <SignOutButton />
+          </div>
+        </noscript>
+        <AccountMenu user={user} />
+      </div>
     </header>
   );
 }
