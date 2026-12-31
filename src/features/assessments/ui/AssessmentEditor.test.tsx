@@ -8,6 +8,7 @@ import { chooseOption } from "@/test/select";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
+  push: vi.fn(),
   moveItemAction: vi.fn(() => Promise.resolve({ ok: true })),
   removeItemAction: vi.fn(() => Promise.resolve({ ok: true })),
   updateItemToLatestAction: vi.fn(() => Promise.resolve({ ok: true, changed: true })),
@@ -18,7 +19,9 @@ const mocks = vi.hoisted(() => ({
   updateAssessmentAction: vi.fn(() => Promise.resolve({})),
   createAssessmentAction: vi.fn(() => Promise.resolve({})),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: mocks.refresh, push: mocks.push }),
+}));
 vi.mock("../actions/edit-items", () => ({
   moveItemAction: mocks.moveItemAction,
   removeItemAction: mocks.removeItemAction,
@@ -55,6 +58,7 @@ import { AssessmentEditor } from "./AssessmentEditor";
 const S1 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
 const S2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2";
 const ASSESSMENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const BASE = `/assessment-builder/${ASSESSMENT_ID}`;
 
 function item(n: number, sectionId: string, extra: Partial<EditorItem> = {}): EditorItem {
   return {
@@ -146,6 +150,7 @@ function renderEditor(props: Partial<Parameters<typeof AssessmentEditor>[0]> = {
   return renderWithIntl(
     <AssessmentEditor
       view={view()}
+      tab="questions"
       templates={[]}
       generateHref="/generate?returnTo=%2Fassessment-builder"
       picker={null}
@@ -264,65 +269,210 @@ describe("AssessmentEditor outline", () => {
     const hrefs = screen
       .getAllByRole("link", { name: "Tambah soal dari Bank Soal" })
       .map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual([
-      `/assessment-builder/${ASSESSMENT_ID}?pick=${S1}#picker`,
-      `/assessment-builder/${ASSESSMENT_ID}?pick=${S2}#picker`,
-    ]);
+    expect(hrefs).toEqual([`${BASE}?pick=${S1}`, `${BASE}?pick=${S2}`]);
   });
 });
 
-describe("AssessmentEditor page order", () => {
-  function follows(first: Element, second: Element) {
-    return Boolean(
-      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+const BLOCKERS = {
+  ...APPROVAL,
+  problems: [
+    { code: "trashed" as const, template: true as const },
+    {
+      code: "trashed" as const,
+      itemId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3",
+      number: 3,
+    },
+  ],
+};
+
+const tabs = () => screen.getByRole("navigation", { name: "Bagian asesmen" });
+const tabLink = (name: RegExp) => within(tabs()).getByRole("link", { name });
+
+describe("AssessmentEditor head and tabs", () => {
+  it("puts the way back, the title, the status, the preview and the trash menu on top", async () => {
+    const { container } = renderEditor();
+    expect(container.querySelector("a, button")?.textContent).toBe("Semua asesmen");
+    expect(screen.getByRole("heading", { level: 1, name: "Ulangan SPLDV" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Pratinjau dokumen" })).toBeTruthy();
+    const trash = () =>
+      screen.queryByRole("button", { name: "Pindahkan ke Sampah: Ulangan SPLDV" });
+    expect(trash()).toBeNull();
+    const more = screen.getByRole("button", { name: "Tindakan lain" });
+    await userEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(trash()).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    expect(trash()).toBeNull();
+    expect(document.activeElement).toBe(more);
+  });
+
+  it("links the four tabs and marks the current one, with a count of what blocks approval", () => {
+    renderEditor({ tab: "scoring", approval: BLOCKERS });
+    const links = within(tabs()).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      BASE,
+      `${BASE}?tab=details`,
+      `${BASE}?tab=scoring`,
+      `${BASE}?tab=approval`,
+    ]);
+    expect(tabLink(/^Penilaian/).getAttribute("aria-current")).toBe("page");
+    expect(tabLink(/^Persetujuan dan ekspor/).textContent).toBe(
+      "Persetujuan dan ekspor 2",
     );
-  }
+  });
 
-  it("puts the way back first, the questions before the folded details and the trash last", () => {
-    const { container } = renderEditor({ children: <p>Ekspor di sini</p> });
-    const controls = container.querySelectorAll("a, button, summary");
-    expect(controls[0].textContent).toBe("Semua asesmen");
+  it("shows only the current tab's part", () => {
+    const parts = {
+      questions: ["region", "A. Pilihan ganda"],
+      details: ["region", "Detail asesmen"],
+      scoring: ["region", "Skor dan urutan"],
+      approval: ["region", "Persetujuan"],
+    } as const;
+    for (const tab of ["questions", "details", "scoring", "approval"] as const) {
+      renderEditor({ tab, children: <p>Ekspor di sini</p> });
+      for (const [other, [role, name]] of Object.entries(parts)) {
+        expect(screen.queryByRole(role, { name }) !== null).toBe(other === tab);
+      }
+      expect(screen.getByText("Ekspor di sini").closest("[hidden]") === null).toBe(
+        tab === "approval",
+      );
+      cleanup();
+    }
+  });
 
-    const outline = screen.getByRole("heading", { name: "Susunan soal" });
-    const details = screen.getByRole("region", { name: "Detail asesmen" });
-    expect(follows(outline, details)).toBe(true);
-    const fold = details.querySelector("details");
-    expect(fold?.open).toBe(false);
-    expect(fold?.querySelector("summary")?.textContent).toContain("Detail asesmen");
-
-    const trash = screen.getByRole("button", {
-      name: "Pindahkan ke Sampah: Ulangan SPLDV",
+  it("keeps details that were typed and not saved while another tab is shown", async () => {
+    let show: (tab: "questions" | "details") => void = () => undefined;
+    function Harness() {
+      const [tab, setTab] = useState<"questions" | "details">("details");
+      show = setTab;
+      return (
+        <AssessmentEditor
+          view={view()}
+          tab={tab}
+          templates={[]}
+          generateHref="/generate"
+          picker={null}
+          offered={[]}
+          approval={APPROVAL}
+        />
+      );
+    }
+    renderWithIntl(<Harness />);
+    const title = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Judul" });
+    await userEvent.clear(title());
+    await userEvent.type(title(), "Belum disimpan");
+    act(() => {
+      show("questions");
     });
-    expect(controls[controls.length - 1]).toBe(trash);
-    expect(follows(screen.getByText("Ekspor di sini"), trash)).toBe(true);
+    act(() => {
+      show("details");
+    });
+    expect(title().value).toBe("Belum disimpan");
+  });
+
+  it("keeps the time of the way back from Buat Soal in its links", () => {
+    const since = "2026-11-19T10:00:00.000Z";
+    renderEditor({ since });
+    const param = `since=${encodeURIComponent(since)}`;
+    expect(tabLink(/^Soal/).getAttribute("href")).toBe(`${BASE}?${param}`);
+    expect(tabLink(/^Detail/).getAttribute("href")).toBe(`${BASE}?tab=details&${param}`);
+    expect(
+      screen
+        .getAllByRole("link", { name: "Tambah soal dari Bank Soal" })[0]
+        .getAttribute("href"),
+    ).toBe(`${BASE}?pick=${S1}&${param}`);
+  });
+});
+
+describe("AssessmentEditor sections", () => {
+  const toggle = () =>
+    screen.getByRole("button", { name: "Tampilkan soal di B. Uraian" });
+
+  it("closes and opens a section, saying how many questions it hides", async () => {
+    renderEditor();
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(toggle());
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("listitem", { name: "Soal 3" })).toBeNull();
+    const section = screen.getByRole("region", { name: "B. Uraian" });
+    expect(within(section).getByText("1 soal")).toBeTruthy();
+    await userEvent.click(toggle());
+    expect(screen.getByRole("listitem", { name: "Soal 3" })).toBeTruthy();
+  });
+
+  it("goes from a blocker to its question: its tab, its section opened, focus on it", async () => {
+    let show: (tab: "questions" | "approval") => void = () => undefined;
+    function Harness() {
+      const [tab, setTab] = useState<"questions" | "approval">("questions");
+      show = setTab;
+      return (
+        <AssessmentEditor
+          view={view()}
+          tab={tab}
+          templates={[]}
+          generateHref="/generate"
+          picker={null}
+          offered={[]}
+          approval={BLOCKERS}
+        />
+      );
+    }
+    renderWithIntl(<Harness />);
+    await userEvent.click(toggle());
+    act(() => {
+      show("approval");
+    });
+    const link = screen.getByRole("link", { name: "Soal 3 ada di Sampah." });
+    expect(link.getAttribute("href")).toBe(
+      `${BASE}#item-eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3`,
+    );
+    await userEvent.click(link);
+    act(() => {
+      show("questions");
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole("listitem", { name: "Soal 3" }),
+      );
+    });
   });
 });
 
 describe("AssessmentEditor when approved", () => {
-  it("is read-only: a notice, every control disabled but reopen, and no way to add", () => {
-    renderEditor({
-      view: view("approved"),
-      approval: { ...APPROVAL, approved: true, approvedAt: "2026-11-19T03:00:00.000Z" },
-    });
+  const approved = {
+    view: view("approved"),
+    approval: { ...APPROVAL, approved: true, approvedAt: "2026-11-19T03:00:00.000Z" },
+  };
+
+  it("is read-only on the questions tab: no control that edits, and no way to add", () => {
+    renderEditor(approved);
     expect(screen.getByText(/sudah disetujui, sehingga tidak dapat diubah/)).toBeTruthy();
     expect(screen.getByText("Disetujui")).toBeTruthy();
-    const reopen = screen.getByRole<HTMLButtonElement>("button", {
-      name: "Buka kembali",
-    });
-    expect(reopen.disabled).toBe(false);
-    // Moving to the trash is not an edit: it stays available while approved.
-    const trash = screen.getByRole("button", { name: /^Pindahkan ke Sampah:/ });
-    for (const button of screen.getAllByRole("button")) {
-      if (button !== reopen && button !== trash) {
-        expect((button as HTMLButtonElement).disabled).toBe(true);
-      }
-    }
-    for (const input of screen.getAllByRole("radio")) {
-      expect((input as HTMLInputElement).disabled).toBe(true);
+    const allowed = /^(Tindakan lain|Tampilkan soal di )/;
+    for (const button of screen.getAllByRole<HTMLButtonElement>("button")) {
+      const name = button.getAttribute("aria-label") ?? button.textContent;
+      if (!allowed.test(name)) expect(button.disabled).toBe(true);
     }
     expect(screen.queryByRole("link", { name: "Buat soal baru" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Tambah soal dari Bank Soal" })).toBeNull();
     expect(screen.queryByLabelText("Judul bagian baru")).toBeNull();
+  });
+
+  it("is read-only on the details and scoring tabs, and can be reopened", () => {
+    renderEditor({ ...approved, tab: "details" });
+    expect(
+      screen.getByRole<HTMLInputElement>("textbox", { name: "Judul" }).disabled,
+    ).toBe(true);
+    cleanup();
+    renderEditor({ ...approved, tab: "scoring" });
+    for (const input of screen.getAllByRole<HTMLInputElement>("radio")) {
+      expect(input.disabled).toBe(true);
+    }
+    cleanup();
+    renderEditor({ ...approved, tab: "approval" });
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Buka kembali" }).disabled,
+    ).toBe(false);
   });
 });
 
@@ -337,7 +487,7 @@ describe("AssessmentEditor picker", () => {
 
   it("lists the page, marks what is already added and adds only the checked ones to the chosen section", async () => {
     renderEditor({ picker });
-    const panel = screen.getByRole("region", { name: "Tambah soal ke B. Uraian" });
+    const panel = screen.getByRole("dialog", { name: "Tambah soal ke B. Uraian" });
     const first = within(panel).getByRole<HTMLInputElement>("checkbox", {
       name: "Pilih soal 1",
     });
@@ -380,12 +530,10 @@ describe("AssessmentEditor picker", () => {
 
   it("keeps the bank query in its search, filters and page links", () => {
     renderEditor({ picker });
-    const panel = screen.getByRole("region", { name: "Tambah soal ke B. Uraian" });
+    const panel = screen.getByRole("dialog", { name: "Tambah soal ke B. Uraian" });
     const search = within(panel).getByRole<HTMLInputElement>("searchbox");
     expect(search.value).toBe("hitung");
-    expect(within(panel).getByRole("search").getAttribute("action")).toBe(
-      `/assessment-builder/${ASSESSMENT_ID}`,
-    );
+    expect(within(panel).getByRole("search").getAttribute("action")).toBe(BASE);
     expect(
       within(panel)
         .getByRole("search")
@@ -402,14 +550,43 @@ describe("AssessmentEditor picker", () => {
     expect(prev).not.toContain("page=");
     expect(next).toContain("page=3");
     expect(within(panel).getByText("Halaman 2 dari 3")).toBeTruthy();
-    expect(within(panel).getByRole("link", { name: "Tutup" }).getAttribute("href")).toBe(
-      `/assessment-builder/${ASSESSMENT_ID}`,
-    );
+  });
+
+  it("closes back to the editor and puts focus on the section's add link", async () => {
+    let swap: () => void = () => undefined;
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      swap = () => {
+        setOpen(false);
+      };
+      return (
+        <AssessmentEditor
+          view={view()}
+          tab="questions"
+          templates={[]}
+          generateHref="/generate"
+          picker={open ? picker : null}
+          offered={[]}
+          approval={APPROVAL}
+        />
+      );
+    }
+    mocks.push.mockImplementationOnce(() => {
+      act(() => {
+        swap();
+      });
+    });
+    renderWithIntl(<Harness />);
+    await userEvent.click(screen.getByRole("button", { name: "Tutup" }));
+    expect(mocks.push).toHaveBeenCalledWith(BASE, { scroll: false });
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe(`add-to-${S2}`);
+    });
   });
 
   it("posts the filters chosen in its dropdowns with the search", async () => {
     renderEditor({ picker });
-    const panel = screen.getByRole("region", { name: "Tambah soal ke B. Uraian" });
+    const panel = screen.getByRole("dialog", { name: "Tambah soal ke B. Uraian" });
     await chooseOption(within(panel).getByLabelText("Topik"), "SPLDV");
     await chooseOption(within(panel).getByLabelText("Tingkat kesulitan"), "Sulit");
 
@@ -508,6 +685,7 @@ function renderLive(
     return (
       <AssessmentEditor
         view={current}
+        tab="questions"
         templates={[]}
         generateHref="/generate"
         picker={null}
@@ -616,7 +794,7 @@ describe("AssessmentEditor keeps what was typed when an add is refused", () => {
         pending: [],
       },
     });
-    const panel = screen.getByRole("region", { name: "Tambah soal ke B. Uraian" });
+    const panel = screen.getByRole("dialog", { name: "Tambah soal ke B. Uraian" });
     await userEvent.click(within(panel).getByRole("checkbox", { name: "Pilih soal 1" }));
     await userEvent.click(
       within(panel).getByRole("button", { name: "Tambahkan 1 soal" }),
@@ -641,7 +819,7 @@ describe("AssessmentEditor keeps what was typed when an add is refused", () => {
         pending: ["22222222-2222-4222-8222-222222222222"],
       },
     });
-    const panel = screen.getByRole("region", { name: "Tambah soal ke B. Uraian" });
+    const panel = screen.getByRole("dialog", { name: "Tambah soal ke B. Uraian" });
     const second = within(panel).getByRole<HTMLInputElement>("checkbox", {
       name: "Pilih soal 2",
     });

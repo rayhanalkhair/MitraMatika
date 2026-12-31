@@ -22,6 +22,10 @@ import type { RunEditorAction } from "./use-editor-run";
 // No "use client": rendered only by AssessmentEditor (a client module), so its function props
 // need not be serialisable.
 
+/** Where a problem about the scores sends the teacher. */
+export const SCORING_HEADING_ID = "editor-scoring";
+export const pointsInputId = (itemId: string) => `points-${itemId}`;
+
 interface ScoredItem {
   itemId: string;
   /** The outline number the editor shows. */
@@ -54,7 +58,7 @@ export function ScoringPanel({
 }) {
   const t = useTranslations("assessments.scoring");
   const off = locked || busy;
-  const headingId = useId();
+  const headingId = SCORING_HEADING_ID;
   const legendId = useId();
   const shuffleId = useId();
   const shuffleHintId = useId();
@@ -83,7 +87,7 @@ export function ScoringPanel({
       aria-labelledby={headingId}
       className="flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-5 shadow-card"
     >
-      <h2 id={headingId} className="font-heading text-lg font-bold">
+      <h2 id={headingId} tabIndex={-1} className="font-heading text-lg font-bold">
         {t("heading")}
       </h2>
 
@@ -250,7 +254,7 @@ function PointsForm({
         </p>
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {items.map((item, index) => {
-            const inputId = `${legendId}-${item.itemId}`;
+            const inputId = pointsInputId(item.itemId);
             const invalid = invalidIds.has(item.itemId);
             return (
               <li key={item.itemId} className="flex min-w-0 flex-col gap-1">

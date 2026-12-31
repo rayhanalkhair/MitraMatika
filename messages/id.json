@@ -1375,10 +1375,9 @@
     "list": {
       "description": "Susun soal dari Bank Soal menjadi naskah ujian.",
       "newHeading": "Asesmen baru",
-      "listHeading": "Asesmen Anda",
       "listLabel": "Daftar asesmen",
       "empty": "Belum ada asesmen",
-      "emptyHint": "Buat asesmen pertama di atas, lalu tambahkan soal dari Bank Soal.",
+      "emptyHint": "Tekan “Buat asesmen”, lalu tambahkan soal dari Bank Soal.",
       "itemCount": "{count, plural, =0 {Belum ada soal} other {# soal}}",
       "sectionCount": "{count, plural, other {# bagian}}",
       "updated": "Diubah {date}",
@@ -1386,6 +1385,30 @@
       "status": {
         "draft": "Draf",
         "approved": "Disetujui"
+      },
+      "search": "Cari judul",
+      "searchHint": "Cari judul asesmen",
+      "form": "Filter asesmen",
+      "count": "{count, plural, other {# asesmen}}",
+      "countFiltered": "{matching} dari {total} asesmen",
+      "all": "Semua",
+      "noMatch": "Tidak ada asesmen yang cocok",
+      "noMatchHint": "Ubah atau atur ulang filternya.",
+      "noMatchAction": "Atur ulang filter",
+      "searchPill": "Cari: {q}",
+      "table": {
+        "title": "Judul",
+        "kind": "Jenis",
+        "grade": "Kelas",
+        "items": "Soal",
+        "status": "Status",
+        "updated": "Diubah",
+        "actions": "Tindakan"
+      },
+      "statusLabel": "Status",
+      "pagination": {
+        "label": "Halaman asesmen",
+        "showing": "Menampilkan {first}–{last} dari {total}"
       }
     },
     "kinds": {
@@ -1474,7 +1497,15 @@
       "outline": "Susunan soal",
       "outlineHint": "Gunakan tombol di setiap soal untuk mengurutkan atau memindahkannya.",
       "locked": "Asesmen ini sudah disetujui, sehingga tidak dapat diubah. Buka kembali persetujuannya untuk mengedit.",
-      "total": "{count, plural, =0 {Belum ada soal} other {# soal}} dalam {sections, plural, other {# bagian}}"
+      "total": "{count, plural, =0 {Belum ada soal} other {# soal}} dalam {sections, plural, other {# bagian}}",
+      "tabsLabel": "Bagian asesmen",
+      "tabs": {
+        "questions": "Soal",
+        "details": "Detail",
+        "scoring": "Penilaian",
+        "approval": "Persetujuan dan ekspor"
+      },
+      "more": "Tindakan lain"
     },
     "section": {
       "titleLabel": "Judul bagian",
@@ -1489,7 +1520,8 @@
       "added": "Bagian ditambahkan.",
       "empty": "Belum ada soal di bagian ini.",
       "addQuestions": "Tambah soal dari Bank Soal",
-      "removeNamed": "Hapus bagian: {title}"
+      "removeNamed": "Hapus bagian: {title}",
+      "toggle": "Tampilkan soal di {title}"
     },
     "item": {
       "number": "Soal {n}",
@@ -1512,7 +1544,6 @@
     },
     "picker": {
       "heading": "Tambah soal ke {section}",
-      "close": "Tutup",
       "targetLabel": "Tambahkan ke bagian",
       "select": "Pilih soal {n}",
       "alreadyAdded": "Sudah ada di asesmen",

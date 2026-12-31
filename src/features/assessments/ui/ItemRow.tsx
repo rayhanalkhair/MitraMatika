@@ -42,7 +42,10 @@ export function ItemRow({
   run,
   canUp = index > 0,
   canDown = index < size - 1,
+  onMoveTo,
 }: {
+  /** Told the section a question is sent to, before it goes. */
+  onMoveTo?: (sectionId: string) => void;
   // Whether there is room to move: a question of a set moves with its set.
   canUp?: boolean;
   canDown?: boolean;
@@ -261,6 +264,7 @@ export function ItemRow({
             disabled={off}
             onValueChange={(toSectionId) => {
               if (toSectionId === item.sectionId) return;
+              onMoveTo?.(toSectionId);
               run(
                 () =>
                   moveItemAction({

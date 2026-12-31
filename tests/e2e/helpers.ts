@@ -97,6 +97,20 @@ export async function expectNoAxeViolations(page: Page, label?: string, only?: s
   }
 }
 
+/** Opens one tab of the assessment editor. */
+export async function openAssessmentTab(
+  page: Page,
+  name: "Soal" | "Detail" | "Penilaian" | "Persetujuan dan ekspor",
+): Promise<void> {
+  const link = page
+    .getByRole("navigation", { name: "Bagian asesmen" })
+    .getByRole("link", { name: new RegExp(`^${name}`) });
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "page", {
+    timeout: NAVIGATION_TIMEOUT,
+  });
+}
+
 export async function expectNoHorizontalScroll(page: Page, label?: string) {
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,

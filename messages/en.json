@@ -1375,10 +1375,9 @@
     "list": {
       "description": "Assemble questions from the question bank into an exam paper.",
       "newHeading": "New assessment",
-      "listHeading": "Your assessments",
       "listLabel": "Assessment list",
       "empty": "No assessments yet",
-      "emptyHint": "Create your first assessment above, then add questions from the question bank.",
+      "emptyHint": "Press “Create assessment”, then add questions from the question bank.",
       "itemCount": "{count, plural, =0 {No questions yet} one {# question} other {# questions}}",
       "sectionCount": "{count, plural, one {# section} other {# sections}}",
       "updated": "Changed {date}",
@@ -1386,6 +1385,30 @@
       "status": {
         "draft": "Draft",
         "approved": "Approved"
+      },
+      "search": "Search titles",
+      "searchHint": "Search assessment titles",
+      "form": "Assessment filters",
+      "count": "{count, plural, one {# assessment} other {# assessments}}",
+      "countFiltered": "{matching} of {total} assessments",
+      "all": "All",
+      "noMatch": "No assessment matches",
+      "noMatchHint": "Change or reset the filters.",
+      "noMatchAction": "Reset filters",
+      "searchPill": "Search: {q}",
+      "table": {
+        "title": "Title",
+        "kind": "Type",
+        "grade": "Grade",
+        "items": "Questions",
+        "status": "Status",
+        "updated": "Changed",
+        "actions": "Actions"
+      },
+      "statusLabel": "Status",
+      "pagination": {
+        "label": "Assessment pages",
+        "showing": "Showing {first}–{last} of {total}"
       }
     },
     "kinds": {
@@ -1474,7 +1497,15 @@
       "outline": "Question order",
       "outlineHint": "Use the buttons on each question to reorder or move it.",
       "locked": "This assessment is approved, so it cannot be changed. Reopen its approval to edit.",
-      "total": "{count, plural, =0 {No questions yet} one {# question} other {# questions}} in {sections, plural, one {# section} other {# sections}}"
+      "total": "{count, plural, =0 {No questions yet} one {# question} other {# questions}} in {sections, plural, one {# section} other {# sections}}",
+      "tabsLabel": "Assessment sections",
+      "tabs": {
+        "questions": "Questions",
+        "details": "Details",
+        "scoring": "Scoring",
+        "approval": "Approval and export"
+      },
+      "more": "More actions"
     },
     "section": {
       "titleLabel": "Section title",
@@ -1489,7 +1520,8 @@
       "added": "Section added.",
       "empty": "No questions in this section yet.",
       "addQuestions": "Add questions from the question bank",
-      "removeNamed": "Remove section: {title}"
+      "removeNamed": "Remove section: {title}",
+      "toggle": "Show the questions of {title}"
     },
     "item": {
       "number": "Question {n}",
@@ -1512,7 +1544,6 @@
     },
     "picker": {
       "heading": "Add questions to {section}",
-      "close": "Close",
       "targetLabel": "Add to section",
       "select": "Select question {n}",
       "alreadyAdded": "Already in the assessment",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { Controller } from "react-hook-form";
 import { Field } from "@/components/forms/Field";
 import { inputClass } from "@/components/forms/field-styles";
@@ -81,6 +81,7 @@ export function AssessmentForm({
   disabled = false,
   savedNotice = false,
   onSubmitted,
+  onDirtyChange,
 }: {
   templates: TemplateOption[];
   existing?: AssessmentFormValues;
@@ -91,6 +92,8 @@ export function AssessmentForm({
   savedNotice?: boolean;
   /** Told when the teacher submits, so the editor can tell its own save from a remount. */
   onSubmitted?: () => void;
+  /** Told whether the fields differ from what the form opened with. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useTranslations("assessments");
   const kinds = useTranslations("assessments.kinds");
@@ -109,7 +112,10 @@ export function AssessmentForm({
     onSubmitted,
   });
   const { register } = form;
-  const { errors } = form.formState;
+  const { errors, isDirty } = form.formState;
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
   // Client errors carry the schema's keys, server errors the action's: the same set.
   const fieldError = (name: AssessmentField) => {
     const message = errors[name]?.message;

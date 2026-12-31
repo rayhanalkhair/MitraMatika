@@ -10,6 +10,7 @@ import {
   expectAllPassed,
   expectNoAxeViolations,
   expectNoHorizontalScroll,
+  openAssessmentTab,
   pickTopic,
   questionCards,
   resetScenario,
@@ -324,7 +325,8 @@ test.describe("every built type in one request", () => {
 
     // Into an assessment: the picker lists the newest first, the nine just saved.
     await page.goto("/assessment-builder");
-    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await page.getByRole("button", { name: "Buat asesmen" }).click();
+    const form = page.getByRole("dialog", { name: "Asesmen baru" });
     await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await form
       .getByLabel("Judul", { exact: true })
@@ -334,7 +336,7 @@ test.describe("every built type in one request", () => {
       timeout: NAVIGATION_TIMEOUT,
     });
     await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
-    const picker = page.getByRole("region", { name: /^Tambah soal ke / });
+    const picker = page.getByRole("dialog", { name: /^Tambah soal ke / });
     await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
       await picker
@@ -342,12 +344,18 @@ test.describe("every built type in one request", () => {
         .check();
     }
     await picker.getByRole("button", { name: "Tambahkan 9 soal" }).click();
+    await expect(picker.getByRole("status")).toContainText("ditambahkan", {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await picker.getByRole("button", { name: "Tutup", exact: true }).click();
+    await expect(picker).toBeHidden({ timeout: NAVIGATION_TIMEOUT });
     await expect(page.getByText("9 soal dalam 1 bagian", { exact: true })).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
     // The isian singkat and PG kompleks items show their answer in place of options.
     await expect(page.getByText("Jawaban akhir:")).toHaveCount(5);
 
+    await openAssessmentTab(page, "Persetujuan dan ekspor");
     const approval = page.getByRole("region", { name: "Persetujuan" });
     await approval.getByRole("button", { name: "Setujui asesmen" }).click();
     const exports = page.getByRole("region", { name: "Ekspor dokumen" });
@@ -455,7 +463,8 @@ test.describe("figures", () => {
     await expect(page.getByText("5 soal tersimpan", { exact: true })).toBeVisible();
 
     await page.goto("/assessment-builder");
-    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await page.getByRole("button", { name: "Buat asesmen" }).click();
+    const form = page.getByRole("dialog", { name: "Asesmen baru" });
     await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await form
       .getByLabel("Judul", { exact: true })
@@ -465,7 +474,7 @@ test.describe("figures", () => {
       timeout: NAVIGATION_TIMEOUT,
     });
     await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
-    const picker = page.getByRole("region", { name: /^Tambah soal ke / });
+    const picker = page.getByRole("dialog", { name: /^Tambah soal ke / });
     await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     for (const n of [1, 2, 3, 4, 5]) {
       await picker
@@ -473,6 +482,11 @@ test.describe("figures", () => {
         .check();
     }
     await picker.getByRole("button", { name: "Tambahkan 5 soal" }).click();
+    await expect(picker.getByRole("status")).toContainText("ditambahkan", {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await picker.getByRole("button", { name: "Tutup", exact: true }).click();
+    await expect(picker).toBeHidden({ timeout: NAVIGATION_TIMEOUT });
     await expect(page.getByText("5 soal dalam 1 bagian", { exact: true })).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
@@ -480,6 +494,7 @@ test.describe("figures", () => {
     await expectNoAxeViolations(page, "an assessment with figures");
     await expectNoHorizontalScroll(page, "an assessment with figures");
 
+    await openAssessmentTab(page, "Persetujuan dan ekspor");
     const approval = page.getByRole("region", { name: "Persetujuan" });
     await approval.getByRole("button", { name: "Setujui asesmen" }).click();
     const exports = page.getByRole("region", { name: "Ekspor dokumen" });
@@ -564,7 +579,8 @@ test.describe("a stimulus set", () => {
     await expectNoHorizontalScroll(page, "a bank with a set");
 
     await page.goto("/assessment-builder");
-    const form = page.getByRole("region", { name: "Asesmen baru" });
+    await page.getByRole("button", { name: "Buat asesmen" }).click();
+    const form = page.getByRole("dialog", { name: "Asesmen baru" });
     await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     await form
       .getByLabel("Judul", { exact: true })
@@ -574,11 +590,16 @@ test.describe("a stimulus set", () => {
       timeout: NAVIGATION_TIMEOUT,
     });
     await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
-    const picker = page.getByRole("region", { name: /^Tambah soal ke / });
+    const picker = page.getByRole("dialog", { name: /^Tambah soal ke / });
     await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
     // Among questions saved together, those of the set are listed first: one brings all three.
     await picker.getByRole("checkbox", { name: "Pilih soal 1", exact: true }).check();
     await picker.getByRole("button", { name: "Tambahkan 1 soal" }).click();
+    await expect(picker.getByRole("status")).toContainText("ditambahkan", {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await picker.getByRole("button", { name: "Tutup", exact: true }).click();
+    await expect(picker).toBeHidden({ timeout: NAVIGATION_TIMEOUT });
     await expect(page.getByText("3 soal dalam 1 bagian", { exact: true })).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
@@ -587,6 +608,7 @@ test.describe("a stimulus set", () => {
     await expectNoAxeViolations(page, "an assessment with a set");
     await expectNoHorizontalScroll(page, "an assessment with a set");
 
+    await openAssessmentTab(page, "Persetujuan dan ekspor");
     const approval = page.getByRole("region", { name: "Persetujuan" });
     await approval.getByRole("button", { name: "Setujui asesmen" }).click();
     const exports = page.getByRole("region", { name: "Ekspor dokumen" });

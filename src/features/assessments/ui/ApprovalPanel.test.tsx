@@ -19,6 +19,11 @@ const HASH = "a".repeat(64);
 const run = vi.fn<RunEditorAction>((work) => {
   void work();
 });
+const onJump = vi.fn();
+const links = {
+  hrefFor: (tab: string) => (tab === "questions" ? "/a" : `/a?tab=${tab}`),
+  onJump,
+};
 
 const state = (over: Partial<ApprovalState> = {}): ApprovalState => ({
   problems: [],
@@ -31,7 +36,13 @@ const state = (over: Partial<ApprovalState> = {}): ApprovalState => ({
 
 function renderPanel(over: Partial<ApprovalState> = {}, busy = false) {
   return renderWithIntl(
-    <ApprovalPanel assessmentId={ID} state={state(over)} busy={busy} run={run} />,
+    <ApprovalPanel
+      assessmentId={ID}
+      state={state(over)}
+      busy={busy}
+      run={run}
+      {...links}
+    />,
   );
 }
 
@@ -80,13 +91,43 @@ describe("ApprovalPanel", () => {
           name: "Soal 3 memiliki ketidaksesuaian yang belum diselesaikan. Setujui dengan catatan di Tinjau Soal, atau keluarkan.",
         })
         .getAttribute("href"),
-    ).toBe("#item-i3");
+    ).toBe("/a#item-i3");
     const approve = screen.getByRole("button", { name: "Setujui asesmen" });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
     const describedBy = approve.getAttribute("aria-describedby") ?? "";
     expect(document.getElementById(describedBy)?.textContent).toMatch(
       /6 hal perlu diselesaikan/,
     );
+  });
+
+  it("links each problem to the tab that fixes it", async () => {
+    renderPanel({
+      problems: [
+        { code: "trashed", template: true },
+        {
+          code: "badTotal",
+          mode: "manual",
+          total: 0,
+          unscored: [{ itemId: "i4", number: 4 }],
+        },
+        { code: "empty" },
+      ],
+    });
+    const list = screen.getByRole("list", { name: /perlu diselesaikan/ });
+    expect(
+      within(list)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/a?tab=details#editor-details",
+      "/a?tab=scoring#editor-scoring",
+      "/a?tab=scoring#points-i4",
+      "/a#editor-outline",
+    ]);
+    await userEvent.click(
+      within(list).getByRole("link", { name: "Soal 4 belum punya skor." }),
+    );
+    expect(onJump).toHaveBeenCalledWith("points-i4");
   });
 
   it("names the total when equal or normalised does not reach 100, and an empty assessment", () => {
@@ -159,6 +200,7 @@ describe("ApprovalPanel focus and refusals", () => {
         state={state({ approved: true, approvedAt: "2026-11-19T03:00:00.000Z" })}
         busy={false}
         run={run}
+        {...links}
       />,
     );
     const reopen = screen.getByRole("button", { name: "Buka kembali" });
@@ -169,7 +211,13 @@ describe("ApprovalPanel focus and refusals", () => {
     const afterReopen = options(1).focus;
     if (!Array.isArray(afterReopen)) throw new Error("no focus ids");
     view.rerender(
-      <ApprovalPanel assessmentId={ID} state={state()} busy={false} run={run} />,
+      <ApprovalPanel
+        assessmentId={ID}
+        state={state()}
+        busy={false}
+        run={run}
+        {...links}
+      />,
     );
     expect(document.getElementById(afterReopen[0])).toBe(
       screen.getByRole("button", { name: "Setujui asesmen" }),
@@ -195,7 +243,7 @@ describe("ApprovalPanel focus and refusals", () => {
       screen
         .getByRole("link", { name: /Soal 7 memiliki ketidaksesuaian/ })
         .getAttribute("href"),
-    ).toBe("#item-i7");
+    ).toBe("/a#item-i7");
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Setujui asesmen" }).disabled,
     ).toBe(true);
