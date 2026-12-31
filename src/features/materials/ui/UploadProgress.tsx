@@ -28,6 +28,11 @@ type Resume = "start" | "put" | "finalize";
 const BUSY_RETRY_DELAYS_MS = [2_000, 6_000, 12_000];
 const KEEPS_FILE: ReadonlySet<UploadErrorKey> = new Set(["title", "folder", "busy"]);
 
+export interface UploadState {
+  state: "running" | "done" | "failed";
+  percent: number;
+}
+
 const errorClass =
   "rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm font-medium text-destructive-foreground";
 const buttonClass =
@@ -46,12 +51,14 @@ export function UploadProgress({
   folderId,
   onDismiss,
   onFinalized,
+  onState,
 }: {
   file: File;
   folderId?: string;
   onDismiss: () => void;
   /** A material was created (the page shows it). */
   onFinalized?: () => void;
+  onState?: (state: UploadState) => void;
 }) {
   const t = useTranslations("materials.upload");
   const [phase, setPhase] = useState<Phase>({ step: "uploading", percent: 0 });
@@ -181,6 +188,15 @@ export function UploadProgress({
   const name = file.name;
   const percent =
     phase.step === "uploading" ? phase.percent : phase.step === "failed" ? 0 : 100;
+  const state = phase.step === "done" || phase.step === "failed" ? phase.step : "running";
+  const report = useRef(onState);
+  useEffect(() => {
+    report.current = onState;
+  }, [onState]);
+  useEffect(() => {
+    report.current?.({ state, percent });
+  }, [state, percent]);
+
   // Screen readers hear every 10%, not every percent.
   const announced = Math.floor(percent / 10) * 10;
   const status =

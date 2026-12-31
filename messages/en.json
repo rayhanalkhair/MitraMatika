@@ -558,8 +558,6 @@
       "working": "Moving…"
     },
     "moveFolder": {
-      "button": "Move to trash",
-      "buttonLabel": "Move to trash: {name}",
       "title": "Move the folder to the trash?",
       "description": "This empty folder leaves the list. You can restore it from the trash for 30 days.",
       "cancel": "Cancel",
@@ -1659,15 +1657,18 @@
         "busy": "The server is reading another file. Try again in a moment.",
         "appFull": "MitraMatika storage is full, so new uploads are paused for now. The admin has been told. Try again later.",
         "storageBusy": "Many files are being uploaded right now. Try again in a moment."
-      }
+      },
+      "folder": "Save in folder",
+      "noFolder": "No folder",
+      "running": "{count, plural, one {Uploading # file} other {Uploading # files}}: {percent}%",
+      "failedCount": "{count, plural, one {# file failed to upload} other {# files failed to upload}}"
     },
     "library": {
       "description": "Keep textbooks, teaching modules and scans as references for creating questions.",
       "openTrash": "Open the trash",
       "listLabel": "Materials",
-      "listHeading": "Your materials",
       "empty": "No materials yet.",
-      "emptyHint": "Upload your first textbook or teaching module with the upload box.",
+      "emptyHint": "Upload your first textbook or teaching module with the Upload material button.",
       "noMatches": "No materials match.",
       "resetFilters": "Clear filters",
       "pages": "{count, plural, one {# page} other {# pages}}",
@@ -1689,15 +1690,11 @@
       },
       "showing": "{first}–{last} of {total} materials",
       "pagination": {
-        "label": "Pages of the materials list",
-        "previous": "Previous",
-        "next": "Next",
-        "page": "Page {page}"
+        "label": "Pages of the materials list"
       },
       "search": {
         "label": "Search materials",
-        "placeholder": "Search titles or text",
-        "submit": "Search"
+        "placeholder": "Search titles or text"
       },
       "filters": {
         "label": "Filter materials",
@@ -1705,7 +1702,18 @@
         "year": "Academic year",
         "status": "Status",
         "any": "All",
-        "apply": "Apply"
+        "words": "Search: {q}"
+      },
+      "count": "{count, plural, one {# material} other {# materials}}",
+      "countFiltered": "{matching} of {total} materials",
+      "emptyFolder": "No materials in this folder yet.",
+      "emptyFolderHint": "Upload into this folder, or move a material here from its own page.",
+      "table": {
+        "title": "Title",
+        "kind": "File type",
+        "grade": "Grade",
+        "status": "Status",
+        "actions": "Actions"
       }
     },
     "storage": {
@@ -1728,15 +1736,6 @@
         "submit": "Create folder",
         "created": "Folder created."
       },
-      "current": {
-        "heading": "Manage this folder",
-        "name": "New name",
-        "rename": "Rename",
-        "renamed": "Folder renamed.",
-        "move": "Move to",
-        "moveSubmit": "Move folder",
-        "moved": "Folder moved."
-      },
       "errors": {
         "name": "A folder name is required (at most 80 characters).",
         "notFound": "This folder was not found. Reload the page.",
@@ -1746,6 +1745,29 @@
         "unauthenticated": "Your session has ended. Sign in again, then try again.",
         "generic": "Something went wrong. Try again.",
         "trashedSubfolders": "This folder still has a subfolder in the trash. Restore it or delete it for good first, then move the folder."
+      },
+      "hint": "Folders group your materials, like folders on a computer. They are optional.",
+      "open": "Open subfolders of {name}",
+      "close": "Close subfolders of {name}",
+      "choose": "Choose folder: {name}",
+      "menu": "Manage folder {name}",
+      "cancel": "Cancel",
+      "actions": {
+        "rename": "Rename",
+        "move": "Move",
+        "trash": "Delete"
+      },
+      "rename": {
+        "title": "Rename folder",
+        "name": "New name",
+        "submit": "Save name",
+        "done": "Folder renamed."
+      },
+      "move": {
+        "title": "Move folder {name}",
+        "parent": "Move to",
+        "submit": "Move folder",
+        "done": "Folder moved."
       }
     },
     "detail": {
