@@ -1,6 +1,7 @@
 // A question the teacher writes: it goes straight into the Bank Soal as version 1. The service
 // connection does not enforce RLS and teachers may not insert, so every row names owner_id.
-import { and, count, eq, gte, lt, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, count, eq, gte, lt, sql } from "drizzle-orm";
 import { createCurriculumRepository } from "@/features/curriculum";
 import {
   fromDbStatus,
@@ -58,13 +59,15 @@ export interface CreateOwnSuccess {
   questionId: string;
   versionId: string;
   status: QuestionStatus;
+  /** This request had saved it already: nothing was written now. */
+  repeated?: true;
 }
 
 export async function createOwnQuestion(
   db: AnyDb,
   input: CreateOwnInput,
 ): Promise<Result<CreateOwnSuccess, CreateOwnFailure>> {
-  const { ownerId, questionId, grade, topicId, difficulty, now } = input;
+  const { ownerId, grade, topicId, difficulty, now } = input;
   const content = followKey(input.content);
   return db.transaction(
     async (tx): Promise<Result<CreateOwnSuccess, CreateOwnFailure>> => {
@@ -72,16 +75,38 @@ export async function createOwnQuestion(
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`own_question:${ownerId}`}, 0))`,
       );
-      const existing = await findSaved(tx, ownerId, questionId);
-      if (existing) return ok(existing);
+      const fields = findInvalidEditFields(content);
+      if (fields.length > 0) return err<CreateOwnFailure>({ code: "invalid", fields });
+
+      const type = content.type ?? "multiple_choice";
+      const draft = draftNew(content, difficulty);
+      const columns = typeDef(type).toVersion(draft.question);
+      const written = fingerprint({
+        grade,
+        topicId,
+        difficulty,
+        type,
+        level: content.level ?? null,
+        columns,
+      });
+
+      // A repeated request finds what it saved. When the form's id holds something else (its
+      // answer was lost and the teacher typed on) or a trashed question, this one is saved
+      // beside it, under an id that its own repeat arrives at too.
+      let questionId = input.questionId;
+      let existing = await findSaved(tx, ownerId, questionId, Object.keys(columns));
+      while (existing) {
+        if (!existing.trashed && existing.fingerprint === written) {
+          return ok<CreateOwnSuccess>({ ...existing.saved, repeated: true });
+        }
+        questionId = derivedId(questionId, written);
+        existing = await findSaved(tx, ownerId, questionId, Object.keys(columns));
+      }
       const taken = await tx
         .select({ id: questions.id })
         .from(questions)
         .where(eq(questions.id, questionId));
       if (taken.length > 0) return err<CreateOwnFailure>({ code: "conflict" });
-
-      const fields = findInvalidEditFields(content);
-      if (fields.length > 0) return err<CreateOwnFailure>({ code: "invalid", fields });
 
       const curriculum = await createCurriculumRepository(tx).getActiveVersion();
       const topic = curriculum
@@ -121,8 +146,6 @@ export async function createOwnQuestion(
         });
       }
 
-      const type = content.type ?? "multiple_choice";
-      const draft = draftNew(content, difficulty);
       const { status, checks, contradictions } = checkDraft(type, draft, {
         figure: null,
         crossVerdict: "unknown",
@@ -136,7 +159,6 @@ export async function createOwnQuestion(
         return err<CreateOwnFailure>({ code: "invalidNote" });
       }
 
-      const columns = typeDef(type).toVersion(draft.question);
       await tx.insert(questions).values({
         id: questionId,
         ownerId,
@@ -204,15 +226,39 @@ export async function createOwnQuestion(
   );
 }
 
-// The question this teacher already made with this id.
+// The same text for the same values, however the database ordered the keys of a JSON column.
+const fingerprint = (value: unknown): string =>
+  JSON.stringify(value, (_key, entry: unknown) =>
+    entry && typeof entry === "object" && !Array.isArray(entry)
+      ? Object.fromEntries(
+          Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : entry,
+  );
+
+function derivedId(id: string, written: string): string {
+  const hex = createHash("sha256").update(`${id}${written}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+// The question this teacher already made with this id, and what was written into it.
 async function findSaved(
   db: AnyDb,
   ownerId: string,
   questionId: string,
-): Promise<CreateOwnSuccess | null> {
+  columns: string[],
+): Promise<{ saved: CreateOwnSuccess; fingerprint: string; trashed: boolean } | null> {
   const row = (
     await db
-      .select({ versionId: questionVersions.id, status: verificationRuns.status })
+      .select({
+        version: questionVersions,
+        status: verificationRuns.status,
+        grade: questions.grade,
+        topicId: questions.topicId,
+        type: questions.type,
+        level: questions.cognitiveLevel,
+        deletedAt: questions.deletedAt,
+      })
       .from(questions)
       .innerJoin(
         questionVersions,
@@ -236,13 +282,25 @@ async function findSaved(
           eq(questions.origin, "manual"),
         ),
       )
+      .orderBy(asc(verificationRuns.createdAt), asc(verificationRuns.id))
       .limit(1)
   ).at(0);
-  return row
-    ? {
-        questionId,
-        versionId: row.versionId,
-        status: fromDbStatus(row.status) as QuestionStatus,
-      }
-    : null;
+  if (!row) return null;
+  const stored = row.version as Record<string, unknown>;
+  return {
+    saved: {
+      questionId,
+      versionId: row.version.id,
+      status: fromDbStatus(row.status) as QuestionStatus,
+    },
+    fingerprint: fingerprint({
+      grade: row.grade,
+      topicId: row.topicId,
+      difficulty: row.version.difficulty,
+      type: row.type,
+      level: row.level,
+      columns: Object.fromEntries(columns.map((name) => [name, stored[name]])),
+    }),
+    trashed: row.deletedAt !== null,
+  };
 }
