@@ -24,7 +24,7 @@ import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
 import type { EditInput } from "../schema/edit-input";
 import { readOverrideNote } from "./decision";
-import { checkDraft, draftNew, type Difficulty } from "./draft-question";
+import { checkDraft, draftNew, followKey, type Difficulty } from "./draft-question";
 import { findInvalidEditFields } from "./edit-question";
 
 // Against abuse: no teacher types this many in a day.
@@ -64,7 +64,8 @@ export async function createOwnQuestion(
   db: AnyDb,
   input: CreateOwnInput,
 ): Promise<Result<CreateOwnSuccess, CreateOwnFailure>> {
-  const { ownerId, questionId, grade, topicId, difficulty, content, now } = input;
+  const { ownerId, questionId, grade, topicId, difficulty, now } = input;
+  const content = followKey(input.content);
   return db.transaction(
     async (tx): Promise<Result<CreateOwnSuccess, CreateOwnFailure>> => {
       // One save at a time per teacher, so neither a double click nor the cap can be raced.
@@ -125,7 +126,6 @@ export async function createOwnQuestion(
       const { status, checks, contradictions } = checkDraft(type, draft, {
         figure: null,
         crossVerdict: "unknown",
-        own: true,
       });
       const contradicted = status === "ketidaksesuaian";
       const note = contradicted ? readOverrideNote(input.note) : null;

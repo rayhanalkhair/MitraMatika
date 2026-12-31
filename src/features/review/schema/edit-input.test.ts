@@ -181,3 +181,106 @@ it("keeps the PG kompleks limits equal to the structural checks'", () => {
   const { max, minOptions, minStatements, minCorrect } = COMPLEX_LIMITS;
   expect(COMPLEX_EDIT_LIMITS).toEqual({ max, minOptions, minStatements, minCorrect });
 });
+
+describe("the form of an own question", () => {
+  const rows = (texts: string[]) =>
+    texts.map((textMd, i) => ({ label: "ABCD"[i], textMd }));
+  const mc = {
+    stemMd: "Akar dari x^2 = 16 adalah ...",
+    options: rows(["2", "sqrt(16)", "3/4", "8"]),
+    correctLabel: "B",
+    answerDisplayMd: "",
+    explanationMd: "Karena 4^2 = 16.",
+    steps: [{ textMd: "Hitung sqrt(16)." }],
+  };
+  const parse = (raw: unknown) => editFormSchemaFor(raw, true).safeParse(raw);
+
+  it("writes plain maths as formulas and takes the marked option as the answer", () => {
+    expect(parse(mc).data).toMatchObject({
+      stemMd: "Akar dari $x^2 = 16$ adalah ...",
+      options: rows(["2", "$\\sqrt{16}$", "$\\frac{3}{4}$", "8"]),
+      answerDisplayMd: "$\\sqrt{16}$",
+      explanationMd: "Karena $4^2 = 16$.",
+      steps: ["Hitung $\\sqrt{16}$."],
+    });
+  });
+
+  it("converts the fields of the other types too", () => {
+    const common = { stemMd: "Hitung 3/4.", explanationMd: "", steps: [] };
+    expect(
+      parse({
+        ...common,
+        type: "short_answer",
+        answerDisplayMd: "3/4",
+        unit: "cm",
+        accepted: "6/8; 0,75",
+      }).data,
+    ).toMatchObject({
+      answerDisplayMd: "$\\frac{3}{4}$",
+      unit: "cm",
+      accepted: ["$\\frac{6}{8}$", "0,75"],
+    });
+    expect(
+      parse({
+        ...common,
+        type: "complex_choice",
+        variant: "true_false",
+        statements: ["x^2", "dua", "tiga"].map((textMd) => ({ textMd, correct: true })),
+      }).data,
+    ).toMatchObject({ statements: [{ textMd: "$x^2$" }, {}, {}] });
+    expect(
+      parse({
+        ...common,
+        type: "matching",
+        premises: ["x^2", "x^3", "x^4"].map((textMd, i) => ({
+          textMd,
+          response: "ABC"[i],
+        })),
+        responses: ["3/4", "b", "c", "d"].map((textMd) => ({ textMd })),
+      }).data,
+    ).toMatchObject({
+      premises: [{ textMd: "$x^2$" }, {}, {}],
+      responses: [{ textMd: "$\\frac{3}{4}$" }, {}, {}, {}],
+    });
+    expect(
+      parse({
+        ...common,
+        type: "essay",
+        answerDisplayMd: "x^2",
+        keyPoints: "Menulis x^2\nMenghitung 3/4",
+      }).data,
+    ).toMatchObject({
+      answerDisplayMd: "$x^2$",
+      keyPoints: ["Menulis $x^2$", "Menghitung $\\frac{3}{4}$"],
+    });
+  });
+
+  it("takes the marked option of the answer tier of a two-tier question", () => {
+    const two = {
+      ...mc,
+      type: "two_tier",
+      reasonOptions: rows(["x^2", "b", "c", "d"]),
+      reasonLabel: "A",
+    };
+    expect(parse(two).data).toMatchObject({
+      answerDisplayMd: "$\\sqrt{16}$",
+      reasonOptions: rows(["$x^2$", "b", "c", "d"]),
+    });
+  });
+
+  it("checks the limits on the converted text", () => {
+    const long = `${"a".repeat(EDIT_LIMITS.option - 4)} 3/4`;
+    const parsed = parse({ ...mc, options: rows([long, "b", "c", "d"]) });
+    expect(parsed.error?.issues.map((issue) => issue.path.join("."))).toContain(
+      "options.0.textMd",
+    );
+  });
+
+  it("leaves a generated question as typed", () => {
+    const raw = { ...mc, answerDisplayMd: "4" };
+    expect(editFormSchemaFor(raw).safeParse(raw).data).toMatchObject({
+      stemMd: mc.stemMd,
+      answerDisplayMd: "4",
+    });
+  });
+});

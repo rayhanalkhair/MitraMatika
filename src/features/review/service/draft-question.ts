@@ -3,7 +3,6 @@
 import type { FigureSpec } from "@/features/figures/spec";
 import { claimSchema, decidingClaims, type Claim } from "@/features/generation";
 import {
-  checkMultipleChoice,
   complexAnswer,
   figureFindings,
   isReviewableComplexChoiceBody,
@@ -28,7 +27,6 @@ import {
   type ReviewableMcBody,
   type ReviewableShortAnswerBody,
   type ReviewableTwoTierBody,
-  type StructuralFinding,
 } from "@/features/question-types";
 import {
   CROSS_CHECK_DISAGREES,
@@ -68,6 +66,13 @@ type Before<Body> = {
 } | null;
 
 const THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])/g;
+
+/** The final answer of a choice the teacher wrote is its marked option. */
+export function followKey(content: EditInput): EditInput {
+  if (content.type !== undefined && content.type !== "two_tier") return content;
+  const marked = keyText(content.options, content.correctLabel);
+  return marked === undefined ? content : { ...content, answerDisplayMd: marked };
+}
 
 const storedClaims = (raw: unknown): Claim[] =>
   (Array.isArray(raw) ? raw : []).flatMap((claim: unknown) => {
@@ -423,16 +428,6 @@ export function draftEdit(
     : null;
 }
 
-// A teacher types the final answer beside the key, so the two can disagree. A generated question
-// is held to this by its claims, which a typed one has none of.
-function typedAnswerFindings(question: GeneratedQuestion): StructuralFinding[] {
-  const tier = question as MultipleChoiceQuestion;
-  const machine = machineValueOf(tier.answer.display_md);
-  return checkMultipleChoice({ ...tier, answer: { ...tier.answer, machine } }).filter(
-    (finding) => finding.code === "key_not_final_answer",
-  );
-}
-
 export function checkDraft(
   type: BuiltQuestionType,
   draft: DraftedEdit,
@@ -441,16 +436,12 @@ export function checkDraft(
     // A question of a set may state the value of pi in its stimulus.
     stimulusMd?: string;
     crossVerdict: CrossCheckVerdict;
-    /** Written by the teacher, not generated. */
-    own: boolean;
   },
 ) {
   const { question, claims, machine } = draft;
-  const keyed = type === "multiple_choice" || type === "two_tier";
   // The figure is checked again whatever changed: the text around it may have.
   const findings = [
     ...typeDef(type).contentChecks(question),
-    ...(input.own && keyed ? typedAnswerFindings(question) : []),
     ...(input.figure
       ? figureFindings({ ...question, figure: { spec: input.figure } })
       : []),

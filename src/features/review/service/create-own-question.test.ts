@@ -245,22 +245,21 @@ describe("createOwnQuestion", () => {
     });
   });
 
-  const WRONG: McEditInput = { ...MC, level: null, correctLabel: "C" };
+  const WRONG: McEditInput = {
+    ...MC,
+    level: null,
+    options: options(["2", "2", "3", "4"]),
+  };
 
-  it("returns findings for a key that is not the typed final answer", async () => {
-    const result = await create(WRONG);
-    expect(result).toMatchObject({ ok: false, error: { code: "findings" } });
-    expect(JSON.stringify(result)).toContain("Pilihan yang ditandai (C)");
-    expect(await count()).toBe(0);
+  it("takes the marked option as the final answer", async () => {
+    await saved({ ...MC, level: null, correctLabel: "C" });
+    const [version] = await database.db.select().from(questionVersions);
+    expect(version.answer).toMatchObject({ correctLabel: "C", display_md: "3" });
+    expect(version.verificationStatus).toBe("belum_dapat_diverifikasi");
   });
 
   it("returns findings for a structural fault", async () => {
-    const result = await create({
-      ...MC,
-      level: null,
-      options: options(["2", "2", "3", "4"]),
-      correctLabel: "A",
-    });
+    const result = await create(WRONG);
     expect(JSON.stringify(result)).toContain("Pilihan bernilai sama");
     expect(await count()).toBe(0);
   });
