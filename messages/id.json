@@ -1142,7 +1142,18 @@
         "never": "Soal ini belum diperiksa.",
         "again": "Periksa lagi",
         "error": "Belum berhasil. Coba lagi.",
-        "byAi": "Pemeriksaan ini dilakukan AI dan bisa keliru."
+        "byAi": "Pemeriksaan ini dilakukan AI dan bisa keliru.",
+        "mismatch": "Pemeriksaan menemukan ketidaksesuaian. Periksa soal ini.",
+        "confirmed": "Anda sudah memastikan kunci ini benar",
+        "keep": "Kunci saya benar",
+        "edit": "Ubah soal",
+        "note": "Catatan",
+        "noteHint": "Mengapa kunci ini Anda pertahankan, 10 sampai 500 karakter.",
+        "noteInvalid": "Catatan harus 10 sampai 500 karakter.",
+        "conflict": "Soal ini sudah berubah. Muat ulang halaman.",
+        "cancel": "Batal",
+        "keepSave": "Simpan catatan",
+        "budget": "Kuota pemeriksaan bersama sedang habis. Coba lagi beberapa menit lagi."
       }
     }
   },

@@ -3,7 +3,19 @@ import "server-only";
 // as for a generated question, handed over when the question is saved. It is shared work on the
 // free model, so it is booked like the solver's calls, and the result is a new verification run on
 // the version it solved, only while that version is still the current one.
-import { and, count, desc, eq, exists, gte, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import {
   claimResultsOf,
   countProviderDeferrals,
@@ -49,22 +61,32 @@ import {
 } from "@/lib/ai";
 import { aiCalls, jobs, questions, questionVersions } from "@/lib/db/schema";
 import { PermanentJobError, type JobHandler } from "@/lib/jobs/handler";
+import { readOverrideNote } from "./decision";
 import { disagreementSentence } from "./own-check-sentence";
 
 export const OWN_CHECK_JOB = "check_own_question";
-export const OWN_CHECK_DAILY_LIMIT = 30;
+export const OWN_CHECK_DAILY_LIMIT = 15;
 
 const TASK = "check_own_question";
 const ROUTE = defaultRouting.solve_independent[0];
 const RESERVED = "reserved";
 const LIVE = ["queued", "running", "deferred"];
+// Why a check got no answer: the shared quota of the day was used up.
+const BUDGET = "budget";
+const BUDGET_PAUSE_MS = 5 * 60_000;
 
-export type QueueResult = "queued" | "cap" | "skipped";
+export type QueueResult = "queued" | "cap" | "skipped" | "budget";
 
 export type OwnCheck =
   | { state: "none" | "agreed" | "unclear" | "failed" | "cap" | "never" }
+  /** Contradicted by the checks that need no AI. */
+  | { state: "mismatch" }
   | { state: "disagreed"; sentence: string | null }
+  /** Contradicted, and the teacher keeps the key for this version. */
+  | { state: "confirmed"; note: string; sentence: string | null; ai: boolean }
   | { state: "checking"; jobId: string };
+
+export type ConfirmKeyResult = "saved" | "not_found" | "conflict" | "invalid_note";
 
 interface Target {
   version: CurrentVersion;
@@ -72,10 +94,16 @@ interface Target {
   crossCheck: {
     verdict?: unknown;
     reason?: unknown;
+    cause?: unknown;
     sentence?: unknown;
   } | null;
   /** Whether the solver can be asked: it sees the whole question and there is an answer. */
   checkable: boolean;
+  /** A contradiction the solver did not find: it stays one, whatever the solver says. */
+  contradicted: boolean;
+  disagreed: boolean;
+  /** Why the teacher keeps this version although it is contradicted. */
+  keptNote: string | null;
 }
 
 // The current version of an own question that is still there, or null.
@@ -89,6 +117,7 @@ async function loadTarget(
       .select({
         origin: questions.origin,
         deletedAt: questions.deletedAt,
+        approvalOverride: questions.approvalOverride,
         illustration: questionVersions.illustration,
       })
       .from(questions)
@@ -115,12 +144,24 @@ async function loadTarget(
           },
         }
       : stored;
-  const crossCheck = stored.run?.crossCheck ?? null;
-  // A contradiction found without the solver stays one, whatever the solver would say.
-  const contradicted = crossCheck === null && stored.run?.status === "ketidaksesuaian";
+  const found = stored.run?.crossCheck as Target["crossCheck"] | undefined;
+  const crossCheck = found ?? null;
+  const mismatch = stored.run?.status === "ketidaksesuaian";
+  const disagreed = mismatch && crossCheck?.verdict === "disagree";
+  const contradicted = mismatch && !disagreed;
+  const override = row.approvalOverride as {
+    note?: unknown;
+    versionId?: unknown;
+  } | null;
   return {
     version,
     crossCheck,
+    contradicted,
+    disagreed,
+    keptNote:
+      override?.versionId === version.versionId && typeof override.note === "string"
+        ? override.note
+        : null,
     checkable:
       !contradicted &&
       version.figure === null &&
@@ -181,6 +222,15 @@ export async function queueOwnCheck(
     .where(and(jobsOf(ownerId, versionId), inArray(jobs.status, LIVE)))
     .limit(1);
   if (waiting.length > 0) return "skipped";
+  if (target.crossCheck?.cause === BUDGET) {
+    const [last] = await tx
+      .select({ createdAt: jobs.createdAt })
+      .from(jobs)
+      .where(jobsOf(ownerId, versionId))
+      .orderBy(desc(jobs.createdAt))
+      .limit(1);
+    if (now.getTime() - last.createdAt.getTime() < BUDGET_PAUSE_MS) return BUDGET;
+  }
   if ((await checksUsedToday(tx, ownerId, now)) >= OWN_CHECK_DAILY_LIMIT) return "cap";
   await tx.insert(jobs).values({
     ownerId,
@@ -208,17 +258,17 @@ export async function getOwnCheck(
   const { ownerId, questionId, now } = input;
   const target = await loadTarget(db, ownerId, questionId);
   if (!target) return { state: "none" };
-  const { crossCheck } = target;
-  if (crossCheck && settled(crossCheck)) {
-    if (crossCheck.verdict === "agree") return { state: "agreed" };
-    if (crossCheck.verdict === "disagree") {
-      const { sentence } = crossCheck;
-      return {
-        state: "disagreed",
-        sentence: typeof sentence === "string" ? sentence : null,
-      };
+  const { crossCheck, contradicted, disagreed, keptNote } = target;
+  const answered = settled(crossCheck);
+  const sentence = typeof crossCheck?.sentence === "string" ? crossCheck.sentence : null;
+  if (contradicted || disagreed) {
+    if (keptNote !== null) {
+      return { state: "confirmed", note: keptNote, sentence, ai: disagreed };
     }
-    return { state: "unclear" };
+    return disagreed ? { state: "disagreed", sentence } : { state: "mismatch" };
+  }
+  if (answered) {
+    return { state: crossCheck?.verdict === "agree" ? "agreed" : "unclear" };
   }
   if (!target.checkable) return { state: "none" };
   const job = (
@@ -234,6 +284,49 @@ export async function getOwnCheck(
   return (await checksUsedToday(db, ownerId, now)) >= OWN_CHECK_DAILY_LIMIT
     ? { state: "cap" }
     : { state: "never" };
+}
+
+/**
+ * The teacher keeps the key of a contradicted own question: the note stands for the version they
+ * looked at, so an assessment that holds it can be approved. The row version is the lock.
+ */
+export async function confirmOwnKey(
+  db: AnyDb,
+  input: {
+    ownerId: string;
+    questionId: string;
+    versionId: string;
+    rowVersion: number;
+    note: string;
+    now: Date;
+  },
+): Promise<ConfirmKeyResult> {
+  const { ownerId, questionId, versionId, rowVersion, now } = input;
+  const note = readOverrideNote(input.note);
+  if (note === null) return "invalid_note";
+  const target = await loadTarget(db, ownerId, questionId);
+  if (!target) return "not_found";
+  if (!target.contradicted && !target.disagreed) return "conflict";
+  const updated = await db
+    .update(questions)
+    .set({
+      approvalOverride: { note, versionId, at: now.toISOString() },
+      rowVersion: sql`${questions.rowVersion} + 1`,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(questions.id, questionId),
+        eq(questions.ownerId, ownerId),
+        eq(questions.rowVersion, rowVersion),
+        eq(questions.currentVersionId, versionId),
+        eq(questions.approvedVersionId, versionId),
+        isNotNull(questions.bankedAt),
+        isNull(questions.deletedAt),
+      ),
+    )
+    .returning({ id: questions.id });
+  return updated.length > 0 ? "saved" : "conflict";
 }
 
 export interface OwnCheckDeps {
@@ -279,15 +372,18 @@ export function createOwnCheckHandler(deps: OwnCheckDeps): JobHandler {
     }
 
     /** Writes the run under the question's lock, if the version is still the one to answer. */
-    const write = (result: CrossCheckResult | null) =>
+    const write = (result: CrossCheckResult | null, cause?: typeof BUDGET) =>
       db.transaction(async (tx) => {
         await tx
           .select({ id: questions.id })
           .from(questions)
           .where(and(eq(questions.id, questionId), eq(questions.ownerId, ownerId)))
           .for("update");
-        const fresh = (await pending(tx))?.version;
-        if (!fresh) return;
+        const found = await pending(tx);
+        if (!found) return;
+        const { version: fresh, crossCheck: before } = found;
+        // The same failure is already on record: one more row would say nothing new.
+        if (!result && before?.reason === "unavailable" && before.cause === cause) return;
         const claims = claimResultsOf(fresh);
         const verdict = result?.verdict ?? "unknown";
         const open = withUncheckedPart(
@@ -331,6 +427,7 @@ export function createOwnCheckHandler(deps: OwnCheckDeps): JobHandler {
                 model: ROUTE.model,
                 verdict,
                 reason: "unavailable",
+                ...(cause ? { cause } : {}),
               },
           now: clock(),
         });
@@ -382,7 +479,7 @@ export function createOwnCheckHandler(deps: OwnCheckDeps): JobHandler {
     }
     // The day's share is used up: the teacher can ask again, rather than watch it wait.
     if (booked.kind === "no_budget") {
-      await write(null);
+      await write(null, BUDGET);
       return done;
     }
 

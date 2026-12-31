@@ -71,7 +71,12 @@ export function BankDetail({
       )}
       {check && check.state !== "none" && (
         <div className="mb-4">
-          <OwnCheck questionId={bankQuestion.question.questionId} check={check} />
+          <OwnCheck
+            questionId={bankQuestion.question.questionId}
+            versionId={bankQuestion.question.versionId}
+            rowVersion={bankQuestion.question.rowVersion}
+            check={check}
+          />
         </div>
       )}
       <BankCard question={bankQuestion.question} heading={t("questionHeading")} />

@@ -10,7 +10,7 @@ import type {
   JobRunOutcome,
   Progress,
 } from "./types";
-import { logger } from "@/lib/logger";
+import { chainHasQueryError, logger, sanitiseError } from "@/lib/logger";
 
 export const DEFAULT_BUDGET_MS = 240_000;
 export const DEFAULT_LEASE_MS = 600_000;
@@ -71,6 +71,11 @@ const APPROVAL_CHECK_FAILURE: JobFailure = {
 function describeFailure(error: unknown): JobFailure {
   if (error instanceof PermanentJobError || error instanceof RetryableJobError)
     return { code: error.code, message: error.message };
+  // A query error's message lists the values of the statement, which hold what teachers wrote.
+  if (chainHasQueryError(error)) {
+    const { name, code } = sanitiseError(error) as { name: string; code?: string };
+    return { code: "handler_error", message: [name, code].filter(Boolean).join(" ") };
+  }
   return {
     code: "handler_error",
     message: error instanceof Error ? error.message : String(error),

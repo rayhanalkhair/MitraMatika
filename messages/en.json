@@ -1142,7 +1142,18 @@
         "never": "This question has not been checked.",
         "again": "Check again",
         "error": "That did not work. Try again.",
-        "byAi": "This check is done by AI and can be wrong."
+        "byAi": "This check is done by AI and can be wrong.",
+        "mismatch": "The checks found a mismatch. Review this question.",
+        "confirmed": "You confirmed that this key is correct",
+        "keep": "My key is right",
+        "edit": "Edit question",
+        "note": "Note",
+        "noteHint": "Why you keep this key, 10 to 500 characters.",
+        "noteInvalid": "The note must be 10 to 500 characters.",
+        "conflict": "This question has changed. Reload the page.",
+        "cancel": "Cancel",
+        "keepSave": "Save note",
+        "budget": "The shared check quota is used up. Try again in a few minutes."
       }
     }
   },

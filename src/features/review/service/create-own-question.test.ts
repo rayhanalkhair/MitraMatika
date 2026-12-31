@@ -294,8 +294,56 @@ describe("createOwnQuestion", () => {
     const questionId = crypto.randomUUID();
     const first = await saved({ ...MC, level: null }, { questionId });
     const again = await saved({ ...MC, level: null }, { questionId });
-    expect(again).toEqual(first);
+    expect(again).toEqual({ ...first, repeated: true });
     expect(await count()).toBe(1);
+  });
+
+  it.each(EACH)("knows a repeated %s for the same one", async (_type, content) => {
+    const questionId = crypto.randomUUID();
+    await saved(content, { questionId });
+    expect(await saved(content, { questionId })).toMatchObject({
+      questionId,
+      repeated: true,
+    });
+    expect(await count()).toBe(1);
+  });
+
+  it("saves what was typed after a lost answer as another question, once", async () => {
+    const questionId = crypto.randomUUID();
+    const content = { ...MC, level: null };
+    await saved(content, { questionId });
+    const typedOn = { ...content, stemMd: "Berapa 13 + 13?" };
+    const second = await saved(typedOn, { questionId });
+    expect(second.questionId).not.toBe(questionId);
+    expect(second).not.toHaveProperty("repeated");
+    expect(await saved(typedOn, { questionId })).toEqual({ ...second, repeated: true });
+    expect(await count()).toBe(2);
+    const stems = await database.db
+      .select({ stem: questionVersions.stemMd })
+      .from(questionVersions);
+    expect(stems.map((row) => row.stem).sort()).toEqual(
+      [content.stemMd, typedOn.stemMd].sort(),
+    );
+  });
+
+  it.each([
+    ["difficulty", { difficulty: "sulit" as const }],
+    ["level", { level: "hots" as const }],
+  ])("counts another %s as other content", async (_name, change) => {
+    const questionId = crypto.randomUUID();
+    await saved({ ...MC, level: null }, { questionId });
+    const { level = null, ...over } = change as { level?: "hots" };
+    const second = await saved({ ...MC, level }, { questionId, ...over });
+    expect(second.questionId).not.toBe(questionId);
+  });
+
+  it("does not answer with a question that is in the trash", async () => {
+    const questionId = crypto.randomUUID();
+    await saved({ ...MC, level: null }, { questionId });
+    await database.db.update(questions).set({ deletedAt: NOW });
+    const second = await saved({ ...MC, level: null }, { questionId });
+    expect(second.questionId).not.toBe(questionId);
+    expect(await count()).toBe(2);
   });
 
   it("gives one question for two saves at once", async () => {

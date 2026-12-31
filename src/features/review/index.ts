@@ -45,6 +45,7 @@ export { editStimulus } from "./service/edit-stimulus";
 export type { StimulusEditFailure } from "./service/edit-stimulus";
 export { handlePictureRequest } from "./service/picture-route";
 export {
+  confirmOwnKey,
   createOwnCheckHandler,
   getOwnCheck,
   OWN_CHECK_JOB,

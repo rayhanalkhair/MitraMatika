@@ -76,6 +76,19 @@ describe("createOwnQuestionAction", () => {
     expect(mocks.scheduleRun).toHaveBeenCalled();
   });
 
+  it("records nothing again for a repeated request", async () => {
+    mocks.createOwnQuestion.mockResolvedValue({
+      ok: true,
+      data: { questionId: "q", versionId: "v", status: "terverifikasi", repeated: true },
+    });
+    expect(await createOwnQuestionAction(raw)).toEqual({
+      ok: true,
+      questionId: "q",
+    });
+    expect(mocks.audit).not.toHaveBeenCalled();
+    expect(mocks.scheduleRun).not.toHaveBeenCalled();
+  });
+
   it("answers signed_out without touching the database when nobody is signed in", async () => {
     mocks.authorizeAction.mockResolvedValue({ ok: false, error: "unauthenticated" });
     expect(await createOwnQuestionAction(raw)).toEqual({

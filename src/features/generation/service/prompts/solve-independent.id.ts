@@ -22,7 +22,7 @@ const DATA_RULE =
 
 // The question is model or teacher text: no run of `<` or `>` that could close its block.
 const dataBlock = (lines: readonly string[]) =>
-  `<<<SOAL\n${lines.join("\n").replace(/<{3,}|>{3,}/g, "")}\nSOAL>>>`;
+  `<<<SOAL\n${lines.join("\n").replace(/[<>]{3,}/g, "")}\nSOAL>>>`;
 
 // A forced pick hides a question whose options are all wrong.
 const NO_FORCED_PICK =

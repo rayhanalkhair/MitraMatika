@@ -13,7 +13,7 @@ vi.mock("../actions/edit-question", () => ({
   editQuestionAction: mocks.editQuestionAction,
 }));
 
-import type { EditInput } from "../schema/edit-input";
+import { editFormSchemaFor, type EditInput } from "../schema/edit-input";
 import { QuestionEditor } from "./QuestionEditor";
 
 const initial: EditInput = {
@@ -112,5 +112,69 @@ describe("QuestionEditor on an own question", () => {
     expect(mocks.editQuestionAction).toHaveBeenLastCalledWith(
       expect.objectContaining({ note: "Sengaja dibuat sama." }),
     );
+  });
+});
+
+describe("QuestionEditor on a question typed in plain maths", () => {
+  const stored: EditInput = {
+    ...initial,
+    stemMd: "Hitung $\\frac{3}{4} + x^2$.",
+    options: initial.options.map((option) => ({
+      ...option,
+      textMd: `$${option.textMd}^2$`,
+    })),
+    answerDisplayMd: "$2^2$",
+    explanationMd: "Karena $\\sqrt{16} = 4$.",
+    steps: ["$2 \\times 3$"],
+    level: null,
+  };
+  const box = (name: string) => screen.getByRole("textbox", { name });
+  const value = (name: string) => (box(name) as HTMLTextAreaElement).value;
+  const render = (own: boolean) =>
+    renderWithIntl(
+      <QuestionEditor
+        questionId="22222222-2222-4222-8222-222222222222"
+        rowVersion={3}
+        initial={stored}
+        own={own}
+        approved
+        banked
+        returnTo="/question-bank/q"
+      />,
+    );
+
+  it("shows the texts as they were typed", () => {
+    render(true);
+    expect(value("Teks soal")).toBe("Hitung 3/4 + x^2.");
+    expect(value("Teks pilihan B")).toBe("2^2");
+    expect(value("Pembahasan (opsional)")).toBe("Karena sqrt(16) = 4.");
+    expect(value("Langkah 1")).toBe("2 * 3");
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("saves the same texts back, and keeps the draft as typed", async () => {
+    const user = userEvent.setup();
+    render(true);
+    await user.type(box("Teks soal"), " Lagi.");
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(window.sessionStorage.key(0) ?? "")).toContain(
+        "Hitung 3/4 + x^2. Lagi.",
+      );
+    });
+    await user.click(screen.getByRole("button", { name: "Simpan versi baru" }));
+    await waitFor(() => {
+      expect(mocks.editQuestionAction).toHaveBeenCalled();
+    });
+    const [sent] = mocks.editQuestionAction.mock.calls[0] as [{ content: unknown }];
+    expect(editFormSchemaFor(sent.content, true).parse(sent.content)).toEqual({
+      ...stored,
+      stemMd: "Hitung $\\frac{3}{4} + x^2$. Lagi.",
+      answerDisplayMd: "$2^2$",
+    });
+  });
+
+  it("leaves the texts of an AI question as stored", () => {
+    render(false);
+    expect(value("Teks soal")).toBe(stored.stemMd);
   });
 });

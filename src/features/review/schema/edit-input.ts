@@ -10,7 +10,7 @@ import {
   type ComplexVariant,
   type OptionLabel,
 } from "@/lib/question-types";
-import { withPlainMath } from "@/lib/math/plain-math";
+import { asTyped, PLAIN_MATH_MAX, withPlainMath } from "@/lib/math/plain-math";
 
 export type { OptionLabel };
 
@@ -340,44 +340,64 @@ export const {
 
 const typeNamed = (raw: unknown) => (raw as { type?: unknown } | null)?.type;
 
-// What is not text is left for the schema to refuse.
-const plain = (value: unknown) =>
-  typeof value === "string" ? withPlainMath(value) : value;
-const plainRows = (rows: unknown) =>
-  Array.isArray(rows)
-    ? rows.map((row: unknown) =>
+// The fields an own question is typed in plain maths in. The unit stays as typed, since answers
+// are compared with it.
+const TEXT_FIELDS = [
+  "stemMd",
+  "answerDisplayMd",
+  "accepted",
+  "keyPoints",
+  "explanationMd",
+];
+// Each list with the most rows its schema accepts.
+const ROW_LIMITS = {
+  options: OPTION_LABELS.length,
+  reasonOptions: OPTION_LABELS.length,
+  statements: COMPLEX_EDIT_LIMITS.max,
+  premises: MATCHING_LIMITS.maxPremises,
+  responses: MATCHING_LIMITS.maxPremises + MATCHING_LIMITS.maxExtras,
+  steps: EDIT_LIMITS.maxSteps * 4,
+};
+
+// The content with every such text rewritten. What is not text, or too long to be accepted, is
+// left as it is for the schema to refuse: the texts are read before their limits are checked.
+function mapTexts(
+  content: Record<string, unknown>,
+  change: (text: string) => string,
+): Record<string, unknown> {
+  const one = (value: unknown) =>
+    typeof value === "string" && value.length <= PLAIN_MATH_MAX ? change(value) : value;
+  const out = { ...content };
+  for (const name of TEXT_FIELDS) {
+    if (name in out) out[name] = one(out[name]);
+  }
+  for (const [name, limit] of Object.entries(ROW_LIMITS)) {
+    const rows = out[name];
+    if (Array.isArray(rows) && rows.length <= limit) {
+      out[name] = rows.map((row: unknown) =>
         row && typeof row === "object"
-          ? { ...row, textMd: plain((row as { textMd?: unknown }).textMd) }
+          ? { ...row, textMd: one((row as { textMd?: unknown }).textMd) }
           : row,
-      )
-    : rows;
+      );
+    }
+  }
+  return out;
+}
+
+/** A stored own question in the editor's form, with its texts as the teacher typed them. */
+export const asTypedForm = (form: EditFormValues): EditFormValues =>
+  mapTexts(
+    form as unknown as Record<string, unknown>,
+    asTyped,
+  ) as unknown as EditFormValues;
 
 /**
  * An own question is typed in plain maths, and a choice has no final answer of its own: it is the
- * text of the marked option. The unit stays as typed, since answers are compared with it.
+ * text of the marked option.
  */
 function ownContent(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
-  const content = { ...(raw as Record<string, unknown>) };
-  for (const name of [
-    "stemMd",
-    "answerDisplayMd",
-    "accepted",
-    "keyPoints",
-    "explanationMd",
-  ]) {
-    if (name in content) content[name] = plain(content[name]);
-  }
-  for (const name of [
-    "options",
-    "reasonOptions",
-    "statements",
-    "premises",
-    "responses",
-    "steps",
-  ]) {
-    if (name in content) content[name] = plainRows(content[name]);
-  }
+  const content = mapTexts(raw as Record<string, unknown>, withPlainMath);
   if (content.type === undefined || content.type === "two_tier") {
     const options: unknown[] = Array.isArray(content.options) ? content.options : [];
     const marked = (options as ({ label?: unknown; textMd?: unknown } | null)[]).find(

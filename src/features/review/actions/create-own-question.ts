@@ -86,6 +86,7 @@ export async function createOwnQuestionAction(
       }
     }
 
+    if (result.data.repeated) return { ok: true, questionId: result.data.questionId };
     // Ids and the enumerated status only: never the question text.
     await audit({
       ownerId,
