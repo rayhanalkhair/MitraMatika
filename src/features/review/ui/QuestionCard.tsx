@@ -140,17 +140,21 @@ export function QuestionCard({
         {!collapsed && (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <VerificationBadge status={status} variant="card" />
-            {!decisions && editHref && (
-              <Link
-                href={editHref}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary hover:underline"
-              >
-                <Pencil aria-hidden="true" className="size-4" />
-                {tEdit("action")}
-              </Link>
+            {!decisions && (
+              <div className="flex items-center gap-2">
+                {editHref && (
+                  <Link
+                    href={editHref}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary hover:underline"
+                  >
+                    <Pencil aria-hidden="true" className="size-4" />
+                    {tEdit("action")}
+                  </Link>
+                )}
+                {regenerate}
+                {menu}
+              </div>
             )}
-            {!decisions && regenerate}
-            {!decisions && menu}
           </div>
         )}
       </div>
