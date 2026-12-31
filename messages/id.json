@@ -40,7 +40,8 @@
     "comingSoon": "Segera hadir",
     "soonBadge": "Segera",
     "selectSearch": "Cari pilihan",
-    "selectEmpty": "Tidak ada yang cocok"
+    "selectEmpty": "Tidak ada yang cocok",
+    "hintLabel": "Penjelasan: {label}"
   },
   "buatSoal": {
     "gradeLegend": "Kelas",

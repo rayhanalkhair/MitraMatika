@@ -40,7 +40,8 @@
     "comingSoon": "Coming soon",
     "soonBadge": "Soon",
     "selectSearch": "Search options",
-    "selectEmpty": "Nothing matches"
+    "selectEmpty": "Nothing matches",
+    "hintLabel": "Explanation: {label}"
   },
   "buatSoal": {
     "gradeLegend": "Grade",
