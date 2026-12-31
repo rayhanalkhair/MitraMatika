@@ -661,16 +661,66 @@ describe("GenerationForm steps", () => {
     expect(document.activeElement).toBe(heading("Topik"));
   });
 
-  it("offers only the steps already passed in the step list", async () => {
+  const stepButton = (name: RegExp) =>
+    within(screen.getByRole("list", { name: "Langkah" })).getByRole("button", { name });
+
+  it("draws every step as a button, joined by a line filled up to the current one", async () => {
     renderWithIntl(form());
-    const list = () => within(screen.getByRole("list", { name: "Langkah" }));
-    expect(list().queryAllByRole("button")).toHaveLength(0);
+    const list = screen.getByRole("list", { name: "Langkah" });
+    expect(within(list).getAllByRole("button")).toHaveLength(3);
+    const lines = () =>
+      [...list.querySelectorAll("[data-connector]")].map((line) =>
+        line.getAttribute("data-connector"),
+      );
+    expect(lines()).toEqual(["ahead", "ahead"]);
+    await toQuestions();
+    expect(lines()).toEqual(["done", "ahead"]);
+  });
+
+  it("goes back to any earlier step from the step list", async () => {
+    renderWithIntl(form());
     await toQuestions();
     await toSummary();
-    expect(list().getAllByRole("button")).toHaveLength(2);
-    await userEvent.click(list().getByRole("button", { name: /Topik/ }));
+    await userEvent.click(stepButton(/Topik/));
     expect(current()).toBe("1Topik");
-    expect(list().queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("goes forward from the step list past the steps that are filled in", async () => {
+    renderWithIntl(form());
+    await userEvent.click(stepButton(/Ringkasan/));
+    await waitFor(() => {
+      expect(current()).toBe("3Ringkasan");
+    });
+    expect(actionMock.fn).not.toHaveBeenCalled();
+  });
+
+  it("stops at the first step that fails, with its error", async () => {
+    renderWithIntl(<GenerationForm selectedTopic={null}>{null}</GenerationForm>);
+    await userEvent.click(stepButton(/Ringkasan/));
+    expect(await screen.findByText("Pilih satu topik terlebih dahulu.")).toBeTruthy();
+    expect(current()).toBe("1Topik");
+  });
+
+  it("stops at the questions when they fail on the way to the summary", async () => {
+    renderWithIntl(form());
+    await toQuestions();
+    await fewer(5);
+    await userEvent.click(stepButton(/Topik/));
+    await userEvent.click(stepButton(/Ringkasan/));
+    expect(await screen.findByText("Pilih jumlah soal 1 sampai 20.")).toBeTruthy();
+    expect(current()).toBe("2Soal");
+  });
+
+  it("goes no further than the questions from the step list when nothing is left today", async () => {
+    renderWithIntl(
+      <GenerationForm selectedTopic="spldv" quota={{ limit: 30, remaining: 0 }}>
+        <input type="hidden" name="topic" value="spldv" />
+      </GenerationForm>,
+    );
+    await userEvent.click(stepButton(/Ringkasan/));
+    await waitFor(() => {
+      expect(current()).toBe("2Soal");
+    });
   });
 
   it("summarises the choices, and Ubah opens a step on its first field", async () => {
@@ -1491,6 +1541,17 @@ describe("GenerationForm with the real topic picker", () => {
       await next();
       expect(await screen.findByText("Pilih satu topik terlebih dahulu.")).toBeTruthy();
       expect(heading()).toBeNull();
+    });
+
+    it("waits for the topic when the summary step is pressed early, then continues", async () => {
+      renderWithIntl(<Page materials={MATERIALS} />);
+      await pickMaterial();
+      await userEvent.click(
+        within(screen.getByRole("list", { name: "Langkah" })).getByRole("button", {
+          name: /Ringkasan/,
+        }),
+      );
+      expect(await screen.findByRole("button", { name: "Buat soal" })).toBeTruthy();
     });
 
     it("asks only for the material while the selection is incomplete", async () => {
