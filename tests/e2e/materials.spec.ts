@@ -265,12 +265,16 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(status(page, "Folder dibuat.")).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
-    // On a phone the folders are behind a button that names the one being viewed.
-    const folderLink = page
-      .getByRole("dialog", { name: "Folder" })
+    // Beside the list where there is room; else behind a button that names the one being viewed.
+    const beside = (page.viewportSize()?.width ?? 0) >= 1280;
+    const folderLink = (beside ? page : page.getByRole("dialog", { name: "Folder" }))
       .getByRole("navigation", { name: "Folder materi" })
       .getByRole("link", { name: new RegExp(FOLDER) });
     const openFolders = async () => {
+      if (beside) {
+        await expect(folderLink).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+        return;
+      }
       await expect(async () => {
         await page.getByRole("button", { name: /^Pilih folder/ }).click();
         await expect(folderLink).toBeVisible({ timeout: 1_000 });

@@ -155,9 +155,15 @@ test.describe("problem solver", () => {
   }) => {
     await openSolve(page);
     await page.getByRole("tab", { name: "Foto atau gambar" }).click();
-    // A phone chooses between its camera and its gallery.
-    await expect(page.getByLabel("Ambil foto", { exact: true })).toBeAttached();
-    await page.getByLabel("Pilih dari galeri", { exact: true }).setInputFiles({
+    // A phone chooses between its camera and its gallery; a computer has one button.
+    const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+    await expect(page.getByLabel("Ambil foto", { exact: true })).toHaveCount(
+      touch ? 1 : 0,
+    );
+    const photo = page.getByLabel(touch ? "Pilih dari galeri" : "Pilih foto", {
+      exact: true,
+    });
+    await photo.setInputFiles({
       name: "soal-foto.png",
       mimeType: "image/png",
       buffer: scannedPagePng(),
