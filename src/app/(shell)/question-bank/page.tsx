@@ -67,7 +67,6 @@ export default async function BankSoalPage({
       <div className="flex min-w-0 flex-col gap-6">
         {bankTotal > 0 && (
           <BankFilters
-            key={bankHref(query)}
             query={query}
             facets={list.facets}
             total={bankTotal}

@@ -41,7 +41,6 @@ export default async function SampahPage({
       <div className="flex min-w-0 flex-col gap-4">
         {list.trashed > 0 && (
           <TrashFilters
-            key={trashHref(query)}
             query={query}
             total={list.trashed}
             matching={filtered ? list.total : undefined}

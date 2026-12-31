@@ -48,6 +48,7 @@ export function HistoryFilters({
   return (
     <FilterBar
       action={HISTORY_PATH}
+      applied={historyHref(query)}
       label={t("form")}
       search={{
         name: "q",

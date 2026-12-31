@@ -37,6 +37,7 @@ export function TrashFilters({
   return (
     <FilterBar
       action={TRASH_PATH}
+      applied={trashHref(query)}
       label={t("form")}
       search={{
         name: "q",

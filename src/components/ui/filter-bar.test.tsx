@@ -26,39 +26,39 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function bar(over: Partial<FilterBarProps> = {}) {
-  return renderWithIntl(
-    <FilterBar
-      action="/things"
-      label="Cari barang"
-      hidden={[["tab", "a"]]}
-      search={{ name: "q", label: "Cari", placeholder: "Cari kata" }}
-      fields={
-        <>
-          <FilterField label="Kelas" htmlFor="grade">
-            <Select
-              id="grade"
-              name="grade"
-              defaultValue=""
-              options={[
-                { value: "", label: "Semua" },
-                { value: "8", label: "Kelas 8" },
-              ]}
-            />
-          </FilterField>
-          <FilterField label="Dari tanggal" htmlFor="from">
-            <DatePicker id="from" name="from" />
-          </FilterField>
-        </>
-      }
-      activeCount={0}
-      chips={[]}
-      count="1.583 soal"
-      actions={<button type="button">Aksi</button>}
-      {...over}
-    />,
-  );
-}
+const element = (over: Partial<FilterBarProps> = {}) => (
+  <FilterBar
+    action="/things"
+    applied="/things"
+    label="Cari barang"
+    hidden={[["tab", "a"]]}
+    search={{ name: "q", label: "Cari", placeholder: "Cari kata" }}
+    fields={
+      <>
+        <FilterField label="Kelas" htmlFor="grade">
+          <Select
+            id="grade"
+            name="grade"
+            defaultValue=""
+            options={[
+              { value: "", label: "Semua" },
+              { value: "8", label: "Kelas 8" },
+            ]}
+          />
+        </FilterField>
+        <FilterField label="Dari tanggal" htmlFor="from">
+          <DatePicker id="from" name="from" />
+        </FilterField>
+      </>
+    }
+    activeCount={0}
+    chips={[]}
+    count="1.583 soal"
+    actions={<button type="button">Aksi</button>}
+    {...over}
+  />
+);
+const bar = (over: Partial<FilterBarProps> = {}) => renderWithIntl(element(over));
 
 const form = () => screen.getByRole<HTMLFormElement>("search", { name: "Cari barang" });
 const toggle = () => screen.getByRole("button", { name: /^Filter/ });
@@ -211,5 +211,80 @@ describe("FilterBar", () => {
     bar();
     expect(screen.queryByRole("group", { name: "Filter aktif" })).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  const search = () => screen.getByRole<HTMLInputElement>("searchbox", { name: "Cari" });
+  const searching = (q?: string) => ({
+    name: "q",
+    label: "Cari",
+    placeholder: "Cari kata",
+    defaultValue: q,
+  });
+  const chip = (key: string) => ({ key, label: key, href: `/things?without=${key}` });
+
+  it("stays mounted on another applied state and puts the fields to it", async () => {
+    const user = userEvent.setup();
+    const view = bar();
+    const before = form();
+    const box = search();
+    await user.click(toggle());
+    await user.type(screen.getByLabelText("Dari tanggal"), "01/12/2026");
+    await user.click(screen.getByRole("button", { name: "Aksi" }));
+
+    view.rerender(element({ applied: "/things?q=luas", search: searching("luas") }));
+    expect(form()).toBe(before);
+    expect(search()).toBe(box);
+    expect(box.value).toBe("luas");
+    expect(screen.getByLabelText<HTMLInputElement>("Dari tanggal").value).toBe("");
+    // Nothing done in the bar led here, so focus stays where it is.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Aksi" }));
+
+    view.rerender(element());
+    expect(box.value).toBe("");
+  });
+
+  it("keeps what is being typed while the applied state stays", async () => {
+    const view = bar();
+    await userEvent.type(search(), "luas");
+    view.rerender(element({ count: "2 soal" }));
+    expect(search().value).toBe("luas");
+  });
+
+  it("puts focus on the Filter button after applying from the panel", async () => {
+    const user = userEvent.setup();
+    const view = bar();
+    await user.click(toggle());
+    await user.click(screen.getByRole("button", { name: "Terapkan" }));
+    expect(document.activeElement).toBe(toggle());
+    toggle().blur();
+    view.rerender(element({ applied: "/things?grade=8" }));
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  it("puts focus back in the search box after searching", async () => {
+    const view = bar();
+    await userEvent.type(search(), "luas{Enter}");
+    search().blur();
+    view.rerender(element({ applied: "/things?q=luas", search: searching("luas") }));
+    expect(document.activeElement).toBe(search());
+  });
+
+  it("puts focus on the next chip, or the Filter button, after removing one", async () => {
+    const user = userEvent.setup();
+    const view = bar({ chips: [chip("satu"), chip("dua")] });
+    await user.click(screen.getByRole("link", { name: "Hapus filter: satu" }));
+    view.rerender(element({ applied: "/things?a", chips: [chip("dua")] }));
+    const next = screen.getByRole("link", { name: "Hapus filter: dua" });
+    expect(document.activeElement).toBe(next);
+    await user.keyboard("{Enter}");
+    view.rerender(element({ applied: "/things?b" }));
+    expect(document.activeElement).toBe(toggle());
+  });
+
+  it("puts focus on the Filter button after a reset", async () => {
+    const view = bar({ chips: [chip("satu")], resetHref: "/things" });
+    await userEvent.click(screen.getByRole("link", { name: "Atur ulang" }));
+    view.rerender(element({ applied: "/things?c" }));
+    expect(document.activeElement).toBe(toggle());
   });
 });

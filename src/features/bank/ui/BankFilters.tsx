@@ -94,6 +94,7 @@ export function BankFilters({
   return (
     <FilterBar
       action={BANK_PATH}
+      applied={bankHref(query)}
       label={t("form")}
       hidden={bankParams(query, [...PANEL_FILTERS, "sort", "q", "page"])}
       search={{

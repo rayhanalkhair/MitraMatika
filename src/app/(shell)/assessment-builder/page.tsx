@@ -88,7 +88,6 @@ export default async function PenyusunAsesmenPage({
         <div className="flex min-w-0 flex-col gap-6">
           {loaded.all > 0 && (
             <AssessmentFilters
-              key={assessmentsHref(query)}
               query={query}
               total={loaded.all}
               matching={filtered ? loaded.list.total : undefined}
