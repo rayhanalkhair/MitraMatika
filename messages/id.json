@@ -57,6 +57,11 @@
       "active": "Filter aktif",
       "remove": "Hapus filter: {label}",
       "reset": "Atur ulang"
+    },
+    "view": {
+      "label": "Tampilan",
+      "card": "Kartu",
+      "list": "Daftar"
     }
   },
   "buatSoal": {

@@ -57,6 +57,11 @@
       "active": "Active filters",
       "remove": "Remove filter: {label}",
       "reset": "Reset"
+    },
+    "view": {
+      "label": "View",
+      "card": "Cards",
+      "list": "List"
     }
   },
   "buatSoal": {
