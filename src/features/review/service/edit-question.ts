@@ -33,6 +33,7 @@ import {
 import { questions, questionVersions, stimuli, verificationRuns } from "@/lib/db/schema";
 import { readOverrideNote } from "./decision";
 import { checkDraft, draftEdit, followKey } from "./draft-question";
+import { queueOwnCheck } from "./own-check";
 import {
   approvalAfterEdit,
   copyVersionSources,
@@ -344,6 +345,7 @@ export async function editQuestion(
         )
         .returning({ id: questions.id });
       if (updated.length === 0) throw new StaleEdit();
+      if (own) await queueOwnCheck(tx, { ownerId, questionId, now });
 
       return ok<EditSuccess>({ versionId: version.id, status });
     });

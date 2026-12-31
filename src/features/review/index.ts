@@ -44,3 +44,12 @@ export type { EditableQuestion, EditFailure, EditSuccess } from "./service/edit-
 export { editStimulus } from "./service/edit-stimulus";
 export type { StimulusEditFailure } from "./service/edit-stimulus";
 export { handlePictureRequest } from "./service/picture-route";
+export {
+  createOwnCheckHandler,
+  getOwnCheck,
+  OWN_CHECK_JOB,
+  queueOwnCheck,
+  recheckOwnQuestion,
+} from "./service/own-check";
+export type { OwnCheck } from "./service/own-check";
+export { registerReviewHandlers } from "./service/register";

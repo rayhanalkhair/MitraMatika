@@ -3,6 +3,7 @@ import { isOwnerApproved } from "@/features/auth";
 import { registerExportHandlers } from "@/features/export";
 import { registerGenerationHandlers } from "@/features/generation";
 import { registerMaterialHandlers } from "@/features/materials";
+import { registerReviewHandlers } from "@/features/review";
 import { registerSolverHandlers } from "@/features/solver";
 import { getDb } from "@/lib/db/runtime";
 import { error as recordJobError } from "@/lib/events";
@@ -20,6 +21,7 @@ registerGenerationHandlers(defaultRegistry);
 registerExportHandlers(defaultRegistry);
 registerMaterialHandlers(defaultRegistry);
 registerSolverHandlers(defaultRegistry);
+registerReviewHandlers(defaultRegistry);
 
 export function getJobQueue(): JobQueue {
   return createJobQueue(getDb());
