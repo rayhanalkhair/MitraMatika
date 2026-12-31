@@ -223,13 +223,15 @@ export async function queueOwnCheck(
     .limit(1);
   if (waiting.length > 0) return "skipped";
   if (target.crossCheck?.cause === BUDGET) {
-    const [last] = await tx
+    const last = await tx
       .select({ createdAt: jobs.createdAt })
       .from(jobs)
       .where(jobsOf(ownerId, versionId))
       .orderBy(desc(jobs.createdAt))
       .limit(1);
-    if (now.getTime() - last.createdAt.getTime() < BUDGET_PAUSE_MS) return BUDGET;
+    // An earlier version's refusal is carried to versions that never had a job: those may be tried.
+    const tried = last.at(0)?.createdAt.getTime() ?? 0;
+    if (now.getTime() - tried < BUDGET_PAUSE_MS) return BUDGET;
   }
   if ((await checksUsedToday(tx, ownerId, now)) >= OWN_CHECK_DAILY_LIMIT) return "cap";
   await tx.insert(jobs).values({
