@@ -23,6 +23,7 @@ const onJump = vi.fn();
 const links = {
   hrefFor: (tab: string) => (tab === "questions" ? "/a" : `/a?tab=${tab}`),
   onJump,
+  unsaved: [],
 };
 
 const state = (over: Partial<ApprovalState> = {}): ApprovalState => ({

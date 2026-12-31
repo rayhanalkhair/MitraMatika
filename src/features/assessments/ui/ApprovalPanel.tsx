@@ -12,6 +12,14 @@ import type { RunEditorAction } from "./use-editor-run";
 
 // No "use client": rendered only by AssessmentEditor (a client module).
 
+/** The heading focus goes to on each tab. */
+const TAB_TARGETS: Record<EditorTab, string> = {
+  questions: "editor-outline",
+  details: "editor-details",
+  scoring: SCORING_HEADING_ID,
+  approval: "",
+};
+
 interface Entry {
   key: string;
   text: string;
@@ -32,6 +40,7 @@ export function ApprovalPanel({
   run,
   hrefFor,
   onJump,
+  unsaved,
 }: {
   assessmentId: string;
   state: ApprovalState;
@@ -39,8 +48,11 @@ export function ApprovalPanel({
   run: RunEditorAction;
   hrefFor: (tab: EditorTab) => string;
   onJump: (elementId: string) => void;
+  /** The tabs holding something typed and not saved. */
+  unsaved: EditorTab[];
 }) {
   const t = useTranslations("assessments.approval");
+  const tTabs = useTranslations("assessments.editor.tabs");
   const format = useFormatter();
   const headingId = useId();
   const listId = useId();
@@ -204,6 +216,31 @@ export function ApprovalPanel({
               </ul>
             </div>
           )}
+          {unsaved.map((tab) => (
+            <p
+              key={tab}
+              className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm text-warning-foreground"
+            >
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span>
+                {t.rich("unsaved", {
+                  tab: tTabs(tab),
+                  link: (chunks) => (
+                    <Link
+                      href={`${hrefFor(tab)}#${TAB_TARGETS[tab]}`}
+                      scroll={false}
+                      onClick={() => {
+                        onJump(TAB_TARGETS[tab]);
+                      }}
+                      className="font-semibold underline underline-offset-4"
+                    >
+                      {chunks}
+                    </Link>
+                  ),
+                })}
+              </span>
+            </p>
+          ))}
           <div>
             <button
               id={approveId}

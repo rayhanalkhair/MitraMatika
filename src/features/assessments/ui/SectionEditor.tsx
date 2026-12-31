@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { removeSectionAction, renameSectionAction } from "../actions/edit-sections";
 import { ASSESSMENT_LIMITS } from "../schema/assessment";
@@ -46,6 +46,7 @@ export function SectionEditor({
   locked,
   busy,
   run,
+  onUnsavedChange,
 }: {
   section: EditorSection;
   sections: { id: string; title: string }[];
@@ -58,6 +59,7 @@ export function SectionEditor({
   locked: boolean;
   busy: boolean;
   run: RunEditorAction;
+  onUnsavedChange: (sectionId: string, unsaved: boolean) => void;
 }) {
   const t = useTranslations("assessments");
   const [title, setTitle] = useState(section.title);
@@ -67,6 +69,14 @@ export function SectionEditor({
     setSyncedTitle(section.title);
     setTitle(section.title);
   }
+  const unsaved = title.trim() !== section.title;
+  useEffect(() => {
+    onUnsavedChange(section.id, unsaved);
+    // A removed section takes its typed title with it.
+    return () => {
+      onUnsavedChange(section.id, false);
+    };
+  }, [section.id, unsaved, onUnsavedChange]);
   const off = locked || busy;
   const tStimulus = useTranslations("review.stimulus");
   const blocks = setRuns(section.items);
@@ -123,7 +133,7 @@ export function SectionEditor({
           </div>
           <button
             type="submit"
-            disabled={off || title.trim() === "" || title.trim() === section.title}
+            disabled={off || title.trim() === "" || !unsaved}
             className={secondaryButton}
           >
             {t("section.rename")}

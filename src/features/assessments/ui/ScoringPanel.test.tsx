@@ -33,6 +33,7 @@ function renderPanel(props: Partial<Parameters<typeof ScoringPanel>[0]> = {}) {
       locked={false}
       busy={false}
       run={run}
+      onUnsavedChange={vi.fn()}
       {...props}
     />,
   );

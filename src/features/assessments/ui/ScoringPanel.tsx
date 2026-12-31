@@ -1,6 +1,6 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Shuffle } from "lucide-react";
 import {
@@ -47,6 +47,7 @@ export function ScoringPanel({
   locked,
   busy,
   run,
+  onUnsavedChange,
 }: {
   assessmentId: string;
   mode: ScoringMode;
@@ -55,6 +56,8 @@ export function ScoringPanel({
   locked: boolean;
   busy: boolean;
   run: RunEditorAction;
+  /** Told whether the typed points differ from the stored ones. */
+  onUnsavedChange: (unsaved: boolean) => void;
 }) {
   const t = useTranslations("assessments.scoring");
   const off = locked || busy;
@@ -144,6 +147,7 @@ export function ScoringPanel({
           items={items}
           off={off}
           run={run}
+          onUnsavedChange={onUnsavedChange}
         />
       )}
 
@@ -192,12 +196,14 @@ function PointsForm({
   items,
   off,
   run,
+  onUnsavedChange,
 }: {
   assessmentId: string;
   mode: "manual" | "normalised";
   items: ScoredItem[];
   off: boolean;
   run: RunEditorAction;
+  onUnsavedChange: (unsaved: boolean) => void;
 }) {
   const t = useTranslations("assessments.scoring");
   const format = useFormatter();
@@ -225,6 +231,16 @@ function PointsForm({
     checked.success ? [] : checked.error.issues.map((issue) => issue.path[1]),
   );
   const valid = checked.success;
+  // By number, so "10,0" for a stored 10 is not a change, nor is the 0 of an unscored question.
+  const unsaved = items.some(
+    (item) => Number((typed[item.itemId] ?? "").replace(",", ".")) !== item.points,
+  );
+  useEffect(() => {
+    onUnsavedChange(unsaved);
+    return () => {
+      onUnsavedChange(false);
+    };
+  }, [unsaved, onUnsavedChange]);
   const numbers = items.map((item) => parsePoints(typed[item.itemId] ?? "") ?? 0);
   const scaled = mode === "normalised" ? scorePoints("normalised", numbers) : null;
   const total = totalPoints(mode === "normalised" ? (scaled ?? []) : numbers);

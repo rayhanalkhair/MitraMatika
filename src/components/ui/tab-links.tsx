@@ -10,6 +10,8 @@ export interface TabLink {
   icon?: ReactNode;
   /** A count after the label; none for 0. */
   badge?: number;
+  /** Shown as a dot; these words are what a screen reader gets. */
+  mark?: string;
 }
 
 /**
@@ -51,6 +53,12 @@ export function TabLinks({
                   {tab.badge}
                 </span>
               ) : null}
+              {tab.mark !== undefined && (
+                <>
+                  <span aria-hidden="true" className="size-2 rounded-full bg-warning" />
+                  <span className="sr-only">{tab.mark}</span>
+                </>
+              )}
             </Link>
           </li>
         ))}

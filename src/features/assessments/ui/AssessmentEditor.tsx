@@ -3,7 +3,14 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, type ReactNode, type SubmitEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from "react";
 import { ArrowLeft, Eye, Lock, Plus, Sparkles } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -88,6 +95,43 @@ export function AssessmentEditor({
   const addId = useId();
   const [newTitle, setNewTitle] = useState("");
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  // Which forms hold something typed and not saved: every tab keeps its input while hidden.
+  const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
+  const report = useCallback((key: string, unsaved: boolean) => {
+    setDirty((current) => {
+      if (current.has(key) === unsaved) return current;
+      const next = new Set(current);
+      if (unsaved) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  const reportDetails = useCallback(
+    (unsaved: boolean) => {
+      report("details", unsaved);
+    },
+    [report],
+  );
+  const reportScoring = useCallback(
+    (unsaved: boolean) => {
+      report("scoring", unsaved);
+    },
+    [report],
+  );
+  const reportSection = useCallback(
+    (sectionId: string, unsaved: boolean) => {
+      report(`section:${sectionId}`, unsaved);
+    },
+    [report],
+  );
+  const unsavedIn: Record<EditorTab, boolean> = {
+    questions:
+      newTitle.trim() !== "" || [...dirty].some((key) => key.startsWith("section:")),
+    details: dirty.has("details"),
+    scoring: dirty.has("scoring"),
+    approval: false,
+  };
+  const unsaved = locked ? [] : EDITOR_TABS.filter((name) => unsavedIn[name]);
 
   function openSection(sectionId: string) {
     setClosed((current) => new Set([...current].filter((id) => id !== sectionId)));
@@ -228,6 +272,7 @@ export function AssessmentEditor({
             href: tabHref(name),
             label: t(`editor.tabs.${name}`),
             current: name === tab,
+            mark: unsaved.includes(name) ? t("editor.unsaved") : undefined,
             badge:
               name === "approval" && !locked
                 ? blockers(approval.problems, tApproval).length
@@ -305,6 +350,7 @@ export function AssessmentEditor({
                   locked={locked}
                   busy={pending}
                   run={run}
+                  onUnsavedChange={reportSection}
                 />
               ))}
 
@@ -364,6 +410,7 @@ export function AssessmentEditor({
               rowVersion={assessment.rowVersion}
               disabled={locked}
               existing={existingDetails}
+              onDirtyChange={reportDetails}
             />
           </section>
         </div>
@@ -377,6 +424,7 @@ export function AssessmentEditor({
             locked={locked}
             busy={pending}
             run={run}
+            onUnsavedChange={reportScoring}
           />
         </div>
 
@@ -389,6 +437,7 @@ export function AssessmentEditor({
               run={run}
               hrefFor={tabHref}
               onJump={jump}
+              unsaved={unsaved}
             />
             {children}
           </div>
