@@ -21,6 +21,15 @@ function focusFirstField(panel: HTMLElement) {
   field?.focus();
 }
 
+// The field that takes the focus may already be in view while its message is not.
+function showFirstError(panel: HTMLElement | null) {
+  const error = [...(panel?.querySelectorAll("[role='alert']") ?? [])].find(
+    (element) => !element.closest("[hidden]"),
+  );
+  // Missing where nothing is laid out (jsdom).
+  (error as Partial<Element> | undefined)?.scrollIntoView?.({ block: "center" });
+}
+
 /** One step's panel. An inactive one is hidden, not removed: the form posts what is in the DOM. */
 export function StepPanel({
   title,
@@ -39,8 +48,10 @@ export function StepPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!focus) return;
-    if (focus.on === "invalid") focusFirstInvalid(panel.current);
-    else if (focus.on === "first" && panel.current) focusFirstField(panel.current);
+    if (focus.on === "invalid") {
+      focusFirstInvalid(panel.current);
+      showFirstError(panel.current);
+    } else if (focus.on === "first" && panel.current) focusFirstField(panel.current);
     else heading.current?.focus();
   }, [focus]);
   return (

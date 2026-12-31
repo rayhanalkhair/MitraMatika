@@ -744,6 +744,35 @@ describe("GenerationForm steps", () => {
     expect(current()).toBe("1Topik");
   });
 
+  it("puts the topic error above the topics and brings it into view", async () => {
+    const scrolled: Element[] = [];
+    // jsdom has no scrollIntoView.
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value(this: Element) {
+        scrolled.push(this);
+      },
+    });
+    try {
+      renderWithIntl(
+        <GenerationForm selectedTopic={null}>
+          <p>Daftar topik</p>
+        </GenerationForm>,
+      );
+      await userEvent.click(stepButton(/Ringkasan/));
+      const error = await screen.findByText("Pilih satu topik terlebih dahulu.");
+      expect(
+        error.compareDocumentPosition(screen.getByText("Daftar topik")) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      await waitFor(() => {
+        expect(scrolled).toContain(error);
+      });
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
   it("stops at the questions when they fail on the way to the summary", async () => {
     renderWithIntl(form());
     await toQuestions();
