@@ -80,10 +80,16 @@ export type QueueResult = "queued" | "cap" | "skipped" | "budget";
 export type OwnCheck =
   | { state: "none" | "agreed" | "unclear" | "failed" | "cap" | "never" }
   /** Contradicted by the checks that need no AI. */
-  | { state: "mismatch" }
+  | { state: "mismatch"; faults?: string[] }
   | { state: "disagreed"; sentence: string | null }
   /** Contradicted, and the teacher keeps the key for this version. */
-  | { state: "confirmed"; note: string; sentence: string | null; ai: boolean }
+  | {
+      state: "confirmed";
+      note: string;
+      sentence: string | null;
+      ai: boolean;
+      faults?: string[];
+    }
   | { state: "checking"; jobId: string };
 
 export type ConfirmKeyResult = "saved" | "not_found" | "conflict" | "invalid_note";
@@ -102,9 +108,20 @@ interface Target {
   /** A contradiction the solver did not find: it stays one, whatever the solver says. */
   contradicted: boolean;
   disagreed: boolean;
+  /** What the checks without AI found wrong, in words. */
+  faults: string[];
   /** Why the teacher keeps this version although it is contradicted. */
   keptNote: string | null;
 }
+
+// The failed checks of a run, without the one that records the solver's disagreement.
+const faultsOf = (checks: unknown): string[] =>
+  (Array.isArray(checks) ? (checks as unknown[]) : []).flatMap((check) => {
+    const { type, status, detail } = (check ?? {}) as Record<string, unknown>;
+    return type !== "cross_check" && status === "fail" && typeof detail === "string"
+      ? [detail]
+      : [];
+  });
 
 // The current version of an own question that is still there, or null.
 async function loadTarget(
@@ -147,7 +164,9 @@ async function loadTarget(
   const found = stored.run?.crossCheck as Target["crossCheck"] | undefined;
   const crossCheck = found ?? null;
   const mismatch = stored.run?.status === "ketidaksesuaian";
-  const disagreed = mismatch && crossCheck?.verdict === "disagree";
+  const faults = mismatch ? faultsOf(stored.run?.checks) : [];
+  // A fault of the question itself is what to show, also beside an earlier disagreement.
+  const disagreed = mismatch && faults.length === 0 && crossCheck?.verdict === "disagree";
   const contradicted = mismatch && !disagreed;
   const override = row.approvalOverride as {
     note?: unknown;
@@ -158,6 +177,7 @@ async function loadTarget(
     crossCheck,
     contradicted,
     disagreed,
+    faults,
     keptNote:
       override?.versionId === version.versionId && typeof override.note === "string"
         ? override.note
@@ -260,14 +280,15 @@ export async function getOwnCheck(
   const { ownerId, questionId, now } = input;
   const target = await loadTarget(db, ownerId, questionId);
   if (!target) return { state: "none" };
-  const { crossCheck, contradicted, disagreed, keptNote } = target;
+  const { crossCheck, contradicted, disagreed, faults, keptNote } = target;
+  const found = faults.length > 0 ? { faults } : {};
   const answered = settled(crossCheck);
   const sentence = typeof crossCheck?.sentence === "string" ? crossCheck.sentence : null;
   if (contradicted || disagreed) {
     if (keptNote !== null) {
-      return { state: "confirmed", note: keptNote, sentence, ai: disagreed };
+      return { state: "confirmed", note: keptNote, sentence, ai: disagreed, ...found };
     }
-    return disagreed ? { state: "disagreed", sentence } : { state: "mismatch" };
+    return disagreed ? { state: "disagreed", sentence } : { state: "mismatch", ...found };
   }
   if (answered) {
     return { state: crossCheck?.verdict === "agree" ? "agreed" : "unclear" };

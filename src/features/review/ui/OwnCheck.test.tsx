@@ -225,3 +225,12 @@ describe("OwnCheck", () => {
     expect(screen.getByText(AI_NOTE)).toBeDefined();
   });
 });
+
+describe("OwnCheck with a fault of the question itself", () => {
+  it("says what is wrong", () => {
+    render({ state: "mismatch", faults: ["Pilihan bernilai sama: A dan B."] });
+    expect(screen.getByRole("status").textContent).toContain(
+      "Pilihan bernilai sama: A dan B.",
+    );
+  });
+});
