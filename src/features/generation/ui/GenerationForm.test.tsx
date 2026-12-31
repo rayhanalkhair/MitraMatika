@@ -245,9 +245,9 @@ describe("GenerationForm", () => {
     );
     await toQuestions();
     await userEvent.click(screen.getByText("Opsi lain"));
-    expect(screen.queryByText(text)).toBeNull();
+    expect(screen.queryByRole("tooltip")).toBeNull();
     await press(`Penjelasan: ${label}`);
-    expect(await screen.findByText(text)).toBeTruthy();
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(text);
   });
 
   it("announces how the chosen number of questions is split over the levels", async () => {

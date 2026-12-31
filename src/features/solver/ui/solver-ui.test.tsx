@@ -119,9 +119,9 @@ describe("SolverInput", () => {
   it("explains how solving works behind a help button", async () => {
     const user = userEvent.setup();
     renderWithIntl(<SolverInput solvesLeft={28} visionLeft={25} />);
-    expect(screen.queryByText(/Bila ada bagian foto/)).toBeNull();
+    expect(screen.queryByRole("tooltip")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Penjelasan: Cara kerjanya" }));
-    expect(screen.getByText(/Bila ada bagian foto/)).toBeTruthy();
+    expect(screen.getByRole("tooltip").textContent).toMatch(/Bila ada bagian foto/);
   });
 
   it("says why a solve was refused, and refuses an empty problem before any request", async () => {
