@@ -167,6 +167,8 @@ export function OwnCheck({
   const contradicted = state === "disagreed" || state === "mismatch";
   const sentence =
     check.state === "disagreed" || check.state === "confirmed" ? check.sentence : null;
+  const faults =
+    check.state === "mismatch" || check.state === "confirmed" ? (check.faults ?? []) : [];
   const byAi = !(state === "mismatch" || (check.state === "confirmed" && !check.ai));
 
   const again = () => {
@@ -199,6 +201,11 @@ export function OwnCheck({
           )}
           {t(state)}
         </p>
+        {faults.map((fault) => (
+          <p key={fault} className="min-w-0 break-words">
+            <MathText text={fault} />
+          </p>
+        ))}
         {sentence && (
           <p className="min-w-0 break-words">
             <MathText text={sentence} />

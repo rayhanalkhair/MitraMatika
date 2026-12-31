@@ -222,6 +222,7 @@ describe("queueing the check of an own question", () => {
       note: "Sengaja: soal jebakan.",
       sentence: null,
       ai: false,
+      faults: expect.any(Array) as string[],
     });
   });
 
@@ -713,7 +714,10 @@ describe("keeping the key of an own question the check disagrees with", () => {
       now: at(4),
     });
     if (!restored.ok) throw new Error(restored.error);
-    expect(await stateOf(target.questionId)).toEqual({ state: "mismatch" });
+    expect(await stateOf(target.questionId)).toEqual({
+      state: "mismatch",
+      faults: expect.any(Array) as string[],
+    });
   });
 });
 
@@ -751,8 +755,177 @@ describe("a structural fault beside an earlier check without an answer", () => {
       note: "Sengaja: soal jebakan.",
       sentence: null,
       ai: false,
+      faults: expect.any(Array) as string[],
     });
     await database.db.update(questions).set({ approvalOverride: null });
-    expect(await stateOf(questionId)).toEqual({ state: "mismatch" });
+    expect(await stateOf(questionId)).toEqual({
+      state: "mismatch",
+      faults: expect.any(Array) as string[],
+    });
+  });
+});
+
+describe("repairing what made the check disagree", () => {
+  const SHORT = {
+    type: "short_answer" as const,
+    stemMd: "Berapa 12 + 12?",
+    answerDisplayMd: "26",
+    unit: "",
+    accepted: [] as string[],
+    explanationMd: "",
+    steps: [],
+    level: null,
+  };
+  const TWO_TIER = {
+    ...MC,
+    type: "two_tier" as const,
+    reasonOptions: options(["satu", "dua", "tiga", "empat"]),
+    reasonLabel: "A" as const,
+  };
+  const COMPLEX = {
+    type: "complex_choice" as const,
+    variant: "true_false" as const,
+    stemMd: "Benar atau salah?",
+    statements: [
+      { textMd: "2 prima", correct: true },
+      { textMd: "4 prima", correct: false },
+      { textMd: "5 prima", correct: true },
+    ],
+    explanationMd: "",
+    steps: [],
+    level: null,
+  };
+
+  async function disagreed(content: EditInput, answer: object) {
+    const saved = await save(content);
+    await run(solver(JSON.stringify(answer)).gatewayFor);
+    expect(await stateOf(saved.questionId)).toMatchObject({ state: "disagreed" });
+    return saved;
+  }
+  const edit = (questionId: string, content: EditInput) =>
+    editQuestion(db(), {
+      ownerId: USER_A,
+      questionId,
+      expectedRowVersion: 1,
+      content,
+      now: at(2),
+    });
+  const answered = (correctLabel: string | null, machine: string) => ({
+    correctLabel,
+    answer: { display_md: machine, machine },
+    steps: ["Dihitung."],
+  });
+
+  it.each<[string, EditInput, object, EditInput]>([
+    [
+      "an accepted form of an isian singkat",
+      SHORT,
+      answered(null, "24"),
+      { ...SHORT, accepted: ["26,0"] },
+    ],
+    [
+      "an option that is not the key",
+      MC,
+      answered(null, "24"),
+      { ...MC, options: options(["25", "26", "28", "30"]) },
+    ],
+    [
+      "an option of the answer tier",
+      TWO_TIER,
+      { ...answered("A", "24"), reasonLabel: "A" },
+      { ...TWO_TIER, options: options(["25", "26", "28", "30"]) },
+    ],
+    [
+      "a reason that is not the key",
+      TWO_TIER,
+      { ...answered("A", "24"), reasonLabel: "A" },
+      { ...TWO_TIER, reasonOptions: options(["satu", "lima", "tiga", "empat"]) },
+    ],
+    [
+      "the text of a statement",
+      COMPLEX,
+      { truths: [false, false, true], steps: ["Dinilai."] },
+      {
+        ...COMPLEX,
+        statements: [
+          { textMd: "3 prima", correct: true },
+          ...COMPLEX.statements.slice(1),
+        ],
+      },
+    ],
+  ])("asks again after a change to %s", async (_name, content, answer, repaired) => {
+    const { questionId } = await disagreed(content, answer);
+    const edited = await edit(questionId, repaired);
+    expect(edited.ok ? edited.data.status : edited.error).not.toBe("ketidaksesuaian");
+    expect(edited.ok).toBe(true);
+    expect(await allJobs()).toHaveLength(2);
+    expect(await stateOf(questionId)).toMatchObject({ state: "checking" });
+  });
+
+  it.each<[string, EditInput, object]>([
+    ["pilihan ganda", MC, answered(null, "24")],
+    ["beralasan", TWO_TIER, { ...answered(null, "24"), reasonLabel: "A" }],
+    ["PG kompleks", COMPLEX, { truths: [false, false, true], steps: ["Dinilai."] }],
+  ])("reads an untouched %s as untouched", async (_name, content, answer) => {
+    const { questionId } = await disagreed(content, answer);
+    const edited = await edit(questionId, { ...content, level: "hots" });
+    expect(edited.ok ? null : edited.error.code).toBe("findings");
+  });
+
+  it.each([
+    ["the Pembahasan", { ...SHORT, explanationMd: "Jumlahkan." }],
+    ["the level", { ...SHORT, level: "hots" as const }],
+    ["nothing", SHORT],
+  ])("keeps the disagreement after a change to %s", async (_name, changed) => {
+    const { questionId } = await disagreed(SHORT, answered(null, "24"));
+    const edited = await edit(questionId, changed);
+    expect(edited.ok ? null : edited.error.code).toBe("findings");
+    expect(await allJobs()).toHaveLength(1);
+  });
+
+  it("shows a structural fault beside an earlier disagreement", async () => {
+    const { questionId, versionId } = await disagreed(MC, answered("A", "24"));
+    const [run] = (await runsOf(versionId)).slice(-1);
+    await database.db.insert(verificationRuns).values({
+      ownerId: USER_A,
+      questionVersionId: versionId,
+      verifierVersion: run.verifierVersion,
+      status: "ketidaksesuaian",
+      checks: [{ type: "mc_duplicate", status: "fail", detail: "Pilihan sama." }],
+      crossCheck: run.crossCheck,
+      createdAt: at(10),
+    });
+    expect(await stateOf(questionId)).toEqual({
+      state: "mismatch",
+      faults: ["Pilihan sama."],
+    });
+  });
+});
+
+describe("a solver that names the key but works out another value", () => {
+  const keyed = (key: string) => ({ ...MC, options: options(["1", key, "2", "7"]) });
+
+  async function checked(key: string, machine: string) {
+    const saved = await save(keyed(key));
+    await run(solver(solved("B", machine)).gatewayFor);
+    return stateOf(saved.questionId);
+  }
+
+  it.each([
+    ["$\\frac{3}{4}$", "0.5"],
+    ["12 cm", "14"],
+    ["$\\sqrt{16}$", "5"],
+  ])("does not confirm the key %j with %j", async (key, machine) => {
+    expect(await checked(key, machine)).toEqual({ state: "unclear" });
+  });
+
+  it.each([
+    ["$\\frac{3}{4}$", "0.75"],
+    ["12 cm", "12"],
+    ["$\\sqrt{16}$", "4"],
+    ["25%", "0.25"],
+    ["segitiga siku-siku", "3"],
+  ])("still confirms the key %j with %j", async (key, machine) => {
+    expect(await checked(key, machine)).toEqual({ state: "agreed" });
   });
 });

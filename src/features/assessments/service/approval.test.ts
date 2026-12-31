@@ -594,6 +594,33 @@ describe("approve", () => {
   );
 
   it(
+    "accepts an override carried on to a version with another picture",
+    async () => {
+      const s = await seed();
+      const versionId = s.itemOf(2).questionVersionId;
+      await database.db.insert(verificationRuns).values({
+        ownerId: USER_A,
+        questionVersionId: versionId,
+        verifierVersion: "test",
+        status: "ketidaksesuaian",
+      });
+      await database.db
+        .update(questions)
+        .set({
+          approvalOverride: {
+            note: "Sudah saya periksa",
+            versionId: s.itemOf(0).questionVersionId,
+            earlier: [versionId],
+            at: NOW.toISOString(),
+          },
+        })
+        .where(eq(questions.id, s.a[2]));
+      expect(await doApprove(s)).toMatchObject({ ok: true });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
     "does not accept an override naming another version, or one without a note",
     async () => {
       const s = await seed();

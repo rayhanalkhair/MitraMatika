@@ -53,6 +53,7 @@ const TIMES: Record<string, string> = {
   ":": ":",
 };
 const SUPERSCRIPTS: Record<string, string> = { "²": "2", "³": "3" };
+const SUFFIXES = new Set(["^", "%", "°", "²", "³"]);
 
 /** The longest text any field or problem may hold. Longer ones are not to be read for maths. */
 export const PLAIN_MATH_MAX = 4_000;
@@ -160,6 +161,8 @@ interface Value {
   /** What is inside a bracketed value, so a fraction can drop the brackets. */
   inside?: string;
   hasDigit: boolean;
+  /** A whole number with a fraction, such as `2 1/2`. */
+  mixed?: boolean;
 }
 
 // Reads one run of tokens as LaTeX; throws Unsure when it is not one plain expression.
@@ -230,9 +233,16 @@ class Reader {
     let head = "";
     let last: Value | null = this.signed();
     let latex = last.latex;
+    // The ":" or "÷" before the last factor, and whether it was set apart by spaces.
+    let divided: { apart: boolean } | null = null;
     for (let token = this.peek(); token; token = this.peek()) {
       if (token.text === "/" && last) {
         this.take();
+        // "12:3/4" may divide 12 by 3 first; "12 : 3/4" says it divides by the fraction.
+        const tight = token.space === "" && this.peek()?.space === "";
+        if (divided && !(divided.apart && tight)) throw new Unsure();
+        // "x^1/2" is how x to the half gets typed.
+        if (tight && /\^(?:1|\{-1\})$/.test(last.latex)) throw new Unsure();
         latex = head + this.fraction(last, this.signed());
         last = null;
         if (this.is("/")) throw new Unsure();
@@ -242,7 +252,11 @@ class Reader {
         const sign = TIMES[token.text];
         const command = sign.startsWith("\\");
         head = latex + (command ? ` ${sign} ` : token.space + sign);
+        const apart = token.space !== "" && this.peek()?.space !== "";
         const next: Value = this.signed();
+        divided = sign === ":" || sign === "\\div" ? { apart } : null;
+        // "6 : 2x" and "6 : 2(3)" may divide by 2 alone.
+        if (divided && next.factors > 1) throw new Unsure();
         last = command ? { ...next, latex: next.latex.trimStart() } : next;
         latex = head + last.latex;
       } else break;
@@ -269,6 +283,7 @@ class Reader {
       latex: sign.space + ADDITIVE[sign.text] + value.latex,
       factors: value.factors,
       hasDigit: value.hasDigit,
+      mixed: value.mixed,
     };
   }
 
@@ -306,7 +321,9 @@ class Reader {
       top.space === "" ||
       top.kind !== "num" ||
       slash?.text !== "/" ||
+      slash.space !== "" ||
       bottom?.kind !== "num" ||
+      bottom.space !== "" ||
       !(Number(top.text) < Number(bottom.text))
     ) {
       return null;
@@ -319,6 +336,7 @@ class Reader {
       latex: `${whole.latex}${top.space}\\frac{${top.text}}{${bottom.text}}`,
       factors: 1,
       hasDigit: true,
+      mixed: true,
     };
   }
 
@@ -330,6 +348,9 @@ class Reader {
     if (
       // "1/2x" may mean a half of x or one over 2x.
       bottom.factors > 1 ||
+      // "1/2%" may be a half of a percent or one over two percent, and "6/2 1/3" may be anything.
+      (bottom.inside === undefined && /(?:\\%|\^\\circ)$/.test(bottom.latex)) ||
+      bottom.mixed ||
       // "m/s" and "s/d" are words, not divisions.
       (!top.hasDigit &&
         !bottom.hasDigit &&
@@ -356,8 +377,6 @@ class Reader {
         this.take();
         this.triggered = true;
         suffix = `^${this.exponent()}`;
-        // "2^3^2" is not one power of another by itself.
-        if (this.is("^")) throw new Unsure();
       } else if (SUPERSCRIPTS[token.text]) {
         this.take();
         suffix = `^${SUPERSCRIPTS[token.text]}`;
@@ -368,6 +387,8 @@ class Reader {
         this.take();
         suffix = "^\\circ";
       } else break;
+      // "2^3^2", "2^2%" and "x²^2" do not say which comes first.
+      if (SUFFIXES.has(this.peek()?.text ?? "")) throw new Unsure();
       value = {
         latex: value.latex + suffix,
         factors: value.factors,
@@ -435,8 +456,10 @@ class Reader {
       } else {
         const next = this.take();
         const plain = next.kind === "num" || next.kind === "letter";
-        // "sqrt 2" is a word and a number; "√x^2" may be the root of the power or its square.
-        if (token.kind === "sqrt" || !plain || this.is("^")) throw new Unsure();
+        // "sqrt 2" is a word and a number; "√x^2" may be the root of the power or its square,
+        // and "√4%" the root of a percent.
+        const suffixed = SUFFIXES.has(this.peek()?.text ?? "");
+        if (token.kind === "sqrt" || !plain || suffixed) throw new Unsure();
         // "√2x" may be the root of 2 or of 2x.
         if (this.touchesLetter() || (this.is("(") && this.peek()?.space === "")) {
           throw new Unsure();

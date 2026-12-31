@@ -483,3 +483,28 @@ export function checkDraft(
   }
   return { status, checks, contradictions };
 }
+
+// Stored beside the content, but neither shown to the solver nor compared with its answer.
+const UNJUDGED = new Set(["mistake_md", "key_points", "hitungan"]);
+
+/** The same text for the same values, however the database ordered the keys of a JSON column. */
+export const canonicalJson = (value: unknown, skip = new Set<string>()): string =>
+  JSON.stringify(value, (key, entry: unknown) => {
+    if (skip.has(key)) return undefined;
+    return entry && typeof entry === "object" && !Array.isArray(entry)
+      ? Object.fromEntries(
+          Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : entry;
+  });
+
+/** What the independent solver of a version is shown, and what its answer is compared with. */
+export const solverFacts = (version: {
+  stemMd: string;
+  options: unknown;
+  answer: unknown;
+  parts?: unknown;
+}): string => {
+  const { stemMd, options, answer, parts } = version;
+  return canonicalJson({ stemMd, options, answer, parts }, UNJUDGED);
+};

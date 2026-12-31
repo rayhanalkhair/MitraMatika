@@ -25,7 +25,13 @@ import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
 import type { EditInput } from "../schema/edit-input";
 import { readOverrideNote } from "./decision";
-import { checkDraft, draftNew, followKey, type Difficulty } from "./draft-question";
+import {
+  canonicalJson,
+  checkDraft,
+  draftNew,
+  followKey,
+  type Difficulty,
+} from "./draft-question";
 import { findInvalidEditFields } from "./edit-question";
 
 // Against abuse: no teacher types this many in a day.
@@ -81,7 +87,7 @@ export async function createOwnQuestion(
       const type = content.type ?? "multiple_choice";
       const draft = draftNew(content, difficulty);
       const columns = typeDef(type).toVersion(draft.question);
-      const written = fingerprint({
+      const written = canonicalJson({
         grade,
         topicId,
         difficulty,
@@ -226,16 +232,6 @@ export async function createOwnQuestion(
   );
 }
 
-// The same text for the same values, however the database ordered the keys of a JSON column.
-const fingerprint = (value: unknown): string =>
-  JSON.stringify(value, (_key, entry: unknown) =>
-    entry && typeof entry === "object" && !Array.isArray(entry)
-      ? Object.fromEntries(
-          Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-        )
-      : entry,
-  );
-
 function derivedId(id: string, written: string): string {
   const hex = createHash("sha256").update(`${id}${written}`).digest("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
@@ -293,7 +289,7 @@ async function findSaved(
       versionId: row.version.id,
       status: fromDbStatus(row.status) as QuestionStatus,
     },
-    fingerprint: fingerprint({
+    fingerprint: canonicalJson({
       grade: row.grade,
       topicId: row.topicId,
       difficulty: row.version.difficulty,

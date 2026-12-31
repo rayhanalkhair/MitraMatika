@@ -19,6 +19,10 @@ export function useLeaveGuard(dirty: boolean) {
       const link = (event.target as Element).closest("a[href]");
       if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return;
       if (link.origin !== window.location.origin || link.hasAttribute("download")) return;
+      // A jump within this page, such as the skip link, leaves nothing behind.
+      const { pathname, search } = window.location;
+      if (link.hash !== "" && link.pathname === pathname && link.search === search)
+        return;
       event.preventDefault();
       event.stopPropagation();
       setHref(`${link.pathname}${link.search}`);

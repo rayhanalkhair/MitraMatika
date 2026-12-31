@@ -32,7 +32,7 @@ import {
 } from "@/features/verification";
 import { questions, questionVersions, stimuli, verificationRuns } from "@/lib/db/schema";
 import { readOverrideNote } from "./decision";
-import { checkDraft, draftEdit, followKey } from "./draft-question";
+import { checkDraft, draftEdit, followKey, solverFacts } from "./draft-question";
 import { queueOwnCheck } from "./own-check";
 import {
   approvalAfterEdit,
@@ -229,11 +229,16 @@ export async function editQuestion(
           ).at(0)
         : undefined;
 
+      const columns = type.toVersion(edit.question);
       // The independent solver's verdict belongs to the math it solved: carried while the math is
-      // unchanged (so a typo fix cannot turn a disagreement into "verified"), else unknown.
+      // unchanged (so a typo fix cannot turn a disagreement into "verified"), else unknown. An own
+      // question is solved again as soon as anything the solver was shown or judged by changes, so
+      // that a repair is heard.
+      const solvedAgain =
+        mathChanged || (own && solverFacts(columns) !== solverFacts(current));
       let crossCheck: unknown = null;
       let crossVerdict: CrossCheckVerdict = "unknown";
-      if (!mathChanged) {
+      if (!solvedAgain) {
         const runs = await tx
           .select({ crossCheck: verificationRuns.crossCheck })
           .from(verificationRuns)
@@ -268,7 +273,6 @@ export async function editQuestion(
       }
       if (needsNote && note === null) return err<EditFailure>({ code: "invalidNote" });
 
-      const columns = type.toVersion(edit.question);
       // A picture belongs to the story it was drawn for: it goes with a changed text.
       const storyChanged = words(columns.stemMd) !== words(current.stemMd);
       const [version] = await tx

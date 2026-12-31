@@ -468,10 +468,27 @@ async function writePictureVersion(
 
   const approved =
     question.status === "approved" && question.approvedVersionId === version.id;
+  const override = question.approvalOverride as {
+    versionId?: unknown;
+    earlier?: string[];
+  } | null;
   const approval = !approved
     ? {}
     : question.bankedAt !== null
-      ? { approvedVersionId: next.id }
+      ? {
+          approvedVersionId: next.id,
+          // The teacher's note was about the text and the key, which stay. The earlier version
+          // keeps it too: an assessment may hold that one.
+          ...(override?.versionId === version.id
+            ? {
+                approvalOverride: {
+                  ...override,
+                  versionId: next.id,
+                  earlier: [...(override.earlier ?? []), version.id],
+                },
+              }
+            : {}),
+        }
       : {
           status: "draft",
           approvedVersionId: null,

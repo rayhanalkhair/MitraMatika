@@ -47,6 +47,7 @@ import {
   type Gateway,
 } from "@/features/generation";
 import {
+  compareValues,
   isEvaluable,
   machineValueOf,
   withUncheckedPart,
@@ -80,10 +81,16 @@ export type QueueResult = "queued" | "cap" | "skipped" | "budget";
 export type OwnCheck =
   | { state: "none" | "agreed" | "unclear" | "failed" | "cap" | "never" }
   /** Contradicted by the checks that need no AI. */
-  | { state: "mismatch" }
+  | { state: "mismatch"; faults?: string[] }
   | { state: "disagreed"; sentence: string | null }
   /** Contradicted, and the teacher keeps the key for this version. */
-  | { state: "confirmed"; note: string; sentence: string | null; ai: boolean }
+  | {
+      state: "confirmed";
+      note: string;
+      sentence: string | null;
+      ai: boolean;
+      faults?: string[];
+    }
   | { state: "checking"; jobId: string };
 
 export type ConfirmKeyResult = "saved" | "not_found" | "conflict" | "invalid_note";
@@ -102,9 +109,20 @@ interface Target {
   /** A contradiction the solver did not find: it stays one, whatever the solver says. */
   contradicted: boolean;
   disagreed: boolean;
+  /** What the checks without AI found wrong, in words. */
+  faults: string[];
   /** Why the teacher keeps this version although it is contradicted. */
   keptNote: string | null;
 }
+
+// The failed checks of a run, without the one that records the solver's disagreement.
+const faultsOf = (checks: unknown): string[] =>
+  (Array.isArray(checks) ? (checks as unknown[]) : []).flatMap((check) => {
+    const { type, status, detail } = (check ?? {}) as Record<string, unknown>;
+    return type !== "cross_check" && status === "fail" && typeof detail === "string"
+      ? [detail]
+      : [];
+  });
 
 // The current version of an own question that is still there, or null.
 async function loadTarget(
@@ -147,7 +165,9 @@ async function loadTarget(
   const found = stored.run?.crossCheck as Target["crossCheck"] | undefined;
   const crossCheck = found ?? null;
   const mismatch = stored.run?.status === "ketidaksesuaian";
-  const disagreed = mismatch && crossCheck?.verdict === "disagree";
+  const faults = mismatch ? faultsOf(stored.run?.checks) : [];
+  // A fault of the question itself is what to show, also beside an earlier disagreement.
+  const disagreed = mismatch && faults.length === 0 && crossCheck?.verdict === "disagree";
   const contradicted = mismatch && !disagreed;
   const override = row.approvalOverride as {
     note?: unknown;
@@ -158,6 +178,7 @@ async function loadTarget(
     crossCheck,
     contradicted,
     disagreed,
+    faults,
     keptNote:
       override?.versionId === version.versionId && typeof override.note === "string"
         ? override.note
@@ -223,13 +244,15 @@ export async function queueOwnCheck(
     .limit(1);
   if (waiting.length > 0) return "skipped";
   if (target.crossCheck?.cause === BUDGET) {
-    const [last] = await tx
+    const last = await tx
       .select({ createdAt: jobs.createdAt })
       .from(jobs)
       .where(jobsOf(ownerId, versionId))
       .orderBy(desc(jobs.createdAt))
       .limit(1);
-    if (now.getTime() - last.createdAt.getTime() < BUDGET_PAUSE_MS) return BUDGET;
+    // An earlier version's refusal is carried to versions that never had a job: those may be tried.
+    const tried = last.at(0)?.createdAt.getTime() ?? 0;
+    if (now.getTime() - tried < BUDGET_PAUSE_MS) return BUDGET;
   }
   if ((await checksUsedToday(tx, ownerId, now)) >= OWN_CHECK_DAILY_LIMIT) return "cap";
   await tx.insert(jobs).values({
@@ -258,14 +281,15 @@ export async function getOwnCheck(
   const { ownerId, questionId, now } = input;
   const target = await loadTarget(db, ownerId, questionId);
   if (!target) return { state: "none" };
-  const { crossCheck, contradicted, disagreed, keptNote } = target;
+  const { crossCheck, contradicted, disagreed, faults, keptNote } = target;
+  const found = faults.length > 0 ? { faults } : {};
   const answered = settled(crossCheck);
   const sentence = typeof crossCheck?.sentence === "string" ? crossCheck.sentence : null;
   if (contradicted || disagreed) {
     if (keptNote !== null) {
-      return { state: "confirmed", note: keptNote, sentence, ai: disagreed };
+      return { state: "confirmed", note: keptNote, sentence, ai: disagreed, ...found };
     }
-    return disagreed ? { state: "disagreed", sentence } : { state: "mismatch" };
+    return disagreed ? { state: "disagreed", sentence } : { state: "mismatch", ...found };
   }
   if (answered) {
     return { state: crossCheck?.verdict === "agree" ? "agreed" : "unclear" };
@@ -327,6 +351,20 @@ export async function confirmOwnKey(
     )
     .returning({ id: questions.id });
   return updated.length > 0 ? "saved" : "conflict";
+}
+
+// The comparison of generated questions takes the marked option's letter for the answer when a
+// value is a formula or carries a unit. Where both values can be read, a teacher's key is
+// confirmed only if they do not contradict.
+function withValues(version: CurrentVersion, result: CrossCheckResult): CrossCheckResult {
+  const choice = version.type === "multiple_choice" || version.type === "two_tier";
+  const contradicts =
+    choice &&
+    result.verdict === "agree" &&
+    compareValues(result.details.machine, version.answer.display_md, {
+      a: "machine",
+    }) === "different";
+  return contradicts ? { ...result, verdict: "unknown" } : result;
 }
 
 export interface OwnCheckDeps {
@@ -534,7 +572,7 @@ export function createOwnCheckHandler(deps: OwnCheckDeps): JobHandler {
       return done;
     }
     await settle("ok", null);
-    await write(result);
+    await write(withValues(version, result));
     return done;
   };
 }
