@@ -15,6 +15,7 @@ import {
   type SyntheticEvent,
 } from "react";
 import { cn } from "@/lib/utils";
+import { Collapse } from "./collapse";
 
 export interface FilterChip {
   key: string;
@@ -263,7 +264,11 @@ export function FilterBar({
         </div>
       </div>
 
-      {!open && chips.length > 0 && (
+      <Collapse
+        open={!open && chips.length > 0}
+        unmount
+        className="[--collapse-gap:0.75rem]"
+      >
         <div
           ref={chipsRef}
           role="group"
@@ -285,56 +290,54 @@ export function FilterBar({
             </Link>
           ))}
         </div>
-      )}
+      </Collapse>
 
-      <div
+      <Collapse
         id={panelId}
-        hidden={!open}
+        open={open}
         role={sheet ? "dialog" : "group"}
         aria-modal={sheet || undefined}
         aria-label={t("title")}
         onKeyDown={keepTabInside}
-        className={
-          open
-            ? "fixed inset-0 z-50 flex flex-col gap-4 overflow-y-auto bg-card p-4 sm:static sm:z-auto sm:overflow-visible sm:rounded-lg sm:border sm:shadow-card"
-            : undefined
-        }
+        className="motion-sheet [--collapse-gap:0.75rem]"
       >
-        <div className="flex items-center justify-between sm:hidden">
-          <p className="flex items-center gap-2 font-heading text-lg font-bold">
-            <ListFilter aria-hidden="true" className="size-5" />
-            {t("title")}
-          </p>
-          <button
-            type="button"
-            onClick={cancel}
-            aria-label={t("close")}
-            className={cn(OUTLINED, "size-11 px-0")}
+        <div className="fixed inset-0 z-50 flex flex-col gap-4 overflow-y-auto bg-card p-4 sm:static sm:z-auto sm:overflow-visible sm:rounded-lg sm:border sm:shadow-card">
+          <div className="flex items-center justify-between sm:hidden">
+            <p className="flex items-center gap-2 font-heading text-lg font-bold">
+              <ListFilter aria-hidden="true" className="size-5" />
+              {t("title")}
+            </p>
+            <button
+              type="button"
+              onClick={cancel}
+              aria-label={t("close")}
+              className={cn(OUTLINED, "size-11 px-0")}
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+          <div
+            key={`${String(round)} ${applied}`}
+            ref={fieldsRef}
+            className="grid min-w-0 grid-cols-1 content-start items-start gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <X aria-hidden="true" className="size-5" />
-          </button>
+            {fields}
+          </div>
+          <div className="mt-auto flex justify-end gap-2 border-t pt-4">
+            <button
+              type="button"
+              onMouseDown={stayPut}
+              onClick={cancel}
+              className={OUTLINED}
+            >
+              {t("cancel")}
+            </button>
+            <button type="submit" onMouseDown={stayPut} className={FILLED}>
+              {t("apply")}
+            </button>
+          </div>
         </div>
-        <div
-          key={`${String(round)} ${applied}`}
-          ref={fieldsRef}
-          className="grid min-w-0 grid-cols-1 content-start items-start gap-3 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          {fields}
-        </div>
-        <div className="mt-auto flex justify-end gap-2 border-t pt-4">
-          <button
-            type="button"
-            onMouseDown={stayPut}
-            onClick={cancel}
-            className={OUTLINED}
-          >
-            {t("cancel")}
-          </button>
-          <button type="submit" onMouseDown={stayPut} className={FILLED}>
-            {t("apply")}
-          </button>
-        </div>
-      </div>
+      </Collapse>
     </Form>
   );
 }

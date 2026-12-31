@@ -250,6 +250,15 @@
       transition-timing-function: var(--ease-leave);
     }
 
+    /* The arrow of a fold turns with it. */
+    .motion-arrow {
+      transition: rotate var(--motion-fast) var(--ease-leave);
+    }
+    .motion-arrow:is(.rotate-90, .rotate-180),
+    details[open] > summary .motion-arrow {
+      transition: rotate var(--motion) var(--ease-enter);
+    }
+
     .motion-collapse {
       transition:
         grid-template-rows var(--motion) var(--ease-enter),

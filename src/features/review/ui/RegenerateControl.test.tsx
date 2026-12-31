@@ -408,3 +408,11 @@ describe("regenerating a question saved to the bank", () => {
     expect(mocks.regenerateQuestionAction).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("RegenerateControl motion", () => {
+  it("unfolds the hint picker", async () => {
+    renderWithIntl(<RegenerateControl question={question(1)} onSettled={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: /^buat ulang$/i }));
+    expect(screen.getByRole("form").closest(".motion-collapse")).not.toBeNull();
+  });
+});

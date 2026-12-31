@@ -15,7 +15,7 @@ export function CurriculumPanel({
         {t("summary")}
         <ChevronDown
           aria-hidden="true"
-          className="size-4 shrink-0 transition-transform group-open:rotate-180"
+          className="motion-arrow size-4 shrink-0 group-open:rotate-180"
         />
       </summary>
       <dl className="grid grid-cols-1 gap-x-4 gap-y-1 pb-4 text-sm sm:grid-cols-[auto_1fr]">

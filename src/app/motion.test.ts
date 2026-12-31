@@ -69,4 +69,11 @@ describe("popups", () => {
     );
     expect(still).toEqual([]);
   });
+
+  it("spin only for those who have not asked for less motion", () => {
+    const bare = sources.filter(([, source]) =>
+      /(?<!motion-safe:)animate-spin/.test(source),
+    );
+    expect(bare.map(([file]) => file)).toEqual([]);
+  });
 });

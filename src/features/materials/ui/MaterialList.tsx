@@ -8,6 +8,7 @@ import { TrashMaterialButton } from "@/features/trash/ui/TrashMaterialButton";
 import type { MaterialQuery } from "../schema/library";
 import type { MaterialListItem } from "../service/library";
 import { hasFilters, MATERIALS_PATH, withoutFilters } from "./materials-href";
+import { cn } from "@/lib/utils";
 import { STATUS_META, statusOf } from "./status-meta";
 import { card } from "./styles";
 
@@ -76,11 +77,11 @@ export function MaterialList({
 function Status({ item, bare }: { item: MaterialListItem; bare?: boolean }) {
   const t = useTranslations("materials.library");
   const status = statusOf(item.status);
-  const { tone, icon: StatusIcon } = STATUS_META[status];
+  const { tone, icon: StatusIcon, iconClass } = STATUS_META[status];
   return (
     // In the table the words and colour alone: a pill would not fit beside the folders.
     <StatusPill tone={tone} className={bare ? "border-0 bg-transparent px-0" : undefined}>
-      <StatusIcon aria-hidden="true" className="size-4" />
+      <StatusIcon aria-hidden="true" className={cn("size-4", iconClass)} />
       {t(`status.${status}`)}
     </StatusPill>
   );

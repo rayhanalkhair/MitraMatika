@@ -1,11 +1,12 @@
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState, type SubmitEvent } from "react";
-import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { removeSectionAction, renameSectionAction } from "../actions/edit-sections";
 import { ASSESSMENT_LIMITS } from "../schema/assessment";
 import type { EditorSection } from "../service/editor-items";
 import { ItemRow, sectionTitleId } from "./ItemRow";
+import { Collapse } from "@/components/ui/collapse";
 import { StimulusBox } from "@/components/stimulus/StimulusBox";
 import { control, iconButton, linkButton, secondaryButton } from "./styles";
 import type { RunEditorAction } from "./use-editor-run";
@@ -82,7 +83,6 @@ export function SectionEditor({
   const blocks = setRuns(section.items);
   const onlySection = sections.length === 1;
   const bodyId = `section-${section.id}-body`;
-  const Chevron = open ? ChevronDown : ChevronRight;
 
   function rename(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,7 +106,10 @@ export function SectionEditor({
           onClick={onToggle}
           className={iconButton}
         >
-          <Chevron aria-hidden="true" className="size-5" />
+          <ChevronRight
+            aria-hidden="true"
+            className={cn("motion-arrow size-5", open && "rotate-90")}
+          />
         </button>
         {/* On a phone the title takes a row of its own, under the two buttons. */}
         <form
@@ -157,70 +160,68 @@ export function SectionEditor({
         </button>
       </div>
 
-      {!open && (
+      <Collapse open={!open} unmount className="[--collapse-gap:0.75rem]">
         <p className="text-sm text-muted-foreground">
           {t("list.itemCount", { count: section.items.length })}
         </p>
-      )}
-      <div
-        id={bodyId}
-        hidden={!open}
-        className={open ? "flex flex-col gap-3" : undefined}
-      >
-        {section.items.length === 0 ? (
-          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-            {t("section.empty")}
-          </p>
-        ) : (
-          <ol className="flex min-w-0 flex-col gap-3">
-            {blocks.map((block) => {
-              const rows = block.entries.map(({ item, index }) => (
-                <ItemRow
-                  key={item.itemId}
-                  item={item}
-                  number={firstNumber + index}
-                  index={index}
-                  size={section.items.length}
-                  canUp={block.start > 0}
-                  canDown={block.start + block.entries.length < section.items.length}
-                  sections={sections}
-                  locked={locked}
-                  busy={busy}
-                  run={run}
-                  onMoveTo={onMoveTo}
-                />
-              ));
-              const { stimulus } = block.entries[0].item;
-              if (!stimulus) return rows;
-              return (
-                <li
-                  key={block.entries[0].item.itemId}
-                  className="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 p-2"
-                >
-                  <StimulusBox
-                    label={tStimulus("label")}
-                    bodyMd={stimulus.bodyMd}
-                    figure={stimulus.figure}
+      </Collapse>
+      <Collapse id={bodyId} open={open} className="[--collapse-gap:0.75rem]">
+        <div className="flex flex-col gap-3">
+          {section.items.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              {t("section.empty")}
+            </p>
+          ) : (
+            <ol className="flex min-w-0 flex-col gap-3">
+              {blocks.map((block) => {
+                const rows = block.entries.map(({ item, index }) => (
+                  <ItemRow
+                    key={item.itemId}
+                    item={item}
+                    number={firstNumber + index}
+                    index={index}
+                    size={section.items.length}
+                    canUp={block.start > 0}
+                    canDown={block.start + block.entries.length < section.items.length}
+                    sections={sections}
+                    locked={locked}
+                    busy={busy}
+                    run={run}
+                    onMoveTo={onMoveTo}
                   />
-                  <ol className="flex min-w-0 flex-col gap-3">{rows}</ol>
-                </li>
-              );
-            })}
-          </ol>
-        )}
+                ));
+                const { stimulus } = block.entries[0].item;
+                if (!stimulus) return rows;
+                return (
+                  <li
+                    key={block.entries[0].item.itemId}
+                    className="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 p-2"
+                  >
+                    <StimulusBox
+                      label={tStimulus("label")}
+                      bodyMd={stimulus.bodyMd}
+                      figure={stimulus.figure}
+                    />
+                    <ol className="flex min-w-0 flex-col gap-3">{rows}</ol>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
 
-        {!locked && (
-          <Link
-            id={addLinkId(section.id)}
-            href={addHref}
-            scroll={false}
-            className={linkButton}
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            {t("section.addQuestions")}
-          </Link>
-        )}
-      </div>
+          {!locked && (
+            <Link
+              id={addLinkId(section.id)}
+              href={addHref}
+              scroll={false}
+              className={linkButton}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              {t("section.addQuestions")}
+            </Link>
+          )}
+        </div>
+      </Collapse>
     </section>
   );
 }

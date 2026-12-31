@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useFormatter, useLocale, useTimeZone, useTranslations } from "next-intl";
 import { RefreshCw } from "lucide-react";
+import { Collapse } from "@/components/ui/collapse";
 import { restoreVersionAction } from "@/features/bank/actions/restore-version";
 import { typeDef } from "@/features/question-types";
 import {
@@ -227,7 +228,7 @@ export function useRegenerateControl({
 
   const panel = (
     <div className="flex min-w-0 flex-col gap-3">
-      {open && (
+      <Collapse open={open} unmount className="[--collapse-gap:0.75rem]">
         <form
           id={panelId}
           aria-label={t("heading")}
@@ -302,7 +303,7 @@ export function useRegenerateControl({
             </button>
           </div>
         </form>
-      )}
+      </Collapse>
 
       <RegenerateConfirmDialog
         open={confirming}
