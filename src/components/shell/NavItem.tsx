@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { LinkIcon } from "./LinkIcon";
 import { isNavItemActive, type NavConfigItem } from "./nav-config";
 import { RailTooltip } from "./RailTooltip";
 
@@ -21,7 +22,6 @@ export function NavItem({
   const tNav = useTranslations("nav");
   const pathname = usePathname();
   const active = isNavItemActive(pathname, item.href);
-  const Icon = item.icon;
   const name = tNav(item.labelKey);
   const dot = orientation === "horizontal" || iconOnly;
 
@@ -39,10 +39,7 @@ export function NavItem({
           : "text-muted-foreground hover:bg-secondary hover:text-foreground",
       )}
     >
-      <Icon
-        className={cn("size-5 shrink-0", active && "text-primary")}
-        aria-hidden="true"
-      />
+      <LinkIcon icon={item.icon} className={active ? "text-primary" : undefined} />
       <span
         className={cn(
           "whitespace-nowrap transition-opacity duration-200 motion-reduce:transition-none",

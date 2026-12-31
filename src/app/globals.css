@@ -259,6 +259,10 @@
       transition: rotate var(--motion) var(--ease-enter);
     }
 
+    .motion-line {
+      transition: scale var(--motion) var(--ease-enter);
+    }
+
     .motion-collapse {
       transition:
         grid-template-rows var(--motion) var(--ease-enter),
@@ -325,6 +329,24 @@
         interactivity: inert;
       }
     }
+  }
+}
+
+/* A link's waiting sign comes late, so that a fast page never flashes it. */
+@layer components {
+  .motion-wait-in {
+    animation: motion-show 1ms linear 150ms both;
+  }
+  .motion-wait-out {
+    animation: motion-show 1ms linear 150ms reverse both;
+  }
+}
+@keyframes motion-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
