@@ -7,9 +7,9 @@ import { useReviewToasts } from "./ReviewToasts";
 import { useBankApproved } from "./use-bank-approved";
 
 const buttonClass =
-  "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 sm:px-4";
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-card transition-colors duration-150 hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground sm:px-4";
 
-// One row, at most 56 px tall: the approved count sits inside the save button, "Setujui semua yang
+// One row: the approved count sits inside the save button, "Setujui semua yang
 // lolos" next to it. The result of a save arrives as a toast with the next steps.
 export function SaveToBankBar({
   requestId,
@@ -60,8 +60,9 @@ export function SaveToBankBar({
 
   return (
     // In normal flow and sticky, never fixed (offset above the mobile bottom nav): it rests under
-    // the last card and the list reserves bottom space, so it cannot cover content (B-003).
-    <div className="sticky bottom-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom))] z-10 flex min-w-0 items-center gap-2 rounded-lg border border-primary/30 bg-card p-1 shadow-card md:bottom-0">
+    // the last card and the list reserves bottom space, so it cannot cover content (B-003). Only the
+    // buttons are drawn, and only they take clicks.
+    <div className="pointer-events-none sticky bottom-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom))] z-10 flex min-w-0 items-center justify-end gap-2 py-1 *:pointer-events-auto md:bottom-0">
       <button
         type="button"
         disabled={readyCount === 0 || busy}

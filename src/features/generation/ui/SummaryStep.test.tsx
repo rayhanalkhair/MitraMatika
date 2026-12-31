@@ -78,14 +78,12 @@ describe("RequestSummary", () => {
       "Soal berstimulus 1: Uraian, 3 soal",
       "Jumlah soal: 11 soal",
       "Tingkat kesulitan: Sulit",
-      "Tingkat berpikir: HOTS (0 LOTS, 0 MOTS, 11 HOTS)",
+      "Tingkat berpikir: HOTS",
       "Gaya soal: Langsung",
       "Gambar: Tanpa gambar",
       "Gambar ilustrasi: Ya",
     ]);
-    expect(
-      screen.getByText("Sisa hari ini setelah permintaan ini: 9 dari 30 soal"),
-    ).toBeTruthy();
+    expect(screen.getByText("Sisa setelah permintaan ini: 9 dari 30 soal")).toBeTruthy();
   });
 
   it.each([
@@ -105,10 +103,29 @@ describe("RequestSummary", () => {
 
   it("says a material request has no figures and no pictures", () => {
     setup({ source: "material", materialId: "m1", figures: "auto", pictures: "on" });
-    expect(lines()).toContain("Gambar: Tidak dipakai bila soal dibuat dari materi");
-    expect(lines()).toContain(
-      "Gambar ilustrasi: Tidak dipakai bila soal dibuat dari materi",
-    );
+    expect(lines()).toContain("Gambar: Tidak dipakai");
+    expect(lines()).toContain("Gambar ilustrasi: Tidak dipakai");
+  });
+
+  it("gives the split alone for the mixed levels, so the line stays short", () => {
+    setup({ count: "5", level: "mix" });
+    expect(lines()).toContain("Tingkat berpikir: 1 LOTS, 2 MOTS, 2 HOTS");
+  });
+
+  it("marks each kind with its icon and Ubah with a pencil", () => {
+    setup({ count: "6", shortAnswer: "1", sets: ["essay:3"] }, { onEdit: vi.fn() });
+    const iconOf = (term: string) =>
+      [...document.querySelectorAll("dt")]
+        .find((node) => node.textContent === term)!
+        .querySelector("svg[aria-hidden='true']");
+    for (const term of ["Pilihan ganda", "Isian singkat", "Soal berstimulus 1"]) {
+      expect(iconOf(term), term).not.toBeNull();
+    }
+    expect(iconOf("Kelas")).toBeNull();
+    for (const name of ["Ubah bagian Topik", "Ubah bagian Soal"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.querySelector("svg.lucide-pencil")).not.toBeNull();
+    }
   });
 
   it("leaves out the pictures line when the feature is off", () => {

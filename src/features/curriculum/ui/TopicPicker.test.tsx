@@ -119,11 +119,10 @@ describe("TopicPicker", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("goes back to the Elemen cards with Ganti elemen", async () => {
-    renderPicker();
-    await openElement("Aljabar");
-    await userEvent.click(screen.getByRole("button", { name: "Ganti elemen" }));
-    expect(document.activeElement).toBe(card("Aljabar"));
+  it("has no button to change the Elemen or clear the choice", () => {
+    renderPicker("spldv");
+    expect(screen.queryByRole("button", { name: "Ganti elemen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hapus pilihan" })).toBeNull();
   });
 
   it("searches across every Elemen, grouped, and restores the cascade when cleared", async () => {
@@ -247,20 +246,6 @@ describe("TopicPicker", () => {
     expect(screen.getByText("Belum ada topik dipilih.")).toBeTruthy();
   });
 
-  it("returns focus to the first topic radio after clearing the selection", async () => {
-    renderPicker("spldv");
-    await userEvent.click(screen.getByRole("button", { name: "Hapus pilihan" }));
-    expect(document.activeElement).toBe(screen.getAllByRole("radio")[0]);
-  });
-
-  it("falls back to the search box when clearing the selection with no visible topics", async () => {
-    renderPicker("spldv");
-    const search = screen.getByRole("searchbox");
-    await userEvent.type(search, "zzz");
-    await userEvent.click(screen.getByRole("button", { name: "Hapus pilihan" }));
-    expect(document.activeElement).toBe(search);
-  });
-
   it("returns focus to the search box after clearing the search", async () => {
     renderPicker();
     await userEvent.type(screen.getByRole("searchbox"), "zzz");
@@ -275,13 +260,6 @@ describe("TopicPicker", () => {
         .checked,
     ).toBe(true);
     expect(replace).not.toHaveBeenCalled();
-  });
-
-  it("clears the selection and the topic parameter", async () => {
-    renderPicker("spldv");
-    await userEvent.click(screen.getByRole("button", { name: "Hapus pilihan" }));
-    expect(replace).toHaveBeenCalledWith("/generate?grade=8", { scroll: false });
-    expect(screen.getByText("Belum ada topik dipilih.")).toBeTruthy();
   });
 
   it("ArrowDown moves the selection across element groups (one radio group)", async () => {
@@ -434,14 +412,12 @@ describe("TopicPicker", () => {
       );
     }
 
-    it("sets the form's topic on a choice, on clearing it and when the URL changes", async () => {
+    it("sets the form's topic on a choice and when the URL changes", async () => {
       const { rerender } = renderWithIntl(<Harness selectedKey={null} />);
       const value = () => screen.getByTestId("value").textContent;
       await openElement("Aljabar");
       await userEvent.click(screen.getByRole("radio", { name: /SPLDV/ }));
       expect(value()).toBe("spldv");
-      await userEvent.click(screen.getByRole("button", { name: "Hapus pilihan" }));
-      expect(value()).toBe("");
       rerender(<Harness selectedKey="garis" />);
       expect(value()).toBe("garis");
     });

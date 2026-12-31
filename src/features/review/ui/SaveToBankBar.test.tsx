@@ -57,8 +57,18 @@ describe("SaveToBankBar", () => {
     const bar = container.firstElementChild as HTMLElement;
     expect(bar.className).toContain("items-center");
     expect(bar.className).not.toContain("flex-col");
-    expect(bar.className).toContain("p-1");
     expect(bar.lastElementChild?.textContent).toBe("lainnya");
+  });
+
+  it("has the buttons at the right with nothing drawn behind them", () => {
+    const { container } = renderBar(0, <button type="button">lainnya</button>);
+    const bar = container.firstElementChild as HTMLElement;
+    expect(bar.className).toContain("justify-end");
+    expect(bar.className).not.toMatch(/(^| )(bg-|border|shadow|rounded)/);
+    const save = screen.getByRole("button", { name: "Simpan ke Bank Soal" });
+    expect(save.className).toContain("shadow-card");
+    // Faded buttons would let the card under them show through.
+    expect(save.className).not.toContain("opacity");
   });
 
   it("shows a disabled Menyimpan… button while pending", () => {

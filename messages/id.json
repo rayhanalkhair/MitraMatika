@@ -73,7 +73,8 @@
       "previous": "Sebelumnya",
       "next": "Berikutnya",
       "page": "Halaman {page, number, ::group-off}"
-    }
+    },
+    "hintLabel": "Penjelasan: {label}"
   },
   "buatSoal": {
     "gradeLegend": "Kelas",
@@ -94,7 +95,6 @@
     "clearSearch": "Hapus pencarian",
     "selectedHeading": "Topik dipilih",
     "selectedElement": "Elemen",
-    "clearSelection": "Hapus pilihan",
     "nothingSelected": "Belum ada topik dipilih.",
     "sourcePrefix": "Sumber:",
     "versionWord": "versi",
@@ -103,8 +103,7 @@
     "unavailableEmpty": "Daftar topik belum tersedia. Kurikulum belum diaktifkan; hubungi pengembang.",
     "unavailableError": "Daftar topik belum dapat dimuat. Coba muat ulang halaman.",
     "elementsLegend": "Elemen",
-    "topicCount": "{count, number} topik",
-    "changeElement": "Ganti elemen"
+    "topicCount": "{count, number} topik"
   },
   "generate": {
     "pageDescription": "Pilih kelas dan topik, lalu atur jumlah dan tingkat kesulitan soal.",
@@ -297,8 +296,8 @@
       "count": "Jumlah soal",
       "countValue": "{count, number} soal",
       "none": "Belum dipilih",
-      "notFromMaterial": "Tidak dipakai bila soal dibuat dari materi",
-      "remainderAfter": "Sisa hari ini setelah permintaan ini: {remaining, number} dari {limit, number} soal",
+      "notFromMaterial": "Tidak dipakai",
+      "remainderAfter": "Sisa setelah permintaan ini: {remaining, number} dari {limit, number} soal",
       "edit": "Ubah",
       "editTopic": "Ubah bagian Topik",
       "editQuestions": "Ubah bagian Soal",

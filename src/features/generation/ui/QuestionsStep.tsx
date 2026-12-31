@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useFormContext } from "react-hook-form";
+import { HintTip } from "@/components/ui/hint-tip";
 import { ANSWER_ROWS } from "@/lib/question-types";
 import {
   DIFFICULTIES,
@@ -49,41 +50,39 @@ export function QuestionsStep({
   const initial = formState.defaultValues;
   return (
     <>
-      <StepCard title={t("steps.count")}>
-        <fieldset
-          aria-describedby={countError ? "error-count" : undefined}
-          data-invalid={countError ? "true" : undefined}
-          className="flex flex-col gap-2"
-        >
-          <legend className="sr-only">{t("quantityLegend")}</legend>
-          {/* The total is what the Server Action reads; the rows only change it. */}
-          <input type="hidden" {...register("count")} value={String(total)} />
-          {ANSWER_ROWS.map((row) => (
-            <input
-              key={row.key}
-              type="hidden"
-              {...register(row.key)}
-              value={String(counts[row.kind] ?? 0)}
-            />
-          ))}
-          {sets.map((set) => (
-            <input key={set.id} type="hidden" name="sets" value={postedSet(set)} />
-          ))}
-          <CompositionRows
-            sets={sets}
-            onSetsChange={onSetsChange}
-            rows={rows}
-            counts={counts}
-            onChange={onCountChange}
-            quota={quota}
+      <fieldset
+        aria-describedby={countError ? "error-count" : undefined}
+        data-invalid={countError ? "true" : undefined}
+      >
+        <legend className="sr-only">{t("quantityLegend")}</legend>
+        {/* The total is what the Server Action reads; the rows only change it. */}
+        <input type="hidden" {...register("count")} value={String(total)} />
+        {ANSWER_ROWS.map((row) => (
+          <input
+            key={row.key}
+            type="hidden"
+            {...register(row.key)}
+            value={String(counts[row.kind] ?? 0)}
           />
+        ))}
+        {sets.map((set) => (
+          <input key={set.id} type="hidden" name="sets" value={postedSet(set)} />
+        ))}
+        <CompositionRows
+          sets={sets}
+          onSetsChange={onSetsChange}
+          rows={rows}
+          counts={counts}
+          onChange={onCountChange}
+          quota={quota}
+        >
           {countError && (
             <p id="error-count" role="alert" className="text-sm text-destructive">
               {countError}
             </p>
           )}
-        </fieldset>
-      </StepCard>
+        </CompositionRows>
+      </fieldset>
 
       <StepCard title={t("steps.difficulty")}>
         <fieldset
@@ -117,7 +116,10 @@ export function QuestionsStep({
         </fieldset>
       </StepCard>
 
-      <StepCard title={t("steps.level")}>
+      <StepCard
+        title={t("steps.level")}
+        hint={<HintTip label={t("steps.level")}>{t("levelHint")}</HintTip>}
+      >
         <LevelPicker pictures={pictures} />
       </StepCard>
     </>

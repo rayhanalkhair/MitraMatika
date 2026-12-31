@@ -7,7 +7,7 @@ export const primaryStepClass =
   "inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-lg bg-primary px-8 py-3 text-base font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary-hover disabled:opacity-60 sm:w-auto";
 
 export const secondaryStepClass =
-  "inline-flex min-h-13 w-full items-center justify-center rounded-lg border border-input bg-card px-6 py-3 text-base font-semibold transition-colors duration-150 hover:bg-secondary sm:w-auto";
+  "inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-lg border border-input bg-card px-6 py-3 text-base font-semibold transition-colors duration-150 hover:bg-secondary sm:w-auto";
 
 // Where a step takes the focus: its heading, its first field, or its first field with an error.
 export type StepFocus = "first" | "invalid";
@@ -51,12 +51,8 @@ export function StepPanel({
       hidden={!active}
       className="flex flex-col gap-4 sm:gap-6"
     >
-      <h2
-        id={headingId}
-        ref={heading}
-        tabIndex={-1}
-        className="scroll-mt-4 font-heading text-xl font-bold text-foreground"
-      >
+      {/* The stepper shows the name; this one takes the focus when the step opens. */}
+      <h2 id={headingId} ref={heading} tabIndex={-1} className="sr-only">
         {title}
       </h2>
       {children}

@@ -39,6 +39,31 @@ describe("CompositionRows", () => {
     expect(screen.getByText("Sisa hari ini: 30 dari 30 soal")).toBeTruthy();
   });
 
+  it("puts the total, the day's remainder and the add button in the card's head", () => {
+    setup({ onSetsChange: vi.fn() });
+    const heading = screen.getByRole("heading", { level: 3, name: "Jumlah soal" });
+    const head = heading.parentElement!;
+    for (const part of [
+      screen.getByText("Total 5 soal"),
+      screen.getByText("Sisa hari ini: 30 dari 30 soal"),
+      screen.getByRole("button", { name: "Tambah jenis soal" }),
+    ]) {
+      expect(head.contains(part)).toBe(true);
+    }
+    expect(head.contains(screen.getByRole("group", { name: "Pilihan ganda" }))).toBe(
+      false,
+    );
+  });
+
+  it("marks each kind, in its row and in the menu, with an icon", async () => {
+    setup({ onSetsChange: vi.fn() });
+    const row = screen.getByRole("group", { name: "Pilihan ganda" });
+    expect(row.querySelector("svg.lucide-circle-dot")).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Tambah jenis soal" }));
+    const set = await screen.findByRole("menuitem", { name: "Soal berstimulus" });
+    expect(set.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+  });
+
   it("steps the count up and down by one", async () => {
     const { onChange } = setup();
     await userEvent.click(screen.getByRole("button", { name: "Tambah Pilihan ganda" }));

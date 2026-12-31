@@ -119,7 +119,7 @@ export function RequestStatus({
   retryHref?: string;
 }) {
   return (
-    <div role="status">
+    <div role="status" className="has-[>.sr-only]:sr-only">
       <Body requestId={requestId} jobId={jobId} retryHref={retryHref} />
     </div>
   );

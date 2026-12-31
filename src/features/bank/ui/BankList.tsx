@@ -1,6 +1,7 @@
 import { useFormatter, useLocale, useTimeZone, useTranslations } from "next-intl";
 import Link from "next/link";
 import { Archive, ChevronRight, Plus, SearchX } from "lucide-react";
+import { QUESTION_KIND_ICONS } from "@/components/ui/question-kind-icons";
 import { MathText } from "@/components/math/MathText";
 import { CurriculumChip } from "@/components/curriculum/CurriculumChip";
 import { VerificationBadge } from "@/features/review/ui/VerificationBadge";
@@ -99,7 +100,9 @@ export function BankList({
               <CurriculumChip code={item.objectiveCode} />
             </li>
           )}
-          <li className={TAG_CLASS}>{tTypes(item.type)}</li>
+          <li className={TAG_CLASS}>
+            <QuestionKind type={item.type} label={tTypes(item.type)} />
+          </li>
           {item.level && <li className={TAG_CLASS}>{item.level.toUpperCase()}</li>}
           <li className={TAG_CLASS}>{t(`review.difficulty.${item.difficulty}`)}</li>
         </ul>
@@ -154,6 +157,16 @@ export function BankList({
   );
 }
 
+function QuestionKind({ type, label }: { type: BankListItem["type"]; label: string }) {
+  const Icon = QUESTION_KIND_ICONS[type];
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      {label}
+    </span>
+  );
+}
+
 function BankTable({ items }: { items: BankListItem[] }) {
   const t = useTranslations();
   const tTypes = useTranslations("generate.types");
@@ -181,7 +194,11 @@ function BankTable({ items }: { items: BankListItem[] }) {
         </Link>
       ),
     },
-    { key: "type", header: t("bank.table.type"), cell: (item) => tTypes(item.type) },
+    {
+      key: "type",
+      header: t("bank.table.type"),
+      cell: (item) => <QuestionKind type={item.type} label={tTypes(item.type)} />,
+    },
     {
       key: "level",
       header: t("bank.table.level"),
