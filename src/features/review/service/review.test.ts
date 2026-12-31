@@ -461,7 +461,8 @@ describe("pictures in a review", () => {
     expect(question.verification.regenerated).toBe(false);
     // Off: nothing to offer, though the picture it has still shows.
     expect(question.pictureOptions).toBeUndefined();
-    expect(JSON.stringify(question)).not.toContain("illustrations/1");
+    // The storage key (illustrations/<owner>/...) never leaves the server.
+    expect(JSON.stringify(question)).not.toContain(`illustrations/${USER_A}`);
   });
 
   it("says a picture went with a changed story, until the next version", async () => {
