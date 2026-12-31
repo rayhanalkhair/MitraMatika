@@ -18,8 +18,6 @@ import { emailConfirmationMatches } from "../schema/delete-confirmation";
 
 const dangerButtonClass =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-destructive px-6 font-heading text-base font-semibold text-white transition-colors duration-150 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60";
-const outlineDangerButtonClass =
-  "inline-flex min-h-12 items-center justify-center rounded-lg border border-destructive/50 bg-card px-6 font-heading text-base font-semibold text-destructive transition-colors duration-150 hover:bg-destructive-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const linkButtonClass =
   "inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const secondaryButtonClass =
@@ -61,7 +59,7 @@ export function DeleteAccountDialog({
       className={
         variant === "link"
           ? linkButtonClass
-          : `${outlineDangerButtonClass} w-full sm:w-auto sm:self-start`
+          : `${dangerButtonClass} w-full sm:w-auto sm:self-start`
       }
     >
       {variant === "link" ? t("openLink") : t("open")}
