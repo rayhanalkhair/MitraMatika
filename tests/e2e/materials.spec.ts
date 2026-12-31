@@ -64,7 +64,18 @@ async function openLibrary(page: Page, path = "/materials") {
   ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
 }
 
-/** Uploads through the dropzone, then waits for the material to be read. Returns its path. */
+/** Opens the upload pop-up, which holds the dropzone, the rules and the storage meter. */
+async function openUpload(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Unggah materi" });
+  // A click before React hydrates opens nothing, so repeat it until the pop-up shows.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Unggah materi", exact: true }).click();
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: NAVIGATION_TIMEOUT });
+  return dialog;
+}
+
+/** Uploads through the pop-up, then waits for the material to be read. Returns its path. */
 async function upload(
   page: Page,
   file: { name: string; mimeType: string; buffer: Buffer },
@@ -72,7 +83,8 @@ async function upload(
   readStatus: string,
 ): Promise<string> {
   await openLibrary(page);
-  await page.getByLabel("Pilih berkas", { exact: true }).setInputFiles(file);
+  const dialog = await openUpload(page);
+  await dialog.getByLabel("Pilih berkas", { exact: true }).setInputFiles(file);
   await expect(status(page, `${file.name} tersimpan. Teks sedang dibaca.`)).toBeVisible({
     timeout: GENERATION_WAIT,
   });
@@ -155,9 +167,16 @@ async function generateFromPages(page: Page) {
   await page.waitForURL(REQUEST_URL, { timeout: GENERATION_WAIT });
 }
 
-/** The folders are folded on the library page until one is being viewed. */
-async function openFolders(page: Page) {
-  await page.locator("summary", { hasText: "Folder" }).click();
+async function search(page: Page, words: string) {
+  const box = page.getByRole("searchbox", { name: "Cari materi" });
+  await box.fill(words);
+  await box.press("Enter");
+}
+
+async function filterByStatus(page: Page, status: string) {
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  await chooseOption(page, "Status", status);
+  await page.getByRole("button", { name: "Terapkan", exact: true }).click();
 }
 
 test.describe("learning materials, OCR and cited generation", () => {
@@ -190,8 +209,9 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(card.getByText("3 halaman", { exact: true })).toBeVisible();
     await expect(card.getByText("PDF", { exact: true })).toBeVisible();
     // The meter counts the stored file against the 300 MB cap.
-    await expect(page.getByRole("meter", { name: "Penyimpanan" })).toBeVisible();
-    await expect(page.getByText(/dari 300 MB terpakai$/)).toBeVisible();
+    const dialog = await openUpload(page);
+    await expect(dialog.getByRole("meter", { name: "Penyimpanan" })).toBeVisible();
+    await expect(dialog.getByText(/dari 300 MB terpakai$/)).toBeVisible();
   });
 
   test("the detail shows the file, its text quality and each page's text", async ({
@@ -223,23 +243,25 @@ test.describe("learning materials, OCR and cited generation", () => {
   test("search finds the page; a folder holds the material", async ({ page }) => {
     await openLibrary(page);
     // Search covers the page text: the word is only on page 3.
-    await page.getByRole("searchbox", { name: "Cari materi" }).fill(SEARCH_WORD);
-    await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+    await search(page, SEARCH_WORD);
     await expect(page).toHaveURL(new RegExp(`q=${SEARCH_WORD}`));
     await expect(
       materialCard(page, TITLE).getByText("Ditemukan di hal. 3", { exact: true }),
     ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
-    await page.getByRole("searchbox", { name: "Cari materi" }).fill("tidakadasamasekali");
-    await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+    await search(page, "tidakadasamasekali");
     await expect(
       page.getByText("Tidak ada materi yang cocok.", { exact: true }),
     ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
 
     // A new top-level folder.
     await openLibrary(page);
-    await openFolders(page);
-    await page.getByLabel("Nama folder", { exact: true }).fill(FOLDER);
-    await page.getByRole("button", { name: "Buat folder", exact: true }).click();
+    const newFolder = page.getByRole("dialog", { name: "Folder baru" });
+    await expect(async () => {
+      await page.getByRole("button", { name: "Folder baru", exact: true }).click();
+      await expect(newFolder).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: NAVIGATION_TIMEOUT });
+    await newFolder.getByLabel("Nama folder", { exact: true }).fill(FOLDER);
+    await newFolder.getByRole("button", { name: "Buat folder", exact: true }).click();
     await expect(status(page, "Folder dibuat.")).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
@@ -261,7 +283,6 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(
       materialCard(page, TITLE).getByText(`Folder: ${FOLDER}`, { exact: true }),
     ).toBeVisible();
-    await openFolders(page);
     await folderLink.click();
     await expect(page).toHaveURL(/folder=/, { timeout: NAVIGATION_TIMEOUT });
     await expect(materialCard(page, TITLE)).toBeVisible();
@@ -270,20 +291,19 @@ test.describe("learning materials, OCR and cited generation", () => {
 
   test("the status filter applies the chosen value", async ({ page }) => {
     await openLibrary(page);
-    await chooseOption(page, "Status", "Gagal dibaca");
-    await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+    await filterByStatus(page, "Gagal dibaca");
     await expect(page).toHaveURL(/status=failed/, { timeout: NAVIGATION_TIMEOUT });
     await expect(
       page.getByText("Tidak ada materi yang cocok.", { exact: true }),
     ).toBeVisible();
 
-    await chooseOption(page, "Status", "Siap dipakai");
-    await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+    await openLibrary(page);
+    await filterByStatus(page, "Siap dipakai");
     await expect(page).toHaveURL(/status=ready/, { timeout: NAVIGATION_TIMEOUT });
     await expect(materialCard(page, TITLE)).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveText(
-      "Siap dipakai",
-    );
+    await expect(
+      page.getByRole("link", { name: "Hapus filter: Siap dipakai" }),
+    ).toBeVisible();
   });
 
   test("trash a material, see it in /trash (axe at 1280 and 390 px), restore it", async ({
