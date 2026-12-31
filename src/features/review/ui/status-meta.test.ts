@@ -50,6 +50,7 @@ describe("checkTypeKey", () => {
     expect(checkTypeKey("expression_equivalent")).toBe("equivalent");
     expect(checkTypeKey("equation_solution")).toBe("equation");
     expect(checkTypeKey("choice_matches_answer")).toBe("choice");
+    expect(checkTypeKey("cross_check")).toBe("ai_answer");
     expect(checkTypeKey("other")).toBe("other");
   });
 });

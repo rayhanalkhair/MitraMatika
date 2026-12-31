@@ -739,7 +739,8 @@
       "equation": "Penyelesaian persamaan",
       "choice": "Kunci sesuai jawaban",
       "statement": "Kebenaran pernyataan",
-      "other": "Pemeriksaan lain"
+      "other": "Pemeriksaan lain",
+      "ai_answer": "Jawaban AI"
     },
     "checkResults": {
       "pass": "Lulus",

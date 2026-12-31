@@ -739,7 +739,8 @@
       "equation": "Equation solution",
       "choice": "Key matches answer",
       "statement": "Statement truth",
-      "other": "Other check"
+      "other": "Other check",
+      "ai_answer": "The AI's answer"
     },
     "checkResults": {
       "pass": "Passed",
