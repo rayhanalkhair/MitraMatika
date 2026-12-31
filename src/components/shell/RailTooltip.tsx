@@ -6,13 +6,16 @@ import type { ReactElement } from "react";
 /** The name of an icon-only control on the rail, shown on hover and keyboard focus. */
 export function RailTooltip({
   name,
+  disabled = false,
   children,
 }: {
   name: string;
+  /** The name is already shown. */
+  disabled?: boolean;
   children: ReactElement;
 }) {
   return (
-    <Tooltip.Root>
+    <Tooltip.Root disabled={disabled}>
       <Tooltip.Trigger delay={200} render={children} />
       <Tooltip.Portal>
         <Tooltip.Positioner side="right" sideOffset={8} className="z-50">

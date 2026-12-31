@@ -7,8 +7,8 @@ import { useSidebar } from "./sidebar-context";
 export function Sidebar() {
   const t = useTranslations("shell");
   const { state } = useSidebar();
-  if (state === "hidden") return null;
-  const compact = state === "icons";
+  const hidden = state === "hidden";
+  const compact = state !== "full";
   // A group with nothing in it (no section is "coming soon" today) is not shown.
   const groups = [
     { id: "main", label: t("groupMain") },
@@ -16,53 +16,69 @@ export function Sidebar() {
   ].filter((group) =>
     allNavItems.some((item) => item.href !== "/more" && item.group === group.id),
   );
+  const fades = cn(
+    "transition-opacity duration-200 motion-reduce:transition-none",
+    compact && "opacity-0",
+  );
+  // One menu for every state, so that its width can move between them: the icons keep their place
+  // and the names fade. Hidden, it has no width and nothing in it can be reached.
   return (
     <nav
       aria-label={t("sidebarNavLabel")}
+      aria-hidden={hidden || undefined}
+      inert={hidden}
+      data-state={state}
       className={cn(
-        "sticky top-0 hidden h-dvh shrink-0 flex-col gap-1 overflow-x-hidden overflow-y-auto border-r border-sidebar-border bg-sidebar transition-[width] duration-150 motion-reduce:transition-none md:flex",
-        compact ? "w-16 p-2" : "w-72 p-3",
+        "sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden border-sidebar-border bg-sidebar transition-[width,visibility] duration-300 ease-in-out motion-reduce:transition-none md:flex",
+        hidden ? "invisible w-0" : "border-r",
+        state === "icons" && "w-16",
+        state === "full" && "w-72",
       )}
     >
-      <div className={cn("mb-4 flex items-center", compact ? "justify-center" : "py-1")}>
+      {/* As tall as the top bar beside it, with the same line under it. */}
+      <div className="flex h-16 shrink-0 items-center gap-2 border-b border-sidebar-border pl-3.5">
         <span
           aria-hidden="true"
           className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary font-heading text-lg font-bold text-primary-foreground"
         >
           M
         </span>
-        {compact ? null : (
-          <span className="ml-2 min-w-0 flex-1 truncate font-heading text-lg font-bold tracking-tight">
-            MitraMatika
-          </span>
-        )}
+        <span
+          className={cn(
+            "font-heading text-lg font-bold tracking-tight whitespace-nowrap",
+            fades,
+          )}
+        >
+          MitraMatika
+        </span>
       </div>
-      {groups.map((group) => (
-        <div key={group.id} className="mb-3 flex flex-col gap-1">
-          <p
-            id={`sidebar-group-${group.id}`}
-            className={
-              compact
-                ? "sr-only"
-                : "px-2.5 pb-1 font-heading text-sm font-semibold text-muted-foreground"
-            }
-          >
-            {group.label}
-          </p>
-          <ul
-            aria-labelledby={`sidebar-group-${group.id}`}
-            className="flex flex-col gap-1"
-          >
-            {allNavItems
-              .filter((item) => item.href !== "/more" && item.group === group.id)
-              .map((item) => (
-                <li key={item.href}>
-                  <NavItem item={item} orientation="vertical" iconOnly={compact} />
-                </li>
-              ))}
-          </ul>
-        </div>
-      ))}
+      <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-2 pt-4">
+        {groups.map((group) => (
+          <div key={group.id} className="mb-3 flex flex-col gap-1">
+            <p
+              id={`sidebar-group-${group.id}`}
+              className={cn(
+                "px-3.5 pb-1 font-heading text-sm font-semibold whitespace-nowrap text-muted-foreground",
+                fades,
+              )}
+            >
+              {group.label}
+            </p>
+            <ul
+              aria-labelledby={`sidebar-group-${group.id}`}
+              className="flex flex-col gap-1"
+            >
+              {allNavItems
+                .filter((item) => item.href !== "/more" && item.group === group.id)
+                .map((item) => (
+                  <li key={item.href}>
+                    <NavItem item={item} orientation="vertical" iconOnly={compact} />
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </nav>
   );
 }

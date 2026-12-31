@@ -105,9 +105,9 @@ describe("Sidebar states", () => {
     expect(nav.className).toContain("w-16");
     expect(within(nav).getAllByRole("link")).toHaveLength(8);
     expect(within(nav).getByRole("link", { name: "Bank Soal" })).toBeTruthy();
-    expect(within(nav).getByText("Bank Soal").className).toContain("sr-only");
+    expect(within(nav).getByText("Bank Soal").className).toContain("opacity-0");
     expect(within(nav).getByRole("list", { name: "Menu utama" })).toBeTruthy();
-    expect(within(nav).getByText("Menu utama").className).toContain("sr-only");
+    expect(within(nav).getByText("Menu utama").className).toContain("opacity-0");
     expect(within(nav).queryByRole("img")).toBeNull();
     expect(menuButton().getAttribute("aria-label")).toBe("Sembunyikan menu");
   });
@@ -152,9 +152,37 @@ describe("Sidebar states", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("animates the width, but not under reduced motion", () => {
+  it("animates one and the same menu through every state, but not under reduced motion", async () => {
     shell("full");
-    expect(sidebarNav()!.className).toContain("transition-[width]");
-    expect(sidebarNav()!.className).toContain("motion-reduce:transition-none");
+    const nav = sidebarNav()!;
+    const link = within(nav).getByRole("link", { name: "Bank Soal" });
+    expect(nav.className).toContain("transition-[width,visibility]");
+    expect(nav.className).toContain("motion-reduce:transition-none");
+
+    await userEvent.click(menuButton());
+    expect(within(nav).getByRole("link", { name: "Bank Soal" })).toBe(link);
+
+    // Hidden: still there to close smoothly, but out of reach.
+    await userEvent.click(menuButton());
+    expect(nav.isConnected).toBe(true);
+    expect(nav.className.split(" ")).toEqual(
+      expect.arrayContaining(["w-0", "invisible"]),
+    );
+    expect(nav.hasAttribute("inert")).toBe(true);
+    expect(sidebarNav()).toBeNull();
+
+    await userEvent.click(menuButton());
+    expect(sidebarNav()).toBe(nav);
+    expect(nav.hasAttribute("inert")).toBe(false);
+  });
+
+  it("has a head as tall as the top bar, with the same line under it", () => {
+    shell("full");
+    const head = within(sidebarNav()!).getByText("MitraMatika").parentElement!;
+    const bar = screen.getByRole("banner").className;
+    expect(bar).toContain("md:h-16");
+    expect(head.className.split(" ")).toEqual(
+      expect.arrayContaining(["h-16", "border-b"]),
+    );
   });
 });

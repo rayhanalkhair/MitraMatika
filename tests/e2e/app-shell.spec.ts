@@ -301,7 +301,7 @@ test.describe("App shell", () => {
       // Painted hidden by the server: no flash of the sidebar before the script runs.
       const html = await (await page.request.get("/home")).text();
       expect(html).toContain('aria-label="Tampilkan menu"');
-      expect(html).not.toContain('aria-label="Menu utama"');
+      expect(html).toContain('data-state="hidden"');
       await page.reload();
       await expect(show).toBeVisible();
       await expect(sidebar).toHaveCount(0);
