@@ -4,9 +4,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { renderWithIntl } from "@/test/intl";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/home" }));
-vi.mock("@/features/auth/ui/SignOutButton", () => ({
-  SignOutButton: () => <button>Keluar</button>,
-}));
+vi.mock("@/features/auth/actions/actions", () => ({ signOutAction: vi.fn() }));
 
 import { AppShell } from "./AppShell";
 

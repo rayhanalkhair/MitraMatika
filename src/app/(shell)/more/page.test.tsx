@@ -54,7 +54,7 @@ describe("More", () => {
     );
   });
 
-  it("hides the user card from md up, where the sidebar already shows it", async () => {
+  it("hides the user card from md up, where the top bar's account menu has it", async () => {
     renderWithIntl(await MorePage());
     const card = screen
       .getByRole("button", { name: "Keluar" })

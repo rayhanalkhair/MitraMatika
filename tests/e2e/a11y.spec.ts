@@ -99,6 +99,11 @@ test.describe("accessibility of the sidebar states", () => {
         await page.goto("/home");
         await expect(page.locator("h1")).toBeVisible();
         await expectNoAxeViolations(page, `/home with the sidebar ${state}`);
+        await expect(async () => {
+          await page.getByRole("button", { name: /^Akun / }).click();
+          await expect(page.getByRole("menu")).toBeVisible({ timeout: 2_000 });
+        }).toPass();
+        await expectNoAxeViolations(page, "the account menu", "[role=menu]");
       });
     });
   }

@@ -1,13 +1,12 @@
-import { EyeOff, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronsLeft, PanelLeftClose } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { allNavItems } from "./nav-config";
 import { NavItem } from "./NavItem";
 import { SIDEBAR_TOGGLE_ID, useSidebar } from "./sidebar-context";
 import { SidebarButton } from "./SidebarButton";
-import { UserCard } from "./UserCard";
 
-export function Sidebar({ user }: { user: { name: string | null; email: string } }) {
+export function Sidebar() {
   const t = useTranslations("shell");
   const { state, setState } = useSidebar();
   if (state === "hidden") return null;
@@ -44,19 +43,13 @@ export function Sidebar({ user }: { user: { name: string | null; email: string }
             MitraMatika
           </span>
         )}
+        {/* One button for the cycle full, icons, hidden; the top bar brings full back. */}
         <SidebarButton
           id={SIDEBAR_TOGGLE_ID}
-          label={compact ? t("expandMenu") : t("collapseMenu")}
-          icon={compact ? PanelLeftOpen : PanelLeftClose}
+          label={compact ? t("hideMenu") : t("collapseMenu")}
+          icon={compact ? ChevronsLeft : PanelLeftClose}
           onClick={() => {
-            setState(compact ? "full" : "icons");
-          }}
-        />
-        <SidebarButton
-          label={t("hideMenu")}
-          icon={EyeOff}
-          onClick={() => {
-            setState("hidden");
+            setState(compact ? "hidden" : "icons");
           }}
         />
       </div>
@@ -86,9 +79,6 @@ export function Sidebar({ user }: { user: { name: string | null; email: string }
           </ul>
         </div>
       ))}
-      <div className="mt-auto">
-        <UserCard name={user.name} email={user.email} compact={compact} />
-      </div>
     </nav>
   );
 }
