@@ -2037,7 +2037,7 @@
       "description": "Every problem you have sent.",
       "form": "Search and filter the history",
       "search": "Search problems",
-      "searchHint": "A word or number in the problem",
+      "searchHint": "Search problems",
       "status": "Status",
       "kind": "Kind",
       "from": "From date",

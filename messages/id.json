@@ -2037,7 +2037,7 @@
       "description": "Semua soal yang pernah Anda kirim.",
       "form": "Cari dan saring riwayat",
       "search": "Cari soal",
-      "searchHint": "Kata atau angka dalam soal",
+      "searchHint": "Cari soal",
       "status": "Status",
       "kind": "Jenis",
       "from": "Dari tanggal",

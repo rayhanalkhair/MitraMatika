@@ -25,7 +25,7 @@ export function SessionKind({
   const typed = inputKind === "text";
   const Icon = typed ? Keyboard : Camera;
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5">
+    <span className="inline-flex shrink-0 items-center gap-1.5 align-middle">
       <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <span className={hideName ? "sr-only" : undefined}>
         {typed ? t("typed") : t("photo")}
