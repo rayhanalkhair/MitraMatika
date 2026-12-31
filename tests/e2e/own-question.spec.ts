@@ -5,6 +5,7 @@ import {
   expectNoHorizontalScroll,
   resetScenario,
   NAVIGATION_TIMEOUT,
+  openAssessmentTab,
   T,
 } from "./helpers";
 
@@ -16,12 +17,49 @@ const TOPIC = "Sistem Persamaan Linear Dua Variabel (SPLDV)";
 const TITLE = `Latihan ${TOKEN}`;
 const CHOICE_STEM = `Berapa 3 + 4? (${TOKEN})`;
 const SHORT_STEM = `Berapa 6 x 7? (${TOKEN})`;
+const WRONG_TOKEN = `salah${String(Date.now())}`;
 // The scripted AI disagrees with a stem that holds this word.
-const WRONG_STEM = `Berapa 8 + 8? BEDA (salah${String(Date.now())})`;
+const WRONG_STEM = `Berapa 8 + 8? BEDA (${WRONG_TOKEN})`;
 const SAVED_PATH = /\/question-bank\/[0-9a-f-]{36}\?saved=1$/;
 
 const textbox = (page: Page, name: string) =>
   page.getByRole("textbox", { name, exact: true });
+
+// A new assessment holding the bank questions that carry the token; the picker stays open.
+async function addToNewAssessment(
+  page: Page,
+  title: string,
+  token: string,
+  count: number,
+) {
+  await page.goto("/assessment-builder");
+  await page.getByRole("button", { name: "Buat asesmen" }).click();
+  const form = page.getByRole("dialog", { name: "Asesmen baru" });
+  await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+  await form.getByLabel("Judul", { exact: true }).fill(title);
+  await form.getByRole("button", { name: "Buat asesmen" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible({
+    timeout: NAVIGATION_TIMEOUT,
+  });
+
+  await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
+  const picker = page.getByRole("dialog", { name: /^Tambah soal ke / });
+  await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+  await picker.getByRole("searchbox", { name: "Cari soal" }).fill(token);
+  await picker.getByRole("button", { name: "Terapkan" }).click();
+  await expect(page).toHaveURL(new RegExp(`q=${token}`), {
+    timeout: NAVIGATION_TIMEOUT,
+  });
+  const boxes = picker.getByRole("checkbox", { name: /^Pilih soal \d+$/ });
+  await expect(boxes).toHaveCount(count);
+  for (const box of await boxes.all()) await box.check();
+  await picker.getByRole("button", { name: `Tambahkan ${String(count)} soal` }).click();
+  await expect(
+    picker.getByRole("status").filter({
+      hasText: `${String(count)} soal ditambahkan, 0 dilewati karena sudah ada.`,
+    }),
+  ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+}
 
 test.describe("writing own questions", () => {
   test.describe.configure({ mode: "serial" });
@@ -86,7 +124,9 @@ test.describe("writing own questions", () => {
     await expectNoHorizontalScroll(page, "the saved question");
   });
 
-  test("a question the check disagrees with stays in the bank", async ({ page }) => {
+  test("a question the check disagrees with can be kept and put in an assessment", async ({
+    page,
+  }) => {
     await page.goto("/question-bank/new");
     await chooseOption(page, "Kelas", `Kelas ${String(T.topicGrade)}`);
     await chooseOption(page, "Topik", TOPIC);
@@ -102,38 +142,38 @@ test.describe("writing own questions", () => {
     await expect(page.getByRole("button", { name: "Periksa lagi" })).toHaveCount(0);
     await expectNoHorizontalScroll(page, "a disagreement");
     await expectNoAxeViolations(page, "a disagreement");
+    await expect(page.getByRole("link", { name: "Ubah soal" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Kunci saya benar" }).click();
+    const dialog = page.getByRole("dialog", { name: "Kunci saya benar" });
+    await textbox(page, "Catatan").fill("Sudah saya hitung ulang, 16 benar.");
+    await expectNoAxeViolations(page, "keeping the key");
+    await dialog.getByRole("button", { name: "Simpan catatan" }).click();
+    await expect(page.getByText("Anda sudah memastikan kunci ini benar")).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(page.getByText("Sudah saya hitung ulang, 16 benar.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Kunci saya benar" })).toHaveCount(0);
+    await expectNoHorizontalScroll(page, "a kept key");
+
+    await addToNewAssessment(page, `Latihan ${WRONG_TOKEN}`, WRONG_TOKEN, 1);
+    const picker = page.getByRole("dialog", { name: /^Tambah soal ke / });
+    await picker.getByRole("button", { name: "Tutup", exact: true }).click();
+    await expect(picker).toBeHidden({ timeout: NAVIGATION_TIMEOUT });
+    await openAssessmentTab(page, "Persetujuan dan ekspor");
+    await page
+      .getByRole("region", { name: "Persetujuan" })
+      .getByRole("button", { name: "Setujui asesmen" })
+      .click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Asesmen disetujui." }),
+    ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
   });
 
   test("find them in the bank and add them to an assessment", async ({ page }) => {
     await page.goto(`/question-bank?q=${TOKEN}`);
     await expect(page.getByTestId("bank-count")).toHaveText(/^2 dari /);
 
-    await page.goto("/assessment-builder");
-    await page.getByRole("button", { name: "Buat asesmen" }).click();
-    const form = page.getByRole("dialog", { name: "Asesmen baru" });
-    await expect(form).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
-    await form.getByLabel("Judul", { exact: true }).fill(TITLE);
-    await form.getByRole("button", { name: "Buat asesmen" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: TITLE })).toBeVisible({
-      timeout: NAVIGATION_TIMEOUT,
-    });
-
-    await page.getByRole("link", { name: "Tambah soal dari Bank Soal" }).click();
-    const picker = page.getByRole("dialog", { name: /^Tambah soal ke / });
-    await expect(picker).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
-    await picker.getByRole("searchbox", { name: "Cari soal" }).fill(TOKEN);
-    await picker.getByRole("button", { name: "Terapkan" }).click();
-    await expect(page).toHaveURL(new RegExp(`q=${TOKEN}`), {
-      timeout: NAVIGATION_TIMEOUT,
-    });
-    const boxes = picker.getByRole("checkbox", { name: /^Pilih soal \d+$/ });
-    await expect(boxes).toHaveCount(2);
-    for (const box of await boxes.all()) await box.check();
-    await picker.getByRole("button", { name: "Tambahkan 2 soal" }).click();
-    await expect(
-      picker
-        .getByRole("status")
-        .filter({ hasText: "2 soal ditambahkan, 0 dilewati karena sudah ada." }),
-    ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+    await addToNewAssessment(page, TITLE, TOKEN, 2);
   });
 });
