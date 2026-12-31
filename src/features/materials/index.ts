@@ -34,7 +34,7 @@ export {
 export { registerMaterialHandlers } from "./service/register";
 export { pageQuality, type PageQuality } from "./service/page-quality";
 export { ommlToLatex } from "./service/omml-to-latex";
-export { UploadDialog } from "./ui/UploadDialog";
+export { UploadButton, UploadDialog } from "./ui/UploadDialog";
 export {
   isAcademicYear,
   MATERIAL_PAGE_SIZE,

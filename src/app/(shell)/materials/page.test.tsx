@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { createTranslator } from "next-intl";
 import { renderWithIntl } from "@/test/intl";
 import idMessages from "../../../../messages/id.json";
@@ -21,7 +21,7 @@ vi.mock("@/lib/db/runtime", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/db/client", () => ({
   runAsUser: (_db: unknown, _id: string, work: (tx: unknown) => unknown) => work({}),
 }));
-const seen = vi.hoisted(() => ({ folder: undefined as string | undefined }));
+const seen = vi.hoisted(() => ({ folder: undefined as string | undefined, total: 0 }));
 vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve({ get: () => ({ value: "list" }) }),
 }));
@@ -34,10 +34,17 @@ vi.mock("@/features/materials", async () => ({
     Promise.resolve([{ id: FOLDER, name: "Aljabar", parentId: null, materialCount: 0 }]),
   listMaterials: (_tx: unknown, input: { query: { folder?: string } }) => {
     seen.folder = input.query.folder;
-    return Promise.resolve({ items: [], total: 0, page: 1, pageCount: 1, years: [] });
+    return Promise.resolve({
+      items: [],
+      total: seen.total,
+      page: 1,
+      pageCount: 1,
+      years: [],
+    });
   },
   storageUsage: () => Promise.resolve({ usedBytes: 0 }),
-  UploadDialog: () => <button type="button">Unggah materi</button>,
+  UploadDialog: ({ children }: { children: React.ReactNode }) => children,
+  UploadButton: () => <button type="button">Unggah materi</button>,
 }));
 vi.mock("@/features/materials/actions/folders", () => ({
   createFolderAction: vi.fn(),
@@ -48,7 +55,10 @@ vi.mock("@/features/trash/actions/material", () => ({ trashFolderAction: vi.fn()
 
 import MateriPage from "./page";
 
-afterEach(cleanup);
+afterEach(() => {
+  seen.total = 0;
+  cleanup();
+});
 
 function follows(first: Element, second: Element) {
   return Boolean(
@@ -73,6 +83,16 @@ describe("Materi page order", () => {
     const controls = container.querySelectorAll("a, button, summary");
     expect(controls[controls.length - 1]).toBe(trash);
     expect(controls[0]).toBe(upload);
+  });
+
+  it("has the upload button at the end of the filter line once there are materials", async () => {
+    seen.total = 3;
+    await renderPage();
+    const line = screen.getByRole("search");
+    const upload = within(line).getByRole("button", { name: "Unggah materi" });
+    const list = within(line).getByRole("button", { name: "Daftar" });
+    expect(follows(list, upload)).toBe(true);
+    expect(screen.getAllByRole("button", { name: "Unggah materi" })).toHaveLength(1);
   });
 
   it("names the folder being viewed and offers the list views", async () => {

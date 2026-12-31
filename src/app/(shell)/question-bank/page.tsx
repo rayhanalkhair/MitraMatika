@@ -18,6 +18,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { parseView, viewCookieName } from "@/components/ui/view-mode";
 import { ViewSwitch } from "@/components/ui/view-switch";
 import { requireAllowedUser } from "@/features/auth";
+import { primaryButton } from "@/features/materials/ui/styles";
 import { runAsUser } from "@/lib/db/client";
 import { getDb } from "@/lib/db/runtime";
 
@@ -49,21 +50,7 @@ export default async function BankSoalPage({
 
   return (
     <PageContainer>
-      <PageHeader
-        title={t("heading")}
-        description={t("subtitle")}
-        actions={
-          bankTotal > 0 ? (
-            <Link
-              href="/generate"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary-hover"
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              {t("create")}
-            </Link>
-          ) : null
-        }
-      />
+      <PageHeader title={t("heading")} description={t("subtitle")} />
       <div className="flex min-w-0 flex-col gap-6">
         {bankTotal > 0 && (
           <BankFilters
@@ -71,7 +58,15 @@ export default async function BankSoalPage({
             facets={list.facets}
             total={bankTotal}
             matching={filtered ? list.total : undefined}
-            actions={<ViewSwitch page="bank" view={view} />}
+            actions={
+              <>
+                <ViewSwitch page="bank" view={view} />
+                <Link href="/generate" className={primaryButton}>
+                  <Plus aria-hidden="true" className="size-4" />
+                  {t("create")}
+                </Link>
+              </>
+            }
           />
         )}
         <BankList

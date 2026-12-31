@@ -66,23 +66,22 @@ export default async function PenyusunAsesmenPage({
   const filtered = hasAssessmentFilters(query);
   const view = parseView((await cookies()).get(viewCookieName("assessments"))?.value);
   const loaded = await load(user.userId, query);
+  const create = loaded && (
+    <CreateAssessment
+      templates={loaded.templates.map(({ id, name, isDefault }) => ({
+        id,
+        name,
+        isDefault,
+      }))}
+    />
+  );
 
   return (
     <PageContainer>
       <PageHeader
         title={t("nav.penyusunAsesmen")}
         description={t("assessments.list.description")}
-        actions={
-          loaded && (
-            <CreateAssessment
-              templates={loaded.templates.map(({ id, name, isDefault }) => ({
-                id,
-                name,
-                isDefault,
-              }))}
-            />
-          )
-        }
+        actions={loaded?.all === 0 && create}
       />
       {loaded ? (
         <div className="flex min-w-0 flex-col gap-6">
@@ -91,7 +90,12 @@ export default async function PenyusunAsesmenPage({
               query={query}
               total={loaded.all}
               matching={filtered ? loaded.list.total : undefined}
-              actions={<ViewSwitch page="assessments" view={view} />}
+              actions={
+                <>
+                  <ViewSwitch page="assessments" view={view} />
+                  {create}
+                </>
+              }
             />
           )}
           <AssessmentList items={loaded.list.items} view={view} filtered={filtered} />

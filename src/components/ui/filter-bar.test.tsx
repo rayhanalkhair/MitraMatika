@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import type { SyntheticEvent } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithIntl } from "@/test/intl";
 import { chooseOption } from "@/test/select";
 import { DatePicker } from "./date-picker";
+import { Modal } from "./modal";
 import { FilterBar, FilterField, type FilterBarProps } from "./filter-bar";
 import { Select } from "./select";
 
@@ -69,6 +71,27 @@ const submitted = () => {
 };
 
 describe("FilterBar", () => {
+  it("is not submitted by a form in a dialog that one of its actions opens", () => {
+    const inDialog = vi.fn((event: SyntheticEvent) => {
+      event.preventDefault();
+    });
+    bar({
+      actions: (
+        <Modal open onOpenChange={vi.fn()} title="Buat barang">
+          <form aria-label="Barang baru" onSubmit={inDialog} />
+        </Modal>
+      ),
+    });
+    const search = screen.getByRole<HTMLInputElement>("searchbox", {
+      name: "Cari",
+      hidden: true,
+    });
+    fireEvent.submit(screen.getByRole("form", { name: "Barang baru" }));
+    expect(inDialog).toHaveBeenCalledTimes(1);
+    // Applying the filters leaves the empty fields out of the URL by disabling them.
+    expect(search.disabled).toBe(false);
+  });
+
   it("is a GET form with the search, the count and the actions on one line", () => {
     bar();
     expect(form().method).toBe("get");

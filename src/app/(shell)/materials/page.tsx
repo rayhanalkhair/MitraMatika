@@ -16,6 +16,7 @@ import {
   MATERIAL_PAGE_SIZE,
   materialQuerySchema,
   storageUsage,
+  UploadButton,
   UploadDialog,
   type MaterialDb,
 } from "@/features/materials";
@@ -73,67 +74,71 @@ export default async function MateriPage({
 
   return (
     <PageContainer>
-      <PageHeader
-        title={t("nav.materi")}
-        description={t("materials.library.description")}
-        actions={
-          <UploadDialog
-            usedBytes={usage.usedBytes}
-            folders={folders}
-            folderId={query.folder}
-          />
-        }
-      />
-      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-4">
-        <aside className="min-w-0">
-          <FolderTree folders={folders} query={query} />
-        </aside>
-        <section aria-labelledby="materials-list" className="flex min-w-0 flex-col gap-4">
-          <h2
-            id="materials-list"
-            className="font-heading text-lg font-semibold break-words"
+      <UploadDialog usedBytes={usage.usedBytes} folders={folders} folderId={query.folder}>
+        <PageHeader
+          title={t("nav.materi")}
+          description={t("materials.library.description")}
+          actions={libraryTotal === 0 ? <UploadButton /> : null}
+        />
+        <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-4">
+          <aside className="min-w-0">
+            <FolderTree folders={folders} query={query} />
+          </aside>
+          <section
+            aria-labelledby="materials-list"
+            className="flex min-w-0 flex-col gap-4"
           >
-            {heading}
-          </h2>
-          {libraryTotal > 0 && (
-            <MaterialFilters
+            <h2
+              id="materials-list"
+              className="font-heading text-lg font-semibold break-words"
+            >
+              {heading}
+            </h2>
+            {libraryTotal > 0 && (
+              <MaterialFilters
+                query={query}
+                years={list.years}
+                total={folderTotal}
+                matching={hasFilters(query) ? list.total : undefined}
+                actions={
+                  <>
+                    <ViewSwitch page="materials" view={view} />
+                    <UploadButton />
+                  </>
+                }
+              />
+            )}
+            <MaterialList
+              items={list.items}
+              libraryTotal={libraryTotal}
               query={query}
-              years={list.years}
-              total={folderTotal}
-              matching={hasFilters(query) ? list.total : undefined}
-              actions={<ViewSwitch page="materials" view={view} />}
+              view={view}
             />
-          )}
-          <MaterialList
-            items={list.items}
-            libraryTotal={libraryTotal}
-            query={query}
-            view={view}
-          />
-          {list.total > 0 && (
-            <Pagination
-              label={t("materials.library.pagination.label")}
-              page={list.page}
-              pageCount={list.pageCount}
-              href={(page) => materialsHref(query, { page })}
-              summary={t("materials.library.showing", {
-                first: (list.page - 1) * MATERIAL_PAGE_SIZE + 1,
-                last: (list.page - 1) * MATERIAL_PAGE_SIZE + list.items.length,
-                total: list.total,
-              })}
-            />
-          )}
-        </section>
-      </div>
-      <div className="mt-6">
-        <Link
-          href="/trash"
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <Trash2 aria-hidden="true" className="size-4" />
-          {t("materials.library.openTrash")}
-        </Link>
-      </div>
+            {list.total > 0 && (
+              <Pagination
+                label={t("materials.library.pagination.label")}
+                page={list.page}
+                pageCount={list.pageCount}
+                href={(page) => materialsHref(query, { page })}
+                summary={t("materials.library.showing", {
+                  first: (list.page - 1) * MATERIAL_PAGE_SIZE + 1,
+                  last: (list.page - 1) * MATERIAL_PAGE_SIZE + list.items.length,
+                  total: list.total,
+                })}
+              />
+            )}
+          </section>
+        </div>
+        <div className="mt-6">
+          <Link
+            href="/trash"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+            {t("materials.library.openTrash")}
+          </Link>
+        </div>
+      </UploadDialog>
     </PageContainer>
   );
 }
