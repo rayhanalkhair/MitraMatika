@@ -48,7 +48,42 @@ import type { TrashedFolder, TrashedMaterial } from "../service/material-trash";
 import type { TrashedSolverSession } from "../service/solver-trash";
 import type { TrashedTemplate } from "../service/template-trash";
 import type { TrashItem } from "../service/trash";
+import type { TrashEntry } from "../service/trash-page";
 import { TrashList } from "./TrashList";
+
+function Trash({
+  items,
+  assessments = [],
+  templates = [],
+  materials = [],
+  folders = [],
+  solverSessions = [],
+  filtered = false,
+}: {
+  items: TrashItem[];
+  assessments?: TrashedAssessment[];
+  templates?: TrashedTemplate[];
+  materials?: TrashedMaterial[];
+  folders?: TrashedFolder[];
+  solverSessions?: TrashedSolverSession[];
+  filtered?: boolean;
+}) {
+  const entries: TrashEntry[] = [
+    ...items.map((item) => ({ kind: "question" as const, item })),
+    ...assessments.map((item) => ({ kind: "assessment" as const, item })),
+    ...templates.map((item) => ({ kind: "template" as const, item })),
+    ...materials.map((item) => ({ kind: "material" as const, item })),
+    ...folders.map((item) => ({ kind: "folder" as const, item })),
+    ...solverSessions.map((item) => ({ kind: "solver_session" as const, item })),
+  ];
+  return <TrashList entries={entries} filtered={filtered} />;
+}
+
+/** The table's body rows. */
+const tableRows = () =>
+  within(screen.getByRole("table", { name: "Isi Sampah" }))
+    .getAllByRole("row")
+    .slice(1);
 
 const ITEMS: TrashItem[] = [
   {
@@ -130,15 +165,14 @@ afterEach(cleanup);
 
 describe("TrashList", () => {
   it("trash page lists items with days left and the confirmation lists what is deleted", async () => {
-    renderWithIntl(<TrashList items={ITEMS} />);
-    const list = screen.getByRole("list", { name: "Soal di Sampah" });
-    const rows = within(list).getAllByRole("listitem");
+    renderWithIntl(<Trash items={ITEMS} />);
+    const rows = tableRows();
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain("Bilangan Bulat");
-    expect(rows[0].textContent).toContain("12 hari lagi sebelum dihapus untuk selamanya");
-    expect(rows[0].textContent).toContain("Dihapus 8 November 2026");
+    expect(rows[0].textContent).toContain("12 hari lagi");
+    expect(rows[0].textContent).toContain("Dihapus 8 Nov 2026");
     // Due but not yet purged: it goes at the next daily cleanup, which may be tomorrow.
-    expect(rows[1].textContent).toContain("Dihapus pada pembersihan berikutnya");
+    expect(rows[1].textContent).toContain("Pembersihan berikutnya");
 
     await userEvent.click(
       screen.getByRole("button", { name: "Hapus selamanya soal: Bilangan Bulat" }),
@@ -162,7 +196,7 @@ describe("TrashList", () => {
   });
 
   it("deletes for good only after the confirmation and announces it", async () => {
-    renderWithIntl(<TrashList items={ITEMS} />);
+    renderWithIntl(<Trash items={ITEMS} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Hapus selamanya soal: Pecahan" }),
     );
@@ -191,7 +225,7 @@ describe("TrashList", () => {
       }
     });
     try {
-      renderWithIntl(<TrashList items={ITEMS} />);
+      renderWithIntl(<Trash items={ITEMS} />);
       await userEvent.click(
         screen.getByRole("button", { name: "Hapus selamanya soal: Pecahan" }),
       );
@@ -207,7 +241,7 @@ describe("TrashList", () => {
   });
 
   it("names a single version in the singular", async () => {
-    renderWithIntl(<TrashList items={ITEMS} />);
+    renderWithIntl(<Trash items={ITEMS} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Hapus selamanya soal: Pecahan" }),
     );
@@ -219,7 +253,7 @@ describe("TrashList", () => {
   });
 
   it("cancel closes the confirmation, deletes nothing and returns focus to the button", async () => {
-    renderWithIntl(<TrashList items={ITEMS} />);
+    renderWithIntl(<Trash items={ITEMS} />);
     const opener = screen.getByRole("button", { name: "Hapus selamanya soal: Pecahan" });
     await userEvent.click(opener);
     await userEvent.click(screen.getByRole("button", { name: "Batal" }));
@@ -230,7 +264,7 @@ describe("TrashList", () => {
 
   it("shows a refused deletion inside the confirmation", async () => {
     mocks.deleteForever.mockResolvedValue({ ok: false, reason: "not_in_trash" });
-    renderWithIntl(<TrashList items={ITEMS} />);
+    renderWithIntl(<Trash items={ITEMS} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Hapus selamanya soal: Pecahan" }),
     );
@@ -243,7 +277,7 @@ describe("TrashList", () => {
   });
 
   it("restores a question and announces it", async () => {
-    renderWithIntl(<TrashList items={ITEMS} />);
+    renderWithIntl(<Trash items={ITEMS} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Pulihkan soal: Bilangan Bulat" }),
     );
@@ -256,7 +290,7 @@ describe("TrashList", () => {
 
   it("shows a refused restore as an alert", async () => {
     mocks.restore.mockResolvedValue({ ok: false, reason: "signed_out" });
-    renderWithIntl(<TrashList items={ITEMS} />);
+    renderWithIntl(<Trash items={ITEMS} />);
     await userEvent.click(screen.getByRole("button", { name: "Pulihkan soal: Pecahan" }));
     expect(screen.getByRole("alert").textContent).toBe(
       "Sesi Anda berakhir. Masuk lagi, lalu coba lagi.",
@@ -265,46 +299,46 @@ describe("TrashList", () => {
   });
 
   it("buttons are at least 44 px tall and the empty trash says so", () => {
-    renderWithIntl(<TrashList items={ITEMS} />);
+    renderWithIntl(<Trash items={ITEMS} />);
     for (const button of screen.getAllByRole("button")) {
       expect(button.className).toContain("min-h-11");
     }
     cleanup();
-    renderWithIntl(<TrashList items={[]} />);
+    renderWithIntl(<Trash items={[]} />);
     expect(screen.getByText("Sampah kosong")).toBeTruthy();
-    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("says when filters match nothing and offers to remove them", () => {
+    renderWithIntl(<Trash items={[]} filtered />);
+    expect(screen.queryByText("Sampah kosong")).toBeNull();
+    expect(screen.getByText("Tidak ada yang cocok")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Hapus semua filter" }).getAttribute("href"),
+    ).toBe("/trash");
   });
 });
 
 describe("TrashList with assessments and templates", () => {
   const renderAll = () =>
     renderWithIntl(
-      <TrashList items={ITEMS} assessments={ASSESSMENTS} templates={TEMPLATES} />,
+      <Trash items={ITEMS} assessments={ASSESSMENTS} templates={TEMPLATES} />,
     );
 
-  it("lists each kind under its own heading with the days left", () => {
+  it("lists every kind in one table with its kind, name and days left", () => {
     renderAll();
-    for (const heading of ["Soal", "Asesmen", "Templat dokumen"]) {
-      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeTruthy();
-    }
-    const assessments = screen.getByRole("list", { name: "Asesmen di Sampah" });
-    const [assessment] = within(assessments).getAllByRole("listitem");
-    expect(assessment.textContent).toContain("Ulangan Bab 1");
-    expect(assessment.textContent).toContain("Sudah disetujui");
-    expect(assessment.textContent).toContain("10 soal · 2 bagian");
-    expect(assessment.textContent).toContain(
-      "18 hari lagi sebelum dihapus untuk selamanya",
-    );
-    const templates = screen.getByRole("list", { name: "Templat di Sampah" });
-    const [template] = within(templates).getAllByRole("listitem");
-    expect(template.textContent).toContain("Kop sekolah");
-    expect(template.textContent).toContain("SMP Negeri 1 Contoh");
-    expect(template.textContent).toContain(
-      "Masih dipakai oleh asesmen “Ulangan Bab 1” dan “STS”",
-    );
-    expect(template.textContent).toContain(
-      "19 hari lagi sebelum dihapus untuk selamanya",
-    );
+    const [question, , assessment, template] = tableRows().map((row) => row.textContent);
+    expect(question).toContain("Soal");
+    expect(assessment).toContain("Asesmen");
+    expect(assessment).toContain("Ulangan Bab 1");
+    expect(assessment).toContain("Sudah disetujui");
+    expect(assessment).toContain("10 soal · 2 bagian");
+    expect(assessment).toContain("18 hari lagi");
+    expect(template).toContain("Templat");
+    expect(template).toContain("Kop sekolah");
+    expect(template).toContain("SMP Negeri 1 Contoh");
+    expect(template).toContain("Masih dipakai oleh asesmen “Ulangan Bab 1” dan “STS”");
+    expect(template).toContain("19 hari lagi");
   });
 
   it("the assessment's confirmation lists what goes, and its questions stay", async () => {
@@ -423,9 +457,9 @@ describe("TrashList with assessments and templates", () => {
   });
 
   it("is empty only when nothing of any kind is in the trash, and keeps 44 px buttons", () => {
-    renderWithIntl(<TrashList items={[]} assessments={[]} templates={TEMPLATES} />);
+    renderWithIntl(<Trash items={[]} assessments={[]} templates={TEMPLATES} />);
     expect(screen.queryByText("Sampah kosong")).toBeNull();
-    expect(screen.queryByRole("list", { name: "Soal di Sampah" })).toBeNull();
+    expect(tableRows()).toHaveLength(1);
     for (const button of screen.getAllByRole("button")) {
       expect(button.className).toContain("min-h-11");
     }
@@ -435,20 +469,18 @@ describe("TrashList with assessments and templates", () => {
 describe("TrashList, the details of a row", () => {
   it("says a pinned question is kept while its assessments use it, instead of a purge date", () => {
     renderWithIntl(
-      <TrashList items={[{ ...ITEMS[1], pinnedBy: ["Ulangan Bab 1", "STS"] }]} />,
+      <Trash items={[{ ...ITEMS[1], pinnedBy: ["Ulangan Bab 1", "STS"] }]} />,
     );
-    const [row] = within(
-      screen.getByRole("list", { name: "Soal di Sampah" }),
-    ).getAllByRole("listitem");
+    const [row] = tableRows();
     expect(row.textContent).toContain(
       "Disimpan selama masih dipakai di asesmen \u201cUlangan Bab 1\u201d dan \u201cSTS\u201d",
     );
-    expect(row.textContent).not.toContain("Dihapus pada pembersihan berikutnya");
+    expect(row.textContent).not.toContain("Pembersihan berikutnya");
   });
 
   it("says when a restored template came back as a plain one and its approvals need renewing", async () => {
     mocks.restoreTemplate.mockResolvedValue({ ok: true, defaultDropped: true });
-    renderWithIntl(<TrashList items={[]} templates={TEMPLATES} />);
+    renderWithIntl(<Trash items={[]} templates={TEMPLATES} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Pulihkan templat: Kop sekolah" }),
     );
@@ -488,25 +520,16 @@ describe("TrashList with learning materials and folders", () => {
   });
   afterEach(cleanup);
   const renderAll = () =>
-    renderWithIntl(<TrashList items={[]} materials={MATERIALS} folders={FOLDERS} />);
+    renderWithIntl(<Trash items={[]} materials={MATERIALS} folders={FOLDERS} />);
 
-  it("lists materials and folders under their own headings", () => {
+  it("lists materials and folders in the table", () => {
     renderAll();
-    for (const heading of ["Materi pembelajaran", "Folder materi"]) {
-      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeTruthy();
-    }
-    const [material] = within(
-      screen.getByRole("list", { name: "Materi di Sampah" }),
-    ).getAllByRole("listitem");
-    expect(material.textContent).toContain("Buku Siswa Kelas 8");
-    expect(material.textContent).toContain(
-      "20 hari lagi sebelum dihapus untuk selamanya",
-    );
-    expect(
-      within(screen.getByRole("list", { name: "Folder di Sampah" })).getByText(
-        "Semester 1",
-      ),
-    ).toBeTruthy();
+    const [material, folder] = tableRows().map((row) => row.textContent);
+    expect(material).toContain("Materi");
+    expect(material).toContain("Buku Siswa Kelas 8");
+    expect(material).toContain("20 hari lagi");
+    expect(folder).toContain("Folder");
+    expect(folder).toContain("Semester 1");
   });
 
   it("the material's confirmation lists the file, page images, text and chapters, and that banked questions stay", async () => {
@@ -567,15 +590,11 @@ describe("TrashList with solver sessions", () => {
   });
   afterEach(cleanup);
 
-  it("lists them under their own heading and confirms what a delete takes", async () => {
-    renderWithIntl(<TrashList items={[]} solverSessions={SESSIONS} />);
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Soal yang diselesaikan" }),
-    ).toBeTruthy();
-    const [row] = within(
-      screen.getByRole("list", { name: "Soal yang diselesaikan di Sampah" }),
-    ).getAllByRole("listitem");
-    expect(row.textContent).toContain("20 hari lagi sebelum dihapus untuk selamanya");
+  it("lists them as solved problems and confirms what a delete takes", async () => {
+    renderWithIntl(<Trash items={[]} solverSessions={SESSIONS} />);
+    const [row] = tableRows();
+    expect(row.textContent).toContain("Penyelesaian");
+    expect(row.textContent).toContain("20 hari lagi");
     await userEvent.click(
       screen.getByRole("button", { name: "Hapus selamanya soal: Hitung x + 2 = 5" }),
     );
@@ -596,7 +615,7 @@ describe("TrashList with solver sessions", () => {
 
   it("names a gone session in a refused restore", async () => {
     mocks.restoreSolverSession.mockResolvedValue({ ok: false, reason: "not_found" });
-    renderWithIntl(<TrashList items={[]} solverSessions={SESSIONS} />);
+    renderWithIntl(<Trash items={[]} solverSessions={SESSIONS} />);
     await userEvent.click(
       screen.getByRole("button", { name: "Pulihkan soal: Hitung x + 2 = 5" }),
     );

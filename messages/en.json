@@ -415,22 +415,10 @@
   "trash": {
     "title": "Trash",
     "heading": "Trash",
-    "description": "Questions, assessments, document templates, materials and folders you delete stay here for 30 days, then are deleted for good.",
+    "description": "Questions, assessments, document templates, materials, folders and solved problems you delete are kept here for 30 days, then deleted for good.",
     "empty": "The trash is empty",
-    "emptyHint": "Questions, assessments, templates, materials and folders you move to the trash show here for 30 days.",
-    "listLabel": "Questions in the trash",
-    "sections": {
-      "questions": "Questions",
-      "assessments": "Assessments",
-      "templates": "Document templates",
-      "materials": "Learning materials",
-      "folders": "Material folders",
-      "solverSessions": "Solved problems"
-    },
-    "assessmentListLabel": "Assessments in the trash",
-    "templateListLabel": "Templates in the trash",
-    "deletedOn": "Deleted {date}",
-    "daysLeft": "{days, plural, =0 {Deleted at the next cleanup} one {# day left before it is deleted for good} other {# days left before it is deleted for good}}",
+    "emptyHint": "What you move to the trash shows here for 30 days.",
+    "daysLeft": "{days, plural, =0 {At the next cleanup} one {# day left} other {# days left}}",
     "keptWhilePinned": "Kept while the assessments {assessments} use it",
     "restore": "Restore",
     "restoreLabel": "Restore question: {topic}",
@@ -520,9 +508,6 @@
       "folderNotEmpty": "This folder still holds materials or subfolders. Move them or trash them first.",
       "solverSessionGone": "This problem is no longer in the trash. Reload the page."
     },
-    "materialListLabel": "Materials in the trash",
-    "folderListLabel": "Folders in the trash",
-    "solverSessionListLabel": "Solved problems in the trash",
     "material": {
       "restoreLabel": "Restore material: {title}",
       "deleteForeverLabel": "Delete for good, material: {title}",
@@ -585,6 +570,47 @@
       "cancel": "Cancel",
       "confirm": "Move to trash",
       "working": "Moving…"
+    },
+    "kept": "Kept",
+    "table": {
+      "label": "Items in the trash",
+      "kind": "Type",
+      "name": "Name",
+      "deleted": "Deleted",
+      "left": "Time left",
+      "actions": "Actions",
+      "deletedPrefix": "Deleted"
+    },
+    "kinds": {
+      "question": "Question",
+      "assessment": "Assessment",
+      "template": "Template",
+      "material": "Material",
+      "folder": "Folder",
+      "solver_session": "Solved problem"
+    },
+    "noMatch": "Nothing matches",
+    "noMatchHint": "Change the search words or the filters.",
+    "noMatchAction": "Remove all filters",
+    "pagination": {
+      "label": "Trash pages",
+      "showing": "{first}-{last} of {total}"
+    },
+    "filters": {
+      "form": "Search and filter the trash",
+      "search": "Search by name",
+      "kind": "Type",
+      "all": "All",
+      "from": "Deleted from",
+      "to": "Deleted to",
+      "sort": "Sort",
+      "newest": "Recently deleted",
+      "soonest": "Purged soonest",
+      "count": "{count, plural, one {# item} other {# items}}",
+      "countFiltered": "{matching} of {total} items",
+      "pillQ": "Search: {q}",
+      "pillFrom": "From {date}",
+      "pillTo": "To {date}"
     }
   },
   "beranda": {

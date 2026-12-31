@@ -344,13 +344,8 @@ test.describe("question bank, editing and trash", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Sampah" })).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
-    const item = page
-      .getByRole("list", { name: "Soal di Sampah" })
-      .getByRole("listitem")
-      .first();
-    await expect(
-      item.getByText(/30 hari lagi sebelum dihapus untuk selamanya/),
-    ).toBeVisible();
+    const item = page.getByRole("table", { name: "Isi Sampah" }).getByRole("row").nth(1);
+    await expect(item.getByText(/30 hari lagi/)).toBeVisible();
     for (const viewport of [DESKTOP, PHONE]) {
       await withViewport(browser, { viewport }, async (narrow) => {
         await narrow.goto("/trash");
@@ -383,10 +378,7 @@ test.describe("question bank, editing and trash", () => {
     await expect(bankLink(page)).toHaveCount(0, { timeout: NAVIGATION_TIMEOUT });
 
     await page.goto("/trash");
-    const item = page
-      .getByRole("list", { name: "Soal di Sampah" })
-      .getByRole("listitem")
-      .first();
+    const item = page.getByRole("table", { name: "Isi Sampah" }).getByRole("row").nth(1);
     await item.getByRole("button", { name: /^Hapus selamanya soal:/ }).click();
 
     // The confirmation says what goes; cancelling keeps the question.

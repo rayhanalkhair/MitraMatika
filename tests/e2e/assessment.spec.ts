@@ -412,14 +412,16 @@ test.describe("assessment builder and export", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Sampah" })).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
-    const trashedAssessment = page
-      .getByRole("list", { name: "Asesmen di Sampah" })
-      .getByRole("listitem")
-      .filter({ hasText: TITLE });
-    const trashedTemplate = page
-      .getByRole("list", { name: "Templat di Sampah" })
-      .getByRole("listitem")
-      .filter({ hasText: TEMPLATE_NAME });
+    const trashRows = page.getByRole("table", { name: "Isi Sampah" }).getByRole("row");
+    const trashedAssessment = trashRows.filter({
+      has: page.getByRole("button", { name: `Pulihkan asesmen: ${TITLE}`, exact: true }),
+    });
+    const trashedTemplate = trashRows.filter({
+      has: page.getByRole("button", {
+        name: `Pulihkan templat: ${TEMPLATE_NAME}`,
+        exact: true,
+      }),
+    });
     await expect(trashedAssessment).toBeVisible();
     await expect(trashedTemplate).toBeVisible();
     await expect(

@@ -1,8 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { TrashActionResult } from "../actions/action-support";
+import type { TrashKind } from "../schema/trash-query";
 
-export type TrashEntity =
-  "question" | "assessment" | "template" | "material" | "folder" | "solver_session";
 type Refused = Extract<TrashActionResult, { ok: false }>;
 
 const GONE = {
@@ -23,14 +22,14 @@ const GONE = {
 // Only a question or a template can be refused for being in use; an assessment never is, so it
 // has no message of its own and falls back to the generic one.
 const IN_USE: Partial<
-  Record<TrashEntity, "errors.questionInUse" | "errors.templateInUse">
+  Record<TrashKind, "errors.questionInUse" | "errors.templateInUse">
 > = {
   question: "errors.questionInUse",
   template: "errors.templateInUse",
 };
 
 /** The `trash.errors.*` message of a refused trash action on this kind of row. */
-export function useTrashErrorText(): (result: Refused, entity: TrashEntity) => string {
+export function useTrashErrorText(): (result: Refused, entity: TrashKind) => string {
   const t = useTranslations("trash");
   const locale = useLocale();
   return (result, entity) => {

@@ -415,22 +415,10 @@
   "trash": {
     "title": "Sampah",
     "heading": "Sampah",
-    "description": "Soal, asesmen, templat dokumen, materi dan folder yang Anda hapus disimpan di sini selama 30 hari, lalu dihapus untuk selamanya.",
+    "description": "Soal, asesmen, templat dokumen, materi, folder, dan soal yang diselesaikan yang Anda hapus disimpan di sini selama 30 hari, lalu dihapus untuk selamanya.",
     "empty": "Sampah kosong",
-    "emptyHint": "Soal, asesmen, templat, materi dan folder yang Anda pindahkan ke Sampah tampil di sini selama 30 hari.",
-    "listLabel": "Soal di Sampah",
-    "sections": {
-      "questions": "Soal",
-      "assessments": "Asesmen",
-      "templates": "Templat dokumen",
-      "materials": "Materi pembelajaran",
-      "folders": "Folder materi",
-      "solverSessions": "Soal yang diselesaikan"
-    },
-    "assessmentListLabel": "Asesmen di Sampah",
-    "templateListLabel": "Templat di Sampah",
-    "deletedOn": "Dihapus {date}",
-    "daysLeft": "{days, plural, =0 {Dihapus pada pembersihan berikutnya} other {# hari lagi sebelum dihapus untuk selamanya}}",
+    "emptyHint": "Yang Anda pindahkan ke Sampah tampil di sini selama 30 hari.",
+    "daysLeft": "{days, plural, =0 {Pembersihan berikutnya} other {# hari lagi}}",
     "keptWhilePinned": "Disimpan selama masih dipakai di asesmen {assessments}",
     "restore": "Pulihkan",
     "restoreLabel": "Pulihkan soal: {topic}",
@@ -520,9 +508,6 @@
       "folderNotEmpty": "Folder ini masih berisi materi atau subfolder. Pindahkan atau buang isinya dulu.",
       "solverSessionGone": "Soal ini sudah tidak ada di Sampah. Muat ulang halaman."
     },
-    "materialListLabel": "Materi di Sampah",
-    "folderListLabel": "Folder di Sampah",
-    "solverSessionListLabel": "Soal yang diselesaikan di Sampah",
     "material": {
       "restoreLabel": "Pulihkan materi: {title}",
       "deleteForeverLabel": "Hapus selamanya materi: {title}",
@@ -585,6 +570,47 @@
       "cancel": "Batal",
       "confirm": "Pindahkan ke Sampah",
       "working": "Memindahkan…"
+    },
+    "kept": "Disimpan",
+    "table": {
+      "label": "Isi Sampah",
+      "kind": "Jenis",
+      "name": "Nama",
+      "deleted": "Dihapus",
+      "left": "Sisa waktu",
+      "actions": "Aksi",
+      "deletedPrefix": "Dihapus"
+    },
+    "kinds": {
+      "question": "Soal",
+      "assessment": "Asesmen",
+      "template": "Templat",
+      "material": "Materi",
+      "folder": "Folder",
+      "solver_session": "Penyelesaian"
+    },
+    "noMatch": "Tidak ada yang cocok",
+    "noMatchHint": "Ubah kata pencarian atau filternya.",
+    "noMatchAction": "Hapus semua filter",
+    "pagination": {
+      "label": "Halaman Sampah",
+      "showing": "{first}-{last} dari {total}"
+    },
+    "filters": {
+      "form": "Cari dan saring Sampah",
+      "search": "Cari nama",
+      "kind": "Jenis",
+      "all": "Semua",
+      "from": "Dihapus dari",
+      "to": "Dihapus sampai",
+      "sort": "Urutkan",
+      "newest": "Terbaru dihapus",
+      "soonest": "Paling cepat hilang",
+      "count": "{count} item",
+      "countFiltered": "{matching} dari {total} item",
+      "pillQ": "Cari: {q}",
+      "pillFrom": "Dari {date}",
+      "pillTo": "Sampai {date}"
     }
   },
   "beranda": {

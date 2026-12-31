@@ -120,8 +120,8 @@ async function confirmMoveToTrash(page: Page) {
 
 function trashedMaterial(page: Page) {
   return page
-    .getByRole("list", { name: "Materi di Sampah" })
-    .getByRole("listitem")
+    .getByRole("table", { name: "Isi Sampah" })
+    .getByRole("row")
     .filter({ hasText: TITLE });
 }
 
@@ -318,9 +318,7 @@ test.describe("learning materials, OCR and cited generation", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Sampah" })).toBeVisible({
       timeout: NAVIGATION_TIMEOUT,
     });
-    await expect(
-      trashedMaterial(page).getByText(/30 hari lagi sebelum dihapus untuk selamanya/),
-    ).toBeVisible();
+    await expect(trashedMaterial(page).getByText(/30 hari lagi/)).toBeVisible();
     for (const viewport of [DESKTOP, PHONE]) {
       await withViewport(browser, { viewport }, async (narrow) => {
         await narrow.goto("/trash");
