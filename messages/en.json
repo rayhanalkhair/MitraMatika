@@ -558,8 +558,6 @@
       "working": "Moving…"
     },
     "moveFolder": {
-      "button": "Move to trash",
-      "buttonLabel": "Move to trash: {name}",
       "title": "Move the folder to the trash?",
       "description": "This empty folder leaves the list. You can restore it from the trash for 30 days.",
       "cancel": "Cancel",
@@ -1732,15 +1730,6 @@
         "submit": "Create folder",
         "created": "Folder created."
       },
-      "current": {
-        "heading": "Manage this folder",
-        "name": "New name",
-        "rename": "Rename",
-        "renamed": "Folder renamed.",
-        "move": "Move to",
-        "moveSubmit": "Move folder",
-        "moved": "Folder moved."
-      },
       "errors": {
         "name": "A folder name is required (at most 80 characters).",
         "notFound": "This folder was not found. Reload the page.",
@@ -1750,6 +1739,29 @@
         "unauthenticated": "Your session has ended. Sign in again, then try again.",
         "generic": "Something went wrong. Try again.",
         "trashedSubfolders": "This folder still has a subfolder in the trash. Restore it or delete it for good first, then move the folder."
+      },
+      "hint": "Folders group your materials, like folders on a computer. They are optional.",
+      "open": "Open subfolders of {name}",
+      "close": "Close subfolders of {name}",
+      "choose": "Choose folder: {name}",
+      "menu": "Manage folder {name}",
+      "cancel": "Cancel",
+      "actions": {
+        "rename": "Rename",
+        "move": "Move",
+        "trash": "Delete"
+      },
+      "rename": {
+        "title": "Rename folder",
+        "name": "New name",
+        "submit": "Save name",
+        "done": "Folder renamed."
+      },
+      "move": {
+        "title": "Move folder {name}",
+        "parent": "Move to",
+        "submit": "Move folder",
+        "done": "Folder moved."
       }
     },
     "detail": {

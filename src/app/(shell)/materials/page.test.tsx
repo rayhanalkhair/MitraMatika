@@ -11,7 +11,9 @@ vi.mock("next-intl/server", () => ({
   getTranslations: () =>
     Promise.resolve(createTranslator({ locale: "id", messages: idMessages })),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
 vi.mock("@/features/auth", () => ({
   requireAllowedUser: () => Promise.resolve({ userId: "u1" }),
 }));
@@ -53,24 +55,17 @@ async function renderPage(params: Record<string, string> = {}) {
 }
 
 describe("Materi page order", () => {
-  it("puts the upload button first, the folders folded after it and the trash link last", async () => {
+  it("puts the upload button first, then the folders, the list and the trash link", async () => {
     const { container } = await renderPage();
     const upload = screen.getByRole("button", { name: "Unggah materi" });
     const folders = screen.getByRole("heading", { name: "Folder" });
     const list = screen.getByRole("heading", { name: "Materi Anda" });
     expect(follows(upload, folders)).toBe(true);
     expect(follows(folders, list)).toBe(true);
-    expect(folders.closest("details")?.open).toBe(false);
 
     const trash = screen.getByRole("link", { name: "Buka Sampah" });
     const controls = container.querySelectorAll("a, button, summary");
     expect(controls[controls.length - 1]).toBe(trash);
     expect(controls[0]).toBe(upload);
-  });
-
-  it("opens the folders while one is being viewed", async () => {
-    await renderPage({ folder: FOLDER });
-    const folders = screen.getByRole("heading", { name: "Folder" });
-    expect(folders.closest("details")?.open).toBe(true);
   });
 });

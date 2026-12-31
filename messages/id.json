@@ -558,8 +558,6 @@
       "working": "Memindahkan…"
     },
     "moveFolder": {
-      "button": "Pindahkan ke Sampah",
-      "buttonLabel": "Pindahkan ke Sampah: {name}",
       "title": "Pindahkan folder ke Sampah?",
       "description": "Folder kosong ini hilang dari daftar. Anda bisa memulihkannya dari Sampah selama 30 hari.",
       "cancel": "Batal",
@@ -1732,15 +1730,6 @@
         "submit": "Buat folder",
         "created": "Folder dibuat."
       },
-      "current": {
-        "heading": "Atur folder ini",
-        "name": "Nama baru",
-        "rename": "Ganti nama",
-        "renamed": "Nama folder diganti.",
-        "move": "Pindahkan ke",
-        "moveSubmit": "Pindahkan folder",
-        "moved": "Folder dipindahkan."
-      },
       "errors": {
         "name": "Nama folder wajib diisi (paling banyak 80 karakter).",
         "notFound": "Folder ini tidak ditemukan. Muat ulang halaman.",
@@ -1750,6 +1739,29 @@
         "unauthenticated": "Sesi Anda berakhir. Masuk lagi, lalu coba lagi.",
         "generic": "Terjadi kesalahan. Coba lagi.",
         "trashedSubfolders": "Folder ini masih punya subfolder di Sampah. Pulihkan subfolder itu atau hapus untuk selamanya dulu, lalu pindahkan foldernya."
+      },
+      "hint": "Folder mengelompokkan materi, seperti map di komputer. Tidak wajib.",
+      "open": "Buka subfolder {name}",
+      "close": "Tutup subfolder {name}",
+      "choose": "Pilih folder: {name}",
+      "menu": "Atur folder {name}",
+      "cancel": "Batal",
+      "actions": {
+        "rename": "Ganti nama",
+        "move": "Pindahkan",
+        "trash": "Hapus"
+      },
+      "rename": {
+        "title": "Ganti nama folder",
+        "name": "Nama baru",
+        "submit": "Simpan nama",
+        "done": "Nama folder diganti."
+      },
+      "move": {
+        "title": "Pindahkan folder {name}",
+        "parent": "Pindahkan ke",
+        "submit": "Pindahkan folder",
+        "done": "Folder dipindahkan."
       }
     },
     "detail": {

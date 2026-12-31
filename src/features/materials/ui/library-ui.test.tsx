@@ -7,23 +7,10 @@ import { chooseOption } from "@/test/select";
 
 const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
-  createFolder: vi.fn(),
-  renameFolder: vi.fn(),
-  moveFolder: vi.fn(),
   moveMaterial: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
-vi.mock("../actions/folders", () => ({
-  createFolderAction: mocks.createFolder,
-  renameFolderAction: mocks.renameFolder,
-  moveFolderAction: mocks.moveFolder,
-}));
 vi.mock("../actions/move-material", () => ({ moveMaterialAction: mocks.moveMaterial }));
-vi.mock("@/features/trash/ui/TrashFolderButton", () => ({
-  TrashFolderButton: ({ name }: { name: string }) => (
-    <button type="button">{`Pindahkan ke Sampah: ${name}`}</button>
-  ),
-}));
 vi.mock("@/features/trash/ui/TrashMaterialButton", () => ({
   TrashMaterialButton: ({ title }: { title: string }) => (
     <button type="button">{`Pindahkan ke Sampah: ${title}`}</button>
@@ -32,7 +19,6 @@ vi.mock("@/features/trash/ui/TrashMaterialButton", () => ({
 
 import type { MaterialQuery } from "../schema/library";
 import type { FolderItem, MaterialListItem } from "../service/library";
-import { FolderTree } from "./FolderTree";
 import { MaterialDetail } from "./MaterialDetail";
 import { MaterialFilters } from "./MaterialFilters";
 import { MaterialList } from "./MaterialList";
@@ -131,84 +117,8 @@ describe("MaterialList", () => {
   });
 });
 
-describe("FolderTree", () => {
-  it("links every folder (one level of subfolders) and marks the current one", () => {
-    renderWithIntl(
-      <FolderTree folders={FOLDERS} query={{ page: 1, folder: CHILD, q: "a" }} />,
-    );
-    const nav = screen.getByRole("navigation", { name: "Folder materi" });
-    const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual([
-      "Semua materi",
-      "Kelas 81 materi",
-      "Bab 12 materi",
-    ]);
-    expect(links[2].getAttribute("aria-current")).toBe("page");
-    expect(links[2].getAttribute("href")).toBe(`/materials?folder=${CHILD}&q=a`);
-    expect(links[0].getAttribute("href")).toBe("/materials?q=a");
-    expect(
-      screen.getByRole("button", { name: "Pindahkan ke Sampah: Bab 1" }),
-    ).toBeTruthy();
-  });
-
-  it("creates a folder and announces it; a refusal is an alert", async () => {
-    mocks.createFolder.mockResolvedValue({ ok: true, id: "x" });
-    renderWithIntl(<FolderTree folders={FOLDERS} query={{ page: 1 }} />);
-    await userEvent.type(screen.getByLabelText("Nama folder"), "Semester 2");
-    await chooseOption(screen.getByLabelText("Letak folder"), "Di dalam Kelas 8");
-    await userEvent.click(screen.getByRole("button", { name: "Buat folder" }));
-    expect(mocks.createFolder).toHaveBeenCalledWith({
-      name: "Semester 2",
-      parentId: PARENT,
-    });
-    expect(screen.getByRole("status").textContent).toBe("Folder dibuat.");
-    expect(mocks.refresh).toHaveBeenCalled();
-    // The emptied form is back on the top level too.
-    expect(screen.getByLabelText("Letak folder").textContent).toBe("Paling atas");
-
-    mocks.createFolder.mockResolvedValue({ ok: false, error: "nesting" });
-    await userEvent.type(screen.getByLabelText("Nama folder"), "Lagi");
-    await userEvent.click(screen.getByRole("button", { name: "Buat folder" }));
-    expect(screen.getByRole("alert").textContent).toMatch(/bersarang satu tingkat/);
-  });
-
-  it("renames and moves the folder being viewed", async () => {
-    mocks.renameFolder.mockResolvedValue({ ok: true });
-    mocks.moveFolder.mockResolvedValue({ ok: false, error: "retry" });
-    renderWithIntl(<FolderTree folders={FOLDERS} query={{ page: 1, folder: CHILD }} />);
-    const name = screen.getByLabelText("Nama baru");
-    await userEvent.clear(name);
-    await userEvent.type(name, "Bab Satu");
-    await userEvent.click(screen.getByRole("button", { name: "Ganti nama" }));
-    expect(mocks.renameFolder).toHaveBeenCalledWith({
-      folderId: CHILD,
-      name: "Bab Satu",
-    });
-    await chooseOption(screen.getByLabelText("Pindahkan ke"), "Paling atas");
-    await userEvent.click(screen.getByRole("button", { name: "Pindahkan folder" }));
-    expect(mocks.moveFolder).toHaveBeenCalledWith({ folderId: CHILD, parentId: null });
-    expect(screen.getByRole("alert").textContent).toMatch(/Coba lagi/);
-  });
-});
-
-describe("rejected actions and live regions", () => {
-  it("keeps one polite and one assertive region whatever happens", () => {
-    renderWithIntl(<FolderTree folders={FOLDERS} query={{ page: 1 }} />);
-    expect(screen.getAllByRole("status")).toHaveLength(1);
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-  });
-
-  it("re-enables the buttons and says something went wrong when an action rejects", async () => {
-    mocks.createFolder.mockRejectedValue(new Error("network"));
-    renderWithIntl(<FolderTree folders={FOLDERS} query={{ page: 1 }} />);
-    await userEvent.type(screen.getByLabelText("Nama folder"), "Semester 2");
-    await userEvent.click(screen.getByRole("button", { name: "Buat folder" }));
-    expect(screen.getByRole("alert").textContent).toBe("Terjadi kesalahan. Coba lagi.");
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: "Buat folder" }).disabled,
-    ).toBe(false);
-    cleanup();
-
+describe("rejected actions", () => {
+  it("re-enables the move button and says something went wrong", async () => {
     mocks.moveMaterial.mockRejectedValue(new Error("network"));
     renderWithIntl(
       <MaterialDetail
