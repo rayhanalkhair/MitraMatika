@@ -158,6 +158,7 @@ export {
   crossCheckPromptVersion,
   crossCheckVersion,
   versionPi,
+  writtenVerdict,
 } from "./service/cross-check";
 export type { CrossCheckResult } from "./service/cross-check";
 export { loadCurrentVersion } from "./service/verify-persist";

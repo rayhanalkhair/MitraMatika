@@ -929,3 +929,47 @@ describe("a solver that names the key but works out another value", () => {
     expect(await checked(key, machine)).toEqual({ state: "agreed" });
   });
 });
+
+describe("the check of an own question with an answer rule", () => {
+  const SHORT: EditInput = {
+    type: "short_answer",
+    stemMd: "Berapa hasil 22 : 3?",
+    answerDisplayMd: "7,3",
+    unit: "",
+    accepted: [],
+    explanationMd: "Hitung.",
+    steps: [],
+  };
+
+  // Versions are immutable: the rule arrives with a new one.
+  async function addRule(questionId: string) {
+    const [row] = await database.db
+      .select()
+      .from(questionVersions)
+      .where(eq(questionVersions.questionId, questionId));
+    const id = crypto.randomUUID();
+    await database.db.insert(questionVersions).values({
+      ...row,
+      id,
+      versionNo: 2,
+      answerRules: { exactness: { kind: "round", places: 1 }, unit: "required" },
+    });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: id, approvedVersionId: id })
+      .where(eq(questions.id, questionId));
+  }
+
+  it.each([
+    [false, "disagreed"],
+    [true, "agreed"],
+  ])("with the rule %s, a longer value of the typed key is %s", async (ruled, state) => {
+    const { questionId } = await save(SHORT);
+    if (ruled) {
+      await addRule(questionId);
+      await queueOwnCheck(db(), { ownerId: USER_A, questionId, now: at(1) });
+    }
+    await run(solver(solved(null, "7.3333")).gatewayFor);
+    expect((await stateOf(questionId)).state).toBe(state);
+  });
+});

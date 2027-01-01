@@ -7,6 +7,7 @@ import {
   piContext,
   OPTION_LABELS,
   readStoredBody,
+  roundValue,
   statedResults,
   statementWord,
   stimulusText,
@@ -22,6 +23,7 @@ import {
   type CrossCheckVerdict,
 } from "@/features/verification";
 import { figureAlt } from "@/features/figures/alt";
+import type { AnswerRules } from "@/lib/answer-rules";
 import { matchType } from "@/lib/match-type";
 import { z } from "zod";
 import {
@@ -90,22 +92,6 @@ const keyedResults = (version: CurrentVersion) =>
       ?.text_md ?? "",
   );
 
-// The stored answer and its accepted forms. Agreement with any of them is agreement; a
-// contradiction only when the final value is proven different.
-function shortAnswerVerdict(
-  solver: string,
-  answer: string,
-  accepted: string[],
-  unit: string | null,
-): CrossCheckVerdict {
-  const final = compareValues(solver, answer, { a: "machine", b: "machine", unit });
-  if (final === "equal") return "agree";
-  const matches = (form: string) =>
-    compareValues(solver, form, { a: "machine", unit }) === "equal";
-  if (accepted.some(matches)) return "agree";
-  return final === "different" ? "disagree" : "unknown";
-}
-
 /** The stem as a reader without the drawing needs it: the figure follows in words. */
 export function stemWithFigure(version: Pick<CurrentVersion, "stemMd" | "figure">) {
   return version.figure
@@ -153,6 +139,60 @@ export function claimResultsOf(version: CurrentVersion): ClaimResult[] {
   ];
 }
 
+// Only a rounding rule widens agreement: a tolerance is for students.
+function sameRounded(solver: string, machine: string, rules: AnswerRules | null) {
+  if (rules?.exactness.kind !== "round") return false;
+  const rounded = roundValue(solver, rules.exactness.places);
+  return rounded !== null && rounded === roundValue(machine, rules.exactness.places);
+}
+
+const writtenBody = (version: CurrentVersion) => {
+  const body = readStoredBody(version.type, {
+    stemMd: version.stemMd,
+    options: version.options,
+    answer: version.answer,
+    explanationMd: "",
+    steps: [],
+    parts: version.parts,
+  });
+  return body?.type === "short_answer" || body?.type === "essay" ? body : null;
+};
+
+/**
+ * The verdict on the solver's final value of an isian singkat or uraian. It asks no AI, so a
+ * changed rule can be judged again from the stored value.
+ */
+export function writtenVerdict(
+  solver: string,
+  version: CurrentVersion,
+  rules: AnswerRules | null = version.answerRules,
+): CrossCheckVerdict {
+  const body = writtenBody(version);
+  const unit = body?.unit ?? null;
+  const accepted = body?.type === "short_answer" ? body.accepted : [];
+  // An accepted form is an answer the teacher allows, whatever the shown one says.
+  const allowed = accepted.some(
+    (form) => compareValues(solver, form, { a: "machine", unit }) === "equal",
+  );
+  if (allowed) return "agree";
+
+  const { machine } = version.answer;
+  // Agreement with the final value; a contradiction only when it is proven different.
+  const final = compareValues(solver, machine, { a: "machine", b: "machine", unit });
+  const verdict: CrossCheckVerdict =
+    final === "equal" || (final === "different" && sameRounded(solver, machine, rules))
+      ? "agree"
+      : final === "different"
+        ? "disagree"
+        : "unknown";
+  return solverUnderPi(
+    verdict,
+    { machine: solver, sameOption: true },
+    claimsOf(version),
+    versionPi(version),
+  );
+}
+
 export async function crossCheckVersion(
   gateway: ReturnType<typeof createGateway>,
   stored: CurrentVersion,
@@ -167,11 +207,7 @@ export async function crossCheckVersion(
   };
   const pi = versionPi(stored);
   const claims = claimsOf(stored);
-  const underPi = (
-    verdict: CrossCheckVerdict,
-    machine: string,
-    label = version.answer.correctLabel,
-  ) =>
+  const underPi = (verdict: CrossCheckVerdict, machine: string, label: string) =>
     solverUnderPi(
       verdict,
       { machine, sameOption: label === version.answer.correctLabel },
@@ -289,15 +325,7 @@ export async function crossCheckVersion(
       },
       // The final result only: the key points are the teacher's to judge.
       essay: async () => {
-        const stored = readStoredBody(version.type, {
-          stemMd: version.stemMd,
-          options: version.options,
-          answer: version.answer,
-          explanationMd: "",
-          steps: [],
-          parts: version.parts,
-        });
-        const unit = stored?.type === "essay" ? stored.unit : null;
+        const unit = writtenBody(stored)?.unit ?? null;
         const result = await solveShortAnswer(
           gateway,
           { questionStemMd: version.stemMd, unit, essay: true, dataClass },
@@ -307,44 +335,22 @@ export async function crossCheckVersion(
         return {
           provider: result.provider,
           model: result.model,
-          verdict: underPi(
-            shortAnswerVerdict(machine, version.answer.machine, [], unit),
-            machine,
-          ),
+          verdict: writtenVerdict(machine, stored),
           details: { machine: clampText(machine, 100) },
         };
       },
       short_answer: async () => {
-        const stored = readStoredBody(version.type, {
-          stemMd: version.stemMd,
-          options: version.options,
-          answer: version.answer,
-          explanationMd: "",
-          steps: [],
-          parts: version.parts,
-        });
-        const body = stored?.type === "short_answer" ? stored : null;
+        const unit = writtenBody(stored)?.unit ?? null;
         const result = await solveShortAnswer(
           gateway,
-          { questionStemMd: version.stemMd, unit: body?.unit ?? null, dataClass },
+          { questionStemMd: version.stemMd, unit, dataClass },
           call,
         );
         const { machine } = result.value.answer;
-        const unit = body?.unit ?? null;
-        const verdict = shortAnswerVerdict(
-          machine,
-          version.answer.machine,
-          body?.accepted ?? [],
-          unit,
-        );
-        // An accepted form is an answer the teacher allows, whatever the shown one says.
-        const accepted = (body?.accepted ?? []).some(
-          (form) => compareValues(machine, form, { a: "machine", unit }) === "equal",
-        );
         return {
           provider: result.provider,
           model: result.model,
-          verdict: accepted ? verdict : underPi(verdict, machine),
+          verdict: writtenVerdict(machine, stored),
           details: { machine: clampText(machine, 100) },
         };
       },
