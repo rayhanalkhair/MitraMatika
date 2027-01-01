@@ -7,6 +7,7 @@ import { MathText } from "@/components/math/MathText";
 import { StimulusBox } from "@/components/stimulus/StimulusBox";
 import { matchType } from "@/lib/match-type";
 import type { ReviewQuestion } from "../service/review";
+import { AnswerRuleLine } from "./bodies/answer-rule";
 import { ComplexStatements } from "./bodies/complex-choice";
 import { EssayKeyPoints } from "./bodies/essay";
 import { MatchingColumns } from "./bodies/matching";
@@ -17,14 +18,20 @@ import { TwoTierOptions } from "./bodies/two-tier";
 const BUTTON =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60";
 
+const hasRule = (version: ReviewQuestion) =>
+  (version.type === "short_answer" || version.type === "essay") &&
+  version.answerRules !== undefined;
+
 export function VersionColumn({
   label,
   version,
   tone,
+  sayNoRule,
 }: {
   label: string;
   version: ReviewQuestion;
   tone: "old" | "new";
+  sayNoRule?: boolean;
 }) {
   const t = useTranslations("review");
   const labelId = useId();
@@ -59,15 +66,24 @@ export function VersionColumn({
         matching: (matching) => <MatchingColumns question={matching} compact />,
         two_tier: (tiers) => <TwoTierOptions question={tiers} compact />,
       })}
-      <p className="text-sm">
-        <span className="font-medium text-muted-foreground">
-          {version.type === "essay" ? t("essay.modelAnswer") : t("answerLabel")}:{" "}
-        </span>
-        <MathText text={version.answerDisplayMd} />
-        {version.type === "short_answer" && version.unit && (
-          <span className="text-muted-foreground"> ({version.unit})</span>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="text-sm">
+          <span className="font-medium text-muted-foreground">
+            {version.type === "essay" ? t("essay.modelAnswer") : t("answerLabel")}:{" "}
+          </span>
+          <MathText text={version.answerDisplayMd} />
+          {version.type === "short_answer" && version.unit && (
+            <span className="text-muted-foreground"> ({version.unit})</span>
+          )}
+        </p>
+        {(version.type === "short_answer" || version.type === "essay") && (
+          <AnswerRuleLine
+            rules={version.answerRules}
+            unit={version.unit}
+            sayNone={sayNoRule}
+          />
         )}
-      </p>
+      </div>
     </div>
   );
 }
@@ -96,6 +112,7 @@ export function VersionCompare({
   const t = useTranslations("review.regenerate.compare");
   const headingId = useId();
   const Heading = headingLevel === 3 ? "h3" : "h4";
+  const sayNoRule = hasRule(previous) || hasRule(current);
   return (
     <section
       aria-labelledby={headingId}
@@ -109,11 +126,13 @@ export function VersionCompare({
           label={t("previous", { number: String(previous.versionNo) })}
           version={previous}
           tone="old"
+          sayNoRule={sayNoRule}
         />
         <VersionColumn
           label={t("new", { number: String(current.versionNo) })}
           version={current}
           tone="new"
+          sayNoRule={sayNoRule}
         />
       </div>
       <div className="flex flex-wrap gap-3">

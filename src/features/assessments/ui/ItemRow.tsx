@@ -5,6 +5,7 @@ import { FigureView } from "@/components/figure/FigureView";
 import { MathText } from "@/components/math/MathText";
 import { ListSelect } from "@/components/ui/combobox";
 import { StatusPill } from "@/components/ui/status-pill";
+import { AnswerRuleLine } from "@/features/review/ui/bodies/answer-rule";
 import {
   moveItemAction,
   removeItemAction,
@@ -120,10 +121,13 @@ export function ItemRow({
       )}
       {item.figure && <FigureView figure={item.figure} />}
       {item.shortAnswerMd !== null && (
-        <p className="min-w-0 text-sm break-words text-muted-foreground">
-          <span className="font-semibold">{tr("answerLabel")}: </span>
-          <MathText text={item.shortAnswerMd} />
-        </p>
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="min-w-0 text-sm break-words text-muted-foreground">
+            <span className="font-semibold">{tr("answerLabel")}: </span>
+            <MathText text={item.shortAnswerMd} />
+          </p>
+          <AnswerRuleLine {...item.answerRule} />
+        </div>
       )}
       {item.complex && (
         <>
@@ -175,10 +179,13 @@ export function ItemRow({
       )}
 
       {item.essayAnswerMd !== undefined && (
-        <p className="min-w-0 text-sm break-words text-muted-foreground">
-          <span className="font-semibold">{tr("essay.modelAnswer")}: </span>
-          <MathText text={item.essayAnswerMd} />
-        </p>
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="min-w-0 text-sm break-words text-muted-foreground">
+            <span className="font-semibold">{tr("essay.modelAnswer")}: </span>
+            <MathText text={item.essayAnswerMd} />
+          </p>
+          <AnswerRuleLine {...item.answerRule} />
+        </div>
       )}
       {item.reason && (
         <>

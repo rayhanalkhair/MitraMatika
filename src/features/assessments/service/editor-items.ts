@@ -10,6 +10,7 @@ import {
   type OptionLabel,
   type QuestionBody,
 } from "@/features/question-types";
+import { parseAnswerRules, type AnswerRules } from "@/lib/answer-rules";
 import { pictureView } from "@/lib/illustration";
 import { matchType } from "@/lib/match-type";
 import { assessmentItems, questions, questionVersions, stimuli } from "@/lib/db/schema";
@@ -45,6 +46,8 @@ export interface EditorItem {
   };
   // An uraian: its model answer.
   essayAnswerMd?: string;
+  // How the answer of an isian singkat or uraian is judged, and the unit it is asked in.
+  answerRule?: { rules: AnswerRules; unit: string | null };
   // A two-tier question: the reasons under its options, and which of them is right.
   reason?: {
     options: { label: OptionLabel; textMd: string }[];
@@ -137,6 +140,15 @@ function keyedOptions(body: QuestionBody | null): KeyedOptions {
   });
 }
 
+function answerRuleOf(
+  body: QuestionBody | null,
+  stored: unknown,
+): Pick<EditorItem, "answerRule"> {
+  if (body?.type !== "short_answer" && body?.type !== "essay") return {};
+  const rules = parseAnswerRules(stored);
+  return rules ? { answerRule: { rules, unit: body.unit } } : {};
+}
+
 const DIFFICULTIES = ["mudah", "sedang", "sulit"] as const;
 
 /** All items of one assessment, section by section in order. */
@@ -158,6 +170,7 @@ export async function loadItems(
       stemMd: questionVersions.stemMd,
       options: questionVersions.options,
       answer: questionVersions.answer,
+      answerRules: questionVersions.answerRules,
       parts: questionVersions.parts,
       figure: questionVersions.figure,
       illustration: questionVersions.illustration,
@@ -215,6 +228,7 @@ export async function loadItems(
             ? "ok"
             : "pending";
     const newer = row.currentVersionId !== null && row.currentVersionId !== row.versionId;
+    const body = readStoredBody(row.type, row);
     return {
       itemId: row.itemId,
       sectionId: row.sectionId,
@@ -235,7 +249,8 @@ export async function loadItems(
               figure: readFigure(row.stimulusFigure),
             },
           }),
-      ...keyedOptions(readStoredBody(row.type, row)),
+      ...keyedOptions(body),
+      ...answerRuleOf(body, row.answerRules),
       state,
       newerVersionAvailable: newer,
       canUpdate: newer && state === "ok",

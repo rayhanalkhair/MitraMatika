@@ -4,11 +4,14 @@ import type { RequestReview, ReviewQuestion } from "@/features/review/service/re
 import { isTerminal } from "@/lib/jobs/client/status";
 import type { JobStatusValue } from "@/lib/jobs/status";
 import { COGNITIVE_LEVELS, COMPLEX_VARIANTS, OPTION_LABELS } from "@/lib/question-types";
+import { answerRulesSchema } from "@/lib/answer-rules";
 
 const label = z.enum(OPTION_LABELS);
 const mcOptions = z.array(
   z.object({ label, textMd: z.string(), mistakeMd: z.string().optional() }),
 );
+// A rule this build cannot read is no rule, never a broken page.
+const answerRules = answerRulesSchema.optional().catch(undefined);
 const commonQuestion = z.object({
   questionId: z.string(),
   versionId: z.string(),
@@ -90,6 +93,7 @@ const questionSchemas = {
     hitungan: z.boolean(),
     unit: z.string().nullable(),
     accepted: z.array(z.string()),
+    answerRules,
   }),
   complex_choice: commonQuestion.extend({
     type: z.literal("complex_choice"),
@@ -105,6 +109,8 @@ const questionSchemas = {
   essay: commonQuestion.extend({
     type: z.literal("essay"),
     keyPoints: z.array(z.string()),
+    unit: z.string().nullable().optional(),
+    answerRules,
   }),
   matching: commonQuestion.extend({
     type: z.literal("matching"),

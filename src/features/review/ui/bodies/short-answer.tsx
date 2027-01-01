@@ -2,14 +2,16 @@
 // other forms that count.
 import { useTranslations } from "next-intl";
 import { MathText } from "@/components/math/MathText";
+import { paperUnitNote } from "@/lib/answer-rules";
 import type { ReviewShortAnswerQuestion } from "../../service/review";
 
 export function ShortAnswerBlank({
   question,
 }: {
-  question: Pick<ReviewShortAnswerQuestion, "hitungan" | "unit">;
+  question: Pick<ReviewShortAnswerQuestion, "hitungan" | "unit" | "answerRules">;
 }) {
   const t = useTranslations("review.shortAnswer");
+  const note = paperUnitNote(question.answerRules ?? null, question.unit);
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {question.hitungan && (
@@ -18,7 +20,13 @@ export function ShortAnswerBlank({
       <p className="flex min-w-0 items-baseline gap-2 text-sm">
         <span className="font-medium text-muted-foreground">{t("blank")}:</span>
         <span aria-hidden="true" className="h-5 w-40 border-b border-input" />
-        {question.unit && <MathText text={question.unit} />}
+        {note ? (
+          <span lang="id" className="whitespace-nowrap">
+            {note}
+          </span>
+        ) : (
+          question.unit && <MathText text={question.unit} />
+        )}
       </p>
     </div>
   );

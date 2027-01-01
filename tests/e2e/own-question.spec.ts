@@ -198,6 +198,9 @@ test.describe("writing own questions", () => {
     await expectNoAxeViolations(page, "the open answer rule");
     await page.getByRole("button", { name: "Simpan", exact: true }).click();
     await expect(page).toHaveURL(SAVED_PATH, { timeout: NAVIGATION_TIMEOUT });
+    await expect(
+      page.getByRole("article").getByText("Dibulatkan sampai 1 desimal."),
+    ).toBeVisible();
 
     await page.getByRole("link", { name: "Ubah soal" }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: "Ubah soal" })).toBeVisible({

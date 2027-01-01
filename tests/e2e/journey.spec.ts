@@ -318,6 +318,9 @@ test.describe("every built type in one request", () => {
     await page.getByRole("button", { name: "Simpan versi baru" }).click();
     await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
     await waitForReviewReady(page, 9);
+    const keyFold = short.getByRole("button", { name: "Kunci dan pembahasan" });
+    if ((await keyFold.getAttribute("aria-expanded")) !== "true") await keyFold.click();
+    await expect(short.getByText(/^Boleh selisih sampai 0,5\./)).toBeVisible();
     await short.getByRole("button", { name: "Lainnya untuk soal 3" }).click();
     await page.getByRole("menuitem", { name: "Ubah soal" }).click();
     await expect(rule).toContainText("Boleh selisih sampai 0,5.", {
