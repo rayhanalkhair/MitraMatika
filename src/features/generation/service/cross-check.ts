@@ -4,6 +4,7 @@ import type { createGateway, DataClass } from "@/lib/ai";
 import {
   claimSchema,
   compareValues,
+  isRounding,
   piContext,
   OPTION_LABELS,
   readStoredBody,
@@ -152,9 +153,14 @@ const writtenBody = (version: CurrentVersion) => {
   return body?.type === "short_answer" || body?.type === "essay" ? body : null;
 };
 
-// Its unit says so, or the last number of the answer: a discount may be mentioned on the way.
-const isPercentage = (display: string, unit: string | null) =>
-  /%|\bpersen\b/i.test(unit ?? "") || /\d\$?\s*(?:\\?%|persen\b)\D*$/i.test(display);
+// The unit says so, or a percentage in the answer is the final value: a discount is not.
+const isPercentage = (display: string, machine: string, unit: string | null) =>
+  /%|\bpersen\b/i.test(unit ?? "") ||
+  [...display.matchAll(/(\d[\d.,]*)\$?\s*(?:\\?%|persen\b)/gi)].some(
+    ([, figure]) =>
+      compareValues(`${figure}%`, machine, { b: "machine" }) === "equal" ||
+      isRounding(`${figure}%`, machine, { b: "machine" }),
+  );
 
 // Only a rounding rule widens agreement: a tolerance is for students.
 function sameRounded(
@@ -167,7 +173,7 @@ function sameRounded(
   const { places } = rules.exactness;
   const unit = body?.unit ?? null;
   // A percentage is rounded as it is written, which a worked answer does not show.
-  if (isPercentage(answer.display_md, unit)) {
+  if (isPercentage(answer.display_md, answer.machine, unit)) {
     return (
       body?.type === "short_answer" &&
       roundsAlike(answer.display_md, solver, places, { b: "machine", unit })

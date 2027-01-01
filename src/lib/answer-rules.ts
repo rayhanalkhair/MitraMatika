@@ -86,17 +86,30 @@ const OF_CONSTANT = new RegExp(
   "gi",
 );
 
-// An order, a question, or a blank to fill in.
+const ORDER = /\bbulatkan/i;
+// A question, another task, or a blank to fill in.
 const ASKS =
-  /\bbulatkan|\b(?:berapa|tentukan|hitung|tulis|nyatakan|gunakan|pakai|lakukan|cari)|\?|▢/i;
-// The rounded number itself, or data: "dibulatkan ke satuan terdekat, 160 cm".
+  /\b(?:berapa|tentukan|hitung|tulis|nyatakan|gunakan|pakai|lakukan|cari)|\?|▢/i;
+// How something was rounded before: the rounded number follows, or the sentence says so.
+const AFTER = String.raw`(?:terdekat|desimal|koma)\)?\s*,?\s*`;
+const NUMBER = String.raw`\$?-?\d`;
+const IS = String.raw`(?:(?:adalah|ialah|yaitu|menjadi|hasilnya|diperoleh)\s|[=≈])\s*`;
 const GIVEN = new RegExp(
-  "(?:bulatkan|pembulatan)[^?]*?" +
-    "(?:[,:=≈]|\\b(?:adalah|ialah|yaitu|menjadi|hasilnya|diperoleh))\\s*\\$?-?" +
-    "\\d+(?:[.,]\\d+)*(?![.,]?\\d|\\s*(?:angka|tempat|digit|desimal))|" +
-    "\\b(?:data|tabel|berikut|tercatat|diketahui|pengukuran|diukur)\\b|hasil\\s+pembulatan",
+  `${AFTER}${IS}${NUMBER}|bulatkan\\s+${NUMBER}[\\d.,]*\\s+menjadi\\s+\\d|` +
+    "(?<!^|(?:tulis|tentukan|hitung|berapa|nyatakan|cari)\\p{L}*\\s)hasil\\s+pembulatan|" +
+    "\\b(?:kesalahan|galat|dimaksud)\\b",
+  "iu",
+);
+// These say it only where nothing is asked.
+const MAYBE_GIVEN = new RegExp(
+  `${AFTER}:?\\s*${NUMBER}|\\b(?:membulatkan|tabel|disajikan|tercatat)`,
   "i",
 );
+
+const asksRounding = (sentence: string): boolean =>
+  ROUNDING.test(sentence) &&
+  (ORDER.test(sentence) ||
+    (!GIVEN.test(sentence) && (ASKS.test(sentence) || !MAYBE_GIVEN.test(sentence))));
 
 /**
  * The sentences that tell students to round their answer. Rounding words count, also in a bare
@@ -111,10 +124,7 @@ const roundingAsked = (texts: (string | null | undefined)[]): string[] =>
     .replace(/\s+/g, " ")
     .replace(OF_CONSTANT, " ")
     .split(/(?<=[.;!?]) /)
-    .filter(
-      (sentence) =>
-        ROUNDING.test(sentence) && (ASKS.test(sentence) || !GIVEN.test(sentence)),
-    );
+    .filter(asksRounding);
 
 /**
  * The decimals a question tells students to round to; null when it says nothing, something else

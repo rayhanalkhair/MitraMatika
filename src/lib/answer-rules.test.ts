@@ -155,6 +155,13 @@ describe("the rounding a question asks for", () => {
     ["Berapa peluangnya?\nPembulatan: tiga desimal.", 3],
     ["Berapa peluangnya? Pembulatan: 3 desimal.", 3],
     ["Berapa luasnya? (dibulatkan s.d. satu desimal)", 1],
+    ["Rata-rata data tersebut, dibulatkan sampai satu desimal.", 1],
+    ["Rata-rata dari data di atas (dibulatkan sampai satu desimal) adalah", 1],
+    ["Panjang sisi miring pada gambar berikut, dibulatkan sampai satu desimal.", 1],
+    ["Diketahui jari-jari 7 cm, luas juring bersudut 50° (dibulatkan dua desimal).", 2],
+    ["Keliling roda (dibulatkan ke satuan terdekat) dengan π = 3,14 dan r = 10", 0],
+    ["Luas daerah yang diarsir (dibulatkan sampai dua desimal) jika r = 3,5 cm", 2],
+    ["Hasil pembulatan 7,846 sampai dua desimal adalah ...", 2],
     // With one.
     ["Hitung rata-ratanya (dibulatkan sampai satu desimal).", 1],
     ["Hitung luasnya dengan membulatkan sampai dua desimal.", 2],
@@ -190,6 +197,13 @@ describe("the rounding a question asks for", () => {
     "Andi membulatkan 7,85 menjadi 8. Berapa selisihnya?",
     "Ani membulatkannya ke cm terdekat menjadi 120 cm. Berapa panjang dua meja?",
     "Penduduknya 1.250.000 (hasil pembulatan ke ribuan terdekat). Berapa sepertiganya?",
+    "Dari data hasil pembulatan ke satuan terdekat berikut, tentukan rata-ratanya.",
+    "Kesalahan mutlak dari 8,4 cm yang dibulatkan sampai satu desimal adalah ...",
+    "Sinta membulatkan tiap bilangan sampai satu desimal. Berapa hasil taksirannya?",
+    "Nilai π, yaitu 3,14 hasil pembulatan dua desimal, dipakai. Berapa kelilingnya?",
+    "Apa yang dimaksud dengan pembulatan ke satuan terdekat?",
+    "Berat karung dibulatkan ke kg terdekat 25 kg. Berapa berat paling besarnya?",
+    "Tinggi Andi dibulatkan ke satuan terdekat adalah 160 cm, berapa paling kecilnya?",
   ])("none in: %s", (text) => {
     expect(statedPlaces(text)).toBeNull();
     expect(paperRoundingSentence(round(2), text)).toBe("Bulatkan sampai 2 desimal.");
@@ -214,7 +228,12 @@ describe("the rounding a question asks for", () => {
 
   it("is quick on a long text of dots or rounding words", () => {
     const started = performance.now();
-    statedPlaces(".".repeat(20_000), "dibulatkan, ".repeat(2_000), "s.d ".repeat(5_000));
+    statedPlaces(
+      ".".repeat(20_000),
+      "dibulatkan, ".repeat(2_000),
+      "s.d ".repeat(5_000),
+      `${"pembulatan , ".repeat(800)}${"1,".repeat(5_000)} desimal`,
+    );
     expect(performance.now() - started).toBeLessThan(500);
   });
 });

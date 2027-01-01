@@ -65,6 +65,7 @@ export { withUncheckedPart } from "./unchecked-part";
 export {
   compareValues,
   isEvaluable,
+  isRounding,
   keyWithinRules,
   machineValueOf,
   roundsAlike,
