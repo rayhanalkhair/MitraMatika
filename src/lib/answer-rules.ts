@@ -37,6 +37,17 @@ export function parseAnswerRules(raw: unknown): AnswerRules | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** A typed amount as it is stored: "0,5" as "0.5", "1.000" as "1000"; null when it is none. */
+export function readAmount(text: string): string | null {
+  const typed = text.trim();
+  // A dot before groups of three separates thousands; on its own it is a decimal point.
+  const plain = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(typed)
+    ? typed.replaceAll(".", "")
+    : typed;
+  const stored = plain.replace(",", ".").replace(/^0+(?=\d)/, "");
+  return amount.safeParse(stored).success ? stored : null;
+}
+
 /** A question that speaks of rounding itself. */
 export const ROUNDED = /bulatkan|pembulatan|\bterdekat\b/i;
 

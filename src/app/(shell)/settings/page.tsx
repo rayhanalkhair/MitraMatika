@@ -8,8 +8,11 @@ import { loadAccountSettings, requireAllowedUser } from "@/features/auth";
 import {
   AccountCard,
   AccountCardUnavailable,
+  AnswerDefaultsCard,
+  AnswerDefaultsCardUnavailable,
   DeleteAccountDialog,
   LanguageSwitch,
+  loadAnswerDefaults,
 } from "@/features/settings";
 import {
   listTemplates,
@@ -44,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("heading") };
 }
 
-const TABS = ["account", "templates", "language", "delete"] as const;
+const TABS = ["account", "templates", "answers", "language", "delete"] as const;
 type Tab = (typeof TABS)[number];
 const tabSchema = z.enum(TABS).catch("account");
 
@@ -56,6 +59,11 @@ async function accountTab({ userId }: { userId: string }) {
 async function templatesTab({ userId }: { userId: string }) {
   const templates = await loadTemplates(userId);
   return templates ? <TemplateCard templates={templates} /> : <TemplateCardUnavailable />;
+}
+
+async function answersTab({ userId }: { userId: string }) {
+  const rules = await loadAnswerDefaults(userId);
+  return rules ? <AnswerDefaultsCard rules={rules} /> : <AnswerDefaultsCardUnavailable />;
 }
 
 async function deleteTab({ userId }: { userId: string }) {
@@ -78,6 +86,7 @@ export default async function PengaturanPage({
   const labels: Record<Tab, string> = {
     account: t("account.heading"),
     templates: t("templates.heading"),
+    answers: t("answers.heading"),
     language: t("language.heading"),
     delete: t("tabs.delete"),
   };
@@ -97,6 +106,7 @@ export default async function PengaturanPage({
         <div className="min-w-0">
           {tab === "account" && (await accountTab({ userId: user.userId }))}
           {tab === "templates" && (await templatesTab({ userId: user.userId }))}
+          {tab === "answers" && (await answersTab({ userId: user.userId }))}
           {tab === "language" && <LanguageSwitch />}
           {tab === "delete" && (await deleteTab({ userId: user.userId }))}
         </div>
