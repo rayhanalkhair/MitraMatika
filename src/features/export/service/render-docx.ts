@@ -43,8 +43,10 @@ import { matchType } from "@/lib/match-type";
 import {
   solutionAnswer,
   solutionExtras,
+  essayKeyLines,
   essayKeys,
   keyRows,
+  roundingLine,
   type KeyRow,
   type ExportDocument,
   type ExportFigure,
@@ -55,7 +57,7 @@ import {
   STATEMENT_HEADING,
   type ComplexChoiceItem,
 } from "./layouts/complex-choice";
-import { ESSAY_KEY_HEADING, keyPointLines, type EssayItem } from "./layouts/essay";
+import { ESSAY_KEY_HEADING, type EssayItem } from "./layouts/essay";
 import {
   MATCH_HEADINGS,
   MATCH_INSTRUCTION,
@@ -886,6 +888,21 @@ function shortAnswerBlock(ctx: Ctx, item: ShortAnswerItem): Paragraph[] {
   return [...working, line(inlineChildren(ctx, item.answerLineMd))];
 }
 
+/** The rounding the paper asks for, before the space to answer in. */
+function roundingParagraphs(ctx: Ctx, item: ExportItem): Paragraph[] {
+  const line = roundingLine(item);
+  return line === undefined
+    ? []
+    : [
+        new Paragraph({
+          ...KEEP,
+          indent: { left: INDENT },
+          spacing: { before: 40, after: 40 },
+          children: [run(ctx, line)],
+        }),
+      ];
+}
+
 /** The two-tier body: the options, then the reasons under their label. */
 function twoTierBlock(ctx: Ctx, item: TwoTierItem): (Paragraph | Table)[] {
   const tier = (layout: TwoTierItem["answerTier"]) =>
@@ -948,7 +965,7 @@ function essayKeyBlock(ctx: Ctx, doc: ExportDocument): Paragraph[] {
         spacing: { before: 60, after: 0 },
         children: [run(ctx, `${String(key.number)}.`, { bold: true })],
       }),
-      ...extraParagraphs(ctx, [key.answerMd, ...keyPointLines(key)], key.number),
+      ...extraParagraphs(ctx, [key.answerMd, ...essayKeyLines(key)], key.number),
     ]),
   ];
 }
@@ -1151,6 +1168,7 @@ function itemBlocks(
     kind === "paper"
       ? [
           ...stem,
+          ...roundingParagraphs(ctx, item),
           ...matchType<ExportItem, (Paragraph | Table)[]>(item, {
             multiple_choice: (mc) => optionsBlock(ctx, mc),
             short_answer: (short) => shortAnswerBlock(ctx, short),
@@ -1197,15 +1215,17 @@ function keyTable(ctx: Ctx, doc: ExportDocument): Table {
           spacing: TIGHT,
           children: inlineChildren(ctx, row.answer),
         }),
-        ...(row.note
-          ? [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                spacing: TIGHT,
-                children: [run(ctx, row.note, { size: 18 })],
-              }),
-            ]
-          : []),
+        ...[row.note, row.rule].flatMap((line) =>
+          line
+            ? [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: TIGHT,
+                  children: [run(ctx, line, { size: 18 })],
+                }),
+              ]
+            : [],
+        ),
       ],
     });
   };
