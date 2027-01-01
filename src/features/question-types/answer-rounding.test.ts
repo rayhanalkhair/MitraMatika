@@ -120,7 +120,7 @@ describe("fitting a default to an answer", () => {
   const fit = (
     defaults: AnswerRules,
     written: string | null,
-    value: string,
+    value: string | null,
     more: { texts?: string[]; typed?: boolean } = {},
   ) => fitAnswerRules(defaults, { written, value, ...more }).exactness;
   const EXACT = { kind: "exact" };
@@ -231,6 +231,14 @@ describe("fitting a default to an answer", () => {
     for (const stem of ["Tulis sebagai pecahan desimal.", "Hitung rata-ratanya."]) {
       expect(fit(round(2), null, "22/3", { texts: [stem] })).toEqual(places(2));
     }
+  });
+
+  it("keeps the default of a worked answer whose value nobody can read, but asks no rounding", () => {
+    expect(fit(within("0.5"), null, null)).toEqual(within("0.5").exactness);
+    expect(fit(exact, null, null)).toEqual(EXACT);
+    expect(fit(round(2), null, null)).toEqual(EXACT);
+    const texts = ["Bulatkan sampai satu desimal."];
+    expect(fit(exact, null, null, { texts })).toEqual(places(1));
   });
 
   it("leaves a difference that only pi explains exact", () => {

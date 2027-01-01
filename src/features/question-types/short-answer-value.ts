@@ -417,7 +417,8 @@ const EXACT_FORM =
 export interface FittedAnswer {
   /** The key as written; null for a worked answer, of which only the value counts. */
   written: string | null;
-  value: string;
+  /** Null when it cannot be told from the worked answer a teacher typed. */
+  value: string | null;
   unit?: string | null;
   /** The stem and the stimulus. */
   texts?: readonly (string | null | undefined)[];
@@ -440,6 +441,12 @@ export function fitAnswerRules(
     ...defaults,
     exactness: { kind: "round", places },
   });
+  const stated = statedPlaces(...texts);
+  if (value === null) {
+    // It may be words or algebra, which a default must not ask anyone to round.
+    if (stated !== null) return rounded(stated);
+    return defaults.exactness.kind === "round" ? exact : defaults;
+  }
   const options: CompareOptions = {
     a: written === null ? "machine" : "written",
     b: "machine",
@@ -448,7 +455,6 @@ export function fitAnswerRules(
   const pairs = readings(written ?? value, value, options);
   if (pairs.length === 0) return exact;
 
-  const stated = statedPlaces(...texts);
   if (
     stated !== null &&
     (written === null ||

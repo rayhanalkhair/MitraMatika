@@ -6,6 +6,7 @@ import { fitQuestionRules } from "./fit-question-rules";
 import { refusingFindings } from "./pi-context";
 import { typeDef } from "./registry";
 import { shortAnswerQuestionSchema } from "./short-answer-schema";
+import { machineValueOf } from "./short-answer-value";
 
 const question = (
   key: string,
@@ -129,6 +130,23 @@ describe("the rule fitted to a question", () => {
       fitQuestionRules("essay", essay(machine), round(2), {});
     expect(fitted("22/3")).toEqual(round(2));
     expect(fitted("7.5")).toEqual(DEFAULT_ANSWER_RULES);
+  });
+
+  it("reads a typed uraian's answer only when it is a plain value", () => {
+    const typed = (display: string, defaults: AnswerRules) => {
+      const q = essay(machineValueOf(display));
+      q.answer.display_md = display;
+      return fitQuestionRules("essay", q, defaults, { typed: true });
+    };
+    const near: AnswerRules = {
+      exactness: { kind: "tolerance", amount: "0.5" },
+      unit: "required",
+    };
+    expect(typed("7,33 cm", round(2))).toEqual(round(2));
+    expect(typed("7,3 cm", round(2))).toEqual(DEFAULT_ANSWER_RULES);
+    const worked = "Bagi 22 dengan 3, jadi hasilnya 7,33 cm.";
+    expect(typed(worked, near)).toEqual(near);
+    expect(typed(worked, round(2))).toEqual(DEFAULT_ANSWER_RULES);
   });
 
   it("is none for the other types", () => {

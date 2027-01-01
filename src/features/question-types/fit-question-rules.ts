@@ -4,7 +4,7 @@ import type { EssayQuestion } from "./essay-schema";
 import { piContext } from "./pi-context";
 import type { BuiltQuestionType, GeneratedQuestion } from "./registry";
 import type { ShortAnswerQuestion } from "./short-answer-schema";
-import { fitAnswerRules } from "./short-answer-value";
+import { fitAnswerRules, isEvaluable } from "./short-answer-value";
 
 /** Null for a type that has no rule. `typed`: a teacher wrote the answer. */
 export function fitQuestionRules(
@@ -15,12 +15,14 @@ export function fitQuestionRules(
 ): AnswerRules | null {
   if (type !== "short_answer" && type !== "essay") return null;
   const { stem_md, answer } = question as ShortAnswerQuestion | EssayQuestion;
+  // An uraian's answer is a whole worked answer: only its value counts. A typed one has none
+  // beside it, unless the answer is a plain value itself.
+  const worked = type === "essay" && !(typed && isEvaluable(answer.machine));
   return fitAnswerRules(
     defaults,
     {
-      // An uraian's answer is a whole worked answer: only its value counts.
-      written: type === "essay" ? null : answer.display_md,
-      value: answer.machine,
+      written: worked ? null : answer.display_md,
+      value: worked && typed ? null : answer.machine,
       unit: answer.unit,
       texts: [stem_md, stimulusMd],
       typed,
