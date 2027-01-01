@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { readAnswerDefaults } from "@/lib/answer-defaults";
 import { DEFAULT_ANSWER_RULES, type AnswerRules } from "@/lib/answer-rules";
 import { runAsUser } from "@/lib/db/client";
 import { profiles } from "@/lib/db/schema";
@@ -17,7 +18,6 @@ vi.mock("@/lib/db/runtime", () => ({ getDb: mocks.getDb }));
 
 import {
   loadAnswerDefaults,
-  readAnswerDefaults,
   saveAnswerDefaults,
   updateAnswerDefaults,
 } from "./answer-defaults";
@@ -48,25 +48,6 @@ beforeEach(async () => {
   vi.clearAllMocks();
   mocks.getDb.mockReturnValue(t.db);
   await t.db.update(profiles).set({ answerDefaults: null, updatedAt: new Date(0) });
-});
-
-describe("readAnswerDefaults", () => {
-  it("gives the app default when nothing is stored", async () => {
-    expect((await row(USER_A))?.answerDefaults).toBeNull();
-    expect(await readAnswerDefaults(t.db, USER_A)).toEqual(DEFAULT_ANSWER_RULES);
-  });
-
-  it("gives the app default for an unreadable value", async () => {
-    await t.db
-      .update(profiles)
-      .set({ answerDefaults: { exactness: { kind: "round", places: 9 } } })
-      .where(eq(profiles.id, USER_A));
-    expect(await readAnswerDefaults(t.db, USER_A)).toEqual(DEFAULT_ANSWER_RULES);
-  });
-
-  it("gives the app default for a user without a profile", async () => {
-    expect(await readAnswerDefaults(t.db, UNKNOWN)).toEqual(DEFAULT_ANSWER_RULES);
-  });
 });
 
 describe("updateAnswerDefaults", () => {

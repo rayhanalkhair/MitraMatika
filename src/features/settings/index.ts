@@ -5,4 +5,4 @@ export { AccountCard, AccountCardUnavailable } from "./ui/AccountCard";
 export { DeleteAccountDialog } from "./ui/DeleteAccountDialog";
 export { saveAnswerDefaultsAction } from "./actions/save-answer-defaults";
 export type { SaveAnswerDefaultsResult } from "./actions/save-answer-defaults";
-export { loadAnswerDefaults, readAnswerDefaults } from "./service/answer-defaults";
+export { loadAnswerDefaults } from "./service/answer-defaults";
