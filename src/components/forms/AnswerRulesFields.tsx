@@ -53,7 +53,8 @@ function Chips<T extends string | number>({
 
 /**
  * How exact an answer must be and whether its unit counts, with an example of what will be
- * printed. `allowNone` adds the choice of having no rule; `showUnit` is for an answer with a unit.
+ * printed. `allowNone` adds the choice of having no rule; `showUnit` is for an answer with a unit;
+ * `unchosen` marks no choice, for when the rule that will apply is not known.
  */
 export function AnswerRulesFields({
   value,
@@ -62,6 +63,7 @@ export function AnswerRulesFields({
   amountRef,
   showUnit,
   allowNone = false,
+  unchosen = false,
 }: {
   value: AnswerRulesValue;
   onChange: (value: AnswerRulesValue) => void;
@@ -69,6 +71,7 @@ export function AnswerRulesFields({
   amountRef?: Ref<HTMLInputElement>;
   showUnit: boolean;
   allowNone?: boolean;
+  unchosen?: boolean;
 }) {
   const t = useTranslations("answerRules");
   const id = useId();
@@ -93,7 +96,7 @@ export function AnswerRulesFields({
               <input
                 type="radio"
                 name={`${id}-kind`}
-                checked={value.kind === kind}
+                checked={!unchosen && value.kind === kind}
                 onChange={() => {
                   change({ kind });
                 }}

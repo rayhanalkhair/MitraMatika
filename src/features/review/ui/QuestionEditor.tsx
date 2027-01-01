@@ -73,6 +73,7 @@ const toFields = (input: EditInput): EditFormValues => {
     return {
       type: input.type,
       keyPoints: input.keyPoints.join("\n"),
+      unit: input.unit ?? "",
       stemMd: input.stemMd,
       options: [],
       correctLabel: "A",
@@ -263,6 +264,10 @@ export function QuestionEditor({
       form: {
         ...parsedDraft.form,
         level: parsedDraft.form.level ?? saved.level,
+        // An uraian draft stored before it had a unit keeps the saved one.
+        ...(saved.unit === undefined
+          ? {}
+          : { unit: parsedDraft.form.unit ?? saved.unit }),
         figure: figureFits ? parsedDraft.form.figure : saved.figure,
       },
     };
@@ -475,6 +480,10 @@ export function QuestionEditor({
       <QuestionFields
         form={form}
         rows={saved}
+        rule={{
+          from: "stored",
+          rules: ("answerRules" in initial ? initial.answerRules : null) ?? null,
+        }}
         figure={figure}
         figureRefused={figureRefused}
         own={own}

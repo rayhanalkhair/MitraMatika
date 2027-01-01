@@ -19,6 +19,7 @@ import {
   type TestDatabase,
 } from "@/lib/db/test-harness";
 import { insertVerificationRun, seedCurriculum, type AnyDb } from "@/features/generation";
+import { toAnswerRulesValue } from "@/components/forms/answer-rules-form";
 import type { AnswerRules } from "@/lib/answer-rules";
 import {
   editFormSchemaFor,
@@ -235,10 +236,12 @@ describe("the rule an edit stores", () => {
         steps: [],
       };
       const form = editFormSchemaFor(raw);
-      expect(form.parse({ ...raw, answerRules: NEAR })).toMatchObject({
+      // The form takes what the control holds and makes the rule of it.
+      const held = toAnswerRulesValue(NEAR);
+      expect(form.parse({ ...raw, answerRules: held })).toMatchObject({
         answerRules: NEAR,
       });
-      const bad = { ...NEAR, exactness: { kind: "round", places: 7 } };
+      const bad = { ...held, kind: "round", places: 7 };
       expect(form.safeParse({ ...raw, answerRules: bad }).success).toBe(false);
     });
   });

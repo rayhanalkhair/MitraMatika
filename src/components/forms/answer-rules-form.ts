@@ -1,4 +1,5 @@
 // What the answer rule control holds while a teacher fills it in, and the rule it stands for.
+import { z } from "zod";
 import {
   readAmount,
   type AnswerRules,
@@ -13,6 +14,13 @@ export interface AnswerRulesValue {
   amount: string;
   unit: AnswerRules["unit"];
 }
+
+export const answerRulesValueSchema: z.ZodType<AnswerRulesValue> = z.object({
+  kind: z.enum(["exact", "round", "tolerance", "none"]),
+  places: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  amount: z.string(),
+  unit: z.enum(["required", "optional"]),
+});
 
 export function toAnswerRulesValue(rules: AnswerRules | null): AnswerRulesValue {
   const exactness = rules?.exactness;

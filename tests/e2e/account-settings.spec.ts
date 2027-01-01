@@ -109,9 +109,24 @@ test.describe("Settings: account card", () => {
         answersCard(page).getByRole("status").getByText("Aturan jawaban sudah disimpan."),
       ).toBeVisible();
     };
+    // A choice made before the page listens is lost, and a radio that is already checked sends no
+    // change: another one goes first, until the example follows.
+    const choose = async (first: string, names: string[], example: string) => {
+      await expect(async () => {
+        for (const name of [first, ...names]) {
+          await answersCard(page).getByRole("radio", { name }).check({ timeout: 1_000 });
+        }
+        await expect(answersCard(page).getByText(example)).toBeVisible({
+          timeout: 1_000,
+        });
+      }).toPass({ timeout: NAVIGATION_TIMEOUT });
+    };
     try {
-      await answersCard(page).getByRole("radio", { name: "Dibulatkan" }).check();
-      await answersCard(page).getByRole("radio", { name: "1 desimal" }).check();
+      await choose(
+        "Boleh selisih",
+        ["Dibulatkan", "1 desimal"],
+        "Dibulatkan sampai 1 desimal.",
+      );
       await save();
 
       await page.reload();
@@ -124,7 +139,7 @@ test.describe("Settings: account card", () => {
     } finally {
       // Put the default back for the specs that write questions.
       await openSettings(page, "answers");
-      await answersCard(page).getByRole("radio", { name: "Nilai tepat" }).check();
+      await choose("Boleh selisih", ["Nilai tepat"], "Jawaban harus tepat.");
       await save();
     }
   });

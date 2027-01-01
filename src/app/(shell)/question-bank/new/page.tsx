@@ -8,6 +8,7 @@ import { requireAllowedUser } from "@/features/auth";
 import { getCurriculum } from "@/features/curriculum";
 import { UnavailableNotice } from "@/features/curriculum/ui/UnavailableNotice";
 import { NewQuestionForm } from "@/features/review/ui/NewQuestionForm";
+import { loadAnswerDefaults } from "@/features/settings";
 import { GRADES } from "@/lib/grades";
 import { logger } from "@/lib/logger";
 
@@ -42,8 +43,11 @@ async function loadTopics() {
 }
 
 export default async function NewQuestionPage() {
-  await requireAllowedUser();
-  const topics = await loadTopics();
+  const { userId } = await requireAllowedUser();
+  const [topics, answerDefaults] = await Promise.all([
+    loadTopics(),
+    loadAnswerDefaults(userId),
+  ]);
   const t = await getTranslations("review.own");
   const bankT = await getTranslations("bank");
   return (
@@ -59,7 +63,7 @@ export default async function NewQuestionPage() {
         <PageHeader title={t("title")} description={t("description")} />
       </div>
       {topics && topics.length > 0 ? (
-        <NewQuestionForm topics={topics} />
+        <NewQuestionForm topics={topics} answerDefaults={answerDefaults} />
       ) : (
         <UnavailableNotice kind={topics ? "empty" : "error"} />
       )}

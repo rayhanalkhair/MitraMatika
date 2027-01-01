@@ -13,11 +13,14 @@ export function RegenerateConfirmDialog({
   open,
   // The type has a part no check covers, so the new version can never pass.
   unchecked,
+  // The type has an answer rule, which the new version gets from the teacher's default.
+  rules,
   onOpenChange,
   onConfirm,
 }: {
   open: boolean;
   unchecked: boolean;
+  rules: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 }) {
@@ -38,6 +41,7 @@ export function RegenerateConfirmDialog({
           </Dialog.Title>
           <Dialog.Description className="text-sm">
             {t(unchecked ? "unchecked" : "checked")}
+            {rules && ` ${t("rules")}`}
           </Dialog.Description>
           <div className="flex flex-wrap justify-end gap-3">
             <Dialog.Close

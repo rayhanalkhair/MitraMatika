@@ -21,7 +21,10 @@ export const minStatements = (variant: ComplexVariant) =>
 
 /** What a change of type keeps. */
 export type Kept = Partial<
-  Pick<EditFormValues, "stemMd" | "explanationMd" | "steps" | "level">
+  Pick<
+    EditFormValues,
+    "stemMd" | "explanationMd" | "steps" | "level" | "unit" | "answerRules"
+  >
 >;
 
 export function blankQuestion(
@@ -38,6 +41,11 @@ export function blankQuestion(
     steps: kept.steps ?? [],
     level: kept.level ?? "",
   };
+  // Only the two written types have a unit and an answer rule.
+  const written = {
+    unit: kept.unit ?? "",
+    ...(kept.answerRules ? { answerRules: kept.answerRules } : {}),
+  };
   switch (type) {
     case "multiple_choice":
       return { ...common, options: blankOptions(), correctLabel: NO_KEY };
@@ -51,9 +59,9 @@ export function blankQuestion(
         reasonLabel: NO_KEY,
       };
     case "short_answer":
-      return { ...common, type, accepted: "", unit: "" };
+      return { ...common, type, accepted: "", ...written };
     case "essay":
-      return { ...common, type, keyPoints: "" };
+      return { ...common, type, keyPoints: "", ...written };
     case "complex_choice":
       return {
         ...common,

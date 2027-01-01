@@ -15,11 +15,14 @@ export function EssayFields({
   saved,
   errorText,
   answerPreview,
+  children,
 }: {
   register: UseFormRegister<EditFormValues>;
   saved: Pick<EditFormValues, "answerDisplayMd" | "keyPoints">;
   errorText: (name: string, limit: number, required?: string) => string | undefined;
   answerPreview: ReactNode;
+  /** What follows the model answer: its unit and answer rule. */
+  children: ReactNode;
 }) {
   const t = useTranslations("review.edit");
   const base = useId();
@@ -57,6 +60,7 @@ export function EssayFields({
         </Field>
         {answerPreview}
       </div>
+      {children}
       <Field
         id={pointsId}
         label={t("keyPoints")}

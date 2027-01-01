@@ -18,6 +18,7 @@ import { MathText } from "@/components/math/MathText";
 import { splitMath } from "@/components/math/split-math";
 import { destructiveTextClass } from "@/components/ui/destructive";
 import type { FigureSpec } from "@/features/figures/spec";
+import type { AnswerRules } from "@/lib/answer-rules";
 import { withPlainMath } from "@/lib/math/plain-math";
 import { cn } from "@/lib/utils";
 import {
@@ -26,6 +27,7 @@ import {
   type EditFormValues,
   type EditInput,
 } from "../schema/edit-input";
+import { AnswerRuleFold } from "./editors/answer-rules";
 import { ComplexChoiceFields } from "./editors/complex-choice";
 import { EssayFields } from "./editors/essay";
 import { FigureFields } from "./editors/figure";
@@ -33,6 +35,7 @@ import { MatchingFields } from "./editors/matching";
 import type { RowControls } from "./editors/row-controls";
 import { ShortAnswerFields } from "./editors/short-answer";
 import { TwoTierReasonFields } from "./editors/two-tier";
+import { UnitField } from "./editors/unit";
 
 const optionPath = (index: number) =>
   `options.${String(index)}.textMd` as `options.${number}.textMd`;
@@ -76,6 +79,7 @@ function Preview({ text = "", own }: { text?: string; own: boolean }) {
 export function QuestionFields({
   form,
   rows,
+  rule,
   figure,
   figureRefused = false,
   own = false,
@@ -85,6 +89,8 @@ export function QuestionFields({
   form: UseFormReturn<EditFormValues, unknown, EditInput>;
   /** What is drawn: the type, how many rows of each kind, and the text they start with. */
   rows: EditFormValues;
+  /** What the answer rule starts from: the saved question's, or the teacher's default. */
+  rule: { from: "stored" | "default"; rules: AnswerRules | null };
   figure?: FigureSpec;
   figureRefused?: boolean;
   /**
@@ -97,6 +103,7 @@ export function QuestionFields({
   onStepsChange: () => void;
 }) {
   const t = useTranslations("review.edit");
+  const tRules = useTranslations("answerRules");
   const base = useId();
   const short = rows.type === "short_answer";
   const complex = rows.type === "complex_choice";
@@ -106,7 +113,7 @@ export function QuestionFields({
   // The answer tier of a two-tier question is edited like a pilihan ganda.
   const multipleChoice = rows.type === undefined || twoTier;
   const { register, control } = form;
-  const { errors } = useFormState({ control });
+  const { errors, submitCount, isSubmitted } = useFormState({ control });
   const {
     fields: stepFields,
     append,
@@ -118,6 +125,7 @@ export function QuestionFields({
     keyName: "fieldKey",
   });
   const values = useWatch({ control });
+  const answerRules = useWatch({ control, name: "answerRules" });
 
   /**
    * The text of a field's error, saying which problem it is: the server's "math" refusal, an
@@ -155,6 +163,23 @@ export function QuestionFields({
   const optionTexts = values.options ?? [];
   const stepTexts = values.steps ?? [];
   const atStepLimit = stepFields.length >= EDIT_LIMITS.maxSteps;
+  const ruleFold = (
+    <AnswerRuleFold
+      start={rule}
+      value={answerRules}
+      unit={values.unit}
+      amountError={
+        get(errors, "answerRules.amount") ? tRules("amountInvalid") : undefined
+      }
+      attempt={submitCount}
+      onChange={(next) => {
+        form.setValue("answerRules", next, {
+          shouldDirty: true,
+          shouldValidate: isSubmitted,
+        });
+      }}
+    />
+  );
 
   return (
     <>
@@ -291,7 +316,10 @@ export function QuestionFields({
           saved={rows}
           errorText={errorText}
           answerPreview={<Preview text={values.answerDisplayMd} own={own} />}
-        />
+        >
+          <UnitField register={register} saved={rows.unit} errorText={errorText} />
+          {ruleFold}
+        </EssayFields>
       )}
 
       {twoTier && (
@@ -334,7 +362,9 @@ export function QuestionFields({
       )}
 
       {short && (
-        <ShortAnswerFields register={register} saved={rows} errorText={errorText} />
+        <ShortAnswerFields register={register} saved={rows} errorText={errorText}>
+          {ruleFold}
+        </ShortAnswerFields>
       )}
 
       <div className="flex min-w-0 flex-col gap-2">

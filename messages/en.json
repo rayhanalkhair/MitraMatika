@@ -933,6 +933,7 @@
         "title": "Regenerate a saved question?",
         "checked": "If the new version does not pass the checks, this question leaves the question bank and goes back to review. If it passes, it replaces the version in the question bank.",
         "unchecked": "Part of this question type cannot be checked by machine. Once the new version is made, the question will leave the question bank and go back to review.",
+        "rules": "The answer rule is fitted to your default again.",
         "cancel": "Cancel",
         "submit": "Yes, regenerate"
       },
@@ -1272,6 +1273,10 @@
     }
   },
   "answerRules": {
+    "title": "Answer rule",
+    "notSet": "Not set",
+    "fromDefault": "This is your default rule. If you do not change it, the app fits it to the answer you write.",
+    "defaultUnknown": "Your default rule cannot be loaded right now. If you do not choose one here, the app applies it when the question is saved.",
     "exactness": "Answer precision",
     "kinds": {
       "exact": "Exact value",

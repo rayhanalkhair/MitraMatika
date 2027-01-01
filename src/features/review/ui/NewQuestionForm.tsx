@@ -22,6 +22,7 @@ import { HintTip } from "@/components/ui/hint-tip";
 import { Modal } from "@/components/ui/modal";
 import { QUESTION_KIND_ICONS } from "@/components/ui/question-kind-icons";
 import { Select } from "@/components/ui/select";
+import type { AnswerRules } from "@/lib/answer-rules";
 import { useFocusFirstInvalid } from "@/lib/forms/focus-first-invalid";
 import { useLeaveGuard } from "@/lib/forms/use-leave-guard";
 import { DEFAULT_GRADE, GRADE_KEY, GRADES, type Grade } from "@/lib/grades";
@@ -133,7 +134,13 @@ type Failure = "generic" | "signedOut" | "dailyLimit" | "invalid" | "invalidMath
 const CARD = "flex min-w-0 flex-col gap-4 rounded-lg border bg-card p-4 shadow-card";
 const noSubscription = () => () => undefined;
 
-export function NewQuestionForm({ topics }: { topics: OwnTopic[] }) {
+interface Props {
+  topics: OwnTopic[];
+  /** The teacher's default answer rule; null when it could not be loaded. */
+  answerDefaults: AnswerRules | null;
+}
+
+export function NewQuestionForm(props: Props) {
   const t = useTranslations("review.own");
   // Storage exists only in the browser, so the form is drawn there.
   const hydrated = useSyncExternalStore(
@@ -142,7 +149,7 @@ export function NewQuestionForm({ topics }: { topics: OwnTopic[] }) {
     () => false,
   );
   return hydrated ? (
-    <WritingForm topics={topics} />
+    <WritingForm {...props} />
   ) : (
     <p role="status" className="text-sm text-muted-foreground">
       {t("loading")}
@@ -150,7 +157,7 @@ export function NewQuestionForm({ topics }: { topics: OwnTopic[] }) {
   );
 }
 
-function WritingForm({ topics }: { topics: OwnTopic[] }) {
+function WritingForm({ topics, answerDefaults }: Props) {
   const t = useTranslations("review.own");
   const tEdit = useTranslations("review.edit");
   const tReview = useTranslations("review");
@@ -242,8 +249,8 @@ function WritingForm({ topics }: { topics: OwnTopic[] }) {
 
   const changeType = (next: EnabledQuestionType, variant?: ComplexVariant) => {
     clearNotices();
-    const { stemMd, explanationMd, steps, level } = form.getValues();
-    const kept = { stemMd, explanationMd, steps, level };
+    const { stemMd, explanationMd, steps, level, unit, answerRules } = form.getValues();
+    const kept = { stemMd, explanationMd, steps, level, unit, answerRules };
     startWith(blankQuestion(next, variant ?? values.variant, kept));
   };
 
@@ -587,6 +594,7 @@ function WritingForm({ topics }: { topics: OwnTopic[] }) {
           key={`${type}-${values.variant ?? ""}-${String(generation)}`}
           form={form}
           rows={values}
+          rule={{ from: "default", rules: answerDefaults }}
           own
           rowControls={rowControls}
           onStepsChange={clearNotices}

@@ -933,6 +933,7 @@
         "title": "Buat ulang soal yang sudah disimpan?",
         "checked": "Bila versi baru tidak lolos pemeriksaan, soal ini keluar dari Bank Soal dan kembali ke peninjauan. Bila lolos, versi baru menggantikan versi di Bank Soal.",
         "unchecked": "Jenis soal ini punya bagian yang tidak bisa diperiksa mesin. Setelah versi baru dibuat, soal akan keluar dari Bank Soal dan kembali ke peninjauan.",
+        "rules": "Aturan jawaban disesuaikan lagi dengan aturan awal Anda.",
         "cancel": "Batal",
         "submit": "Ya, buat ulang"
       },
@@ -1272,6 +1273,10 @@
     }
   },
   "answerRules": {
+    "title": "Aturan jawaban",
+    "notSet": "Belum diatur",
+    "fromDefault": "Ini aturan awal Anda. Kalau tidak diubah, aplikasi menyesuaikannya dengan jawaban yang Anda tulis.",
+    "defaultUnknown": "Aturan awal Anda tidak bisa dimuat sekarang. Kalau tidak dipilih di sini, aplikasi memakainya saat soal disimpan.",
     "exactness": "Ketepatan jawaban",
     "kinds": {
       "exact": "Nilai tepat",
