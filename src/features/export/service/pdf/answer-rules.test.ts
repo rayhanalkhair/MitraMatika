@@ -52,7 +52,8 @@ function expectInsideMargins(page: PdfPage) {
   expect(overlaps(page)).toEqual([]);
 }
 
-const LONGEST = "Boleh selisih sampai 123456789,25. Satuan tidak wajib ditulis.";
+const LONG_UNIT = "sentimeter kubik per sentimeter persegi";
+const LONGEST = `Boleh selisih sampai 123456789,25. Satuan wajib ditulis: ${LONG_UNIT}.`;
 
 describe.each(SHEETS)("answer rules on %s in %s", (paperSize, font) => {
   const sheet = { ...template, paperSize, font };
@@ -67,10 +68,10 @@ describe.each(SHEETS)("answer rules on %s in %s", (paperSize, font) => {
             i1: shortVersion("Berapa jaraknya?", {
               answerDisplayMd: "123.456.789,25 sentimeter dari titik pusat lingkaran",
               accepted: ["1.234.567,8925 meter"],
-              unit: "cm",
+              unit: LONG_UNIT,
               answerRules: {
                 exactness: { kind: "tolerance", amount: "123456789.25" },
-                unit: "optional",
+                unit: "required",
               },
             }),
           },
@@ -111,7 +112,9 @@ describe.each(SHEETS)("answer rules on %s in %s", (paperSize, font) => {
       const key = await readPages((await renderForTest(doc, "key")).bytes);
       key.forEach(expectInsideMargins);
       const keyText = key.map((page) => joined(page.items)).join(" ");
-      expect(keyText).toContain("Dibulatkan ke satuan terdekat. Satuan wajib ditulis.");
+      expect(keyText).toContain(
+        "Dibulatkan ke satuan terdekat. Satuan wajib ditulis: cm².",
+      );
       expect(keyText).toContain("Jawaban harus tepat.");
 
       const paper = await readPages((await renderForTest(doc, "paper")).bytes);

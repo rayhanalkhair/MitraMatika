@@ -52,7 +52,7 @@ describe("the rule of an isian singkat", () => {
       "cm",
       "(tulis satuannya)",
       undefined,
-      "Jawaban harus tepat. Satuan wajib ditulis.",
+      "Jawaban harus tepat. Satuan wajib ditulis: cm.",
     ],
     [
       "exact, unit optional",
@@ -69,7 +69,7 @@ describe("the rule of an isian singkat", () => {
       "cm",
       "(tulis satuannya)",
       "Bulatkan ke satuan terdekat.",
-      "Dibulatkan ke satuan terdekat. Satuan wajib ditulis.",
+      "Dibulatkan ke satuan terdekat. Satuan wajib ditulis: cm.",
     ],
     [
       "rounded, unit optional",
@@ -93,7 +93,7 @@ describe("the rule of an isian singkat", () => {
       "cm",
       "(tulis satuannya)",
       undefined,
-      "Boleh selisih sampai 0,5. Satuan wajib ditulis.",
+      "Boleh selisih sampai 0,5. Satuan wajib ditulis: cm.",
     ],
     [
       "a tolerance, no unit",
@@ -178,7 +178,7 @@ describe("rules in the HTML", () => {
     expect(rows).toHaveLength(5);
     expect(rows[0]).not.toContain("<small>");
     expect(rows[1]).toContain(
-      "7,07<br><small>Dibulatkan sampai 2 desimal. Satuan wajib ditulis.</small></td>",
+      "7,07<br><small>Dibulatkan sampai 2 desimal. Satuan wajib ditulis: cm.</small></td>",
     );
     expect(rows[2]).toContain(
       "31,4<br><small>Boleh selisih sampai 0,5. Satuan tidak wajib ditulis.</small></td>",
@@ -187,7 +187,7 @@ describe("rules in the HTML", () => {
     // The uraian: under its model answer below the table, not in the table.
     expect(rows[4]).not.toContain("<small>");
     expect(key).toContain(
-      '<p class="extra">Jawaban model.</p><p class="extra">Dibulatkan ke satuan terdekat. Satuan wajib ditulis.</p><p class="extra">Poin penilaian:</p>',
+      '<p class="extra">Jawaban model.</p><p class="extra">Dibulatkan ke satuan terdekat. Satuan wajib ditulis: cm².</p><p class="extra">Poin penilaian:</p>',
     );
     expect(key.match(/Dibulatkan ke satuan terdekat\./g)).toHaveLength(1);
     expect(essayKeys(doc)[0].keyPoints).toEqual(["Poin satu.", "Poin dua."]);

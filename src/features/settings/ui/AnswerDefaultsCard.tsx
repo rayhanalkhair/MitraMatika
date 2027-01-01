@@ -93,7 +93,7 @@ export function AnswerDefaultsCard({ rules }: { rules: AnswerRules }) {
                 errors.answer?.amount ? t("answerRules.amountInvalid") : undefined
               }
               amountRef={field.ref}
-              showUnit
+              unit="cm"
             />
           )}
         />

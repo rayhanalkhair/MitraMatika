@@ -78,7 +78,7 @@ export function AnswerRuleFold({
             value={value ?? toAnswerRulesValue(start.rules)}
             onChange={onChange}
             amountError={amountError}
-            showUnit={Boolean(unit?.trim())}
+            unit={unit}
             allowNone
             unchosen={untouchedDefault && !start.rules}
           />

@@ -432,10 +432,10 @@ describe("answer rules", () => {
     [
       "key",
       [
-        ["Dibulatkan sampai 2 desimal. Satuan wajib ditulis.", 1],
+        ["Dibulatkan sampai 2 desimal. Satuan wajib ditulis: cm.", 1],
         ["Boleh selisih sampai 0,5. Satuan tidak wajib ditulis.", 1],
         ["Jawaban harus tepat.", 1],
-        ["Dibulatkan ke satuan terdekat. Satuan wajib ditulis.", 1],
+        ["Dibulatkan ke satuan terdekat. Satuan wajib ditulis: cm².", 1],
         ["Bulatkan", 0],
         ["tulis satuannya", 0],
       ],
@@ -478,8 +478,10 @@ describe("answer rules", () => {
     async () => {
       const lines = (await wordParagraphs("key")).map((p) => p.text);
       const under = (rule: string) => lines[lines.indexOf(rule) - 1];
-      expect(under("Dibulatkan sampai 2 desimal. Satuan wajib ditulis.")).toBe("7,07");
-      expect(under("Dibulatkan ke satuan terdekat. Satuan wajib ditulis.")).toBe(
+      expect(under("Dibulatkan sampai 2 desimal. Satuan wajib ditulis: cm.")).toBe(
+        "7,07",
+      );
+      expect(under("Dibulatkan ke satuan terdekat. Satuan wajib ditulis: cm².")).toBe(
         "Jawaban model.",
       );
     },

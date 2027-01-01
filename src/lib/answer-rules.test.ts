@@ -62,12 +62,35 @@ describe("reading a stored rule", () => {
 describe("the sentence in the key", () => {
   it.each<[AnswerRules, string | null, string]>([
     [exact, null, "Jawaban harus tepat."],
-    [exact, "cm", "Jawaban harus tepat. Satuan wajib ditulis."],
+    [exact, "cm", "Jawaban harus tepat. Satuan wajib ditulis: cm."],
     [round(0), null, "Dibulatkan ke satuan terdekat."],
     [round(2), "  ", "Dibulatkan sampai 2 desimal."],
     [within("0.5"), "cm", "Boleh selisih sampai 0,5. Satuan tidak wajib ditulis."],
   ])("says %o with unit %s", (rules, unit, sentence) => {
     expect(keyRuleSentence(rules, unit)).toBe(sentence);
+  });
+
+  // The paper asks for the unit without naming it, so the key does.
+  it.each([
+    ["cm^2", "cm²"],
+    ["$\\text{cm}^{3}$", "cm³"],
+    ["$\\mathrm{m}^2$", "m²"],
+    ["km/jam", "km/jam"],
+    ["$^\\circ$", "°"],
+    ["\\%", "%"],
+    [" ekor ", "ekor"],
+  ])("names the unit %s as %s", (unit, name) => {
+    expect(keyRuleSentence(exact, unit)).toBe(
+      `Jawaban harus tepat. Satuan wajib ditulis: ${name}.`,
+    );
+  });
+
+  it("does not print a unit that only a formula can show", () => {
+    for (const unit of ["$\\frac{m}{s}$", "m^4", "x_1"]) {
+      expect(keyRuleSentence(exact, unit)).toBe(
+        "Jawaban harus tepat. Satuan wajib ditulis.",
+      );
+    }
   });
 
   it("is none without a rule", () => {

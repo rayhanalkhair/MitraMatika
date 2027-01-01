@@ -148,7 +148,7 @@ describe("NewQuestionForm, answer rule", () => {
     expect(screen.queryByRole("group", { name: "Satuan jawaban" })).toBeNull();
     await user.type(field("Satuan"), "cm");
     expect(
-      within(fold()).getByText("Jawaban harus tepat. Satuan wajib ditulis."),
+      within(fold()).getByText("Jawaban harus tepat. Satuan wajib ditulis: cm."),
     ).toBeDefined();
     await user.click(radio("Boleh tidak ditulis"));
     expect(
@@ -294,7 +294,7 @@ describe("NewQuestionForm, answer rule", () => {
     await user.click(radio("Uraian"));
     expect(field("Satuan")).toHaveProperty("value", "cm");
     expect(
-      within(fold()).getByText("Dibulatkan sampai 2 desimal. Satuan wajib ditulis."),
+      within(fold()).getByText("Dibulatkan sampai 2 desimal. Satuan wajib ditulis: cm."),
     ).toBeDefined();
     await user.type(field("Jawaban model"), "Hasilnya 7,33.");
     await user.type(field("Poin penilaian"), "Membagi dengan benar{Enter}Menulis hasil");

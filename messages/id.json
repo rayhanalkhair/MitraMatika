@@ -1305,8 +1305,8 @@
       "required": "Harus ditulis",
       "optional": "Boleh tidak ditulis"
     },
-    "inKey": "Di kunci jawaban:",
-    "onPaper": "Di lembar soal:"
+    "inKey": "Contoh di kunci jawaban:",
+    "onPaper": "Contoh di lembar soal:"
   },
   "settings": {
     "heading": "Pengaturan",

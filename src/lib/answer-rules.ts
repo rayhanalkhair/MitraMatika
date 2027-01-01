@@ -95,6 +95,20 @@ function exactnessSentence(exactness: Exactness): string {
   }
 }
 
+/** A unit in plain text ("cm²"); empty when only a formula can show it. */
+function unitWords(unit: string): string {
+  const text = unit
+    .replace(/\\(?:text|mathrm)\s*\{([^{}]*)\}/g, "$1")
+    .replace(/\^\s*\{?\s*\\circ\s*\}?/g, "°")
+    .replace(/\^\s*\{?\s*2\s*\}?(?!\d)/g, "²")
+    .replace(/\^\s*\{?\s*3\s*\}?(?!\d)/g, "³")
+    .replace(/\\%/g, "%")
+    .replace(/\\[,;:! ]|[$~]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return /[\\{}^_]/.test(text) ? "" : text;
+}
+
 /** What the key states; `unit` is the question's unit, if it has one. */
 export function keyRuleSentence(
   rules: AnswerRules | null,
@@ -103,8 +117,10 @@ export function keyRuleSentence(
   if (!rules) return null;
   const exactness = exactnessSentence(rules.exactness);
   if (!unit?.trim()) return exactness;
-  const required = rules.unit === "required" ? "wajib" : "tidak wajib";
-  return `${exactness} Satuan ${required} ditulis.`;
+  if (rules.unit === "optional") return `${exactness} Satuan tidak wajib ditulis.`;
+  // The paper asks for the unit without naming it, so the key does.
+  const name = unitWords(unit);
+  return `${exactness} Satuan wajib ditulis${name ? `: ${name}` : ""}.`;
 }
 
 /** The line the student paper adds under a question; `texts` are its stem and stimulus. */

@@ -1305,8 +1305,8 @@
       "required": "Must be written",
       "optional": "May be left out"
     },
-    "inKey": "In the answer key:",
-    "onPaper": "On the question sheet:"
+    "inKey": "Example in the answer key:",
+    "onPaper": "Example on the question sheet:"
   },
   "settings": {
     "heading": "Settings",

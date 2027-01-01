@@ -53,7 +53,7 @@ function Chips<T extends string | number>({
 
 /**
  * How exact an answer must be and whether its unit counts, with an example of what will be
- * printed. `allowNone` adds the choice of having no rule; `showUnit` is for an answer with a unit;
+ * printed. `allowNone` adds the choice of having no rule; `unit` is the answer's own, if any;
  * `unchosen` marks no choice, for when the rule that will apply is not known.
  */
 export function AnswerRulesFields({
@@ -61,7 +61,7 @@ export function AnswerRulesFields({
   onChange,
   amountError,
   amountRef,
-  showUnit,
+  unit,
   allowNone = false,
   unchosen = false,
 }: {
@@ -69,7 +69,7 @@ export function AnswerRulesFields({
   onChange: (value: AnswerRulesValue) => void;
   amountError?: string;
   amountRef?: Ref<HTMLInputElement>;
-  showUnit: boolean;
+  unit: string | null | undefined;
   allowNone?: boolean;
   unchosen?: boolean;
 }) {
@@ -82,7 +82,7 @@ export function AnswerRulesFields({
   const rules = toAnswerRules(value);
   const printed = rules === "invalidAmount" ? null : rules;
   const examples = [
-    { label: t("inKey"), sentence: keyRuleSentence(printed, showUnit ? "cm" : null) },
+    { label: t("inKey"), sentence: keyRuleSentence(printed, unit) },
     { label: t("onPaper"), sentence: paperRoundingSentence(printed) },
   ].filter((example) => example.sentence !== null);
 
@@ -160,16 +160,16 @@ export function AnswerRulesFields({
           </div>
         ))}
       </fieldset>
-      {showUnit && value.kind !== "none" && (
+      {unit?.trim() && value.kind !== "none" && (
         <fieldset className="min-w-0">
           <legend className={legendClass}>{t("unit")}</legend>
           <Chips
             name={`${id}-unit`}
             options={UNITS}
             selected={value.unit}
-            label={(unit) => t(`units.${unit}`)}
-            onSelect={(unit) => {
-              change({ unit });
+            label={(choice) => t(`units.${choice}`)}
+            onSelect={(choice) => {
+              change({ unit: choice });
             }}
           />
         </fieldset>

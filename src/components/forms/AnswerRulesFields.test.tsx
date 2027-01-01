@@ -12,14 +12,14 @@ afterEach(cleanup);
 
 type Props = Partial<Parameters<typeof AnswerRulesFields>[0]>;
 
-function Harness({ value: initial, onChange, showUnit = true, ...props }: Props) {
+function Harness({ value: initial, onChange, unit = "cm", ...props }: Props) {
   const [value, setValue] = useState<AnswerRulesValue>(
     initial ?? toAnswerRulesValue({ exactness: { kind: "exact" }, unit: "required" }),
   );
   return (
     <AnswerRulesFields
       {...props}
-      showUnit={showUnit}
+      unit={unit}
       value={value}
       onChange={(next) => {
         setValue(next);
@@ -123,19 +123,19 @@ describe("AnswerRulesFields", () => {
       expect.objectContaining({ unit: "optional" }),
     );
     expect(example()).toEqual([
-      "Di kunci jawaban: Jawaban harus tepat. Satuan tidak wajib ditulis.",
+      "Contoh di kunci jawaban: Jawaban harus tepat. Satuan tidak wajib ditulis.",
     ]);
   });
 
   it("shows how the key and the paper will read, in Indonesian in every language", async () => {
     renderWithIntl(<Harness />, { locale: "en" });
     expect(example()).toEqual([
-      "In the answer key: Jawaban harus tepat. Satuan wajib ditulis.",
+      "Example in the answer key: Jawaban harus tepat. Satuan wajib ditulis: cm.",
     ]);
     await userEvent.click(radio("Rounded"));
     expect(example()).toEqual([
-      "In the answer key: Dibulatkan sampai 2 desimal. Satuan wajib ditulis.",
-      "On the question sheet: Bulatkan sampai 2 desimal.",
+      "Example in the answer key: Dibulatkan sampai 2 desimal. Satuan wajib ditulis: cm.",
+      "Example on the question sheet: Bulatkan sampai 2 desimal.",
     ]);
   });
 
@@ -145,14 +145,14 @@ describe("AnswerRulesFields", () => {
     expect(example()).toEqual([]);
     await userEvent.type(amount()!, "0,5");
     expect(example()).toEqual([
-      "Di kunci jawaban: Boleh selisih sampai 0,5. Satuan wajib ditulis.",
+      "Contoh di kunci jawaban: Boleh selisih sampai 0,5. Satuan wajib ditulis: cm.",
     ]);
   });
 
   it("leaves the unit out altogether for a question without one", () => {
-    show({ showUnit: false });
+    show({ unit: "  " });
     expect(screen.queryByRole("group", { name: "Satuan jawaban" })).toBeNull();
-    expect(example()).toEqual(["Di kunci jawaban: Jawaban harus tepat."]);
+    expect(example()).toEqual(["Contoh di kunci jawaban: Jawaban harus tepat."]);
   });
 
   it("ties the error to the amount and hands out its input", () => {
