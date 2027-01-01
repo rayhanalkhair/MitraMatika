@@ -303,6 +303,33 @@ test.describe("every built type in one request", () => {
     await short.getByRole("button", { name: "Kunci dan pembahasan" }).click();
     await expect(short.getByText("202,0", { exact: true })).toBeVisible();
 
+    // A change of the answer rule alone saves too.
+    await short.getByRole("button", { name: "Lainnya untuk soal 3" }).click();
+    await page.getByRole("menuitem", { name: "Ubah soal" }).click();
+    const rule = page.getByRole("button", { name: /^Aturan jawaban/ });
+    await expect(async () => {
+      if ((await rule.getAttribute("aria-expanded")) !== "true") await rule.click();
+      // A radio that is already checked sends no change, so another one goes first.
+      await page.getByRole("radio", { name: "Nilai tepat" }).check({ timeout: 1_000 });
+      await page.getByRole("radio", { name: "Boleh selisih" }).check({ timeout: 1_000 });
+      await page.getByLabel("Selisih paling besar").fill("0,5", { timeout: 1_000 });
+      await expect(rule).toContainText("Boleh selisih sampai 0,5.", { timeout: 1_000 });
+    }).toPass({ timeout: NAVIGATION_TIMEOUT });
+    await page.getByRole("button", { name: "Simpan versi baru" }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
+    await waitForReviewReady(page, 9);
+    const keyFold = short.getByRole("button", { name: "Kunci dan pembahasan" });
+    if ((await keyFold.getAttribute("aria-expanded")) !== "true") await keyFold.click();
+    await expect(short.getByText(/^Boleh selisih sampai 0,5\./)).toBeVisible();
+    await short.getByRole("button", { name: "Lainnya untuk soal 3" }).click();
+    await page.getByRole("menuitem", { name: "Ubah soal" }).click();
+    await expect(rule).toContainText("Boleh selisih sampai 0,5.", {
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await page.getByRole("button", { name: "Batal" }).click();
+    await page.waitForURL(/\/generate\/[0-9a-f-]{36}/, { timeout: NAVIGATION_TIMEOUT });
+    await waitForReviewReady(page, 9);
+
     // An edit of a statement of a PG kompleks does the same.
     await statements.getByRole("button", { name: "Lainnya untuk soal 6" }).click();
     await page.getByRole("menuitem", { name: "Ubah soal" }).click();

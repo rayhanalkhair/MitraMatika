@@ -223,6 +223,16 @@ export const bodyMarkdown = (item: ExportItem): string[] =>
     two_tier: twoTierBodyMarkdown,
   });
 
+/** The lines under an uraian's model answer on the key: its rule, then the key points. */
+export const essayKeyLines = (key: EssayKey): string[] => [
+  ...(key.rule ? [key.rule] : []),
+  ...keyPointLines(key),
+];
+
+/** What the paper adds under a question's stem: the rounding it asks for. */
+export const roundingLine = (item: ExportItem): string | undefined =>
+  item.type === "short_answer" || item.type === "essay" ? item.roundingLine : undefined;
+
 /** The Markdown lines the solutions print under the answer: key points, or the reason. */
 export function solutionExtras(item: ExportItem): string[] {
   if (item.type === "essay") return keyPointLines(item);
@@ -429,6 +439,8 @@ export interface KeyRow {
   rich: boolean;
   /** Under the answer: what each part is worth, on a type with partial credit. */
   note?: string;
+  /** Under the answer of an isian singkat: how it is judged. */
+  rule?: string;
 }
 
 /** The answer key rows, in paper order: the same numbers the paper prints. */
@@ -446,6 +458,7 @@ export function keyRows(doc: ExportDocument): KeyRow[] {
         : {}),
       ...(item.type === "matching" ? { note: matchingShare(item, item.points) } : {}),
       ...(item.type === "two_tier" ? { note: twoTierShare(item.points) } : {}),
+      ...(item.type === "short_answer" && item.ruleLine ? { rule: item.ruleLine } : {}),
     }))
     .sort((a, b) => a.number - b.number);
 }
@@ -454,6 +467,8 @@ export interface EssayKey {
   number: number;
   answerMd: string;
   keyPoints: string[];
+  /** Under the model answer: how it is judged. */
+  rule?: string;
 }
 
 /** The model answers and key points printed under the key table, in paper order. */
@@ -462,7 +477,14 @@ export function essayKeys(doc: ExportDocument): EssayKey[] {
     .flatMap((section) => section.items)
     .flatMap((item) =>
       item.type === "essay"
-        ? [{ number: item.number, answerMd: item.answerMd, keyPoints: item.keyPoints }]
+        ? [
+            {
+              number: item.number,
+              answerMd: item.answerMd,
+              keyPoints: item.keyPoints,
+              ...(item.ruleLine ? { rule: item.ruleLine } : {}),
+            },
+          ]
         : [],
     )
     .sort((a, b) => a.number - b.number);

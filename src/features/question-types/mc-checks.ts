@@ -14,6 +14,7 @@ export type StructuralFindingCode =
   | "mistake_note_missing"
   | "answer_not_evaluable"
   | "accepted_not_equal"
+  | "rule_not_as_asked"
   | "steps_missing"
   | "statement_count"
   | "key_point_count"

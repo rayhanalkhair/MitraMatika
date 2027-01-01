@@ -1394,6 +1394,28 @@ describe("GenerationForm with the real topic picker", () => {
       await userEvent.type(pagesBox(), pages);
     };
 
+    // The lookup waits for `answer`: on a busy computer it could finish before the next click.
+    const holdLookup = () => {
+      let resolve: (result: MaterialTopicResult) => void = () => undefined;
+      lookupMock.fn.mockImplementationOnce(
+        () => new Promise((settle) => (resolve = settle)),
+      );
+      return {
+        asked: () =>
+          waitFor(() => {
+            expect(lookupMock.fn).toHaveBeenCalledTimes(1);
+          }),
+        answer: () =>
+          act(async () => {
+            resolve({
+              ok: true,
+              topic: { stableKey: "spldv", title: "SPLDV", element: "Aljabar" },
+            });
+            await Promise.resolve();
+          }),
+      };
+    };
+
     it("finds the topic instead of showing the cascade, and posts it", async () => {
       renderWithIntl(<Page materials={MATERIALS} />);
       await userEvent.click(screen.getByRole("radio", { name: "Dari materi" }));
@@ -1589,10 +1611,13 @@ describe("GenerationForm with the real topic picker", () => {
     });
 
     it("waits for the topic when Lanjut is pressed early, then continues", async () => {
+      const lookup = holdLookup();
       renderWithIntl(<Page materials={MATERIALS} />);
       await pickMaterial();
       await next();
+      await lookup.asked();
       expect(heading()).toBeNull();
+      await lookup.answer();
       await waitFor(() => {
         expect(heading()).not.toBeNull();
       });
@@ -1600,12 +1625,14 @@ describe("GenerationForm with the real topic picker", () => {
     });
 
     it("does not move on by itself once the teacher changed what was waited for", async () => {
+      const lookup = holdLookup();
       renderWithIntl(<Page materials={MATERIALS} />);
       await choosePythagoras();
       await pickMaterial();
       await next();
+      await lookup.asked();
       await userEvent.click(screen.getByRole("radio", { name: "Topik kurikulum" }));
-      await act(() => Promise.resolve());
+      await lookup.answer();
       expect(heading()).toBeNull();
     });
 

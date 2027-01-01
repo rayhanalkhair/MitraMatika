@@ -10,6 +10,12 @@ import {
   type ComplexVariant,
   type OptionLabel,
 } from "@/lib/question-types";
+import {
+  answerRulesValueSchema,
+  toAnswerRules,
+  type AnswerRulesValue,
+} from "@/components/forms/answer-rules-form";
+import { answerRulesSchema, type AnswerRules } from "@/lib/answer-rules";
 import { asTyped, PLAIN_MATH_MAX, withPlainMath } from "@/lib/math/plain-math";
 
 export type { OptionLabel };
@@ -44,6 +50,8 @@ export interface ShortAnswerEditInput {
   explanationMd: string;
   steps: string[];
   level?: CognitiveLevel | null;
+  // null for no rule. Left out, the stored rule stays.
+  answerRules?: AnswerRules | null;
 }
 
 /** What the teacher can change on a PG kompleks. The answer follows from the keys. */
@@ -67,6 +75,9 @@ export interface EssayEditInput {
   explanationMd: string;
   steps: string[];
   level?: CognitiveLevel | null;
+  // "" for no unit. Left out, the stored unit stays.
+  unit?: string;
+  answerRules?: AnswerRules | null;
 }
 
 /** What the teacher can change on a two-tier question: the options and the reasons. */
@@ -152,12 +163,16 @@ const formSteps = z
   .transform((rows) => rows.map((row) => row.textMd).filter((step) => step !== ""))
   .pipe(z.array(z.string()).max(EDIT_LIMITS.maxSteps));
 
+const unit = z.string().trim().max(SHORT_EDIT_LIMITS.unit);
+const answerRules = answerRulesSchema.nullable().optional();
+
 const shortFields = {
   type: z.literal("short_answer"),
   stemMd: fields.stemMd,
   answerDisplayMd: text(SHORT_EDIT_LIMITS.answer),
-  unit: z.string().trim().max(SHORT_EDIT_LIMITS.unit),
+  unit,
   explanationMd: fields.explanationMd,
+  answerRules,
 };
 const acceptedList = z
   .array(z.string().max(SHORT_EDIT_LIMITS.accepted))
@@ -235,6 +250,8 @@ const essayFields = {
   stemMd: fields.stemMd,
   answerDisplayMd: text(ESSAY_LIMITS.answer),
   explanationMd: fields.explanationMd,
+  unit: unit.optional(),
+  answerRules,
 };
 const keyPointList = z
   .array(text(ESSAY_LIMITS.keyPoint))
@@ -284,6 +301,16 @@ export const twoTierEditInputSchema = z.object({
   steps: storedSteps,
 });
 
+// The forms hold what the rule control holds. Left out while the teacher has not touched it.
+const formRules = answerRulesValueSchema
+  .transform((value, ctx) => {
+    const rules = toAnswerRules(value);
+    if (rules !== "invalidAmount") return rules;
+    ctx.addIssue({ code: "custom", path: ["amount"], message: rules });
+    return z.NEVER;
+  })
+  .optional();
+
 // The forms, for either rule about the Pembahasan.
 function formSchemas(explanationMd: z.ZodString) {
   const level = formLevel.optional();
@@ -295,6 +322,7 @@ function formSchemas(explanationMd: z.ZodString) {
       ...shortFields,
       explanationMd,
       accepted: z.string().transform(splitAccepted).pipe(acceptedList),
+      answerRules: formRules,
       level,
       steps,
     }),
@@ -312,6 +340,7 @@ function formSchemas(explanationMd: z.ZodString) {
         .string()
         .refine((value) => keyPointList.safeParse(splitKeyPoints(value)).success)
         .transform(splitKeyPoints),
+      answerRules: formRules,
       level,
       steps,
     }),
@@ -427,7 +456,7 @@ export function editFormSchemaFor(raw: unknown, own = false) {
 /**
  * The values of the editor form (what it holds before it is parsed). One shape for every type:
  * a multiple-choice question has options and a key, an isian singkat names its type and has the
- * accepted forms and the unit.
+ * accepted forms and the unit. An uraian has the unit too.
  */
 export interface EditFormValues extends Omit<z.input<typeof editFormSchema>, "options"> {
   type?: "short_answer" | "complex_choice" | "essay" | "matching" | "two_tier";
@@ -441,6 +470,7 @@ export interface EditFormValues extends Omit<z.input<typeof editFormSchema>, "op
   options: { label: OptionLabel; textMd: string }[];
   accepted?: string;
   unit?: string;
+  answerRules?: AnswerRulesValue;
   /** The figure editor's values, in the order of `figureFields`; a check is a boolean. */
   figure?: { values: (string | boolean)[]; removed: boolean };
 }

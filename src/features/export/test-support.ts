@@ -178,6 +178,40 @@ export function snapshot(
   };
 }
 
+/**
+ * Every kind of rule on a mixed paper: a pilihan ganda without one, isian singkat rounded,
+ * within a tolerance and exact, and an uraian.
+ */
+export function ruledSnapshot(): ExportSnapshot {
+  return snapshot(
+    {},
+    {
+      i1: version("Soal pilihan", "B"),
+      i2: shortVersion("Berapa panjang diagonalnya?", {
+        answerDisplayMd: "7,07",
+        unit: "cm",
+        answerRules: { exactness: { kind: "round", places: 2 }, unit: "required" },
+      }),
+      i3: shortVersion("Hitung kelilingnya.", {
+        hitungan: true,
+        answerDisplayMd: "31,4",
+        unit: "m",
+        answerRules: {
+          exactness: { kind: "tolerance", amount: "0.5" },
+          unit: "optional",
+        },
+      }),
+      i4: shortVersion("Berapa hasilnya?", {
+        answerRules: { exactness: { kind: "exact" }, unit: "required" },
+      }),
+      i5: essayVersion("Hitung luas lingkaran itu.", {
+        unit: "cm^2",
+        answerRules: { exactness: { kind: "round", places: 0 }, unit: "required" },
+      }),
+    },
+  );
+}
+
 /** `count` long items in one section: each stem starts AWAL-nn and ends AKHIR-nn. */
 export function longSnapshot(count: number) {
   const base = snapshot();

@@ -933,6 +933,7 @@
         "title": "Regenerate a saved question?",
         "checked": "If the new version does not pass the checks, this question leaves the question bank and goes back to review. If it passes, it replaces the version in the question bank.",
         "unchecked": "Part of this question type cannot be checked by machine. Once the new version is made, the question will leave the question bank and go back to review.",
+        "rules": "The answer rule is fitted to your default again.",
         "cancel": "Cancel",
         "submit": "Yes, regenerate"
       },
@@ -1271,6 +1272,44 @@
       "storageAlertBody": "Hello,\n\nMitraMatika storage is {percent, number}% used: {used, number} MB of {cap, number} MB.\n\nFile storage has no automatic spending cap, so this limit is the only guard: when it is full, new uploads are refused. To free space, see the \"Object storage\" section of the runbook."
     }
   },
+  "answerRules": {
+    "title": "Answer rule",
+    "notSet": "Not set",
+    "default": "Your default:",
+    "amountMissing": "The difference is not filled in",
+    "fromDefault": "This is your default rule. If you do not change it, the app fits it to the answer you write.",
+    "defaultUnknown": "Your default rule cannot be loaded right now. If you do not choose one here, the app applies it when the question is saved.",
+    "exactness": "Answer precision",
+    "kinds": {
+      "exact": "Exact value",
+      "round": "Rounded",
+      "tolerance": "Small difference allowed",
+      "none": "No rule"
+    },
+    "hints": {
+      "exact": "The student's answer must match the key.",
+      "round": "The question sheet asks students to round their answer.",
+      "tolerance": "An answer slightly different from the key still counts.",
+      "none": "The key states no rule."
+    },
+    "placesLegend": "Rounded to",
+    "places": {
+      "0": "Nearest whole number",
+      "1": "1 decimal",
+      "2": "2 decimals",
+      "3": "3 decimals"
+    },
+    "amount": "Largest difference",
+    "amountHint": "For example 0,5.",
+    "amountInvalid": "Enter a number above 0, for example 0,5.",
+    "unit": "Answer unit",
+    "units": {
+      "required": "Must be written",
+      "optional": "May be left out"
+    },
+    "inKey": "Example in the answer key:",
+    "onPaper": "Example on the question sheet:"
+  },
   "settings": {
     "heading": "Settings",
     "account": {
@@ -1312,6 +1351,15 @@
         "freshSignIn": "For security, an account without a password can only be deleted within 10 minutes of signing in.",
         "signOut": "Sign out now"
       }
+    },
+    "answers": {
+      "heading": "Answer rules",
+      "description": "The starting rule for new short answer and essay questions. Existing questions do not change.",
+      "note": "This rule is fitted to each question. An answer that comes out even, a fraction, a root, or π must still be exact, and a question that states its own rounding uses that rounding.",
+      "submit": "Save rules",
+      "saved": "Answer rules saved.",
+      "saveFailed": "The answer rules were not saved. Try again.",
+      "loadFailed": "The answer rules could not be loaded. Reload this page to try again."
     },
     "templates": {
       "heading": "Document templates",

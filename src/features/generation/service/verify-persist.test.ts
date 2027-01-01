@@ -28,6 +28,7 @@ import {
   insertRegenerationMarker,
   insertVerificationRun,
   listCurrentVersions,
+  loadCurrentVersion,
   persistRegeneratedVersion,
 } from "./verify-persist";
 
@@ -259,5 +260,32 @@ describe("persistRegeneratedVersion", () => {
     expect(await database.db.select().from(generationRuns)).toHaveLength(2);
     const versions = await database.db.select().from(questionVersions);
     expect(versions).toHaveLength(2);
+  });
+});
+
+describe("the answer rule of a current version", () => {
+  // Versions are immutable: a rule arrives with a new one.
+  async function loadedWith(answerRules: unknown) {
+    const { questionIds } = await seedDrafts(1);
+    const [row] = await database.db.select().from(questionVersions);
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({ ...row, id: crypto.randomUUID(), versionNo: 2, answerRules })
+      .returning({ id: questionVersions.id });
+    await database.db.update(questions).set({ currentVersionId: next.id });
+    const loaded = await loadCurrentVersion(db(), {
+      ownerId: USER_A,
+      questionId: questionIds[0],
+    });
+    return loaded?.answerRules;
+  }
+
+  it("is read from the row", async () => {
+    const rules = { exactness: { kind: "round", places: 1 }, unit: "required" };
+    expect(await loadedWith(rules)).toEqual(rules);
+  });
+
+  it("is none for a value that cannot be read", async () => {
+    expect(await loadedWith({ unit: "cm" })).toBeNull();
   });
 });

@@ -15,6 +15,7 @@ import {
   readStoredBody,
   type QuestionBody,
 } from "@/features/question-types";
+import { parseAnswerRules } from "@/lib/answer-rules";
 import { questions, questionVersions, stimuli } from "@/lib/db/schema";
 import { readPicture } from "@/lib/illustration";
 import { matchType } from "@/lib/match-type";
@@ -50,6 +51,7 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
             stemMd: essay.stemMd,
             answerDisplayMd: essay.answerDisplayMd,
             keyPoints: essay.keyPoints,
+            unit: essay.unit,
             steps: essay.steps ?? [],
             explanationMd: essay.explanationMd,
           },
@@ -92,6 +94,12 @@ function toExportVersion(body: QuestionBody): ExportVersion | null {
             explanationMd: complex.explanationMd,
           },
   });
+}
+
+function rulesOf(version: ExportVersion, stored: unknown) {
+  if (version.type !== "short_answer" && version.type !== "essay") return {};
+  const answerRules = parseAnswerRules(stored);
+  return answerRules ? { answerRules } : {};
 }
 
 function pictureOf(stored: unknown) {
@@ -143,6 +151,7 @@ export async function loadVersions(
             parts: questionVersions.parts,
             figure: questionVersions.figure,
             illustration: questionVersions.illustration,
+            answerRules: questionVersions.answerRules,
             stimulusId: stimuli.id,
             stimulusBodyMd: stimuli.bodyMd,
             stimulusFigure: stimuli.figure,
@@ -185,6 +194,7 @@ export async function loadVersions(
           };
     versions.set(row.id, {
       ...version,
+      ...rulesOf(version, row.answerRules),
       ...figureProp(row.figure),
       ...pictureOf(row.illustration),
       ...(stimulus ? { stimulus } : {}),

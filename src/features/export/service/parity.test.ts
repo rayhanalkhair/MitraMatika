@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { withDecimalComma } from "@/components/math/decimal-comma";
 import { parseFigure } from "@/features/figures/spec";
 import { SMP_CORPUS } from "../test-fixtures/smp-corpus";
-import { snapshot, template, version } from "../test-support";
+import { ruledSnapshot, snapshot, template, version } from "../test-support";
 import { buildDocumentModel, keyRows, type ExportDocument } from "./document-model";
 import { latexToMathBox, MathBoxError } from "./pdf/math-box";
 import { readPages, type TextItem } from "./pdf/test-pdf";
@@ -381,6 +381,109 @@ describe("figures", () => {
         expect(pdf, cell).toContain(cell);
         expect(xml, cell).toContain(`>${cell}</w:t>`);
       }
+    },
+    SLOW,
+  );
+});
+
+describe("answer rules", () => {
+  const doc = buildDocumentModel(ruledSnapshot(), template);
+
+  /** The Word file's paragraphs, each as its text and its XML. */
+  async function wordParagraphs(kind: DocumentKind) {
+    const { bytes, warnings } = await renderDocxDocument(doc, kind, doc.page);
+    expect(warnings).toEqual([]);
+    const zip = await JSZip.loadAsync(bytes);
+    const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
+    return [...xml.matchAll(/<w:p(?: [^>]*)?(?:\/>|>[\s\S]*?<\/w:p>)/g)].map(
+      ([paragraph]) => ({
+        text: [...paragraph.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)]
+          .map((match) => match[1])
+          .join(""),
+        xml: paragraph,
+      }),
+    );
+  }
+
+  /** The three formats as text, white space collapsed. */
+  async function formats(kind: DocumentKind): Promise<string[]> {
+    const word = (await wordParagraphs(kind)).map((paragraph) => paragraph.text);
+    return [
+      htmlText(html(doc, kind).html),
+      (await pdfLines(doc, kind)).text,
+      word.join(" "),
+    ].map((text) => text.replace(/\s+/g, " "));
+  }
+
+  const count = (text: string, part: string) => text.split(part).length - 1;
+
+  it.each([
+    [
+      "paper",
+      [
+        ["Bulatkan sampai 2 desimal.", 1],
+        ["Bulatkan ke satuan terdekat.", 1],
+        ["(tulis satuannya)", 1],
+        ["Dibulatkan", 0],
+        ["Boleh selisih", 0],
+        ["Jawaban harus tepat.", 0],
+      ],
+    ],
+    [
+      "key",
+      [
+        ["Dibulatkan sampai 2 desimal. Satuan wajib ditulis: cm.", 1],
+        ["Boleh selisih sampai 0,5. Satuan tidak wajib ditulis.", 1],
+        ["Jawaban harus tepat.", 1],
+        ["Dibulatkan ke satuan terdekat. Satuan wajib ditulis: cm².", 1],
+        ["Bulatkan", 0],
+        ["tulis satuannya", 0],
+      ],
+    ],
+    [
+      "solutions",
+      [
+        ["Bulatkan", 0],
+        ["Dibulatkan", 0],
+        ["Boleh selisih", 0],
+        ["satuan", 0],
+      ],
+    ],
+  ] as const)(
+    "the preview, the PDF and Word state the same rules (%s)",
+    async (kind, sentences) => {
+      for (const text of await formats(kind)) {
+        for (const [sentence, times] of sentences) {
+          expect(count(text, sentence), sentence).toBe(times);
+        }
+      }
+    },
+    SLOW,
+  );
+
+  it(
+    "Word asks for rounding after the stem, in a paragraph kept with the answer",
+    async () => {
+      const paragraphs = await wordParagraphs("paper");
+      const at = paragraphs.findIndex((p) => p.text === "Bulatkan sampai 2 desimal.");
+      expect(paragraphs[at - 1].text).toContain("Berapa panjang diagonalnya?");
+      expect(paragraphs[at].xml).toContain("<w:keepNext/>");
+      expect(paragraphs[at + 1].text).toContain("(tulis satuannya)");
+    },
+    SLOW,
+  );
+
+  it(
+    "Word puts each rule of the key on a line of its own under its answer",
+    async () => {
+      const lines = (await wordParagraphs("key")).map((p) => p.text);
+      const under = (rule: string) => lines[lines.indexOf(rule) - 1];
+      expect(under("Dibulatkan sampai 2 desimal. Satuan wajib ditulis: cm.")).toBe(
+        "7,07",
+      );
+      expect(under("Dibulatkan ke satuan terdekat. Satuan wajib ditulis: cm².")).toBe(
+        "Jawaban model.",
+      );
     },
     SLOW,
   );

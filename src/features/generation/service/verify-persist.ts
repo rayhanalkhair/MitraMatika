@@ -21,6 +21,7 @@ import {
   type GeneratedQuestion,
   type StimulusContent,
 } from "@/features/question-types";
+import { parseAnswerRules, type AnswerRules } from "@/lib/answer-rules";
 import type { CognitiveLevel } from "@/lib/question-types";
 import { PIPELINE_TYPES } from "./pipeline-type";
 import { fromDbStatus, isRegenerationMarker, toDbStatus } from "./verification-status";
@@ -56,6 +57,8 @@ export interface CurrentVersion {
   // `correctLabel` only on a type with options.
   answer: { display_md: string; machine: string; correctLabel?: string };
   claims: unknown;
+  // Null for a version without a rule, or one that cannot be read.
+  answerRules: AnswerRules | null;
   // Effective status: that of the latest real run, or the column's creation value before any run.
   status: string;
   // The latest real verification run of this version (a regeneration marker is not one).
@@ -125,6 +128,7 @@ async function currentVersionsWhere(
       options: questionVersions.options,
       answer: questionVersions.answer,
       claims: questionVersions.verificationClaims,
+      answerRules: questionVersions.answerRules,
       status: questionVersions.verificationStatus,
     })
     .from(questions)
@@ -227,6 +231,7 @@ async function currentVersionsWhere(
       options: row.options as CurrentVersion["options"],
       answer: row.answer as CurrentVersion["answer"],
       claims: row.claims,
+      answerRules: parseAnswerRules(row.answerRules),
       status: fromDbStatus(latest ? latest.status : row.status),
       run: latest
         ? {
@@ -301,6 +306,7 @@ export interface PersistRegeneratedInput {
   // The type of `question`; multiple choice when not given.
   type?: BuiltQuestionType;
   question: GeneratedQuestion;
+  answerRules?: AnswerRules | null;
   // The difficulty the new version was written for (stored on the version, R13).
   difficulty: "mudah" | "sedang" | "sulit";
   now: Date;
@@ -374,7 +380,7 @@ export async function persistRegeneratedVersion(
       ...content,
       sceneWords: input.question.scene_words ?? null,
       stimulusId: replaced?.stimulusId ?? null,
-      answerRules: null,
+      answerRules: input.answerRules ?? null,
       verificationStatus: "belum_dapat_diverifikasi",
       generationRunId: run?.id ?? null,
       createdAt: input.now,

@@ -195,6 +195,24 @@ describe("VersionHistory", () => {
     },
   );
 
+  it("shows the rule of the version that is open", () => {
+    renderWithIntl(
+      <VersionHistory
+        {...props}
+        selected={{
+          ...question("v1", 1, "Hitung $1+1$."),
+          type: "short_answer",
+          hitungan: false,
+          unit: null,
+          accepted: [],
+          answerRules: { exactness: { kind: "round", places: 1 }, unit: "required" },
+        }}
+        selectedId="v1"
+      />,
+    );
+    expect(screen.getByText("Dibulatkan sampai 1 desimal.")).toBeTruthy();
+  });
+
   it('calls a first version by the teacher "Ditulis"', () => {
     const written = { ...versions[1], author: "teacher", changeKind: "edited" };
     renderWithIntl(<VersionHistory {...props} selected={null} versions={[written]} />);

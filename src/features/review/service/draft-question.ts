@@ -11,6 +11,7 @@ import {
   isReviewableMcBody,
   isReviewableShortAnswerBody,
   isReviewableTwoTierBody,
+  keyWithinRules,
   machineValueOf,
   matchingAnswer,
   piContext,
@@ -27,6 +28,7 @@ import {
   type ReviewableMcBody,
   type ReviewableShortAnswerBody,
   type ReviewableTwoTierBody,
+  type StructuralFinding,
 } from "@/features/question-types";
 import {
   CROSS_CHECK_DISAGREES,
@@ -35,6 +37,7 @@ import {
   type CrossCheckVerdict,
   type QuestionStatus,
 } from "@/features/verification";
+import { precision, statedPlaces, type AnswerRules } from "@/lib/answer-rules";
 import type {
   ComplexChoiceEditInput,
   EditInput,
@@ -51,6 +54,8 @@ export interface DraftedEdit {
   question: GeneratedQuestion;
   // The question's math changed: its claims and the second solve no longer describe it.
   mathChanged: boolean;
+  // The answer was retyped as its rounding: the exact value behind it stays.
+  restated?: boolean;
   machine: string;
   claims: Claim[];
 }
@@ -144,24 +149,36 @@ function draftShortAnswer(
   content: ShortAnswerEditInput,
   difficulty: Difficulty,
   before: Before<ReviewableShortAnswerBody & { answerMachine: string }>,
+  rules?: AnswerRules | null,
 ): DraftedEdit {
   // The unit is part of the answer: "12 cm" and "12 m" are different questions' answers.
-  const displayKept =
-    content.answerDisplayMd === before?.stored.answerDisplayMd.trim() ? before : null;
-  const mathChanged =
-    displayKept?.figureChanged !== false ||
-    content.stemMd !== displayKept.stemMd.trim() ||
-    content.unit !== (displayKept.stored.unit ?? "").trim();
-  // The machine answer is never typed: it stays while the answer text stays, so a fix to the
-  // stem or the unit cannot replace a value such as 10*pi with its rounded writing.
-  const machine = displayKept
-    ? displayKept.stored.answerMachine
-    : machineValueOf(content.answerDisplayMd, content.unit);
-  const claims = storedClaims(mathChanged ? [] : before?.claims).filter(
+  const sameQuestion =
+    before?.figureChanged === false &&
+    content.stemMd === before.stemMd.trim() &&
+    content.unit === (before.stored.unit ?? "").trim();
+  const sameText = content.answerDisplayMd === before?.stored.answerDisplayMd.trim();
+  // Only of an unchanged question can another text be the same answer, rounded.
+  const restated =
+    sameQuestion &&
+    !sameText &&
+    rules?.exactness.kind === "round" &&
+    keyWithinRules(content.answerDisplayMd, before.stored.answerMachine, rules, {
+      b: "machine",
+      unit: content.unit,
+    }) === "equal";
+  const mathChanged = !(sameQuestion && (sameText || restated));
+  // The machine answer is never typed: it stays while the answer does, so a fix to the stem or
+  // the unit cannot replace a value such as 10*pi with its rounded writing.
+  const machine =
+    before !== null && (sameText || restated)
+      ? before.stored.answerMachine
+      : machineValueOf(content.answerDisplayMd, content.unit);
+  const claims = storedClaims(mathChanged ? [] : before.claims).filter(
     (claim) => claim.type !== "choice_matches_answer",
   );
   return {
     mathChanged,
+    restated,
     machine,
     claims,
     question: {
@@ -297,9 +314,15 @@ function draftEssay(
     before === null ||
     before.figureChanged ||
     content.stemMd !== before.stemMd.trim() ||
-    content.answerDisplayMd !== before.stored.answerDisplayMd.trim();
+    content.answerDisplayMd !== before.stored.answerDisplayMd.trim() ||
+    (content.unit !== undefined && content.unit !== (before.stored.unit ?? "").trim());
+  const unit =
+    content.unit === undefined
+      ? (before?.stored.unit ?? undefined)
+      : content.unit || undefined;
   // The final result is never typed; its claims describe it only while the math stays.
-  const machine = before?.stored.answerMachine ?? machineValueOf(content.answerDisplayMd);
+  const machine =
+    before?.stored.answerMachine ?? machineValueOf(content.answerDisplayMd, unit);
   const claims = storedClaims(mathChanged ? [] : before.claims);
   return {
     mathChanged,
@@ -310,7 +333,7 @@ function draftEssay(
       answer: {
         display_md: content.answerDisplayMd,
         machine,
-        unit: before?.stored.unit ?? undefined,
+        unit,
       },
       key_points: content.keyPoints,
       explanation_md: content.explanationMd,
@@ -387,6 +410,7 @@ export function draftEdit(
   content: EditInput,
   difficulty: Difficulty,
   figureChanged: boolean,
+  rules?: AnswerRules | null,
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
@@ -420,12 +444,30 @@ export function draftEdit(
   }
   if (stored.type === "short_answer") {
     return content.type === "short_answer" && isReviewableShortAnswerBody(stored)
-      ? draftShortAnswer(content, difficulty, from({ ...stored, answerMachine }))
+      ? draftShortAnswer(content, difficulty, from({ ...stored, answerMachine }), rules)
       : null;
   }
   return content.type === undefined && isReviewableMcBody(stored)
     ? draftMc(content, difficulty, from({ ...stored, answerMachine }))
     : null;
+}
+
+// The paper prints the question, the key prints the rule: both must ask for the same rounding.
+function ruleFindings(
+  stemMd: string,
+  { rules, stimulusMd }: { rules?: AnswerRules | null; stimulusMd?: string },
+): StructuralFinding[] {
+  const stated = statedPlaces(stemMd, stimulusMd);
+  if (stated === null || rules?.exactness.kind !== "round") return [];
+  const { places } = rules.exactness;
+  return places === stated
+    ? []
+    : [
+        {
+          code: "rule_not_as_asked",
+          message: `Soal meminta pembulatan ${precision(stated)}, tetapi aturan jawabannya ${precision(places)}.`,
+        },
+      ];
 }
 
 export function checkDraft(
@@ -436,12 +478,14 @@ export function checkDraft(
     // A question of a set may state the value of pi in its stimulus.
     stimulusMd?: string;
     crossVerdict: CrossCheckVerdict;
+    rules?: AnswerRules | null;
   },
 ) {
   const { question, claims, machine } = draft;
   // The figure is checked again whatever changed: the text around it may have.
   const findings = [
-    ...typeDef(type).contentChecks(question),
+    ...typeDef(type).contentChecks(question, { rules: input.rules }),
+    ...ruleFindings(question.stem_md, input),
     ...(input.figure
       ? figureFindings({ ...question, figure: { spec: input.figure } })
       : []),

@@ -20,6 +20,8 @@ const SHORT_STEM = `Berapa 6 x 7? (${TOKEN})`;
 const WRONG_TOKEN = `salah${String(Date.now())}`;
 // The scripted AI disagrees with a stem that holds this word.
 const WRONG_STEM = `Berapa 8 + 8? BEDA (${WRONG_TOKEN})`;
+// Its own token: the bank test below counts the questions of the first one.
+const RULE_STEM = `Berapa 22 dibagi 3? (aturan${String(Date.now())})`;
 const SAVED_PATH = /\/question-bank\/[0-9a-f-]{36}\?saved=1$/;
 
 const textbox = (page: Page, name: string) =>
@@ -169,6 +171,48 @@ test.describe("writing own questions", () => {
     await expect(
       page.getByRole("status").filter({ hasText: "Asesmen disetujui." }),
     ).toBeVisible({ timeout: NAVIGATION_TIMEOUT });
+  });
+
+  test("the answer rule chosen while writing is still chosen in the editor", async ({
+    page,
+  }) => {
+    await page.goto("/question-bank/new");
+    await chooseOption(page, "Kelas", `Kelas ${String(T.topicGrade)}`);
+    await chooseOption(page, "Topik", TOPIC);
+    await page.getByRole("radio", { name: "Isian singkat" }).check();
+    await textbox(page, "Teks soal").fill(RULE_STEM);
+    await textbox(page, "Jawaban akhir").fill("7,3");
+
+    const fold = page.getByRole("button", { name: /^Aturan jawaban/ });
+    await expect(async () => {
+      if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+      // A radio that is already checked sends no change, so another one goes first.
+      await page.getByRole("radio", { name: "Nilai tepat" }).check({ timeout: 1_000 });
+      await page.getByRole("radio", { name: "Dibulatkan" }).check({ timeout: 1_000 });
+      await page.getByRole("radio", { name: "1 desimal" }).check({ timeout: 1_000 });
+      await expect(fold).toContainText("Dibulatkan sampai 1 desimal.", {
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: NAVIGATION_TIMEOUT });
+    await expectNoHorizontalScroll(page, "the open answer rule");
+    await expectNoAxeViolations(page, "the open answer rule");
+    await page.getByRole("button", { name: "Simpan", exact: true }).click();
+    await expect(page).toHaveURL(SAVED_PATH, { timeout: NAVIGATION_TIMEOUT });
+    await expect(
+      page.getByRole("article").getByText("Dibulatkan sampai 1 desimal."),
+    ).toBeVisible();
+
+    await page.getByRole("link", { name: "Ubah soal" }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Ubah soal" })).toBeVisible({
+      timeout: NAVIGATION_TIMEOUT,
+    });
+    await expect(fold).toContainText("Dibulatkan sampai 1 desimal.");
+    await expect(async () => {
+      if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+      await expect(page.getByRole("radio", { name: "1 desimal" })).toBeChecked({
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: NAVIGATION_TIMEOUT });
   });
 
   test("find them in the bank and add them to an assessment", async ({ page }) => {

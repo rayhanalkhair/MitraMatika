@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { FigureSpec } from "@/features/figures/spec";
+import type { AnswerRules } from "@/lib/answer-rules";
 import type { QuestionType } from "@/lib/question-types";
 
 /** The content columns of a stored question version, as the database returns them (jsonb unknown). */
@@ -40,9 +41,12 @@ export interface QuestionTypeDef<
   toVersion: (ai: Ai) => VersionColumns;
   fromVersion: (row: StoredVersion) => Body;
   /** What a generated question must pass before it is saved. `inSet`: it shares a stimulus. */
-  structuralChecks: (ai: Ai, options?: { inSet?: boolean }) => Finding[];
+  structuralChecks: (
+    ai: Ai,
+    options?: { inSet?: boolean; rules?: AnswerRules | null },
+  ) => Finding[];
   /** What any content must pass, a teacher's edit included. */
-  contentChecks: (ai: Ai) => Finding[];
+  contentChecks: (ai: Ai, options?: { rules?: AnswerRules | null }) => Finding[];
   /** The verification claim kinds that apply. */
   claimKinds: readonly string[];
   /**

@@ -69,6 +69,29 @@ const bankQuestion: BankQuestion = {
 };
 
 describe("BankDetail", () => {
+  it.each([
+    ["short_answer", { type: "short_answer", hitungan: false, accepted: [] as string[] }],
+    ["essay", { type: "essay", keyPoints: ["Membagi."] as string[] }],
+  ] as const)("states the rule of a %s under its answer", (_name, body) => {
+    const question = { ...bankQuestion.question, ...body, unit: "cm" };
+    const view = renderWithIntl(
+      <BankDetail
+        bankQuestion={{
+          ...bankQuestion,
+          question: {
+            ...question,
+            answerRules: { exactness: { kind: "exact" }, unit: "required" },
+          },
+        }}
+      />,
+    );
+    const line = screen.getByText("Jawaban harus tepat. Satuan wajib ditulis: cm.");
+    expect(line.getAttribute("lang")).toBe("id");
+    view.unmount();
+    renderWithIntl(<BankDetail bankQuestion={{ ...bankQuestion, question }} />);
+    expect(screen.queryByText(/Jawaban harus tepat/)).toBeNull();
+  });
+
   it("has Buat ulang in the row of Ubah soal, and opens its form under the question", async () => {
     const user = userEvent.setup();
     renderWithIntl(<BankDetail bankQuestion={bankQuestion} />);

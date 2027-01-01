@@ -1,5 +1,6 @@
 // The content of an unsaved question form as it is kept in sessionStorage.
 import { z } from "zod";
+import { answerRulesValueSchema } from "@/components/forms/answer-rules-form";
 import { COGNITIVE_LEVELS, COMPLEX_VARIANTS } from "@/lib/question-types";
 
 export function draftContent<Label extends z.ZodType>(label: Label) {
@@ -12,6 +13,8 @@ export function draftContent<Label extends z.ZodType>(label: Label) {
     reasonLabel: label.optional(),
     accepted: z.string().optional(),
     unit: z.string().optional(),
+    // A rule that cannot be read must not cost the teacher the rest of the draft.
+    answerRules: answerRulesValueSchema.optional().catch(undefined),
     variant: z.enum(COMPLEX_VARIANTS).optional(),
     statements: z
       .array(z.object({ textMd: z.string(), correct: z.boolean() }))

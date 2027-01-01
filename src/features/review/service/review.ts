@@ -17,6 +17,7 @@ import {
   type QuestionBody,
 } from "@/features/question-types";
 import { matchType } from "@/lib/match-type";
+import { parseAnswerRules, type AnswerRules } from "@/lib/answer-rules";
 import { COGNITIVE_LEVELS, type CognitiveLevel } from "@/lib/question-types";
 import {
   generationRequests,
@@ -59,6 +60,8 @@ export type ReviewTypeContent =
       unit: string | null;
       // Other ways to write the answer that count.
       accepted: string[];
+      // How the answer is judged; absent on a question without a readable rule.
+      answerRules?: AnswerRules;
     }
   | {
       type: "complex_choice";
@@ -67,7 +70,12 @@ export type ReviewTypeContent =
       statements: ComplexBodyStatement[];
     }
   // The model answer is the question's answer.
-  | { type: "essay"; keyPoints: string[] }
+  | {
+      type: "essay";
+      keyPoints: string[];
+      unit?: string | null;
+      answerRules?: AnswerRules;
+    }
   // The pairs are the question's answer.
   | { type: "matching"; premises: MatchingPremise[]; responses: string[] }
   | {
@@ -234,6 +242,7 @@ export async function loadVersionContent(
       stemMd: questionVersions.stemMd,
       options: questionVersions.options,
       answer: questionVersions.answer,
+      answerRules: questionVersions.answerRules,
       explanationMd: questionVersions.explanationMd,
       steps: questionVersions.steps,
       parts: questionVersions.parts,
@@ -334,6 +343,7 @@ function projectBody(body: QuestionBody): ProjectedBody | null {
         ? {
             type: essay.type,
             keyPoints: essay.keyPoints,
+            unit: essay.unit,
             answerDisplayMd: essay.answerDisplayMd,
             explanationMd: essay.explanationMd,
             steps: essay.steps,
@@ -388,6 +398,10 @@ export function projectReviewQuestion(
   const body = row ? readStoredBody(row.type, row) : null;
   const content = body ? projectBody(body) : null;
   if (!row || !content) return null;
+  const answerRules =
+    content.type === "short_answer" || content.type === "essay"
+      ? parseAnswerRules(row.answerRules)
+      : null;
   const status = toReviewStatus(trace.verification.status);
   const verdict = trace.verification.crossCheck?.verdict;
   // An approval counts only for the version that was approved: a regeneration moves the current
@@ -430,6 +444,7 @@ export function projectReviewQuestion(
           },
         }),
     ...content,
+    ...(answerRules ? { answerRules } : {}),
     sources: projectSources(trace),
     verification: {
       status,

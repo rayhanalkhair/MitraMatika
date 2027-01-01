@@ -469,3 +469,37 @@ describe("scoring a stimulus set", () => {
     expect(fake.calls[1].prompt).toContain("Tarif parkir Rp2.000.");
   });
 });
+
+describe("scoring a written answer", () => {
+  it("accepts a rounded key as the app does", async () => {
+    const batch = JSON.stringify({
+      questions: [
+        {
+          stem_md: "Berapa hasil 22 : 3?",
+          answer: { display_md: "7,3", machine: "22/3" },
+          accepted: ["7,33"],
+          explanation_md: "Bagi.",
+          steps: ["Bagi 22 dengan 3."],
+          verification_claims: [
+            { type: "numeric_eval", expression: "22/3", expected: "22/3" },
+          ],
+          metadata: { difficulty: "mudah" },
+        },
+      ],
+    });
+    const solved = JSON.stringify({
+      answer: { display_md: "22/3", machine: "22/3" },
+      steps: ["Bagi."],
+    });
+
+    const result = await scoreGenerationSpec(
+      gatewayWith([batch, solved]),
+      { ...spec(), type: "short_answer" },
+      topicScopeNotes,
+      [],
+    );
+
+    expect(result.structuralFindings).toEqual([]);
+    expect(result.question).toMatchObject({ accepted: ["7,33"] });
+  });
+});

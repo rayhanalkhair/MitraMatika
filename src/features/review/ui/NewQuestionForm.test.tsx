@@ -23,7 +23,8 @@ const TOPICS = [
 ];
 const DRAFT_KEY = "question-new-draft";
 
-const renderForm = () => renderWithIntl(<NewQuestionForm topics={TOPICS} />);
+const renderForm = () =>
+  renderWithIntl(<NewQuestionForm topics={TOPICS} answerDefaults={null} />);
 const field = (name: string) => screen.getByRole("textbox", { name });
 const sent = (call = 0) =>
   mocks.createOwnQuestionAction.mock.calls[call][0] as {

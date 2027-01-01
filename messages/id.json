@@ -933,6 +933,7 @@
         "title": "Buat ulang soal yang sudah disimpan?",
         "checked": "Bila versi baru tidak lolos pemeriksaan, soal ini keluar dari Bank Soal dan kembali ke peninjauan. Bila lolos, versi baru menggantikan versi di Bank Soal.",
         "unchecked": "Jenis soal ini punya bagian yang tidak bisa diperiksa mesin. Setelah versi baru dibuat, soal akan keluar dari Bank Soal dan kembali ke peninjauan.",
+        "rules": "Aturan jawaban disesuaikan lagi dengan aturan awal Anda.",
         "cancel": "Batal",
         "submit": "Ya, buat ulang"
       },
@@ -1271,6 +1272,44 @@
       "storageAlertBody": "Halo,\n\nPenyimpanan MitraMatika terpakai {percent, number}% dari batas: {used, number} MB dari {cap, number} MB.\n\nPenyimpanan berkas tidak punya batas biaya otomatis, jadi batas ini satu-satunya penjaga: saat penuh, unggahan baru ditolak. Untuk melapangkan ruang, lihat bagian \"Object storage\" di runbook."
     }
   },
+  "answerRules": {
+    "title": "Aturan jawaban",
+    "notSet": "Belum diatur",
+    "default": "Aturan awal:",
+    "amountMissing": "Selisihnya belum diisi",
+    "fromDefault": "Ini aturan awal Anda. Kalau tidak diubah, aplikasi menyesuaikannya dengan jawaban yang Anda tulis.",
+    "defaultUnknown": "Aturan awal Anda tidak bisa dimuat sekarang. Kalau tidak dipilih di sini, aplikasi memakainya saat soal disimpan.",
+    "exactness": "Ketepatan jawaban",
+    "kinds": {
+      "exact": "Nilai tepat",
+      "round": "Dibulatkan",
+      "tolerance": "Boleh selisih",
+      "none": "Tanpa aturan"
+    },
+    "hints": {
+      "exact": "Jawaban siswa harus sama dengan kunci.",
+      "round": "Lembar soal meminta siswa membulatkan jawabannya.",
+      "tolerance": "Jawaban yang sedikit berbeda dari kunci tetap benar.",
+      "none": "Kunci tidak menyebut aturan apa pun."
+    },
+    "placesLegend": "Dibulatkan sampai",
+    "places": {
+      "0": "Satuan terdekat",
+      "1": "1 desimal",
+      "2": "2 desimal",
+      "3": "3 desimal"
+    },
+    "amount": "Selisih paling besar",
+    "amountHint": "Misalnya 0,5.",
+    "amountInvalid": "Tulis angka lebih dari 0, misalnya 0,5.",
+    "unit": "Satuan jawaban",
+    "units": {
+      "required": "Harus ditulis",
+      "optional": "Boleh tidak ditulis"
+    },
+    "inKey": "Contoh di kunci jawaban:",
+    "onPaper": "Contoh di lembar soal:"
+  },
   "settings": {
     "heading": "Pengaturan",
     "account": {
@@ -1312,6 +1351,15 @@
         "freshSignIn": "Untuk keamanan, akun tanpa kata sandi hanya bisa dihapus dalam 10 menit setelah masuk.",
         "signOut": "Keluar sekarang"
       }
+    },
+    "answers": {
+      "heading": "Aturan jawaban",
+      "description": "Aturan awal untuk soal isian singkat dan uraian yang baru. Soal yang sudah ada tidak berubah.",
+      "note": "Aturan ini disesuaikan dengan tiap soal. Jawaban yang pas, pecahan, akar, atau π tetap harus tepat, dan soal yang menyebut pembulatannya sendiri memakai pembulatan itu.",
+      "submit": "Simpan aturan",
+      "saved": "Aturan jawaban sudah disimpan.",
+      "saveFailed": "Aturan jawaban belum tersimpan. Coba lagi.",
+      "loadFailed": "Aturan jawaban tidak bisa dimuat. Muat ulang halaman ini untuk mencoba lagi."
     },
     "templates": {
       "heading": "Templat dokumen",

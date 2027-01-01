@@ -402,6 +402,21 @@ describe("regenerating a question saved to the bank", () => {
     },
   );
 
+  it.each(["short_answer", "essay"])(
+    "says the answer rule of a %s question is fitted again",
+    async (type) => {
+      await ask({ ...saved, type } as unknown as typeof saved);
+      expect(screen.getByRole("dialog").textContent).toContain(
+        "Aturan jawaban disesuaikan lagi dengan aturan awal Anda.",
+      );
+    },
+  );
+
+  it("says nothing about an answer rule for another type", async () => {
+    await ask(saved);
+    expect(screen.getByRole("dialog").textContent).not.toContain("Aturan jawaban");
+  });
+
   it("does not ask for a question that is not saved", async () => {
     await ask(question(1, { decision: "approved" }));
     expect(dialog()).toBeNull();

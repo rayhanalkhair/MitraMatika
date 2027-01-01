@@ -12,6 +12,7 @@ import { StimulusBox } from "@/components/stimulus/StimulusBox";
 import type { DecisionAction } from "@/features/review/service/decision";
 import type { ReviewQuestion } from "@/features/review/service/review";
 import { matchType } from "@/lib/match-type";
+import { AnswerRuleLine } from "./bodies/answer-rule";
 import { ComplexMistakes, ComplexStatements } from "./bodies/complex-choice";
 import { EssayBlank, EssayKeyPoints } from "./bodies/essay";
 import { MatchingColumns } from "./bodies/matching";
@@ -220,6 +221,9 @@ export function QuestionCard({
                     text={question.answerDisplayMd}
                     className="block min-w-0 break-words"
                   />
+                  {(question.type === "short_answer" || question.type === "essay") && (
+                    <AnswerRuleLine rules={question.answerRules} unit={question.unit} />
+                  )}
                 </div>
                 {question.explanationMd && (
                   <div className="flex min-w-0 flex-col gap-1">

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   loadAccountSettings: vi.fn(),
   runAsUser: vi.fn(),
   listTemplates: vi.fn(),
+  loadAnswerDefaults: vi.fn(),
 }));
 
 vi.mock("@/features/auth", () => ({
@@ -28,6 +29,12 @@ vi.mock("@/features/templates/actions/set-default-template", () => ({
 }));
 vi.mock("@/features/templates/actions/upload-logo", () => ({
   uploadLogoAction: vi.fn(),
+}));
+vi.mock("@/features/settings/service/answer-defaults", () => ({
+  loadAnswerDefaults: mocks.loadAnswerDefaults,
+}));
+vi.mock("@/features/settings/actions/save-answer-defaults", () => ({
+  saveAnswerDefaultsAction: vi.fn(),
 }));
 vi.mock("@/features/settings/actions/set-locale", () => ({ setLocaleAction: vi.fn() }));
 vi.mock("@/features/settings/actions/update-profile", () => ({
@@ -56,6 +63,10 @@ beforeEach(() => {
     fn({ tx: true }),
   );
   mocks.listTemplates.mockResolvedValue([]);
+  mocks.loadAnswerDefaults.mockResolvedValue({
+    exactness: { kind: "round", places: 1 },
+    unit: "optional",
+  });
   mocks.loadAccountSettings.mockResolvedValue({
     name: "Bu Sari",
     email: "sari@example.test",
@@ -73,6 +84,7 @@ describe("Settings", () => {
     expect(tabs.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/settings?tab=account",
       "/settings?tab=templates",
+      "/settings?tab=answers",
       "/settings?tab=language",
       "/settings?tab=delete",
     ]);
@@ -85,6 +97,7 @@ describe("Settings", () => {
 
   it.each([
     ["templates", "Templat dokumen"],
+    ["answers", "Aturan jawaban"],
     ["language", "Bahasa"],
     ["delete", "Zona berbahaya"],
     ["billing", "Akun"],
@@ -105,6 +118,34 @@ describe("Settings", () => {
       expect.any(Function),
     );
     expect(mocks.listTemplates).toHaveBeenCalledWith({ tx: true }, "user-1");
+  });
+
+  it("reads the answer defaults of the signed-in user, only on their tab", async () => {
+    for (const tab of ["account", "templates", "language", "delete"]) {
+      await show(tab);
+      cleanup();
+    }
+    expect(mocks.loadAnswerDefaults).not.toHaveBeenCalled();
+    await show("answers");
+    expect(mocks.loadAnswerDefaults.mock.calls).toEqual([["user-1"]]);
+    expect(
+      screen.getByRole("link", { name: "Aturan jawaban" }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(screen.getByRole("radio", { name: "1 desimal" })).toHaveProperty(
+      "checked",
+      true,
+    );
+    expect(mocks.listTemplates).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no form when the answer defaults cannot be read", async () => {
+    mocks.loadAnswerDefaults.mockResolvedValue(null);
+    await show("answers");
+    expect(sections()).toEqual(["Aturan jawaban"]);
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Aturan jawaban tidak bisa dimuat. Muat ulang halaman ini untuk mencoba lagi.",
+    );
+    expect(screen.queryByRole("button", { name: "Simpan aturan" })).toBeNull();
   });
 
   it("says the account could not be loaded, without a form, when reading it fails", async () => {

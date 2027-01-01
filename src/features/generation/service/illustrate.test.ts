@@ -546,6 +546,30 @@ describe("removePicture", () => {
   });
 });
 
+describe("a picture version", () => {
+  it("keeps the answer rule of the version it copies", async () => {
+    const [id] = (await seed()).ids;
+    const rules = { exactness: { kind: "exact" }, unit: "required" };
+    const [first] = await versionsOf(id);
+    const [ruled] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, id: undefined, versionNo: 2, answerRules: rules })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: ruled.id })
+      .where(eq(questions.id, id));
+    const { run } = setup();
+
+    await run(await jobFor(id));
+
+    expect((await versionsOf(id)).at(-1)).toMatchObject({
+      changeKind: "illustrated",
+      answerRules: rules,
+    });
+  });
+});
+
 describe("enqueueRequestPictures", () => {
   it("queues the drafts with a story, within what is left today", async () => {
     const { requestId, ids } = await seed([STORY, "Hitunglah $1 + 1$.", STORY, STORY]);

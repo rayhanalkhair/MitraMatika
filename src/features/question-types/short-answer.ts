@@ -1,12 +1,19 @@
 // Isian singkat: no options, one value as the answer. With `hitungan` the student shows the working.
 import { z } from "zod";
+import { precision, type AnswerRules } from "@/lib/answer-rules";
 import { ENABLED_QUESTION_TYPES } from "@/lib/question-types";
 import { LENGTH_LIMITS, type StructuralFinding } from "./mc-checks";
 import {
   shortAnswerQuestionSchema,
   type ShortAnswerQuestion,
 } from "./short-answer-schema";
-import { compareValues, isEvaluable } from "./short-answer-value";
+import {
+  compareValues,
+  isEvaluable,
+  isRounding,
+  keyWithinRules,
+  withinRules,
+} from "./short-answer-value";
 import type { QuestionTypeDef, StoredVersion } from "./types";
 
 export const SHORT_ANSWER_LIMITS = {
@@ -77,26 +84,60 @@ const outOfBounds = (message: string): StructuralFinding => ({
   message,
 });
 
-// What any content must pass, a teacher's edit included: only what is proven wrong.
-function contentChecks(question: ShortAnswerQuestion): StructuralFinding[] {
+// "7.3333" as the teacher reads it; a long value is left out.
+const shownValue = (machine: string) =>
+  machine.length > 30
+    ? ""
+    : ` Nilai tepatnya ${/^-?\d+\.\d+$/.test(machine) ? machine.replace(".", ",") : machine}.`;
+
+// What any content must pass: only what is proven wrong. `edited`: a teacher looked at the key.
+function checksOf(
+  question: ShortAnswerQuestion,
+  rules: AnswerRules | null | undefined,
+  edited: boolean,
+): StructuralFinding[] {
   const findings: StructuralFinding[] = [];
   const { display_md: display, machine, unit } = question.answer;
 
   const against = { b: "machine", unit } as const;
 
-  if (compareValues(display, machine, against) === "different") {
+  // Only under rounding can a value be right and still be written wrong.
+  const rounding =
+    rules?.exactness.kind === "round" ? precision(rules.exactness.places) : "";
+  const rightValue = (form: string) =>
+    rounding !== "" && compareValues(form, machine, against) !== "different";
+
+  const exactWanted = rules?.exactness.kind === "exact";
+  // A rounded key is wrong only where a rule asks for something else.
+  const isRounded = edited && rounding === "" && isRounding(display, machine, against);
+  if (
+    keyWithinRules(display, machine, rules, against) === "different" &&
+    !(isRounded && !exactWanted)
+  ) {
     findings.push({
       code: "key_not_final_answer",
-      message: "Jawaban yang ditampilkan tidak sama dengan jawaban akhir.",
+      message: rightValue(display)
+        ? `Kunci jawaban tidak dibulatkan sesuai aturan jawaban (${rounding}).`
+        : isRounded
+          ? `Kunci jawaban adalah pembulatan.${shownValue(machine)}`
+          : "Jawaban yang ditampilkan tidak sama dengan jawaban akhir.",
     });
   }
-  const unequal = question.accepted.filter(
-    (form) => compareValues(form, machine, against) === "different",
+  const refused = question.accepted.filter(
+    (form) => withinRules(form, machine, rules, against) === "different",
   );
+  const unequal = refused.filter((form) => !rightValue(form));
   if (unequal.length > 0) {
     findings.push({
       code: "accepted_not_equal",
       message: `Bentuk jawaban lain tidak sama nilainya: ${unequal.join("; ")}.`,
+    });
+  }
+  const unrounded = refused.filter(rightValue);
+  if (unrounded.length > 0) {
+    findings.push({
+      code: "accepted_not_equal",
+      message: `Bentuk jawaban lain tidak sesuai aturan jawaban: ${unrounded.join("; ")}.`,
     });
   }
 
@@ -132,8 +173,11 @@ function contentChecks(question: ShortAnswerQuestion): StructuralFinding[] {
 
 // The rules for a freshly generated question: also that the machine can work out the answer.
 // An accepted form it cannot read was already dropped by the batch parser.
-function structuralChecks(question: ShortAnswerQuestion): StructuralFinding[] {
-  const findings = contentChecks(question);
+function structuralChecks(
+  question: ShortAnswerQuestion,
+  { rules }: { rules?: AnswerRules | null } = {},
+): StructuralFinding[] {
+  const findings = checksOf(question, rules, false);
   const { machine } = question.answer;
   if (!isEvaluable(machine)) {
     findings.push({
@@ -174,7 +218,7 @@ export const shortAnswerType: QuestionTypeDef<
   }),
   fromVersion,
   structuralChecks,
-  contentChecks,
+  contentChecks: (question, { rules } = {}) => checksOf(question, rules, true),
   claimKinds: ["numeric_eval", "expression_equivalent", "equation_solution"],
   // No options to order.
   arrangeOptions: (ai) => ai,

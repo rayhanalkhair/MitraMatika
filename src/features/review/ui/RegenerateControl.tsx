@@ -308,6 +308,7 @@ export function useRegenerateControl({
       <RegenerateConfirmDialog
         open={confirming}
         unchecked={typeDef(question.type).uncheckedPart !== undefined}
+        rules={question.type === "short_answer" || question.type === "essay"}
         onOpenChange={setConfirming}
         onConfirm={submit}
       />

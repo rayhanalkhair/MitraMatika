@@ -62,9 +62,18 @@ export type { MatchingBody, MatchingPremise, ReviewableMatchingBody } from "./ma
 export { matchingBatchSchema, matchingQuestionSchema } from "./matching-schema";
 export type { MatchingBatch, MatchingQuestion } from "./matching-schema";
 export { withUncheckedPart } from "./unchecked-part";
-export { compareValues, isEvaluable, machineValueOf } from "./short-answer-value";
+export {
+  compareValues,
+  isEvaluable,
+  isRounding,
+  keyWithinRules,
+  machineValueOf,
+  roundsAlike,
+  roundValue,
+} from "./short-answer-value";
 export { statedResults } from "./stated-results";
 export { piContext, refusingFindings } from "./pi-context";
+export { fitNewQuestion, fitQuestionRules } from "./fit-question-rules";
 export type { CompareOptions, ValueComparison, ValueFormat } from "./short-answer-value";
 export {
   builtQuestionType,

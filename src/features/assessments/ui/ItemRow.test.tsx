@@ -84,6 +84,27 @@ describe("ItemRow", () => {
     expect(screen.queryByText(/Kunci:/)).toBeNull();
   });
 
+  it.each([
+    ["isian singkat", { shortAnswerMd: "7,33" }],
+    ["uraian", { essayAnswerMd: "Panjangnya 7,33." }],
+  ])("states the rule under the answer of an %s", (_name, answer) => {
+    const bare = { options: [], correctLabel: null, ...answer };
+    renderRow(bare);
+    expect(screen.queryByText(/Dibulatkan/)).toBeNull();
+    cleanup();
+    renderRow({
+      ...bare,
+      answerRule: {
+        rules: { exactness: { kind: "round", places: 2 }, unit: "required" },
+        unit: "cm",
+      },
+    });
+    const line = screen.getByText(
+      "Dibulatkan sampai 2 desimal. Satuan wajib ditulis: cm.",
+    );
+    expect(line.getAttribute("lang")).toBe("id");
+  });
+
   it("shows the statements and the key of a PG kompleks", () => {
     renderRow({
       options: [],

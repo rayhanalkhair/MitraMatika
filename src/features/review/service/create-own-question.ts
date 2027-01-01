@@ -11,7 +11,7 @@ import {
   toDbStatus,
   type AnyDb,
 } from "@/features/generation";
-import { typeDef } from "@/features/question-types";
+import { fitQuestionRules, typeDef } from "@/features/question-types";
 import { VERIFIER_VERSION, type QuestionStatus } from "@/features/verification";
 import {
   questions,
@@ -20,6 +20,7 @@ import {
   topics,
   verificationRuns,
 } from "@/lib/db/schema";
+import { readAnswerDefaults } from "@/lib/answer-defaults";
 import type { Grade } from "@/lib/grades";
 import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
@@ -87,6 +88,9 @@ export async function createOwnQuestion(
       const type = content.type ?? "multiple_choice";
       const draft = draftNew(content, difficulty);
       const columns = typeDef(type).toVersion(draft.question);
+      const ruled = content.type === "short_answer" || content.type === "essay";
+      // A repeat is told by what was sent: a default may have changed since the first save.
+      const sent = ruled ? content.answerRules : undefined;
       const written = canonicalJson({
         grade,
         topicId,
@@ -94,19 +98,22 @@ export async function createOwnQuestion(
         type,
         level: content.level ?? null,
         columns,
+        answerRules: sent,
       });
+      const find = (id: string) =>
+        findSaved(tx, ownerId, id, Object.keys(columns), sent !== undefined);
 
       // A repeated request finds what it saved. When the form's id holds something else (its
       // answer was lost and the teacher typed on) or a trashed question, this one is saved
       // beside it, under an id that its own repeat arrives at too.
       let questionId = input.questionId;
-      let existing = await findSaved(tx, ownerId, questionId, Object.keys(columns));
+      let existing = await find(questionId);
       while (existing) {
         if (!existing.trashed && existing.fingerprint === written) {
           return ok<CreateOwnSuccess>({ ...existing.saved, repeated: true });
         }
         questionId = derivedId(questionId, written);
-        existing = await findSaved(tx, ownerId, questionId, Object.keys(columns));
+        existing = await find(questionId);
       }
       const taken = await tx
         .select({ id: questions.id })
@@ -152,9 +159,22 @@ export async function createOwnQuestion(
         });
       }
 
+      // A rule left out is the teacher's default, fitted to what was typed.
+      const answerRules =
+        ruled && sent === undefined
+          ? fitQuestionRules(
+              type,
+              draft.question,
+              await readAnswerDefaults(tx, ownerId),
+              {
+                typed: true,
+              },
+            )
+          : (sent ?? null);
       const { status, checks, contradictions } = checkDraft(type, draft, {
         figure: null,
         crossVerdict: "unknown",
+        rules: answerRules,
       });
       const contradicted = status === "ketidaksesuaian";
       const note = contradicted ? readOverrideNote(input.note) : null;
@@ -191,6 +211,7 @@ export async function createOwnQuestion(
           changeKind: "edited",
           difficulty,
           ...columns,
+          answerRules,
           verificationStatus: toDbStatus(status),
           createdAt: now,
         })
@@ -243,6 +264,7 @@ async function findSaved(
   ownerId: string,
   questionId: string,
   columns: string[],
+  withRules: boolean,
 ): Promise<{ saved: CreateOwnSuccess; fingerprint: string; trashed: boolean } | null> {
   const row = (
     await db
@@ -296,6 +318,7 @@ async function findSaved(
       type: row.type,
       level: row.level,
       columns: Object.fromEntries(columns.map((name) => [name, stored[name]])),
+      answerRules: withRules ? row.version.answerRules : undefined,
     }),
     trashed: row.deletedAt !== null,
   };
