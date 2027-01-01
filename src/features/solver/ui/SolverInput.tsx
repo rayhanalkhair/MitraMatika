@@ -310,7 +310,7 @@ export function SolverInput({
               onChange={(event) => {
                 setText(event.target.value);
               }}
-              className="block h-56 w-full min-w-0 resize-none rounded-t-lg bg-transparent px-3 py-2 text-base leading-relaxed text-foreground outline-none"
+              className="block h-56 w-full min-w-0 resize-none rounded-t-lg bg-transparent px-3 py-2 text-base leading-relaxed text-foreground outline-hidden"
             />
             <p
               id={`${id}-count`}

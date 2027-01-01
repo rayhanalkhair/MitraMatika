@@ -9,7 +9,7 @@ import { LinkIcon } from "./LinkIcon";
 import { displayNameOf, initialsOf } from "./user-display";
 
 const itemClass =
-  "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-sm font-medium text-foreground outline-none data-highlighted:bg-secondary";
+  "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-sm font-medium text-foreground outline-hidden data-highlighted:bg-secondary";
 
 /** The avatar, and behind it who is signed in, the settings and sign-out. */
 export function AccountMenu({ user }: { user: { name: string | null; email: string } }) {
