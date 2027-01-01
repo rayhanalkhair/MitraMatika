@@ -212,7 +212,7 @@ export function itemShell(
           marginTop: firstLineLiftPt,
         })}
       >{`${String(item.number)}.`}</Text>
-      <View style={{ flexGrow: 1, flexShrink: 1 }}>{body}</View>
+      <View style={{ width: bodyWidth(lay) }}>{body}</View>
     </View>
   );
   return { node, heightPt };
