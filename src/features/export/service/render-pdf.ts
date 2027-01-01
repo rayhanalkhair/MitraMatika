@@ -18,6 +18,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { cloneElement } from "react";
 import {
   bodyMarkdown,
+  roundingLine,
   solutionAnswer,
   solutionExtras,
   type ExportDocument,
@@ -143,6 +144,9 @@ export function documentSize(doc: ExportDocument, kind: DocumentKind): DocumentS
         if (item.type === "short_answer" || item.type === "essay") {
           markdown(item.answerMd);
         } else plainText(item.answerMd);
+        if (item.type === "short_answer" || item.type === "essay") {
+          plainText(item.ruleLine);
+        }
         if (item.type === "essay") {
           for (const text of solutionExtras(item)) markdown(text);
         }
@@ -152,6 +156,7 @@ export function documentSize(doc: ExportDocument, kind: DocumentKind): DocumentS
       markdown(item.stimulus?.bodyMd);
       markdown(item.stemMd);
       if (kind === "paper") {
+        plainText(roundingLine(item));
         for (const text of bodyMarkdown(item)) markdown(text);
       } else {
         markdown(solutionAnswer(item).markdown);
