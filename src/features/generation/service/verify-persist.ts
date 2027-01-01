@@ -4,6 +4,7 @@ import { readFigure, type FigureSpec } from "@/features/figures/spec";
 import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import type { AiUsage } from "@/lib/ai";
+import type { AnswerRules } from "@/lib/answer-rules";
 import {
   generationRuns,
   questions,
@@ -301,6 +302,7 @@ export interface PersistRegeneratedInput {
   // The type of `question`; multiple choice when not given.
   type?: BuiltQuestionType;
   question: GeneratedQuestion;
+  answerRules?: AnswerRules | null;
   // The difficulty the new version was written for (stored on the version, R13).
   difficulty: "mudah" | "sedang" | "sulit";
   now: Date;
@@ -374,7 +376,7 @@ export async function persistRegeneratedVersion(
       ...content,
       sceneWords: input.question.scene_words ?? null,
       stimulusId: replaced?.stimulusId ?? null,
-      answerRules: null,
+      answerRules: input.answerRules ?? null,
       verificationStatus: "belum_dapat_diverifikasi",
       generationRunId: run?.id ?? null,
       createdAt: input.now,

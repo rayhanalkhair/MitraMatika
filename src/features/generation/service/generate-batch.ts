@@ -83,8 +83,10 @@ import {
   unmarkExtraInfo,
   stimulusFindings,
   refusingFindings,
+  fitNewQuestion,
   typeDef,
 } from "@/features/question-types";
+import { answerDefaultsFor } from "./answer-defaults";
 import { planBatches, planTopUps, type BatchPlan } from "./plan-batches";
 import { requestStatusCounts, verifyRequest, type StatusCounts } from "./verify-batch";
 import { logger } from "@/lib/logger";
@@ -616,6 +618,9 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
       loaded.tokens +
       stemTokens;
 
+    // In its own short transaction, not the one that stays open over the model call.
+    const defaults = await answerDefaultsFor(deps.db, ownerId, batch.type);
+
     const batchNo = batch.index + 1;
     // The version of a row that uses up the top-up; a call refused for now keeps the plain one.
     const callVersion = topUp ? topUpVersion(promptVersion, batchNo) : promptVersion;
@@ -780,17 +785,27 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
         const setFindings = stimulus
           ? stimulusFindings(stimulus, result.value.questions)
           : [];
-        const checked = result.value.questions.map((question, slot) => ({
-          question,
-          target: pack.levels?.[slot],
-          findings: [
-            ...refusingFindings(batch.type, question, {
-              inSet: batch.stimulusSet,
-              stimulusMd: stimulus?.body_md,
-            }),
-            ...setFindings,
-          ],
-        }));
+        const checked = result.value.questions.map((generated, slot) => {
+          const { question, rules } = fitNewQuestion(
+            batch.type,
+            generated,
+            defaults,
+            stimulus?.body_md,
+          );
+          return {
+            question,
+            rules,
+            target: pack.levels?.[slot],
+            findings: [
+              ...refusingFindings(batch.type, question, {
+                inSet: batch.stimulusSet,
+                stimulusMd: stimulus?.body_md,
+                rules,
+              }),
+              ...setFindings,
+            ],
+          };
+        });
         const rejectedChecks = checked.filter((item) => item.findings.length > 0);
         const findingCounts = countOf(
           rejectedChecks.flatMap((item) => item.findings.map((finding) => finding.code)),
@@ -878,6 +893,7 @@ export function createGenerateBatchHandler(deps: GenerateBatchDeps): JobHandler 
               },
               type: batch.type,
               questions: drafts,
+              answerRules: kept.map((item) => item.rules),
               ...(stimulus
                 ? {
                     // After the checks, which read the table in the text: stored as a figure.

@@ -51,7 +51,8 @@ import {
   readRecentSpends,
   SOLVE_QUOTA,
 } from "./quota";
-import { refusingFindings } from "@/features/question-types";
+import { fitNewQuestion, refusingFindings } from "@/features/question-types";
+import { answerDefaultsFor } from "./answer-defaults";
 import { hashSeed } from "@/lib/seeded-shuffle";
 import {
   lockWaitMs,
@@ -524,6 +525,7 @@ async function regenerateQuestion(
       version.stimulus,
     );
   const promptVersion = pack ? generationPromptVersion(version.type, pack) : "";
+  const defaults = await answerDefaultsFor(deps.db, ownerId, version.type);
   const waitMs = lockWaitMs(input.deadline, now().getTime());
 
   type Tx =
@@ -663,18 +665,24 @@ async function regenerateQuestion(
       }
 
       // The first replacement that passes the structural checks (a batch may carry a surplus).
-      const replacement = result.value.questions.find(
-        (candidate) =>
-          refusingFindings(version.type, candidate, {
-            inSet: Boolean(pack.stimulus),
-            stimulusMd: pack.stimulus,
-          }).length === 0,
-      );
+      const replacement = result.value.questions
+        .map((item) => fitNewQuestion(version.type, item, defaults, pack.stimulus))
+        .find(
+          ({ question, rules }) =>
+            refusingFindings(version.type, question, {
+              inSet: Boolean(pack.stimulus),
+              stimulusMd: pack.stimulus,
+              rules,
+            }).length === 0,
+        );
       // Shuffled like the first version (generate-batch.ts), before it is saved.
       const question = replacement
         ? typeDef(version.type).arrangeOptions(
             // As in generate-batch.ts: nothing in the text points at the extra information.
-            { ...replacement, stem_md: unmarkExtraInfo(replacement.stem_md) },
+            {
+              ...replacement.question,
+              stem_md: unmarkExtraInfo(replacement.question.stem_md),
+            },
             hashSeed(`${input.requestId}:regen:${version.questionId}`),
           )
         : undefined;
@@ -718,6 +726,7 @@ async function regenerateQuestion(
             },
             type: version.type,
             question,
+            answerRules: replacement?.rules,
             difficulty: context.pack.difficulty,
             now: now(),
             ...(materialSources ? { materialSources } : {}),

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ANSWER_RULES, type AnswerRules } from "@/lib/answer-rules";
 import { essayQuestionSchema } from "./essay-schema";
-import { fitQuestionRules } from "./fit-question-rules";
+import { fitNewQuestion, fitQuestionRules } from "./fit-question-rules";
 import { refusingFindings } from "./pi-context";
 import { typeDef } from "./registry";
 import { shortAnswerQuestionSchema } from "./short-answer-schema";
@@ -140,5 +140,32 @@ describe("the rule fitted to a question", () => {
     ] as const) {
       expect(fitQuestionRules(type, question("7"), round(1), {})).toBeNull();
     }
+  });
+});
+
+describe("a question fresh from the AI", () => {
+  const prepare = (q: ReturnType<typeof question>, defaults = DEFAULT_ANSWER_RULES) =>
+    fitNewQuestion("short_answer", q, defaults);
+
+  it("loses the accepted forms that are right but not rounded as ruled", () => {
+    const q = question("7,33", "22/3", { accepted: ["7,333", "22/3", "7,33"] });
+    const fresh = prepare(q);
+    expect(fresh.rules).toEqual(round(2));
+    expect(fresh.question).toMatchObject({ accepted: ["22/3", "7,33"] });
+    expect(q.accepted).toEqual(["7,333", "22/3", "7,33"]);
+    expect(refused(fresh.question as typeof q, fresh.rules)).toEqual([]);
+  });
+
+  it("keeps a form with a wrong value, so the question is refused", () => {
+    const fresh = prepare(question("7,33", "22/3", { accepted: ["8"] }));
+    expect(fresh.question).toMatchObject({ accepted: ["8"] });
+    expect(
+      refused(fresh.question as ReturnType<typeof question>, fresh.rules),
+    ).toMatchObject([{ code: "accepted_not_equal" }]);
+  });
+
+  it("keeps every form when the rule does not round", () => {
+    const q = question("22/3", "22/3", { accepted: ["7,333"] });
+    expect(prepare(q).question).toBe(q);
   });
 });

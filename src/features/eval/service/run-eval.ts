@@ -1,4 +1,5 @@
 import type { createGateway } from "@/lib/ai/gateway";
+import { DEFAULT_ANSWER_RULES } from "@/lib/answer-rules";
 import type { Grade } from "@/lib/grades";
 import type { AiCallLogger, AiCallRecord } from "@/lib/ai/logging";
 import {
@@ -14,6 +15,7 @@ import { z } from "zod";
 import {
   claimSchema,
   compareValues,
+  fitNewQuestion,
   piContext,
   responseLabel,
   stimulusText,
@@ -220,8 +222,14 @@ export async function scoreGenerationSpec(
     };
   }
 
+  const fresh = fitNewQuestion(
+    type,
+    question,
+    DEFAULT_ANSWER_RULES,
+    stimulus || undefined,
+  );
   const structuralFindings = typeDef(type)
-    .structuralChecks(question)
+    .structuralChecks(fresh.question, { rules: fresh.rules })
     .map((finding) => finding.code);
   // The claims that decide this type's status (a short answer's must be about its answer).
   const { claims, answer } = storedKey(type, question);
