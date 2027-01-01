@@ -223,6 +223,12 @@ export const bodyMarkdown = (item: ExportItem): string[] =>
     two_tier: twoTierBodyMarkdown,
   });
 
+/** The lines under an uraian's model answer on the key: its rule, then the key points. */
+export const essayKeyLines = (key: EssayKey): string[] => [
+  ...(key.rule ? [key.rule] : []),
+  ...keyPointLines(key),
+];
+
 /** What the paper adds under a question's stem: the rounding it asks for. */
 export const roundingLine = (item: ExportItem): string | undefined =>
   item.type === "short_answer" || item.type === "essay" ? item.roundingLine : undefined;

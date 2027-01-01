@@ -1,8 +1,14 @@
 // The answer key: a bordered table No / Jawaban / Skor with a Total row (render-html.ts is the model).
 import { View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
-import { essayKeys, keyRows, type ExportDocument, type KeyRow } from "../document-model";
-import { ESSAY_KEY_HEADING, keyPointLines } from "../layouts/essay";
+import {
+  essayKeyLines,
+  essayKeys,
+  keyRows,
+  type ExportDocument,
+  type KeyRow,
+} from "../document-model";
+import { ESSAY_KEY_HEADING } from "../layouts/essay";
 import { formatPoints } from "../render-html";
 import type { PdfContext, PdfLayout } from "./context";
 import { plainText, richText } from "./rich";
@@ -64,7 +70,14 @@ export function keyTable(
       inline: true,
     });
     return cellOf(
-      <View style={{ alignItems: "center" }}>{rich.nodes}</View>,
+      <View>
+        <View style={{ alignItems: "center" }}>{rich.nodes}</View>
+        {row.rule !== undefined &&
+          plainText(row.rule, lay.font, {
+            fontSize: 9,
+            style: { textAlign: "center" },
+          })}
+      </View>,
       answer,
       "answer",
     );
@@ -125,7 +138,7 @@ export function essayKeyBlocks(
   if (keys.length === 0) return [];
   const blocks = keys.map((key) => {
     ctx.where = { part: "answer", number: key.number };
-    const lines = [key.answerMd, ...keyPointLines(key)].map((line, index) => {
+    const lines = [key.answerMd, ...essayKeyLines(key)].map((line, index) => {
       const rich = richText(line, ctx, {
         font: lay.font,
         widthPt: lay.contentWidth - NUMBER_WIDTH,

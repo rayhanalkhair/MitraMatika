@@ -9,6 +9,7 @@ import { matchType } from "@/lib/match-type";
 import {
   solutionAnswer,
   solutionExtras,
+  essayKeyLines,
   essayKeys,
   keyRows,
   roundingLine,
@@ -22,7 +23,7 @@ import {
   STATEMENT_HEADING,
   type ComplexChoiceItem,
 } from "./layouts/complex-choice";
-import { ESSAY_KEY_HEADING, keyPointLines, type EssayItem } from "./layouts/essay";
+import { ESSAY_KEY_HEADING, type EssayItem } from "./layouts/essay";
 import type { McItem } from "./layouts/mc";
 import {
   MATCH_HEADINGS,
@@ -193,8 +194,7 @@ function essayKeyBlock(doc: ExportDocument, ctx: RichContext): string {
       const n = String(key.number);
       ctx.where = { part: "answer", number: key.number };
       const answer = renderRich(key.answerMd, ctx, true);
-      const rule = key.rule ? `<p class="extra">${esc(key.rule)}</p>` : "";
-      return `<div class="item"><div class="num">${n}.</div><div class="body"><p class="extra">${answer}</p>${rule}${extraLines(keyPointLines(key), key.number, ctx)}</div></div>`;
+      return `<div class="item"><div class="num">${n}.</div><div class="body"><p class="extra">${answer}</p>${extraLines(essayKeyLines(key), key.number, ctx)}</div></div>`;
     })
     .join("");
   return `<section><h2>${ESSAY_KEY_HEADING}</h2>${items}</section>`;

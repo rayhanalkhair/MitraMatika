@@ -3,7 +3,7 @@
 import { Text, View } from "@react-pdf/renderer";
 import type { ReactElement } from "react";
 import { matchType } from "@/lib/match-type";
-import type { ExportDocument, ExportItem } from "../document-model";
+import { roundingLine, type ExportDocument, type ExportItem } from "../document-model";
 import {
   CHOOSE_ALL,
   STATEMENT_HEADING,
@@ -620,6 +620,15 @@ export function paperItem(item: ExportItem, ctx: PdfContext, lay: PdfLayout): Pl
   const head = stemWithFigure(stem, figure, lay);
   const body: ReactElement[] = [head.node];
   let heightPt = head.heightPt;
+  const rounding = roundingLine(item);
+  if (rounding !== undefined) {
+    body.push(
+      <View key="rounding" style={{ marginTop: PARAGRAPH_GAP }}>
+        {plainText(rounding, lay.font)}
+      </View>,
+    );
+    heightPt += BODY_PT * LINE_HEIGHT + PARAGRAPH_GAP;
+  }
   const typed = matchType<ExportItem, ReturnType<typeof mcBody>>(item, {
     multiple_choice: (mc) => mcBody(mc, ctx, lay),
     short_answer: (short) => shortAnswerBody(short, ctx, lay),
