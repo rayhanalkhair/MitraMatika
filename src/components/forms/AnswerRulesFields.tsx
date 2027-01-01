@@ -112,7 +112,7 @@ export function AnswerRulesFields({
             </label>
             {kind === "round" && (
               <Collapse open={value.kind === kind} className="[--collapse-gap:0.75rem]">
-                <fieldset className="min-w-0 pl-7">
+                <fieldset className="min-w-0 pb-1 pl-7">
                   <legend className="sr-only">{t("placesLegend")}</legend>
                   <Chips
                     name={`${id}-places`}
@@ -128,7 +128,7 @@ export function AnswerRulesFields({
             )}
             {kind === "tolerance" && (
               <Collapse open={value.kind === kind} className="[--collapse-gap:0.75rem]">
-                <div className="pl-7">
+                <div className="pb-1 pl-7">
                   <Field
                     id={`${id}-amount`}
                     label={t("amount")}
@@ -147,7 +147,7 @@ export function AnswerRulesFields({
                           change({ amount: event.target.value });
                         }}
                         {...a11y}
-                        className={inputClass}
+                        className={`${inputClass} sm:max-w-48`}
                       />
                     )}
                   </Field>
