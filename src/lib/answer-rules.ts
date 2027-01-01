@@ -69,33 +69,51 @@ const STATED = [
   statedAs("tiga|3", "perseribu"),
 ];
 
-// "pembulatan π", "π yang dibulatkan": not a rounding of the answer.
-const PI = String.raw`\$?(?:\\pi\b|π|\b(?:pi|phi)\b)\$?`;
-const OF_PI = new RegExp(
-  `(?:pembulatan|bulatkan)\\s+(?:nilai\\s+)?${PI}|${PI}\\s+(?:yang\\s+)?(?:sudah\\s+)?dibulatkan`,
-  "gi",
-);
-// What an answer may be rounded to. "Toko terdekat" is no rounding.
+// What a number may be rounded to. "Toko terdekat" is no rounding.
 const NEAREST =
-  "satuan|puluhan|ratusan|ribuan|(?:se)?per(?:sepuluh|seratus|seribu)(?:an)?|" +
+  "satuan|puluhan|ratusan|ribuan|desimal|(?:se)?per(?:sepuluh|seratus|seribu)(?:an)?|" +
   "bilangan\\s+(?:bulat|cacah)|[a-z]*(?:meter|gram|liter)|[cmk]?m|k?g|rupiah|derajat|detik|" +
   "menit|jam|hari|tahun";
-// Said of what is given as well ("dibulatkan ke satuan terdekat, 160 cm"), so it counts only in
-// a sentence that asks for something.
-const ROUNDS = new RegExp(`dibulatkan|pembulatan|\\b(?:${NEAREST})\\s+terdekat\\b`, "i");
-const ASKS =
-  /\b(?:jawab|hasil|nyatakan|tulis|tentukan|hitung|berapa|lakukan|gunakan|pakai)/i;
+const ROUNDING = new RegExp(`bulatkan|pembulatan|\\b(?:${NEAREST})\\s+terdekat\\b`, "i");
 
-/** The sentences of a question that tell students to round their answer. */
+// A constant to work with: "pembulatan π", "√3 ≈ 1,732 (pembulatan tiga desimal)".
+const PI = String.raw`\$?(?:\\pi\b|π|\b(?:pi|phi)\b)\$?`;
+const DECIMAL = String.raw`(?:=|≈|\\approx)\s*\d+(?:\{,\}|[.,])\d+\$?`;
+const OF_CONSTANT = new RegExp(
+  `(?:pembulatan|bulatkan)\\s+(?:nilai\\s+)?${PI}|` +
+    `${PI}\\s+(?:yang\\s+)?(?:sudah\\s+)?dibulatkan|` +
+    `${DECIMAL}\\s*\\(\\s*(?:hasil\\s+)?(?:dibulatkan|pembulatan)[^).]*`,
+  "gi",
+);
+
+// An order, a question, or a blank to fill in.
+const ASKS =
+  /\bbulatkan|\b(?:berapa|tentukan|hitung|tulis|nyatakan|gunakan|pakai|lakukan|cari)|\?|▢/i;
+// The rounded number itself, or data: "dibulatkan ke satuan terdekat, 160 cm".
+const GIVEN = new RegExp(
+  "(?:bulatkan|pembulatan)[^?]*?" +
+    "(?:[,:=≈]|\\b(?:adalah|ialah|yaitu|menjadi|hasilnya|diperoleh))\\s*\\$?-?" +
+    "\\d+(?:[.,]\\d+)*(?![.,]?\\d|\\s*(?:angka|tempat|digit|desimal))|" +
+    "\\b(?:data|tabel|berikut|tercatat|diketahui|pengukuran|diukur)\\b|hasil\\s+pembulatan",
+  "i",
+);
+
+/**
+ * The sentences that tell students to round their answer. Rounding words count, also in a bare
+ * "(dibulatkan sampai satu desimal)", unless the sentence only says how something was given.
+ */
 const roundingAsked = (texts: (string | null | undefined)[]): string[] =>
   texts
     .filter(Boolean)
-    .join("\n")
-    .replace(OF_PI, " ")
-    .split(/[.;!?]+(?=\s|$)|\n/)
+    .join(". ")
+    .replace(/\bs\s?[./]\s?d\b\.?/gi, "sampai")
+    .replace(/\.{2,}|…|_{2,}/g, "▢")
+    .replace(/\s+/g, " ")
+    .replace(OF_CONSTANT, " ")
+    .split(/(?<=[.;!?]) /)
     .filter(
       (sentence) =>
-        /\bbulatkan/i.test(sentence) || (ROUNDS.test(sentence) && ASKS.test(sentence)),
+        ROUNDING.test(sentence) && (ASKS.test(sentence) || !GIVEN.test(sentence)),
     );
 
 /**

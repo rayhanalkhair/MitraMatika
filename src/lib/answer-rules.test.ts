@@ -99,18 +99,6 @@ describe("the sentence in the key", () => {
 });
 
 describe("what the paper states", () => {
-  it.each([
-    "Toko terdekat berjarak 22 km, ditempuh 3 kali. Berapa rata-ratanya?",
-    "Berapa jarak rata-rata ke pelabuhan terdekat?",
-    "Gunakan pembulatan π dua desimal. Berapa kelilingnya?",
-    "Panjangnya, dibulatkan ke satuan terdekat, 22 cm. Berapa sepertiganya?",
-  ])(
-    "still asks for the rounding when the question rounds something else: %s",
-    (stem) => {
-      expect(paperRoundingSentence(round(2), stem)).toBe("Bulatkan sampai 2 desimal.");
-    },
-  );
-
   it("names the rounding only when the question does not", () => {
     const stem = "Hitung luas lingkaran.";
     expect(paperRoundingSentence(round(2), stem)).toBe("Bulatkan sampai 2 desimal.");
@@ -138,7 +126,7 @@ describe("what the paper states", () => {
   });
 });
 
-describe("the rounding a question states", () => {
+describe("the rounding a question asks for", () => {
   it.each([
     ["Bulatkan ke satuan terdekat.", 0],
     ["Bulatkan ke bilangan bulat terdekat.", 0],
@@ -149,30 +137,85 @@ describe("the rounding a question states", () => {
     ["Bulatkan sampai $2$ angka desimal.", 2],
     ["Bulatkan ke seperseratus terdekat.", 2],
     ["Bulatkan sampai 3 angka belakang koma.", 3],
+    ["Hitung kelilingnya, bulatkan sampai satu angka\ndi belakang koma.", 1],
+    ["Tentukan rata-ratanya. Jika perlu, bulatkan sampai satu desimal.", 1],
+    ["Gunakan $\\pi \\approx 3{,}14$ dan bulatkan hasilnya sampai satu desimal.", 1],
+    // Without a word that commands.
+    ["Jawaban dibulatkan sampai dua desimal.", 2],
+    ["Panjang diagonalnya adalah ... cm. (dibulatkan sampai satu desimal)", 1],
+    ["Berapa rata-ratanya? (Dibulatkan sampai satu desimal)", 1],
+    ["Berapa panjang tangga itu? Dibulatkan sampai satu desimal.", 1],
+    ["Keliling lingkaran itu adalah .... cm (pembulatan ke satuan terdekat).", 0],
+    ["Rata-rata data itu adalah ... (dibulatkan sampai dua angka di belakang koma)", 2],
+    ["Rata-rata data itu, dibulatkan sampai satu desimal, adalah ....", 1],
+    ["Luas taman itu adalah ... cm², dibulatkan ke satuan terdekat.", 0],
+    ["Akar dari 50, dibulatkan sampai satu desimal, adalah ....", 1],
+    ["Nilai $\\sqrt{10}$ jika dibulatkan sampai dua desimal adalah ...", 2],
+    ["Hasil dari 12,5 × 3,14 (dibulatkan sampai satu desimal) adalah ____", 1],
+    ["Berapa peluangnya?\nPembulatan: tiga desimal.", 3],
+    ["Berapa peluangnya? Pembulatan: 3 desimal.", 3],
+    ["Berapa luasnya? (dibulatkan s.d. satu desimal)", 1],
+    // With one.
     ["Hitung rata-ratanya (dibulatkan sampai satu desimal).", 1],
+    ["Hitung luasnya dengan membulatkan sampai dua desimal.", 2],
+    ["Tentukan $\\sqrt{50}$ sampai satu desimal terdekat.", 1],
     ["Berapa tingginya jika dibulatkan ke satuan terdekat?", 0],
+    ["Berapa putaran roda itu (bilangan bulat terdekat)?", 0],
     ["Tulis jawabanmu ke persepuluhan terdekat.", 1],
+    ["Tulis hasil pembulatan 7,846 sampai dua desimal.", 2],
     ["Gunakan pembulatan dua desimal.", 2],
+    ["Luas kolam itu adalah … m² (bulatkan ke bilangan bulat terdekat).", 0],
+    ["Diketahui data: 4, 5, 5. Rata-ratanya adalah ... (pembulatan satu desimal).", 1],
+    ["(Gunakan π = 3,14 dan bulatkan hasil akhir sampai dua desimal)", 2],
   ])("%s is %i", (text, places) => {
     expect(statedPlaces(text)).toBe(places);
+    expect(paperRoundingSentence(round(2), text)).toBeNull();
   });
 
+  // Said of what is given: the paper still has to ask.
   it.each([
     "Hitung rata-ratanya.",
     "Bilangan itu punya dua angka di belakang koma.",
+    "Toko terdekat berjarak 22 km, ditempuh 3 kali. Berapa rata-ratanya?",
+    "Berapa jarak rata-rata ke pelabuhan terdekat?",
+    "Gunakan pembulatan π dua desimal. Berapa kelilingnya?",
+    "Gunakan nilai $\\pi$ yang dibulatkan sampai dua desimal.",
+    "Gunakan π = 3,14 (dibulatkan sampai dua desimal). Hitung luasnya.",
+    "Gunakan $\\sqrt{3} \\approx 1,732$ (pembulatan tiga desimal). Hitung tingginya.",
+    "Panjangnya, dibulatkan ke satuan terdekat, 22 cm. Berapa sepertiganya?",
+    "Tinggi Andi, dibulatkan ke satuan terdekat, adalah 160 cm. Berapa tinggi adiknya?",
+    "Data berikut hasil pembulatan ke satuan terdekat: 150, 152, 155. Tentukan rata-ratanya.",
+    "Tinggi lima siswa (dibulatkan ke cm terdekat) ada pada tabel. Hitung rata-ratanya.",
+    "Suatu bilangan jika dibulatkan ke satuan terdekat hasilnya 8. Tentukan yang terkecil.",
+    "Andi membulatkan 7,85 menjadi 8. Berapa selisihnya?",
+    "Ani membulatkannya ke cm terdekat menjadi 120 cm. Berapa panjang dua meja?",
+    "Penduduknya 1.250.000 (hasil pembulatan ke ribuan terdekat). Berapa sepertiganya?",
+  ])("none in: %s", (text) => {
+    expect(statedPlaces(text)).toBeNull();
+    expect(paperRoundingSentence(round(2), text)).toBe("Bulatkan sampai 2 desimal.");
+  });
+
+  it.each([
     "Bulatkan ke puluhan terdekat.",
+    "Hitung ke meter terdekat.",
     "Bulatkan sampai 12 desimal.",
     "Bulatkan sampai satu desimal, lalu sampai dua desimal.",
-    "Gunakan pembulatan π dua desimal.",
-    "Gunakan nilai $\\pi$ yang dibulatkan sampai dua desimal.",
-    "Tinggi Andi, dibulatkan ke satuan terdekat, adalah 160 cm. Berapa tinggi adiknya?",
-  ])("nothing certain in: %s", (text) => {
+    "Lakukan pembulatan.",
+  ])("one without certain decimals in: %s", (text) => {
     expect(statedPlaces(text)).toBeNull();
+    expect(paperRoundingSentence(round(2), text)).toBeNull();
   });
 
   it("reads the stimulus beside the stem", () => {
     expect(statedPlaces("Hitung luasnya.", "Bulatkan sampai satu desimal.")).toBe(1);
+    expect(statedPlaces("Hitung luasnya", "Dibulatkan sampai satu desimal")).toBe(1);
     expect(statedPlaces("Hitung luasnya.", null, undefined)).toBeNull();
+  });
+
+  it("is quick on a long text of dots or rounding words", () => {
+    const started = performance.now();
+    statedPlaces(".".repeat(20_000), "dibulatkan, ".repeat(2_000), "s.d ".repeat(5_000));
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });
 

@@ -15,7 +15,7 @@ export function AnswerRuleFold({
   start,
   value,
   unit,
-  stem,
+  texts,
   amountError,
   attempt,
   onChange,
@@ -24,7 +24,8 @@ export function AnswerRuleFold({
   /** Undefined until the teacher changes something. */
   value: AnswerRulesValue | undefined;
   unit: string | undefined;
-  stem: string | undefined;
+  /** The stem and the stimulus. */
+  texts: readonly (string | undefined)[];
   amountError: string | undefined;
   /** Goes up at every try to save. */
   attempt: number;
@@ -85,7 +86,7 @@ export function AnswerRuleFold({
             onChange={onChange}
             amountError={amountError}
             unit={unit}
-            texts={[stem]}
+            texts={texts}
             allowNone
             unchosen={untouchedDefault && !start.rules}
           />

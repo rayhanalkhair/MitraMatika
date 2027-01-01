@@ -3,6 +3,7 @@ import type { AnswerRules } from "@/lib/answer-rules";
 import { piContext } from "./pi-context";
 import {
   fitAnswerRules,
+  isRounding,
   keyWithinRules,
   roundValue,
   withinRules,
@@ -211,6 +212,13 @@ describe("fitting a default to an answer", () => {
     for (const defaults of [exact, round(2), within("1")]) {
       expect(fit(defaults, written, value)).toEqual(places(k));
     }
+  });
+
+  it("does not read a zero as the rounding of a small value", () => {
+    expect(fit(exact, "0", "0.3")).toEqual(EXACT);
+    expect(isRounding("0", "0.3", machine)).toBe(false);
+    expect(isRounding("7", "22/3", machine)).toBe(true);
+    expect(isRounding("0", "0", machine)).toBe(true);
   });
 
   it("does not read more than three decimals as a rounding", () => {

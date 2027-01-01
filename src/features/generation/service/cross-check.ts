@@ -152,6 +152,10 @@ const writtenBody = (version: CurrentVersion) => {
   return body?.type === "short_answer" || body?.type === "essay" ? body : null;
 };
 
+// Its unit says so, or the last number of the answer: a discount may be mentioned on the way.
+const isPercentage = (display: string, unit: string | null) =>
+  /%|\bpersen\b/i.test(unit ?? "") || /\d\$?\s*(?:\\?%|persen\b)\D*$/i.test(display);
+
 // Only a rounding rule widens agreement: a tolerance is for students.
 function sameRounded(
   solver: string,
@@ -163,7 +167,7 @@ function sameRounded(
   const { places } = rules.exactness;
   const unit = body?.unit ?? null;
   // A percentage is rounded as it is written, which a worked answer does not show.
-  if (/%|\bpersen\b/i.test(`${unit ?? ""} ${answer.display_md}`)) {
+  if (isPercentage(answer.display_md, unit)) {
     return (
       body?.type === "short_answer" &&
       roundsAlike(answer.display_md, solver, places, { b: "machine", unit })

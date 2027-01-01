@@ -104,6 +104,12 @@ describe("the solver's value under the answer rule", () => {
       unit: "%",
     });
     expect(writtenVerdict("0.4", essay)).toBe("disagree");
+    const worked = (display: string, machine: string) =>
+      versionOf({ type: "essay", display, machine, rules: round(0) });
+    expect(writtenVerdict("0.4", worked("Jadi peluangnya 33%.", "1/3"))).toBe("disagree");
+    // A percentage on the way to another answer changes nothing.
+    const discount = worked("Diskon 15%, jadi ia membayar Rp12.346.", "12345.6667");
+    expect(writtenVerdict("12346", discount)).toBe("agree");
   });
 
   it("does not agree on a value that only rounding makes nothing", () => {

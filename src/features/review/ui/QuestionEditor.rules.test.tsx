@@ -48,12 +48,13 @@ const essay = (answerRules: AnswerRules | null = null, unit = "m"): EditInput =>
 
 type User = ReturnType<typeof userEvent.setup>;
 
-const renderEditor = (initial: EditInput) =>
+const renderEditor = (initial: EditInput, stimulusMd?: string) =>
   renderWithIntl(
     <QuestionEditor
       questionId={QUESTION_ID}
       rowVersion={3}
       initial={initial}
+      stimulusMd={stimulusMd}
       approved={false}
       banked={false}
       returnTo="/generate/abc"
@@ -121,6 +122,16 @@ describe("QuestionEditor, answer rule", () => {
     expect(screen.queryByText(/Ini aturan awal Anda/)).toBeNull();
     expect(saveButton().disabled).toBe(true);
     expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it.each([
+    ["nothing else does", undefined, true],
+    ["the text of its set does", "Bulatkan semua jawaban sampai satu desimal.", false],
+  ])("shows the paper's rounding line when %s", async (_name, stimulusMd, shown) => {
+    const user = userEvent.setup();
+    renderEditor(short(), stimulusMd);
+    await user.click(fold());
+    expect(screen.queryByText("Bulatkan sampai 1 desimal.") !== null).toBe(shown);
   });
 
   it("says Belum diatur for a question without a rule, with Tanpa aturan inside", async () => {

@@ -80,6 +80,7 @@ export function QuestionFields({
   form,
   rows,
   rule,
+  stimulusMd,
   figure,
   figureRefused = false,
   own = false,
@@ -91,6 +92,8 @@ export function QuestionFields({
   rows: EditFormValues;
   /** What the answer rule starts from: the saved question's, or the teacher's default. */
   rule: { from: "stored" | "default"; rules: AnswerRules | null };
+  /** The text a question shares with its set. */
+  stimulusMd?: string;
   figure?: FigureSpec;
   figureRefused?: boolean;
   /**
@@ -168,7 +171,7 @@ export function QuestionFields({
       start={rule}
       value={answerRules}
       unit={values.unit}
-      stem={values.stemMd}
+      texts={[values.stemMd, stimulusMd]}
       amountError={
         get(errors, "answerRules.amount") ? tRules("amountInvalid") : undefined
       }

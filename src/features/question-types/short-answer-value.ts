@@ -364,8 +364,11 @@ function readingsAs(a: string, b: string, options: CompareOptions): Reading[] {
 const readings = (a: string, b: string, options: CompareOptions) =>
   [options, ...rereadings(a, b, options)].flatMap((reading) => readingsAs(a, b, reading));
 
+// "0" is no rounding to read from a key: every small value gives it.
 const showsRounding = (pair: Reading) =>
-  pair.decimals <= 3 && equals(pair.written, roundTo(pair.value, pair.decimals));
+  pair.decimals <= 3 &&
+  equals(pair.written, roundTo(pair.value, pair.decimals)) &&
+  equals(pair.written, NOTHING) === equals(pair.value, NOTHING);
 
 /** Whether a written number is the value rounded to the decimals it is written with. */
 export const isRounding = (

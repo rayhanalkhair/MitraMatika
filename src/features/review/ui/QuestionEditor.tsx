@@ -190,6 +190,7 @@ export function QuestionEditor({
   questionId,
   rowVersion,
   initial,
+  stimulusMd,
   figure,
   own = false,
   approved,
@@ -200,6 +201,7 @@ export function QuestionEditor({
   // The row version the page was loaded at: the save is refused when the question moved on.
   rowVersion: number;
   initial: EditInput;
+  stimulusMd?: string;
   figure?: FigureSpec;
   /** Written by the teacher: the Pembahasan is optional, and findings can be saved with a note. */
   own?: boolean;
@@ -484,6 +486,7 @@ export function QuestionEditor({
           from: "stored",
           rules: ("answerRules" in initial ? initial.answerRules : null) ?? null,
         }}
+        stimulusMd={stimulusMd}
         figure={figure}
         figureRefused={figureRefused}
         own={own}
