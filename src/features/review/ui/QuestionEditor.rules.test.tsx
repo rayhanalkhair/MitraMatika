@@ -159,7 +159,7 @@ describe("QuestionEditor, answer rule", () => {
     renderEditor(short());
     await user.click(fold());
     await user.click(radio("Tanpa aturan"));
-    expect(within(fold()).getByText("Belum diatur")).toBeDefined();
+    expect(within(fold()).getByText("Tanpa aturan")).toBeDefined();
     await save(user);
     expect(parsed().answerRules).toBeNull();
   });

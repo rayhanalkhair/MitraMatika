@@ -59,7 +59,7 @@ export function AnswerRuleFold({
             lang={sentence ? "id" : undefined}
             className="text-sm break-words text-muted-foreground"
           >
-            {sentence ?? t("notSet")}
+            {sentence ?? t(value?.kind === "none" ? "kinds.none" : "notSet")}
           </span>
         </span>
         <ChevronDown
