@@ -275,6 +275,7 @@ describe("profiles schema", () => {
         "id",
         "display_name",
         "school_name",
+        "answer_defaults",
         "locale",
         "timezone",
         "created_at",

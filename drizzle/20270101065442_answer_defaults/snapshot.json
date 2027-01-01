@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "47cc0ea8-5442-4544-9694-78064ad30384",
+  "prevIds": ["6d6bbf71-6d47-44f8-a9d2-0f075a05c8e2"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "profiles", "answer_defaults"],
+      "writes": [
+        "s|col|public.profiles.answer_defaults",
+        "n|col|public.profiles.answer_defaults",
+        "e|col|public.profiles.answer_defaults"
+      ],
+      "reads": ["n|tbl|public.profiles", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "profiles",
+        "name": "answer_defaults",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
