@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { TabRow } from "./tab-row";
 
 export interface TabLink {
   href: string;
@@ -30,7 +31,8 @@ export function TabLinks({
   const vertical = orientation === "vertical";
   return (
     <nav aria-label={label} className="min-w-0">
-      <ul
+      <TabRow
+        current={tabs.find((tab) => tab.current)?.href}
         className={cn(
           "flex gap-1 overflow-x-auto border-b p-1",
           vertical && "md:flex-col md:overflow-visible md:border-b-0 md:p-0",
@@ -62,7 +64,7 @@ export function TabLinks({
             </Link>
           </li>
         ))}
-      </ul>
+      </TabRow>
     </nav>
   );
 }
