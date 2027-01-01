@@ -1,5 +1,5 @@
 // The value of pi a question tells students to use, with the key it is judged against.
-import { ROUNDED } from "@/lib/answer-rules";
+import { ROUNDED, type AnswerRules } from "@/lib/answer-rules";
 import {
   differOnlyByPi,
   parseMachineNumber,
@@ -73,10 +73,14 @@ const MISMATCH: ReadonlySet<StructuralFinding["code"]> = new Set([
 export function refusingFindings(
   type: BuiltQuestionType,
   question: GeneratedQuestion,
-  { inSet, stimulusMd }: { inSet?: boolean; stimulusMd?: string },
+  {
+    inSet,
+    stimulusMd,
+    rules,
+  }: { inSet?: boolean; stimulusMd?: string; rules?: AnswerRules | null },
 ): StructuralFinding[] {
   const check = (candidate: GeneratedQuestion) =>
-    typeDef(type).structuralChecks(candidate, { inSet });
+    typeDef(type).structuralChecks(candidate, { inSet, rules });
   const findings = check(question);
   const context = piContext(question, stimulusMd);
   if (findings.length === 0 || !context?.key || !("answer" in question)) return findings;
