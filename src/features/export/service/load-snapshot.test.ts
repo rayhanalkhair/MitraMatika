@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runAsUser } from "@/lib/db/client";
 import { assessments, questions, questionVersions } from "@/lib/db/schema";
@@ -130,6 +130,42 @@ describe("loadExportSnapshot", () => {
       }
       expect(keyRows(doc).map((r) => r.answer)).toEqual(paper.map((i) => i.answerMd));
       expect(renderHtml(doc, "key", doc.page)).toContain("Kunci Jawaban");
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
+    "reads the rule from the version's row; an unreadable one is no rule",
+    async () => {
+      const { assessmentId } = await seed();
+      await database.db.update(questions).set({ type: "essay" });
+      const rule = { exactness: { kind: "round", places: 2 }, unit: "required" };
+      const load = async () => {
+        const loaded = await asUser(USER_A, (tx) =>
+          loadExportSnapshot(tx, { ownerId: USER_A, assessmentId }),
+        );
+        if (!loaded.ok) throw new Error(loaded.error);
+        return [...loaded.data.versions.values()];
+      };
+      // Versions are immutable; the test rewrites them without the trigger.
+      const store = (answerRules: unknown) =>
+        database.db.transaction(async (tx) => {
+          await tx.execute(sql`set local session_replication_role = replica`);
+          await tx.update(questionVersions).set({
+            answer: { display_md: "7,07", machine: "7.07" },
+            parts: { key_points: ["Satu.", "Dua."], unit: "cm" },
+            answerRules,
+          });
+        });
+
+      await store(rule);
+      for (const version of await load()) {
+        expect(version).toMatchObject({ unit: "cm", answerRules: rule });
+      }
+      await store({ exactness: { kind: "round", places: 9 }, unit: "required" });
+      for (const version of await load()) {
+        expect(version).not.toHaveProperty("answerRules");
+      }
     },
     DB_TEST_TIMEOUT,
   );

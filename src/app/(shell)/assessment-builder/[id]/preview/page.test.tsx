@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import { renderWithIntl } from "@/test/intl";
 import {
+  ruledSnapshot,
   snapshot,
   template as templateFixture,
   version,
@@ -85,6 +86,18 @@ describe("assessment preview page", () => {
     expect(element.getAttribute("srcdoc")).toContain("Soal i1");
     expect(element.getAttribute("srcdoc")).toContain("Content-Security-Policy");
     expect(element.getAttribute("src")).toBeNull();
+  });
+
+  it("shows the answer rules on the paper and the key", async () => {
+    mocks.loadExportSnapshot.mockResolvedValue(okSnapshot(ruledSnapshot()));
+    await render();
+    expect(frame().getAttribute("srcdoc")).toContain("Bulatkan sampai 2 desimal.");
+    expect(frame().getAttribute("srcdoc")).toContain("(tulis satuannya)");
+    cleanup();
+    await render({ kind: "key" });
+    expect(frame().getAttribute("srcdoc")).toContain(
+      "Boleh selisih sampai 0,5. Satuan tidak wajib ditulis.",
+    );
   });
 
   it("switches the document by the kind query and defaults to the paper", async () => {

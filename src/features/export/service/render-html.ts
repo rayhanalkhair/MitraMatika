@@ -11,6 +11,7 @@ import {
   solutionExtras,
   essayKeys,
   keyRows,
+  roundingLine,
   type KeyRow,
   type ExportDocument,
   type ExportItem,
@@ -192,7 +193,8 @@ function essayKeyBlock(doc: ExportDocument, ctx: RichContext): string {
       const n = String(key.number);
       ctx.where = { part: "answer", number: key.number };
       const answer = renderRich(key.answerMd, ctx, true);
-      return `<div class="item"><div class="num">${n}.</div><div class="body"><p class="extra">${answer}</p>${extraLines(keyPointLines(key), key.number, ctx)}</div></div>`;
+      const rule = key.rule ? `<p class="extra">${esc(key.rule)}</p>` : "";
+      return `<div class="item"><div class="num">${n}.</div><div class="body"><p class="extra">${answer}</p>${rule}${extraLines(keyPointLines(key), key.number, ctx)}</div></div>`;
     })
     .join("");
   return `<section><h2>${ESSAY_KEY_HEADING}</h2>${items}</section>`;
@@ -239,7 +241,9 @@ function paperItem(item: ExportItem, ctx: RichContext, font: TemplateFont): stri
     matching: (matching) => matchingBody(matching, ctx),
     two_tier: (tiers) => twoTierBody(tiers, ctx),
   });
-  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${pictureBlock(item.picture)}${figureBlock(item.figure, font)}${body}</div></div>`;
+  const rounding = roundingLine(item);
+  const asked = rounding ? `<p class="extra">${esc(rounding)}</p>` : "";
+  return `<div class="item" id="q-${String(item.number)}"><div class="num">${String(item.number)}.</div><div class="body"><div class="stem">${stem}</div>${pictureBlock(item.picture)}${figureBlock(item.figure, font)}${asked}${body}</div></div>`;
 }
 
 function solutionItem(item: ExportItem, ctx: RichContext, font: TemplateFont): string {
@@ -271,7 +275,8 @@ function keyAnswer(row: KeyRow, ctx: RichContext): string {
   if (row.note) return `${esc(row.answer)}<br><small>${esc(row.note)}</small>`;
   if (!row.rich) return esc(row.answer);
   ctx.where = { part: "answer", number: row.number };
-  return renderRich(row.answer, ctx, true);
+  const answer = renderRich(row.answer, ctx, true);
+  return row.rule ? `${answer}<br><small>${esc(row.rule)}</small>` : answer;
 }
 
 function keyTable(doc: ExportDocument, ctx: RichContext): string {
