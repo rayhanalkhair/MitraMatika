@@ -40,6 +40,35 @@ export function parseAnswerRules(raw: unknown): AnswerRules | null {
 /** A question that speaks of rounding itself. */
 export const ROUNDED = /bulatkan|pembulatan|\bterdekat\b/i;
 
+export type Places = 0 | 1 | 2 | 3;
+
+// "dua angka di belakang koma", "2 desimal", "perseratusan terdekat".
+const statedAs = (count: string, nearest: string) =>
+  new RegExp(
+    `\\b(?:${count})\\$?\\s+(?:(?:angka|tempat|digit)\\s+)?` +
+      `(?:desimal|(?:di\\s+)?belakang\\s+(?:tanda\\s+)?koma)\\b` +
+      `|\\b(?:se)?${nearest}(?:an)?\\s+terdekat\\b`,
+    "i",
+  );
+// By the number of decimals.
+const STATED = [
+  /\b(?:satuan|bilangan\s+(?:bulat|cacah))\s+terdekat\b/i,
+  statedAs("satu|1", "persepuluh"),
+  statedAs("dua|2", "perseratus"),
+  statedAs("tiga|3", "perseribu"),
+];
+
+/**
+ * The decimals a question tells students to round to; null when it says nothing, something else
+ * ("puluhan terdekat") or more than one thing. `texts` are its stem and stimulus.
+ */
+export function statedPlaces(...texts: (string | null | undefined)[]): Places | null {
+  const text = texts.filter(Boolean).join("\n");
+  if (!ROUNDED.test(text)) return null;
+  const found = STATED.flatMap((pattern, places) => (pattern.test(text) ? [places] : []));
+  return found.length === 1 ? (found[0] as Places) : null;
+}
+
 const precision = (places: number) =>
   places === 0 ? "ke satuan terdekat" : `sampai ${String(places)} desimal`;
 

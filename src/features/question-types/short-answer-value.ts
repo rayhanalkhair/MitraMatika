@@ -3,12 +3,28 @@
 // when that is proven.
 import { parse } from "mathjs";
 import {
+  differOnlyByPi,
   evaluateClaim,
   evaluateNumber,
   parseMachineNumber,
   parseNumber,
+  type PiContext,
 } from "@/features/verification";
+import { statedPlaces, type AnswerRules, type Places } from "@/lib/answer-rules";
 import { MAX_VALUE_LENGTH, plain } from "./quantity";
+import {
+  add,
+  divide,
+  equals,
+  exactArithmetic,
+  fromDecimal,
+  multiply,
+  negate,
+  roundedText,
+  roundTo,
+  within,
+  type Rational,
+} from "./rational";
 
 export type ValueComparison = "equal" | "different" | "unknown";
 
@@ -33,6 +49,9 @@ interface Value {
   unit: string;
   // Decimals it is written with; Infinity for an exact value (a fraction or an expression).
   places: number;
+  // The plain number as written, without its unit, and how to read it.
+  source: string;
+  format: ValueFormat;
 }
 
 const CONSTANTS = new Set(["pi", "e"]);
@@ -166,18 +185,19 @@ function read(text: string, format: ValueFormat, asked?: string | null): Value |
     const places = / \d+\//.test(rest)
       ? Number.POSITIVE_INFINITY
       : placesOf(rest, format);
-    return { ...scaled(number, places), expression: null, unit };
+    return { ...scaled(number, places), expression: null, unit, source: rest, format };
   }
   const expression = format === "written" ? rest.replace(/(\d),(\d)/g, "$1.$2") : rest;
   const variables = variablesOf(expression);
   if (variables === null) return null;
+  const exact = { expression, unit, source: rest, format };
   if (variables.length > 0) {
-    return { number: null, expression, unit, places: Number.POSITIVE_INFINITY };
+    return { ...exact, number: null, places: Number.POSITIVE_INFINITY };
   }
   const constant = evaluateNumber(expression);
   return constant === null
     ? null
-    : { ...scaled(constant, Number.POSITIVE_INFINITY), expression, unit };
+    : { ...exact, ...scaled(constant, Number.POSITIVE_INFINITY) };
 }
 
 // Equal, or one is the other rounded to at least two decimals ("7,33" for 7*pi/3).
@@ -212,19 +232,23 @@ const sameWords = (a: string, b: string) =>
       .trim()
       .toLowerCase();
 
+// Only one of the two carries a percent sign.
+const onePercent = (x: Value, y: Value) => (x.unit === "%") !== (y.unit === "%");
+
+// Different units ("5 cm", "5 m") cannot be told apart from a conversion, and neither can a
+// unit other than the one asked for.
+function unitsClash(x: Value, y: Value, unit?: string | null): boolean {
+  if (maybeUnit(x) || maybeUnit(y)) return true;
+  const units = [x.unit, y.unit, unitName(askedUnit(unit))].filter((name) => name !== "");
+  return !onePercent(x, y) && new Set(units.map((name) => name.toLowerCase())).size > 1;
+}
+
 function compareAs(a: string, b: string, options: CompareOptions): ValueComparison {
   const x = read(a, options.a ?? "written", options.unit);
   const y = read(b, options.b ?? "written", options.unit);
   if (!x || !y) return sameWords(a, b) ? "equal" : "unknown";
-  const percent = (x.unit === "%") !== (y.unit === "%");
-  // Different units ("5 cm", "5 m") cannot be told apart from a conversion, and neither can a
-  // unit other than the one asked for.
-  const asked = unitName(askedUnit(options.unit));
-  const units = [x.unit, y.unit, asked].filter((unit) => unit !== "");
-  if (new Set(units.map((unit) => unit.toLowerCase())).size > 1 && !percent) {
-    return "unknown";
-  }
-  if (maybeUnit(x) || maybeUnit(y)) return "unknown";
+  if (unitsClash(x, y, options.unit)) return "unknown";
+  const percent = onePercent(x, y);
   if (x.number === null || y.number === null) {
     return compareExpressions(
       x.expression ?? String(x.number),
@@ -247,6 +271,11 @@ function compareAs(a: string, b: string, options: CompareOptions): ValueComparis
 // "12.000" in a machine field may be twelve thousand written a teacher's way.
 const thousands = (text: string) => /\d\.\d{3}(?!\d)/.test(text);
 
+const rereadings = (a: string, b: string, options: CompareOptions): CompareOptions[] =>
+  (["a", "b"] as const)
+    .filter((side) => options[side] === "machine" && thousands(side === "a" ? a : b))
+    .map((side) => ({ ...options, [side]: "written" as const }));
+
 export function compareValues(
   a: string,
   b: string,
@@ -255,13 +284,198 @@ export function compareValues(
   const result = compareAs(a, b, options);
   if (result !== "different") return result;
   // What the counterpart decides: a machine side is read again as written.
-  const again = (["a", "b"] as const).some(
-    (side) =>
-      options[side] === "machine" &&
-      thousands(side === "a" ? a : b) &&
-      compareAs(a, b, { ...options, [side]: "written" }) === "equal",
+  const again = rereadings(a, b, options).some(
+    (reading) => compareAs(a, b, reading) === "equal",
   );
   return again ? "equal" : result;
+}
+
+// A float that no exact arithmetic gives (a root, pi), to the digits it can be trusted for.
+const approximate = (value: number | null) =>
+  value === null ? null : fromDecimal(String(Number(value.toPrecision(12))));
+
+function plainRational(source: string, format: ValueFormat): Rational | null {
+  const decimal = (text: string) => {
+    const value = format === "machine" ? parseMachineNumber(text) : parseNumber(text);
+    return value === null ? null : fromDecimal(String(value));
+  };
+  const mixed = /^(-?) ?(\d+) (\d+\/\d+)$/.exec(source);
+  if (mixed) {
+    const [, sign, whole, rest] = mixed;
+    const [left, right] = [decimal(whole), plainRational(rest, format)];
+    const sum = left && right && add(left, right);
+    return sum && sign ? negate(sum) : sum;
+  }
+  const parts = source.split("/");
+  if (parts.length === 1) return decimal(source);
+  const [a, b] = [decimal(parts[0]), decimal(parts[1])];
+  return a && b && divide(a, b);
+}
+
+// The figure as written: of a percentage, the number before the sign.
+const figureOf = ({ expression, source, format }: Value): Rational | null =>
+  expression === null
+    ? plainRational(source, format)
+    : (exactArithmetic(expression) ?? approximate(evaluateNumber(expression)));
+
+/** What a value rounds to, as a dot decimal; null when it is no number. */
+export function roundValue(
+  value: string,
+  places: number,
+  format: ValueFormat = "machine",
+): string | null {
+  const parsed = read(value, format);
+  const figure = parsed && parsed.number !== null ? figureOf(parsed) : null;
+  return figure && roundedText(figure, places);
+}
+
+// One way of reading a written answer beside a value, both as exact numbers on the same scale.
+interface Reading {
+  written: Rational;
+  value: Rational;
+  // The decimals the answer is written with; Infinity for a fraction or an expression.
+  decimals: number;
+}
+
+const HUNDRED = { top: BigInt(100), bottom: BigInt(1) };
+
+function readingsAs(a: string, b: string, options: CompareOptions): Reading[] {
+  const x = read(a, options.a ?? "written", options.unit);
+  const y = read(b, options.b ?? "written", options.unit);
+  if (!x || !y || x.number === null || y.number === null) return [];
+  if (unitsClash(x, y, options.unit)) return [];
+  const [p, q] = [figureOf(x), figureOf(y)];
+  if (!p || !q) return [];
+  const decimals = x.unit === "%" ? x.places - 2 : x.places;
+  const readings = [{ written: p, value: q, decimals }];
+  if (!onePercent(x, y)) return readings;
+  // "25%" is 0.25, and is also what "25" means when the question asks for a percentage.
+  const percent = (value: Value, figure: Rational) =>
+    value.unit === "%" ? figure : multiply(figure, HUNDRED);
+  const [written, value] = [percent(x, p), percent(y, q)];
+  return written && value ? [...readings, { written, value, decimals }] : readings;
+}
+
+const readings = (a: string, b: string, options: CompareOptions) =>
+  [options, ...rereadings(a, b, options)].flatMap((reading) => readingsAs(a, b, reading));
+
+/**
+ * Whether the written key states the value the way the rule asks: under rounding it is the
+ * rounded value, or the exact one written exactly (a fraction or an expression).
+ */
+export function keyWithinRules(
+  written: string,
+  value: string,
+  rules: AnswerRules | null | undefined,
+  options: CompareOptions = {},
+): ValueComparison {
+  const compared = compareValues(written, value, options);
+  if (rules?.exactness.kind !== "round") return compared;
+  const { places } = rules.exactness;
+  const pairs = readings(written, value, options);
+  if (pairs.length === 0) return compared;
+  const passes = pairs.some((pair) => {
+    const rounded = roundTo(pair.value, places);
+    if (equals(pair.written, rounded)) return true;
+    return (
+      pair.decimals === Number.POSITIVE_INFINITY &&
+      compared === "equal" &&
+      equals(roundTo(pair.written, places), rounded)
+    );
+  });
+  return passes ? "equal" : "different";
+}
+
+/** Whether another form a teacher may accept is allowed: the rule widens or narrows equality. */
+export function withinRules(
+  form: string,
+  value: string,
+  rules: AnswerRules | null | undefined,
+  options: CompareOptions = {},
+): ValueComparison {
+  if (rules?.exactness.kind === "round") {
+    const same = readings(form, value, options).some((pair) =>
+      equals(pair.written, pair.value),
+    );
+    return same ? "equal" : keyWithinRules(form, value, rules, options);
+  }
+  const compared = compareValues(form, value, options);
+  if (compared === "equal" || rules?.exactness.kind !== "tolerance") return compared;
+  const limit = fromDecimal(rules.exactness.amount);
+  const near =
+    limit !== null &&
+    readings(form, value, options).some((pair) =>
+      within(pair.written, pair.value, limit),
+    );
+  return near ? "equal" : compared;
+}
+
+// A question that asks for a fraction, a root or pi, not for decimals.
+const EXACT_FORM =
+  /\bpecahan\b(?!\s+desimal)|\bbentuk\s+akar\b|\bdalam\s+(?:bentuk\s+)?\$?(?:\\pi\b|π|pi\b)/i;
+
+export interface FittedAnswer {
+  /** The key as written; null for a worked answer, of which only the value counts. */
+  written: string | null;
+  value: string;
+  unit?: string | null;
+  /** The stem and the stimulus. */
+  texts?: readonly (string | null | undefined)[];
+  /** Typed by a teacher, so the value is the key itself and not worked out apart from it. */
+  typed?: boolean;
+}
+
+/**
+ * A teacher's default fitted to one answer, once, when its version is written, so that neither the
+ * paper nor the key contradicts the question. The rounding the question states comes first, then
+ * the one its key shows. A default rounding is for a worked answer that does not end in time.
+ */
+export function fitAnswerRules(
+  defaults: AnswerRules,
+  { written, value, unit, texts = [], typed = false }: FittedAnswer,
+  pi?: PiContext,
+): AnswerRules {
+  const exact: AnswerRules = { ...defaults, exactness: { kind: "exact" } };
+  const rounded = (places: Places): AnswerRules => ({
+    ...defaults,
+    exactness: { kind: "round", places },
+  });
+  const options: CompareOptions = {
+    a: written === null ? "machine" : "written",
+    b: "machine",
+    unit,
+  };
+  const pairs = readings(written ?? value, value, options);
+  if (pairs.length === 0) return exact;
+
+  const stated = statedPlaces(...texts);
+  if (
+    stated !== null &&
+    (written === null ||
+      keyWithinRules(written, value, rounded(stated), options) === "equal")
+  ) {
+    return rounded(stated);
+  }
+  const number = parseMachineNumber(value);
+  if (pi && number !== null && differOnlyByPi(pi, number)) return exact;
+
+  if (!pairs.some((pair) => equals(pair.written, pair.value))) {
+    const shown = pairs.find(
+      (pair) =>
+        pair.decimals <= 3 && equals(pair.written, roundTo(pair.value, pair.decimals)),
+    );
+    if (shown) return rounded(shown.decimals as Places);
+  }
+  if (defaults.exactness.kind !== "round") return defaults;
+  const { places } = defaults.exactness;
+  const [{ value: figure, decimals }] = pairs;
+  // What is left of the written keys ends in time, or is a fraction, a root or pi. Of the typed
+  // ones, decimals may be a rounding; a whole number never tells.
+  if (written !== null) {
+    return typed && places > 0 && decimals === places ? defaults : exact;
+  }
+  const ends = equals(roundTo(figure, places), figure);
+  return ends || texts.some((text) => text && EXACT_FORM.test(text)) ? exact : defaults;
 }
 
 /** Whether a machine answer is a value the app can work with: a number or an expression. */

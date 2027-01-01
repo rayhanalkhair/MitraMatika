@@ -6,6 +6,7 @@ import {
   paperRoundingSentence,
   paperUnitNote,
   parseAnswerRules,
+  statedPlaces,
   type AnswerRules,
 } from "./answer-rules";
 
@@ -97,5 +98,36 @@ describe("what the paper states", () => {
     expect(paperUnitNote(exact, null)).toBeNull();
     expect(paperUnitNote(within("1"), "cm")).toBeNull();
     expect(paperUnitNote(null, "cm")).toBeNull();
+  });
+});
+
+describe("the rounding a question states", () => {
+  it.each([
+    ["Bulatkan ke satuan terdekat.", 0],
+    ["Bulatkan ke bilangan bulat terdekat.", 0],
+    ["Bulatkan jawabanmu sampai satu desimal.", 1],
+    ["Bulatkan ke persepuluhan terdekat.", 1],
+    ["Hasilnya dibulatkan hingga 2 tempat desimal.", 2],
+    ["Bulatkan sampai dua angka di belakang koma.", 2],
+    ["Bulatkan sampai $2$ angka desimal.", 2],
+    ["Bulatkan ke seperseratus terdekat.", 2],
+    ["Bulatkan sampai 3 angka\nbelakang koma.", 3],
+  ])("%s is %i", (text, places) => {
+    expect(statedPlaces(text)).toBe(places);
+  });
+
+  it.each([
+    "Hitung rata-ratanya.",
+    "Bilangan itu punya dua angka di belakang koma.",
+    "Bulatkan ke puluhan terdekat.",
+    "Bulatkan sampai 12 desimal.",
+    "Bulatkan sampai satu desimal, lalu sampai dua desimal.",
+  ])("nothing certain in: %s", (text) => {
+    expect(statedPlaces(text)).toBeNull();
+  });
+
+  it("reads the stimulus beside the stem", () => {
+    expect(statedPlaces("Hitung luasnya.", "Bulatkan sampai satu desimal.")).toBe(1);
+    expect(statedPlaces("Hitung luasnya.", null, undefined)).toBeNull();
   });
 });
