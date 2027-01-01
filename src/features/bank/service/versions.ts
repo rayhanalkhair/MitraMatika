@@ -169,7 +169,7 @@ export async function restoreVersion(
             illustration: source.illustration,
             sceneWords: source.sceneWords,
             stimulusId,
-            answerRules: moved ? null : source.answerRules,
+            answerRules: source.answerRules,
             verificationClaims: moved ? [] : source.verificationClaims,
             verificationStatus: moved
               ? toDbStatus("belum_dapat_diverifikasi")

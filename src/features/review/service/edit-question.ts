@@ -9,8 +9,10 @@ import {
   findInvalidMathSpans,
   insertVerificationRun,
   isRegenerationMarker,
+  loadCurrentVersion,
   loadObjectiveCodes,
   toDbStatus,
+  writtenVerdict,
   type AnyDb,
 } from "@/features/generation";
 import {
@@ -32,8 +34,15 @@ import {
 } from "@/features/verification";
 import { questions, questionVersions, stimuli, verificationRuns } from "@/lib/db/schema";
 import { readOverrideNote } from "./decision";
-import { checkDraft, draftEdit, followKey, solverFacts } from "./draft-question";
-import { queueOwnCheck } from "./own-check";
+import {
+  canonicalJson,
+  checkDraft,
+  draftEdit,
+  followKey,
+  solverFacts,
+} from "./draft-question";
+import { queueOwnCheck, withShownValue } from "./own-check";
+import { disagreementSentence } from "./own-check-sentence";
 import {
   approvalAfterEdit,
   copyVersionSources,
@@ -42,6 +51,7 @@ import {
 import { COGNITIVE_LEVELS } from "@/lib/question-types";
 import { err, ok, type Result } from "@/lib/result";
 import { buildSearchText } from "@/lib/search/search-text";
+import { parseAnswerRules, type AnswerRules } from "@/lib/answer-rules";
 import type { EditInput } from "../schema/edit-input";
 
 export type EditFailure =
@@ -60,6 +70,55 @@ type CurrentRow = typeof questionVersions.$inferSelect;
 
 // Rolls the transaction back when the guarded UPDATE finds the question already changed.
 class StaleEdit extends Error {}
+
+// The longest solver value a run keeps; one of exactly this length may have been cut.
+const STORED_VALUE_MAX = 100;
+
+/**
+ * The stored second solve judged under another rule, without asking the solver again. Null when
+ * the run holds no whole value to judge.
+ */
+async function judgeAgain(
+  tx: AnyDb,
+  input: {
+    ownerId: string;
+    questionId: string;
+    own: boolean;
+    columns: { stemMd: string; options: unknown; answer: unknown; parts?: unknown };
+    claims: unknown;
+    rules: AnswerRules | null;
+    crossCheck: unknown;
+  },
+) {
+  const { ownerId, questionId, columns, claims, rules } = input;
+  const before = input.crossCheck as Record<string, unknown> | null;
+  const value = before?.machine;
+  if (typeof value !== "string" || value.length >= STORED_VALUE_MAX) return null;
+  const current = await loadCurrentVersion(tx, { ownerId, questionId });
+  if (!current) return null;
+  const next = {
+    ...current,
+    stemMd: columns.stemMd,
+    options: columns.options as typeof current.options,
+    answer: columns.answer as typeof current.answer,
+    parts: columns.parts,
+    claims,
+    answerRules: rules,
+  };
+  const version = input.own ? withShownValue(next) : next;
+  const verdict = writtenVerdict(value, version);
+  const sentence =
+    input.own && verdict === "disagree"
+      ? disagreementSentence(version, { machine: value })
+      : null;
+  const kept = { ...before };
+  delete kept.sentence;
+  return {
+    verdict,
+    crossCheck: { ...kept, verdict, ...(sentence ? { sentence } : {}) },
+    checks: sentence ? [{ type: "cross_check", status: "fail", detail: sentence }] : [],
+  };
+}
 
 // Every field that holds math, in the order the form lists them, as the path the form uses.
 function mathFields(content: EditInput): [string, string][] {
@@ -84,6 +143,9 @@ function mathFields(content: EditInput): [string, string][] {
           ["unit", content.unit] satisfies [string, string],
           ["accepted", content.accepted.join("; ")] satisfies [string, string],
         ]
+      : []),
+    ...(content.type === "essay"
+      ? [["unit", content.unit ?? ""] satisfies [string, string]]
       : []),
     ["explanationMd", content.explanationMd],
     ...content.steps.map((step, i): [string, string] => [`steps.${String(i)}`, step]),
@@ -196,10 +258,17 @@ export async function editQuestion(
       const figure = input.figure === undefined ? kept : input.figure;
       const figureChanged =
         input.figure !== undefined && JSON.stringify(figure) !== JSON.stringify(kept);
+      // Only the written types send a rule; left out, the stored value stays as it is.
+      const sent =
+        content.type === "short_answer" || content.type === "essay"
+          ? content.answerRules
+          : undefined;
+      const answerRules = sent === undefined ? current?.answerRules : sent;
+      const rules = parseAnswerRules(answerRules);
       // The edit as a question of its own type; null when the content is not of that type.
       const edit =
         current && stored
-          ? draftEdit(stored, current, content, difficulty, figureChanged)
+          ? draftEdit(stored, current, content, difficulty, figureChanged, rules)
           : null;
       if (!current || !stored || !edit) return err<EditFailure>({ code: "notFound" });
 
@@ -234,8 +303,10 @@ export async function editQuestion(
       // unchanged (so a typo fix cannot turn a disagreement into "verified"), else unknown. An own
       // question is solved again as soon as anything the solver was shown or judged by changes, so
       // that a repair is heard.
+      // A rounding typed over its exact value is the same answer to the solver.
+      const shown = edit.restated ? { ...columns, answer: current.answer } : columns;
       const solvedAgain =
-        mathChanged || (own && solverFacts(columns) !== solverFacts(current));
+        mathChanged || (own && solverFacts(shown) !== solverFacts(current));
       let crossCheck: unknown = null;
       let crossVerdict: CrossCheckVerdict = "unknown";
       if (!solvedAgain) {
@@ -260,10 +331,26 @@ export async function editQuestion(
           crossVerdict = priorVerdict;
         }
       }
+      const ruleChanged =
+        canonicalJson(rules) !== canonicalJson(parseAnswerRules(current.answerRules));
+      const judged =
+        ruleChanged && crossCheck !== null
+          ? await judgeAgain(tx, {
+              ownerId,
+              questionId,
+              own,
+              columns,
+              claims: edit.claims,
+              rules,
+              crossCheck,
+            })
+          : null;
+      if (judged) ({ crossCheck, verdict: crossVerdict } = judged);
       const { status, checks, contradictions } = checkDraft(stored.type, edit, {
         figure,
         stimulusMd: shared?.bodyMd,
         crossVerdict,
+        rules,
       });
       // A generated question goes back to review; an own one has no review page to go to.
       const needsNote = own && status === "ketidaksesuaian";
@@ -291,8 +378,7 @@ export async function editQuestion(
           // The scene words described the old story too.
           sceneWords: storyChanged ? null : current.sceneWords,
           stimulusId: current.stimulusId,
-          // Rules describe the old answer: they follow only an unchanged one.
-          answerRules: mathChanged ? null : current.answerRules,
+          answerRules,
           verificationStatus: toDbStatus(status),
           generationRunId: null,
           createdAt: now,
@@ -311,7 +397,7 @@ export async function editQuestion(
         versionId: version.id,
         verifierVersion: VERIFIER_VERSION,
         status,
-        checks,
+        checks: [...checks, ...(judged?.checks ?? [])],
         crossCheck,
         now,
       });
@@ -489,6 +575,8 @@ function editableContent(
           answerDisplayMd: stored.answerDisplayMd,
           keyPoints: stored.keyPoints,
           steps: stored.steps,
+          unit: stored.unit ?? "",
+          answerRules: parseAnswerRules(row.version.answerRules),
         }
       : null;
   }
@@ -515,6 +603,7 @@ function editableContent(
           unit: stored.unit ?? "",
           accepted: stored.accepted,
           steps: stored.steps,
+          answerRules: parseAnswerRules(row.version.answerRules),
         }
       : null;
   }

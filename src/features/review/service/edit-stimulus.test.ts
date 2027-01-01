@@ -227,6 +227,26 @@ describe("editStimulus", () => {
   });
 });
 
+describe("answer rules of a set", () => {
+  it("stay with each question", async () => {
+    const set = await seed();
+    const rules = { exactness: { kind: "round", places: 1 }, unit: "required" };
+    const [first] = await versionsOf(set.ids[0]);
+    const [next] = await database.db
+      .insert(questionVersions)
+      .values({ ...first, id: undefined, versionNo: 2, answerRules: rules })
+      .returning({ id: questionVersions.id });
+    await database.db
+      .update(questions)
+      .set({ currentVersionId: next.id })
+      .where(eq(questions.id, set.ids[0]));
+
+    expect(await edit(set)).toMatchObject({ ok: true });
+    expect((await versionsOf(set.ids[0])).at(-1)?.answerRules).toEqual(rules);
+    expect((await versionsOf(set.ids[1])).at(-1)?.answerRules).toBeNull();
+  });
+});
+
 describe("pictures of a set", () => {
   it("are dropped when the shared text changes", async () => {
     const set = await seed();

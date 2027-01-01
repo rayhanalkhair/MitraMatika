@@ -11,6 +11,7 @@ import {
   isReviewableMcBody,
   isReviewableShortAnswerBody,
   isReviewableTwoTierBody,
+  keyWithinRules,
   machineValueOf,
   matchingAnswer,
   piContext,
@@ -52,6 +53,8 @@ export interface DraftedEdit {
   question: GeneratedQuestion;
   // The question's math changed: its claims and the second solve no longer describe it.
   mathChanged: boolean;
+  // The answer was retyped as its rounding: the exact value behind it stays.
+  restated?: true;
   machine: string;
   claims: Claim[];
 }
@@ -145,24 +148,34 @@ function draftShortAnswer(
   content: ShortAnswerEditInput,
   difficulty: Difficulty,
   before: Before<ReviewableShortAnswerBody & { answerMachine: string }>,
+  rules?: AnswerRules | null,
 ): DraftedEdit {
+  const retyped =
+    before !== null && content.answerDisplayMd !== before.stored.answerDisplayMd.trim();
+  const rounding =
+    retyped &&
+    rules?.exactness.kind === "round" &&
+    keyWithinRules(content.answerDisplayMd, before.stored.answerMachine, rules, {
+      b: "machine",
+      unit: content.unit,
+    }) === "equal";
+  const valueKept = !retyped || rounding ? before : null;
   // The unit is part of the answer: "12 cm" and "12 m" are different questions' answers.
-  const displayKept =
-    content.answerDisplayMd === before?.stored.answerDisplayMd.trim() ? before : null;
   const mathChanged =
-    displayKept?.figureChanged !== false ||
-    content.stemMd !== displayKept.stemMd.trim() ||
-    content.unit !== (displayKept.stored.unit ?? "").trim();
-  // The machine answer is never typed: it stays while the answer text stays, so a fix to the
-  // stem or the unit cannot replace a value such as 10*pi with its rounded writing.
-  const machine = displayKept
-    ? displayKept.stored.answerMachine
+    valueKept?.figureChanged !== false ||
+    content.stemMd !== valueKept.stemMd.trim() ||
+    content.unit !== (valueKept.stored.unit ?? "").trim();
+  // The machine answer is never typed: it stays while the answer keeps its value, so a fix to
+  // the stem or the unit cannot replace a value such as 10*pi with its rounded writing.
+  const machine = valueKept
+    ? valueKept.stored.answerMachine
     : machineValueOf(content.answerDisplayMd, content.unit);
   const claims = storedClaims(mathChanged ? [] : before?.claims).filter(
     (claim) => claim.type !== "choice_matches_answer",
   );
   return {
     mathChanged,
+    ...(rounding && !mathChanged ? { restated: true as const } : {}),
     machine,
     claims,
     question: {
@@ -298,9 +311,15 @@ function draftEssay(
     before === null ||
     before.figureChanged ||
     content.stemMd !== before.stemMd.trim() ||
-    content.answerDisplayMd !== before.stored.answerDisplayMd.trim();
+    content.answerDisplayMd !== before.stored.answerDisplayMd.trim() ||
+    (content.unit !== undefined && content.unit !== (before.stored.unit ?? "").trim());
+  const unit =
+    content.unit === undefined
+      ? (before?.stored.unit ?? undefined)
+      : content.unit || undefined;
   // The final result is never typed; its claims describe it only while the math stays.
-  const machine = before?.stored.answerMachine ?? machineValueOf(content.answerDisplayMd);
+  const machine =
+    before?.stored.answerMachine ?? machineValueOf(content.answerDisplayMd, unit);
   const claims = storedClaims(mathChanged ? [] : before.claims);
   return {
     mathChanged,
@@ -311,7 +330,7 @@ function draftEssay(
       answer: {
         display_md: content.answerDisplayMd,
         machine,
-        unit: before?.stored.unit ?? undefined,
+        unit,
       },
       key_points: content.keyPoints,
       explanation_md: content.explanationMd,
@@ -388,6 +407,7 @@ export function draftEdit(
   content: EditInput,
   difficulty: Difficulty,
   figureChanged: boolean,
+  rules?: AnswerRules | null,
 ): DraftedEdit | null {
   const { answerMachine } = stored;
   if (answerMachine === null) return null;
@@ -421,7 +441,7 @@ export function draftEdit(
   }
   if (stored.type === "short_answer") {
     return content.type === "short_answer" && isReviewableShortAnswerBody(stored)
-      ? draftShortAnswer(content, difficulty, from({ ...stored, answerMachine }))
+      ? draftShortAnswer(content, difficulty, from({ ...stored, answerMachine }), rules)
       : null;
   }
   return content.type === undefined && isReviewableMcBody(stored)

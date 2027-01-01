@@ -65,6 +65,7 @@ export { withUncheckedPart } from "./unchecked-part";
 export {
   compareValues,
   isEvaluable,
+  keyWithinRules,
   machineValueOf,
   roundValue,
 } from "./short-answer-value";

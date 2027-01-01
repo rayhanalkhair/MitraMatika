@@ -290,6 +290,52 @@ describe("restoreVersion", () => {
   );
 
   it(
+    "restore keeps the answer rule of a version written under another stimulus",
+    async () => {
+      const { questionId } = await seed();
+      const [before, now] = await database.db
+        .insert(stimuli)
+        .values(
+          ["Bacaan lama", "Bacaan baru"].map((bodyMd) => ({
+            ownerId: USER_A,
+            kind: "text",
+            bodyMd,
+          })),
+        )
+        .returning({ id: stimuli.id });
+      const rules = { exactness: { kind: "round", places: 1 }, unit: "required" };
+      const [first] = await versionsOf(questionId);
+      const [source] = await database.db
+        .insert(questionVersions)
+        .values({
+          ...first,
+          id: undefined,
+          versionNo: 3,
+          answerRules: rules,
+          stimulusId: before.id,
+        })
+        .returning();
+      const [current] = await database.db
+        .insert(questionVersions)
+        .values({ ...source, id: undefined, versionNo: 4, stimulusId: now.id })
+        .returning({ id: questionVersions.id });
+      await database.db
+        .update(questions)
+        .set({ currentVersionId: current.id })
+        .where(eq(questions.id, questionId));
+
+      expect((await restore(questionId, source.id)).ok).toBe(true);
+
+      expect((await versionsOf(questionId)).at(-1)).toMatchObject({
+        stimulusId: now.id,
+        answerRules: rules,
+        verificationClaims: [],
+      });
+    },
+    DB_TEST_TIMEOUT,
+  );
+
+  it(
     "restore keeps a short answer's parts and finds it by its answer",
     async () => {
       const { questionId } = await seed();

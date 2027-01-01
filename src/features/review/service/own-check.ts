@@ -124,6 +124,14 @@ const faultsOf = (checks: unknown): string[] =>
       : [];
   });
 
+/** The machine form of an uraian is kept from its first version: read it from the answer shown. */
+export function withShownValue(stored: CurrentVersion): CurrentVersion {
+  if (stored.type !== "essay") return stored;
+  const unit = (stored.parts as { unit?: string | null } | null)?.unit;
+  const machine = machineValueOf(stored.answer.display_md, unit);
+  return { ...stored, answer: { ...stored.answer, machine } };
+}
+
 // The current version of an own question that is still there, or null.
 async function loadTarget(
   db: AnyDb,
@@ -151,17 +159,7 @@ async function loadTarget(
   if (row?.origin !== "manual" || row.deletedAt !== null) return null;
   const stored = await loadCurrentVersion(db, { ownerId, questionId });
   if (!stored) return null;
-  // The machine form of an uraian is kept from its first version: read it from the answer shown.
-  const version =
-    stored.type === "essay"
-      ? {
-          ...stored,
-          answer: {
-            ...stored.answer,
-            machine: machineValueOf(stored.answer.display_md),
-          },
-        }
-      : stored;
+  const version = withShownValue(stored);
   const found = stored.run?.crossCheck as Target["crossCheck"] | undefined;
   const crossCheck = found ?? null;
   const mismatch = stored.run?.status === "ketidaksesuaian";
