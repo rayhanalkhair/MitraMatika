@@ -6,6 +6,7 @@ import {
   paperRoundingSentence,
   paperUnitNote,
   parseAnswerRules,
+  readAmount,
   statedPlaces,
   type AnswerRules,
 } from "./answer-rules";
@@ -129,5 +130,44 @@ describe("the rounding a question states", () => {
   it("reads the stimulus beside the stem", () => {
     expect(statedPlaces("Hitung luasnya.", "Bulatkan sampai satu desimal.")).toBe(1);
     expect(statedPlaces("Hitung luasnya.", null, undefined)).toBeNull();
+  });
+});
+
+describe("reading a typed amount", () => {
+  it.each([
+    ["0,5", "0.5"],
+    ["0.5", "0.5"],
+    [" 2 ", "2"],
+    ["007", "7"],
+    ["00,5", "0.5"],
+    ["0,50", "0.50"],
+    ["1.000", "1000"],
+    ["1.000.000", "1000000"],
+    ["1.234,5", "1234.5"],
+    ["1,000", "1.000"],
+    ["0.500", "0.500"],
+    ["123456789012", "123456789012"],
+  ])("reads %j as %s", (typed, stored) => {
+    expect(readAmount(typed)).toBe(stored);
+  });
+
+  it.each([
+    "",
+    "  ",
+    "0",
+    "0,00",
+    "-1",
+    "+1",
+    ",5",
+    "5,",
+    "1 000",
+    "1,000.5",
+    "1.00.000",
+    "1e3",
+    "1/2",
+    "dua",
+    "1234567890123",
+  ])("has no amount for %j", (typed) => {
+    expect(readAmount(typed)).toBeNull();
   });
 });

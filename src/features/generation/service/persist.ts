@@ -12,6 +12,7 @@ import {
   questionSources,
   questionVersions,
 } from "@/lib/db/schema";
+import type { AnswerRules } from "@/lib/answer-rules";
 import { buildSearchText } from "@/lib/search/search-text";
 import {
   typeDef,
@@ -329,6 +330,8 @@ export interface PersistDraftsInput {
   // The type of every question in `questions`; multiple choice when not given.
   type?: BuiltQuestionType;
   questions: GeneratedQuestion[];
+  // Per question (same index), the rule its answer is judged by.
+  answerRules?: (AnswerRules | null)[];
   // The questions are one stimulus set, in this order.
   stimulus?: StimulusContent;
   // The batch these drafts belong to, from 1 (questions.batch_no).
@@ -411,7 +414,7 @@ export async function persistDrafts(
         ...content,
         sceneWords: draft.scene_words ?? null,
         stimulusId,
-        answerRules: null,
+        answerRules: input.answerRules?.[index] ?? null,
         verificationStatus: "belum_dapat_diverifikasi",
         generationRunId: run.id,
         createdAt: input.now,

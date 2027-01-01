@@ -21,7 +21,14 @@ function dangerZone(page: Page) {
   return page.getByRole("region", { name: "Zona berbahaya" });
 }
 
-async function openSettings(page: Page, tab: "account" | "delete" = "account") {
+function answersCard(page: Page) {
+  return page.getByRole("region", { name: "Aturan jawaban" });
+}
+
+async function openSettings(
+  page: Page,
+  tab: "account" | "answers" | "delete" = "account",
+) {
   await page.goto(`/settings?tab=${tab}`);
   await expect(page.getByRole("heading", { level: 1, name: "Pengaturan" })).toBeVisible({
     timeout: NAVIGATION_TIMEOUT,
@@ -94,6 +101,34 @@ test.describe("Settings: account card", () => {
     }
   });
 
+  test("saves the default answer rule and keeps it after a reload", async ({ page }) => {
+    await openSettings(page, "answers");
+    const save = async () => {
+      await answersCard(page).getByRole("button", { name: "Simpan aturan" }).click();
+      await expect(
+        answersCard(page).getByRole("status").getByText("Aturan jawaban sudah disimpan."),
+      ).toBeVisible();
+    };
+    try {
+      await answersCard(page).getByRole("radio", { name: "Dibulatkan" }).check();
+      await answersCard(page).getByRole("radio", { name: "1 desimal" }).check();
+      await save();
+
+      await page.reload();
+      await expect(
+        answersCard(page).getByRole("radio", { name: "Dibulatkan" }),
+      ).toBeChecked();
+      await expect(
+        answersCard(page).getByRole("radio", { name: "1 desimal" }),
+      ).toBeChecked();
+    } finally {
+      // Put the default back for the specs that write questions.
+      await openSettings(page, "answers");
+      await answersCard(page).getByRole("radio", { name: "Nilai tepat" }).check();
+      await save();
+    }
+  });
+
   test("the delete dialog refuses an address that is not the account's and can be cancelled", async ({
     page,
   }) => {
@@ -145,6 +180,16 @@ test.describe("Settings: account card", () => {
       const box = await control.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
+    await openSettings(page, "answers");
+    await answersCard(page).getByRole("radio", { name: "Dibulatkan" }).check();
+    for (const control of [
+      answersCard(page).locator("label", { hasText: "Nilai tepat" }),
+      answersCard(page).locator("label", { hasText: "1 desimal" }),
+      answersCard(page).locator("label", { hasText: "Harus ditulis" }),
+      answersCard(page).getByRole("button", { name: "Simpan aturan" }),
+    ]) {
+      expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
     await openSettings(page, "delete");
     const opener = dangerZone(page).getByRole("button", {
       name: "Hapus akun",
@@ -169,6 +214,13 @@ test.describe("Settings: account card", () => {
         await openSettings(page);
         await expectNoAxeViolations(page, `/settings ${String(viewport.width)}`);
         await expectNoHorizontalScroll(page, `/settings ${String(viewport.width)}`);
+        await openSettings(page, "answers");
+        await answersCard(page).getByRole("radio", { name: "Boleh selisih" }).check();
+        await expectNoAxeViolations(page, `/settings answers ${String(viewport.width)}`);
+        await expectNoHorizontalScroll(
+          page,
+          `/settings answers ${String(viewport.width)}`,
+        );
         await openSettings(page, "delete");
         await dangerZone(page)
           .getByRole("button", { name: "Hapus akun", exact: true })

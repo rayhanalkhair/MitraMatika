@@ -71,7 +71,7 @@ export {
 } from "./short-answer-value";
 export { statedResults } from "./stated-results";
 export { piContext, refusingFindings } from "./pi-context";
-export { fitQuestionRules } from "./fit-question-rules";
+export { fitNewQuestion, fitQuestionRules } from "./fit-question-rules";
 export type { CompareOptions, ValueComparison, ValueFormat } from "./short-answer-value";
 export {
   builtQuestionType,

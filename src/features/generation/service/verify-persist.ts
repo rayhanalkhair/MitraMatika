@@ -306,6 +306,7 @@ export interface PersistRegeneratedInput {
   // The type of `question`; multiple choice when not given.
   type?: BuiltQuestionType;
   question: GeneratedQuestion;
+  answerRules?: AnswerRules | null;
   // The difficulty the new version was written for (stored on the version, R13).
   difficulty: "mudah" | "sedang" | "sulit";
   now: Date;
@@ -379,7 +380,7 @@ export async function persistRegeneratedVersion(
       ...content,
       sceneWords: input.question.scene_words ?? null,
       stimulusId: replaced?.stimulusId ?? null,
-      answerRules: null,
+      answerRules: input.answerRules ?? null,
       verificationStatus: "belum_dapat_diverifikasi",
       generationRunId: run?.id ?? null,
       createdAt: input.now,

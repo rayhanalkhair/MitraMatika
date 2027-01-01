@@ -1271,6 +1271,38 @@
       "storageAlertBody": "Halo,\n\nPenyimpanan MitraMatika terpakai {percent, number}% dari batas: {used, number} MB dari {cap, number} MB.\n\nPenyimpanan berkas tidak punya batas biaya otomatis, jadi batas ini satu-satunya penjaga: saat penuh, unggahan baru ditolak. Untuk melapangkan ruang, lihat bagian \"Object storage\" di runbook."
     }
   },
+  "answerRules": {
+    "exactness": "Ketepatan jawaban",
+    "kinds": {
+      "exact": "Nilai tepat",
+      "round": "Dibulatkan",
+      "tolerance": "Boleh selisih",
+      "none": "Tanpa aturan"
+    },
+    "hints": {
+      "exact": "Jawaban siswa harus sama dengan kunci.",
+      "round": "Lembar soal meminta siswa membulatkan jawabannya.",
+      "tolerance": "Jawaban yang sedikit berbeda dari kunci tetap benar.",
+      "none": "Kunci tidak menyebut aturan apa pun."
+    },
+    "placesLegend": "Dibulatkan sampai",
+    "places": {
+      "0": "Satuan terdekat",
+      "1": "1 desimal",
+      "2": "2 desimal",
+      "3": "3 desimal"
+    },
+    "amount": "Selisih paling besar",
+    "amountHint": "Misalnya 0,5.",
+    "amountInvalid": "Tulis angka lebih dari 0, misalnya 0,5.",
+    "unit": "Satuan jawaban",
+    "units": {
+      "required": "Harus ditulis",
+      "optional": "Boleh tidak ditulis"
+    },
+    "inKey": "Di kunci jawaban:",
+    "onPaper": "Di lembar soal:"
+  },
   "settings": {
     "heading": "Pengaturan",
     "account": {
@@ -1312,6 +1344,15 @@
         "freshSignIn": "Untuk keamanan, akun tanpa kata sandi hanya bisa dihapus dalam 10 menit setelah masuk.",
         "signOut": "Keluar sekarang"
       }
+    },
+    "answers": {
+      "heading": "Aturan jawaban",
+      "description": "Aturan awal untuk soal isian singkat dan uraian yang baru. Soal yang sudah ada tidak berubah.",
+      "note": "Soal yang menyebut pembulatannya sendiri, atau yang jawabannya pecahan, akar, atau π, memakai aturannya sendiri.",
+      "submit": "Simpan aturan",
+      "saved": "Aturan jawaban sudah disimpan.",
+      "saveFailed": "Aturan jawaban belum tersimpan. Coba lagi.",
+      "loadFailed": "Aturan jawaban tidak bisa dimuat. Muat ulang halaman ini untuk mencoba lagi."
     },
     "templates": {
       "heading": "Templat dokumen",

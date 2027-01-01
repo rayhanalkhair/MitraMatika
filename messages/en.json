@@ -1271,6 +1271,38 @@
       "storageAlertBody": "Hello,\n\nMitraMatika storage is {percent, number}% used: {used, number} MB of {cap, number} MB.\n\nFile storage has no automatic spending cap, so this limit is the only guard: when it is full, new uploads are refused. To free space, see the \"Object storage\" section of the runbook."
     }
   },
+  "answerRules": {
+    "exactness": "Answer precision",
+    "kinds": {
+      "exact": "Exact value",
+      "round": "Rounded",
+      "tolerance": "Small difference allowed",
+      "none": "No rule"
+    },
+    "hints": {
+      "exact": "The student's answer must match the key.",
+      "round": "The question sheet asks students to round their answer.",
+      "tolerance": "An answer slightly different from the key still counts.",
+      "none": "The key states no rule."
+    },
+    "placesLegend": "Rounded to",
+    "places": {
+      "0": "Nearest whole number",
+      "1": "1 decimal",
+      "2": "2 decimals",
+      "3": "3 decimals"
+    },
+    "amount": "Largest difference",
+    "amountHint": "For example 0,5.",
+    "amountInvalid": "Enter a number above 0, for example 0,5.",
+    "unit": "Answer unit",
+    "units": {
+      "required": "Must be written",
+      "optional": "May be left out"
+    },
+    "inKey": "In the answer key:",
+    "onPaper": "On the question sheet:"
+  },
   "settings": {
     "heading": "Settings",
     "account": {
@@ -1312,6 +1344,15 @@
         "freshSignIn": "For security, an account without a password can only be deleted within 10 minutes of signing in.",
         "signOut": "Sign out now"
       }
+    },
+    "answers": {
+      "heading": "Answer rules",
+      "description": "The starting rule for new short answer and essay questions. Existing questions do not change.",
+      "note": "A question that states its own rounding, or whose answer is a fraction, a root, or π, uses its own rule.",
+      "submit": "Save rules",
+      "saved": "Answer rules saved.",
+      "saveFailed": "The answer rules were not saved. Try again.",
+      "loadFailed": "The answer rules could not be loaded. Reload this page to try again."
     },
     "templates": {
       "heading": "Document templates",

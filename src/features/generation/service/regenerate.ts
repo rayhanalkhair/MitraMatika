@@ -73,7 +73,13 @@ import {
   QUOTA_RETRY_MS,
   type Gateway,
 } from "./step-support";
-import { refusingFindings, typeDef, unmarkExtraInfo } from "@/features/question-types";
+import {
+  fitNewQuestion,
+  refusingFindings,
+  typeDef,
+  unmarkExtraInfo,
+} from "@/features/question-types";
+import { answerDefaultsFor } from "./answer-defaults";
 import { verifyVersion } from "./verify-batch";
 import type { FigureMode, GenerationStyle } from "../schema/quality";
 import { generationParamsSchema } from "./request-params";
@@ -813,6 +819,7 @@ async function generateVersion(
     hint,
   });
   const difficulty = targetDifficulty(target.difficulty, hint);
+  const defaults = await answerDefaultsFor(db, ownerId, previous.type);
   const waitMs = lockWaitMs(ctx.deadline, now().getTime());
 
   try {
@@ -922,13 +929,16 @@ async function generateVersion(
       }
 
       // The first returned question that passes the structural checks.
-      const candidate = result.value.questions.find(
-        (item) =>
-          refusingFindings(previous.type, item, {
-            inSet: Boolean(pack.stimulus),
-            stimulusMd: pack.stimulus,
-          }).length === 0,
-      );
+      const candidate = result.value.questions
+        .map((item) => fitNewQuestion(previous.type, item, defaults, pack.stimulus))
+        .find(
+          ({ question, rules }) =>
+            refusingFindings(previous.type, question, {
+              inSet: Boolean(pack.stimulus),
+              stimulusMd: pack.stimulus,
+              rules,
+            }).length === 0,
+        );
       if (!candidate) {
         await record("error", "structural_failed", result.provider, result.model);
         return { kind: "failed", error: new StructuralFailedError() };
@@ -936,7 +946,10 @@ async function generateVersion(
       // Shuffled before it is saved (versions are immutable), seeded by the job so a retry agrees.
       const question = typeDef(previous.type).arrangeOptions(
         // The student sorts out the extra information: nothing in the text points at it.
-        { ...candidate, stem_md: unmarkExtraInfo(candidate.stem_md) },
+        {
+          ...candidate.question,
+          stem_md: unmarkExtraInfo(candidate.question.stem_md),
+        },
         hashSeed(`regen:${job.id}`),
       );
       // Valid citations become its sources; invented ones are dropped (verification then marks
@@ -1000,6 +1013,7 @@ async function generateVersion(
               },
               type: previous.type,
               question,
+              answerRules: candidate.rules,
               difficulty,
               now: now(),
               versionNo,
