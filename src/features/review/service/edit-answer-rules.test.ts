@@ -277,19 +277,18 @@ describe("typing the rounding of an isian singkat", () => {
     expect(await database.db.select().from(jobs)).toEqual([]);
   });
 
-  it("keeps the exact value but not what was checked when the stem changes too", async () => {
+  it.each([
+    ["stem", { stemMd: "Berapakah $21,9 : 3$?" }],
+    ["unit", { unit: "cm" }],
+  ])("follows the typed answer when the %s changes too", async (_name, patch) => {
     const id = await seed(SHORT, {
       rules: round(1),
       claims: [CLAIM],
       crossCheck: solved,
     });
-    await save(id, {
-      ...SHORT,
-      stemMd: "Hitung $22 : 3$.",
-      answerDisplayMd: "7,3",
-    });
+    await save(id, { ...SHORT, ...patch, answerDisplayMd: "7,3" });
     expect(await latestOf(id)).toMatchObject({
-      answer: { machine: "22/3" },
+      answer: { machine: "7.3" },
       verificationClaims: [],
     });
     expect((await runOf(id)).crossCheck).toBeNull();

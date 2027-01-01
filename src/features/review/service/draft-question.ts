@@ -54,7 +54,7 @@ export interface DraftedEdit {
   // The question's math changed: its claims and the second solve no longer describe it.
   mathChanged: boolean;
   // The answer was retyped as its rounding: the exact value behind it stays.
-  restated?: true;
+  restated?: boolean;
   machine: string;
   claims: Claim[];
 }
@@ -150,32 +150,34 @@ function draftShortAnswer(
   before: Before<ReviewableShortAnswerBody & { answerMachine: string }>,
   rules?: AnswerRules | null,
 ): DraftedEdit {
-  const retyped =
-    before !== null && content.answerDisplayMd !== before.stored.answerDisplayMd.trim();
-  const rounding =
-    retyped &&
+  // The unit is part of the answer: "12 cm" and "12 m" are different questions' answers.
+  const sameQuestion =
+    before?.figureChanged === false &&
+    content.stemMd === before.stemMd.trim() &&
+    content.unit === (before.stored.unit ?? "").trim();
+  const sameText = content.answerDisplayMd === before?.stored.answerDisplayMd.trim();
+  // Only of an unchanged question can another text be the same answer, rounded.
+  const restated =
+    sameQuestion &&
+    !sameText &&
     rules?.exactness.kind === "round" &&
     keyWithinRules(content.answerDisplayMd, before.stored.answerMachine, rules, {
       b: "machine",
       unit: content.unit,
     }) === "equal";
-  const valueKept = !retyped || rounding ? before : null;
-  // The unit is part of the answer: "12 cm" and "12 m" are different questions' answers.
-  const mathChanged =
-    valueKept?.figureChanged !== false ||
-    content.stemMd !== valueKept.stemMd.trim() ||
-    content.unit !== (valueKept.stored.unit ?? "").trim();
-  // The machine answer is never typed: it stays while the answer keeps its value, so a fix to
-  // the stem or the unit cannot replace a value such as 10*pi with its rounded writing.
-  const machine = valueKept
-    ? valueKept.stored.answerMachine
-    : machineValueOf(content.answerDisplayMd, content.unit);
-  const claims = storedClaims(mathChanged ? [] : before?.claims).filter(
+  const mathChanged = !(sameQuestion && (sameText || restated));
+  // The machine answer is never typed: it stays while the answer does, so a fix to the stem or
+  // the unit cannot replace a value such as 10*pi with its rounded writing.
+  const machine =
+    before !== null && (sameText || restated)
+      ? before.stored.answerMachine
+      : machineValueOf(content.answerDisplayMd, content.unit);
+  const claims = storedClaims(mathChanged ? [] : before.claims).filter(
     (claim) => claim.type !== "choice_matches_answer",
   );
   return {
     mathChanged,
-    ...(rounding && !mathChanged ? { restated: true as const } : {}),
+    restated,
     machine,
     claims,
     question: {
