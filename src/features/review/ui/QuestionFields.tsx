@@ -168,6 +168,7 @@ export function QuestionFields({
       start={rule}
       value={answerRules}
       unit={values.unit}
+      stem={values.stemMd}
       amountError={
         get(errors, "answerRules.amount") ? tRules("amountInvalid") : undefined
       }

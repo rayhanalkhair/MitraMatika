@@ -116,6 +116,8 @@ describe("NewQuestionForm, answer rule", () => {
     await user.click(radio("Isian singkat"));
     const summary = within(fold()).getByText("Dibulatkan sampai 1 desimal.");
     expect(summary.getAttribute("lang")).toBe("id");
+    // Said, because the rule that is saved is fitted to the answer.
+    expect(fold().textContent).toContain("Aturan awal: Dibulatkan sampai 1 desimal.");
     expect(screen.queryByText(FROM_DEFAULT)).toBeNull();
 
     fold().focus();
@@ -178,6 +180,17 @@ describe("NewQuestionForm, answer rule", () => {
       exactness: { kind: "round", places: 1 },
       unit: "required",
     });
+  });
+
+  it("no longer calls it the default once something is chosen, and says what is missing", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.click(radio("Isian singkat"));
+    await user.click(fold());
+    await user.click(radio("Dibulatkan"));
+    expect(fold().textContent).not.toContain("Aturan awal");
+    await user.click(radio("Boleh selisih"));
+    expect(within(fold()).getByText("Selisihnya belum diisi")).toBeDefined();
   });
 
   it("sends null for Tanpa aturan", async () => {

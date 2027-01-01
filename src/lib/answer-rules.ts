@@ -69,13 +69,41 @@ const STATED = [
   statedAs("tiga|3", "perseribu"),
 ];
 
+// "pembulatan π", "π yang dibulatkan": not a rounding of the answer.
+const PI = String.raw`\$?(?:\\pi\b|π|\b(?:pi|phi)\b)\$?`;
+const OF_PI = new RegExp(
+  `(?:pembulatan|bulatkan)\\s+(?:nilai\\s+)?${PI}|${PI}\\s+(?:yang\\s+)?(?:sudah\\s+)?dibulatkan`,
+  "gi",
+);
+// What an answer may be rounded to. "Toko terdekat" is no rounding.
+const NEAREST =
+  "satuan|puluhan|ratusan|ribuan|(?:se)?per(?:sepuluh|seratus|seribu)(?:an)?|" +
+  "bilangan\\s+(?:bulat|cacah)|[a-z]*(?:meter|gram|liter)|[cmk]?m|k?g|rupiah|derajat|detik|" +
+  "menit|jam|hari|tahun";
+// Said of what is given as well ("dibulatkan ke satuan terdekat, 160 cm"), so it counts only in
+// a sentence that asks for something.
+const ROUNDS = new RegExp(`dibulatkan|pembulatan|\\b(?:${NEAREST})\\s+terdekat\\b`, "i");
+const ASKS =
+  /\b(?:jawab|hasil|nyatakan|tulis|tentukan|hitung|berapa|lakukan|gunakan|pakai)/i;
+
+/** The sentences of a question that tell students to round their answer. */
+const roundingAsked = (texts: (string | null | undefined)[]): string[] =>
+  texts
+    .filter(Boolean)
+    .join("\n")
+    .replace(OF_PI, " ")
+    .split(/[.;!?]+(?=\s|$)|\n/)
+    .filter(
+      (sentence) =>
+        /\bbulatkan/i.test(sentence) || (ROUNDS.test(sentence) && ASKS.test(sentence)),
+    );
+
 /**
  * The decimals a question tells students to round to; null when it says nothing, something else
  * ("puluhan terdekat") or more than one thing. `texts` are its stem and stimulus.
  */
 export function statedPlaces(...texts: (string | null | undefined)[]): Places | null {
-  const text = texts.filter(Boolean).join("\n");
-  if (!ROUNDED.test(text)) return null;
+  const text = roundingAsked(texts).join("\n");
   const found = STATED.flatMap((pattern, places) => (pattern.test(text) ? [places] : []));
   return found.length === 1 ? (found[0] as Places) : null;
 }
@@ -129,7 +157,7 @@ export function paperRoundingSentence(
   ...texts: (string | null | undefined)[]
 ): string | null {
   if (rules?.exactness.kind !== "round") return null;
-  if (texts.some((text) => text && ROUNDED.test(text))) return null;
+  if (roundingAsked(texts).length > 0) return null;
   return `Bulatkan ${precision(rules.exactness.places)}.`;
 }
 

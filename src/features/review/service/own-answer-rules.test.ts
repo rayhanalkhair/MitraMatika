@@ -133,10 +133,9 @@ describe.each([
   });
 
   it("is the one sent, not fitted", async () => {
-    await setDefault(NEAR);
-    // The stem asks for another rounding than the rule sent.
-    const stated = { ...content, stemMd: "Bulatkan sampai 1 desimal: $22 : 3$." };
-    const sent = { ...stated, answerDisplayMd: "7", answerRules: round(0) };
+    await setDefault(round(0));
+    // Fitted, a typed whole number would be exact.
+    const sent = { ...content, answerDisplayMd: "7", answerRules: round(0) };
     expect(await ruleOf(sent)).toEqual(round(0));
   });
 
@@ -182,6 +181,23 @@ describe("a default rounding fitted to what was typed", () => {
     });
     expect(version.answerRules).toEqual(round(places));
     expect(version.verificationStatus).toBe("belum_dapat_diverifikasi");
+  });
+});
+
+describe("a key that does not follow the rounding its question asks for", () => {
+  it("is a finding, saved only with a note", async () => {
+    const content = {
+      ...SHORT,
+      stemMd: "Berapakah $22 : 3$? Bulatkan sampai satu desimal.",
+      answerDisplayMd: "7,33",
+    };
+    expect(await create(content)).toMatchObject({
+      ok: false,
+      error: { code: "findings" },
+    });
+    expect(await versionOf(content, { note: "Sengaja begitu." })).toMatchObject({
+      answerRules: round(1),
+    });
   });
 });
 

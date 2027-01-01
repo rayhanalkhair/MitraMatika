@@ -69,17 +69,17 @@ const UNIT_SUFFIX = new RegExp(
 );
 
 // One name per unit, so "5 liter" and "5 l" carry the same one.
-const UNIT_NAMES: Record<string, string> = {
-  persen: "%",
-  derajat: "°",
-  meter: "m",
-  gram: "g",
-  liter: "L",
-  l: "L",
-  Rp: "rp",
-  rupiah: "rp",
-};
-const unitName = (unit: string) => UNIT_NAMES[unit] ?? unit;
+const UNIT_NAMES = new Map([
+  ["persen", "%"],
+  ["derajat", "°"],
+  ["meter", "m"],
+  ["gram", "g"],
+  ["liter", "L"],
+  ["l", "L"],
+  ["Rp", "rp"],
+  ["rupiah", "rp"],
+]);
+const unitName = (unit: string) => UNIT_NAMES.get(unit) ?? unit;
 
 // LaTeX that carries structure, rewritten before the shared clean-up drops the braces.
 function structured(text: string): string {
@@ -337,6 +337,8 @@ interface Reading {
   decimals: number;
 }
 
+const NOTHING = { top: BigInt(0), bottom: BigInt(1) };
+const WHOLE = { top: BigInt(1), bottom: BigInt(1) };
 const HUNDRED = { top: BigInt(100), bottom: BigInt(1) };
 
 function readingsAs(a: string, b: string, options: CompareOptions): Reading[] {
@@ -347,17 +349,42 @@ function readingsAs(a: string, b: string, options: CompareOptions): Reading[] {
   const [p, q] = [figureOf(x), figureOf(y)];
   if (!p || !q) return [];
   const decimals = x.unit === "%" ? x.places - 2 : x.places;
-  const readings = [{ written: p, value: q, decimals }];
-  if (!onePercent(x, y)) return readings;
-  // "25%" is 0.25, and is also what "25" means when the question asks for a percentage.
+  const asRead = { written: p, value: q, decimals };
+  if (!onePercent(x, y)) return [asRead];
+  // "25%" is 0.25, and is also what "25" means when the question asks for a percentage. A number
+  // up to 1 is a part of the whole, unless it is the very figure.
+  const bare = x.unit === "%" ? q : p;
+  const asked = equals(p, q) || !within(bare, NOTHING, WHOLE) ? [asRead] : [];
   const percent = (value: Value, figure: Rational) =>
     value.unit === "%" ? figure : multiply(figure, HUNDRED);
   const [written, value] = [percent(x, p), percent(y, q)];
-  return written && value ? [...readings, { written, value, decimals }] : readings;
+  return written && value ? [...asked, { written, value, decimals }] : asked;
 }
 
 const readings = (a: string, b: string, options: CompareOptions) =>
   [options, ...rereadings(a, b, options)].flatMap((reading) => readingsAs(a, b, reading));
+
+const showsRounding = (pair: Reading) =>
+  pair.decimals <= 3 && equals(pair.written, roundTo(pair.value, pair.decimals));
+
+/** Whether a written number is the value rounded to the decimals it is written with. */
+export const isRounding = (
+  written: string,
+  value: string,
+  options: CompareOptions = {},
+): boolean => readings(written, value, options).some(showsRounding);
+
+/** Whether a written number and a value round to the same. "0" says nothing of small values. */
+export const roundsAlike = (
+  written: string,
+  value: string,
+  places: number,
+  options: CompareOptions = {},
+): boolean =>
+  readings(written, value, options).some((pair) => {
+    const rounded = roundTo(pair.written, places);
+    return !equals(rounded, NOTHING) && equals(rounded, roundTo(pair.value, places));
+  });
 
 /**
  * Whether the written key states the value the way the rule asks: under rounding it is the
@@ -454,22 +481,14 @@ export function fitAnswerRules(
   };
   const pairs = readings(written ?? value, value, options);
   if (pairs.length === 0) return exact;
+  // Also over a key that does not follow it: the checks refuse that key.
+  if (stated !== null) return rounded(stated);
 
-  if (
-    stated !== null &&
-    (written === null ||
-      keyWithinRules(written, value, rounded(stated), options) === "equal")
-  ) {
-    return rounded(stated);
-  }
   const number = parseMachineNumber(value);
   if (pi && number !== null && differOnlyByPi(pi, number)) return exact;
 
   if (!pairs.some((pair) => equals(pair.written, pair.value))) {
-    const shown = pairs.find(
-      (pair) =>
-        pair.decimals <= 3 && equals(pair.written, roundTo(pair.value, pair.decimals)),
-    );
+    const shown = pairs.find(showsRounding);
     if (shown) return rounded(shown.decimals as Places);
   }
   if (defaults.exactness.kind !== "round") return defaults;

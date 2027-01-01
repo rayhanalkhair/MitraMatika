@@ -7,6 +7,7 @@ import {
   piContext,
   OPTION_LABELS,
   readStoredBody,
+  roundsAlike,
   roundValue,
   statedResults,
   statementWord,
@@ -139,13 +140,6 @@ export function claimResultsOf(version: CurrentVersion): ClaimResult[] {
   ];
 }
 
-// Only a rounding rule widens agreement: a tolerance is for students.
-function sameRounded(solver: string, machine: string, rules: AnswerRules | null) {
-  if (rules?.exactness.kind !== "round") return false;
-  const rounded = roundValue(solver, rules.exactness.places);
-  return rounded !== null && rounded === roundValue(machine, rules.exactness.places);
-}
-
 const writtenBody = (version: CurrentVersion) => {
   const body = readStoredBody(version.type, {
     stemMd: version.stemMd,
@@ -158,6 +152,30 @@ const writtenBody = (version: CurrentVersion) => {
   return body?.type === "short_answer" || body?.type === "essay" ? body : null;
 };
 
+// Only a rounding rule widens agreement: a tolerance is for students.
+function sameRounded(
+  solver: string,
+  { answer }: CurrentVersion,
+  body: ReturnType<typeof writtenBody>,
+  rules: AnswerRules | null,
+): boolean {
+  if (rules?.exactness.kind !== "round") return false;
+  const { places } = rules.exactness;
+  const unit = body?.unit ?? null;
+  // A percentage is rounded as it is written, which a worked answer does not show.
+  if (/%|\bpersen\b/i.test(`${unit ?? ""} ${answer.display_md}`)) {
+    return (
+      body?.type === "short_answer" &&
+      roundsAlike(answer.display_md, solver, places, { b: "machine", unit })
+    );
+  }
+  const rounded = roundValue(solver, places);
+  // "0" would make any two small values agree.
+  return (
+    rounded !== null && rounded !== "0" && rounded === roundValue(answer.machine, places)
+  );
+}
+
 /**
  * The verdict on the solver's final value of an isian singkat or uraian. It asks no AI, so a
  * changed rule can be judged again from the stored value.
@@ -169,18 +187,26 @@ export function writtenVerdict(
 ): CrossCheckVerdict {
   const body = writtenBody(version);
   const unit = body?.unit ?? null;
-  const accepted = body?.type === "short_answer" ? body.accepted : [];
+  const { machine } = version.answer;
+  const forms = body?.type === "short_answer" ? body.accepted : [];
+  // A tolerance lets students write other values: they say nothing of the key.
+  const accepted =
+    rules?.exactness.kind === "tolerance"
+      ? forms.filter(
+          (form) => compareValues(form, machine, { b: "machine", unit }) !== "different",
+        )
+      : forms;
   // An accepted form is an answer the teacher allows, whatever the shown one says.
   const allowed = accepted.some(
     (form) => compareValues(solver, form, { a: "machine", unit }) === "equal",
   );
   if (allowed) return "agree";
 
-  const { machine } = version.answer;
   // Agreement with the final value; a contradiction only when it is proven different.
   const final = compareValues(solver, machine, { a: "machine", b: "machine", unit });
   const verdict: CrossCheckVerdict =
-    final === "equal" || (final === "different" && sameRounded(solver, machine, rules))
+    final === "equal" ||
+    (final === "different" && sameRounded(solver, version, body, rules))
       ? "agree"
       : final === "different"
         ? "disagree"

@@ -15,6 +15,7 @@ export function AnswerRuleFold({
   start,
   value,
   unit,
+  stem,
   amountError,
   attempt,
   onChange,
@@ -23,6 +24,7 @@ export function AnswerRuleFold({
   /** Undefined until the teacher changes something. */
   value: AnswerRulesValue | undefined;
   unit: string | undefined;
+  stem: string | undefined;
   amountError: string | undefined;
   /** Goes up at every try to save. */
   attempt: number;
@@ -41,6 +43,12 @@ export function AnswerRuleFold({
   const rules = value ? toAnswerRules(value) : start.rules;
   const sentence = rules === "invalidAmount" ? null : keyRuleSentence(rules, unit);
   const untouchedDefault = !value && start.from === "default";
+  const missing =
+    rules === "invalidAmount"
+      ? "amountMissing"
+      : value?.kind === "none"
+        ? "kinds.none"
+        : "notSet";
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -55,11 +63,9 @@ export function AnswerRuleFold({
       >
         <span className="flex min-w-0 flex-col">
           <span className="font-heading text-sm font-semibold">{t("title")}</span>
-          <span
-            lang={sentence ? "id" : undefined}
-            className="text-sm break-words text-muted-foreground"
-          >
-            {sentence ?? t(value?.kind === "none" ? "kinds.none" : "notSet")}
+          <span className="text-sm break-words text-muted-foreground">
+            {untouchedDefault && sentence && `${t("default")} `}
+            <span lang={sentence ? "id" : undefined}>{sentence ?? t(missing)}</span>
           </span>
         </span>
         <ChevronDown
@@ -79,6 +85,7 @@ export function AnswerRuleFold({
             onChange={onChange}
             amountError={amountError}
             unit={unit}
+            texts={[stem]}
             allowNone
             unchosen={untouchedDefault && !start.rules}
           />

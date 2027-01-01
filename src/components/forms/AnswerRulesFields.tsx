@@ -64,6 +64,7 @@ export function AnswerRulesFields({
   unit,
   allowNone = false,
   unchosen = false,
+  texts = [],
 }: {
   value: AnswerRulesValue;
   onChange: (value: AnswerRulesValue) => void;
@@ -72,6 +73,8 @@ export function AnswerRulesFields({
   unit: string | null | undefined;
   allowNone?: boolean;
   unchosen?: boolean;
+  /** The question's own words: what they ask for is not printed twice. */
+  texts?: readonly (string | undefined)[];
 }) {
   const t = useTranslations("answerRules");
   const id = useId();
@@ -83,7 +86,7 @@ export function AnswerRulesFields({
   const printed = rules === "invalidAmount" ? null : rules;
   const examples = [
     { label: t("inKey"), sentence: keyRuleSentence(printed, unit) },
-    { label: t("onPaper"), sentence: paperRoundingSentence(printed) },
+    { label: t("onPaper"), sentence: paperRoundingSentence(printed, ...texts) },
   ].filter((example) => example.sentence !== null);
 
   return (

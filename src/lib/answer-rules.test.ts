@@ -99,6 +99,18 @@ describe("the sentence in the key", () => {
 });
 
 describe("what the paper states", () => {
+  it.each([
+    "Toko terdekat berjarak 22 km, ditempuh 3 kali. Berapa rata-ratanya?",
+    "Berapa jarak rata-rata ke pelabuhan terdekat?",
+    "Gunakan pembulatan π dua desimal. Berapa kelilingnya?",
+    "Panjangnya, dibulatkan ke satuan terdekat, 22 cm. Berapa sepertiganya?",
+  ])(
+    "still asks for the rounding when the question rounds something else: %s",
+    (stem) => {
+      expect(paperRoundingSentence(round(2), stem)).toBe("Bulatkan sampai 2 desimal.");
+    },
+  );
+
   it("names the rounding only when the question does not", () => {
     const stem = "Hitung luas lingkaran.";
     expect(paperRoundingSentence(round(2), stem)).toBe("Bulatkan sampai 2 desimal.");
@@ -107,7 +119,8 @@ describe("what the paper states", () => {
     );
     expect(paperRoundingSentence(round(1), "Bulatkan hasilnya.")).toBeNull();
     expect(paperRoundingSentence(round(1), stem, "Lakukan pembulatan.")).toBeNull();
-    expect(paperRoundingSentence(round(1), "Ke meter terdekat.")).toBeNull();
+    expect(paperRoundingSentence(round(1), "Hitung ke meter terdekat.")).toBeNull();
+    expect(paperRoundingSentence(round(1), "Bulatkan ke puluhan terdekat.")).toBeNull();
   });
 
   it("says nothing about an exact answer or a tolerance", () => {
@@ -135,7 +148,11 @@ describe("the rounding a question states", () => {
     ["Bulatkan sampai dua angka di belakang koma.", 2],
     ["Bulatkan sampai $2$ angka desimal.", 2],
     ["Bulatkan ke seperseratus terdekat.", 2],
-    ["Bulatkan sampai 3 angka\nbelakang koma.", 3],
+    ["Bulatkan sampai 3 angka belakang koma.", 3],
+    ["Hitung rata-ratanya (dibulatkan sampai satu desimal).", 1],
+    ["Berapa tingginya jika dibulatkan ke satuan terdekat?", 0],
+    ["Tulis jawabanmu ke persepuluhan terdekat.", 1],
+    ["Gunakan pembulatan dua desimal.", 2],
   ])("%s is %i", (text, places) => {
     expect(statedPlaces(text)).toBe(places);
   });
@@ -146,6 +163,9 @@ describe("the rounding a question states", () => {
     "Bulatkan ke puluhan terdekat.",
     "Bulatkan sampai 12 desimal.",
     "Bulatkan sampai satu desimal, lalu sampai dua desimal.",
+    "Gunakan pembulatan π dua desimal.",
+    "Gunakan nilai $\\pi$ yang dibulatkan sampai dua desimal.",
+    "Tinggi Andi, dibulatkan ke satuan terdekat, adalah 160 cm. Berapa tinggi adiknya?",
   ])("nothing certain in: %s", (text) => {
     expect(statedPlaces(text)).toBeNull();
   });

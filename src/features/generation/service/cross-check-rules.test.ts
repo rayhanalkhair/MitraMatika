@@ -12,11 +12,15 @@ const round1: AnswerRules = {
 function versionOf({
   type = "short_answer",
   machine = "22/3",
+  display = machine,
+  accepted = [],
   rules = null,
   unit = null,
 }: {
   type?: "short_answer" | "essay";
   machine?: string;
+  display?: string;
+  accepted?: string[];
   rules?: AnswerRules | null;
   unit?: string | null;
 } = {}): CurrentVersion {
@@ -25,9 +29,9 @@ function versionOf({
     stemMd: "Berapa hasil 22 : 3?",
     figure: null,
     stimulus: null,
-    parts: { accepted: [], unit, hitungan: false, key_points: [] },
+    parts: { accepted, unit, hitungan: false, key_points: [] },
     options: [],
-    answer: { display_md: machine, machine },
+    answer: { display_md: display, machine },
     claims: [{ type: "numeric_eval", expression: "22/3", expected: "7.4" }],
     answerRules: rules,
   } as unknown as CurrentVersion;
@@ -72,6 +76,51 @@ describe("the solver's value under the answer rule", () => {
     for (const rules of [tolerance, exact]) {
       expect(await solved("7.5", versionOf({ machine: "7.3", rules }))).toBe("disagree");
     }
+  });
+
+  const round = (places: 0 | 1 | 2): AnswerRules => ({
+    exactness: { kind: "round", places },
+    unit: "required",
+  });
+
+  it("rounds a percentage as it is written, not as a part of the whole", () => {
+    const percent = (display: string, machine: string, places: 0 | 2) =>
+      versionOf({ display, machine, rules: round(places), unit: "%" });
+    for (const [solver, verdict] of [
+      ["0.333", "agree"],
+      ["33.3", "agree"],
+      ["0.45", "disagree"],
+      ["0.4", "disagree"],
+    ] as const) {
+      expect(writtenVerdict(solver, percent("33%", "0.33", 0)), solver).toBe(verdict);
+      expect(writtenVerdict(solver, percent("33%", "1/3", 0)), solver).toBe(verdict);
+    }
+    expect(writtenVerdict("0.3349", percent("33,33%", "1/3", 2))).toBe("disagree");
+    // A worked answer does not show the scale of its value.
+    const essay = versionOf({
+      type: "essay",
+      machine: "1/3",
+      rules: round(0),
+      unit: "%",
+    });
+    expect(writtenVerdict("0.4", essay)).toBe("disagree");
+  });
+
+  it("does not agree on a value that only rounding makes nothing", () => {
+    for (const type of ["short_answer", "essay"] as const) {
+      const small = versionOf({ type, machine: "1/3", rules: round(0) });
+      expect(writtenVerdict("0.25", small)).toBe("disagree");
+    }
+  });
+
+  it("counts an accepted form only when it is the key's value", () => {
+    const near: AnswerRules = {
+      exactness: { kind: "tolerance", amount: "1" },
+      unit: "required",
+    };
+    const version = versionOf({ machine: "8", accepted: ["7,5", "8,0"], rules: near });
+    expect(writtenVerdict("7.5", version)).toBe("disagree");
+    expect(writtenVerdict("8", version)).toBe("agree");
   });
 
   it("does not round away a clash of units", () => {

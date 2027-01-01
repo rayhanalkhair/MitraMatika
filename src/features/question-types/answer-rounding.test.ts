@@ -78,6 +78,12 @@ describe("the written key under a rule", () => {
     ["$\\frac{22}{3}$", "7.333333", 2, "equal"],
     ["7/2", "22/3", 2, "different"],
     ["33,33%", "1/3", 2, "equal"],
+    ["33%", "33.3", 0, "equal"],
+    ["0,5%", "0.5", 1, "equal"],
+    ["133%", "1.3333", 0, "equal"],
+    // 0.3 is 30%, not a third of a percent.
+    ["0%", "0.3", 0, "different"],
+    ["33%", "0.45", 0, "different"],
     ["1.235", "1234.6", 0, "equal"],
     ["7,33 cm", "22/3", 2, "equal"],
     ["2*x + 3", "3 + 2*x", 2, "equal"],
@@ -94,6 +100,13 @@ describe("the written key under a rule", () => {
       expect(keyWithinRules("7,33", "22/3", rule, machine)).toBe("equal");
       expect(keyWithinRules("7", "22/3", rule, machine)).toBe("different");
     }
+  });
+});
+
+describe("a unit named like a member of every object", () => {
+  it.each(["constructor", "toString", "valueOf", "__proto__"])("%s is a unit", (unit) => {
+    const options = { ...machine, unit };
+    expect(keyWithinRules(`7,3 ${unit}`, "22/3", round(1), options)).toBe("equal");
   });
 });
 
@@ -159,8 +172,8 @@ describe("fitting a default to an answer", () => {
       expect(fit(defaults, "7,3", "7.3", { texts })).toEqual(places(1));
       expect(fit(defaults, null, "22/3", { texts })).toEqual(places(1));
     }
-    // A key with other decimals than stated keeps the rounding it shows.
-    expect(fit(exact, "7,33", "22/3", { texts })).toEqual(places(2));
+    // Also over a key with other decimals, which the checks then refuse.
+    expect(fit(exact, "7,33", "22/3", { texts })).toEqual(places(1));
     expect(fit(exact, "2x + 3", "2*x + 3", { texts })).toEqual(EXACT);
   });
 

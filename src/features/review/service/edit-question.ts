@@ -76,7 +76,7 @@ const STORED_VALUE_MAX = 100;
 
 /**
  * The stored second solve judged under another rule, without asking the solver again. Null when
- * the run holds no whole value to judge.
+ * the run holds no whole value to judge and its verdict can stay.
  */
 async function judgeAgain(
   tx: AnyDb,
@@ -87,13 +87,24 @@ async function judgeAgain(
     columns: { stemMd: string; options: unknown; answer: unknown; parts?: unknown };
     claims: unknown;
     rules: AnswerRules | null;
+    rulesBefore: AnswerRules | null;
     crossCheck: unknown;
   },
 ) {
   const { ownerId, questionId, columns, claims, rules } = input;
   const before = input.crossCheck as Record<string, unknown> | null;
   const value = before?.machine;
-  if (typeof value !== "string" || value.length >= STORED_VALUE_MAX) return null;
+  if (typeof value !== "string") return null;
+  if (value.length >= STORED_VALUE_MAX) {
+    // An agreement may have come from the rounding that is gone.
+    return before?.verdict === "agree" && input.rulesBefore?.exactness.kind === "round"
+      ? {
+          verdict: "unknown" as const,
+          crossCheck: { ...before, verdict: "unknown" },
+          checks: [],
+        }
+      : null;
+  }
   const current = await loadCurrentVersion(tx, { ownerId, questionId });
   if (!current) return null;
   const next = {
@@ -331,8 +342,8 @@ export async function editQuestion(
           crossVerdict = priorVerdict;
         }
       }
-      const ruleChanged =
-        canonicalJson(rules) !== canonicalJson(parseAnswerRules(current.answerRules));
+      const rulesBefore = parseAnswerRules(current.answerRules);
+      const ruleChanged = canonicalJson(rules) !== canonicalJson(rulesBefore);
       const judged =
         ruleChanged && crossCheck !== null
           ? await judgeAgain(tx, {
@@ -342,6 +353,7 @@ export async function editQuestion(
               columns,
               claims: edit.claims,
               rules,
+              rulesBefore,
               crossCheck,
             })
           : null;

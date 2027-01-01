@@ -234,6 +234,17 @@ describe("generate_batch saves the fitted answer rule", () => {
     expect(rounded.parts).toMatchObject({ accepted: ["22/3"] });
   });
 
+  it("refuses a key that does not follow the rounding its question asks for", async () => {
+    const { jobId } = await seed("short_answer", 1);
+    const stem = "Berapa 22 : 3? Bulatkan sampai satu desimal.";
+
+    await generate(jobId, [
+      batchOf([short({ key: "7,33", stem }), short({ key: "7,3", stem })]),
+    ]);
+
+    expect(await ruleByKey()).toEqual({ "7,3": round(1) });
+  });
+
   it("stores the teacher's tolerance and optional unit for a number", async () => {
     const { jobId } = await seed("short_answer", 1);
     await setDefault(tolerance("0.5"));

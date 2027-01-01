@@ -28,6 +28,7 @@ import {
   type ReviewableMcBody,
   type ReviewableShortAnswerBody,
   type ReviewableTwoTierBody,
+  type StructuralFinding,
 } from "@/features/question-types";
 import {
   CROSS_CHECK_DISAGREES,
@@ -36,7 +37,7 @@ import {
   type CrossCheckVerdict,
   type QuestionStatus,
 } from "@/features/verification";
-import type { AnswerRules } from "@/lib/answer-rules";
+import { precision, statedPlaces, type AnswerRules } from "@/lib/answer-rules";
 import type {
   ComplexChoiceEditInput,
   EditInput,
@@ -451,6 +452,24 @@ export function draftEdit(
     : null;
 }
 
+// The paper prints the question, the key prints the rule: both must ask for the same rounding.
+function ruleFindings(
+  stemMd: string,
+  { rules, stimulusMd }: { rules?: AnswerRules | null; stimulusMd?: string },
+): StructuralFinding[] {
+  const stated = statedPlaces(stemMd, stimulusMd);
+  if (stated === null || rules?.exactness.kind !== "round") return [];
+  const { places } = rules.exactness;
+  return places === stated
+    ? []
+    : [
+        {
+          code: "rule_not_as_asked",
+          message: `Soal meminta pembulatan ${precision(stated)}, tetapi aturan jawabannya ${precision(places)}.`,
+        },
+      ];
+}
+
 export function checkDraft(
   type: BuiltQuestionType,
   draft: DraftedEdit,
@@ -466,6 +485,7 @@ export function checkDraft(
   // The figure is checked again whatever changed: the text around it may have.
   const findings = [
     ...typeDef(type).contentChecks(question, { rules: input.rules }),
+    ...ruleFindings(question.stem_md, input),
     ...(input.figure
       ? figureFindings({ ...question, figure: { spec: input.figure } })
       : []),

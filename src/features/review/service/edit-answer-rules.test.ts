@@ -338,6 +338,57 @@ describe("a key that contradicts its own rule", () => {
   });
 });
 
+describe("a key that is a rounding, under a rule that is none", () => {
+  const ROUNDED = { display: "7,3", machine: "22/3" };
+  const KEPT = { ...SHORT, answerDisplayMd: "7,3" };
+
+  it.each([
+    ["no rule", null],
+    ["a tolerance", NEAR],
+  ])("is fine under %s", async (_name, answerRules) => {
+    const id = await seed(SHORT, { ...ROUNDED, rules: round(1) });
+    const saved = await save(id, { ...KEPT, answerRules });
+    expect(saved).toMatchObject({ ok: true });
+    expect((await runOf(id)).status).not.toBe("ketidaksesuaian");
+  });
+
+  it("is a finding that names the exact value when the rule asks for it", async () => {
+    const id = await seed(SHORT, { ...ROUNDED, rules: round(1) });
+    await save(id, { ...KEPT, answerRules: EXACT });
+    const run = await runOf(id);
+    expect(run.status).toBe("ketidaksesuaian");
+    expect(JSON.stringify(run.checks)).toContain(
+      "Kunci jawaban adalah pembulatan. Nilai tepatnya 22/3.",
+    );
+  });
+});
+
+describe("a rule that is not what the question asks for", () => {
+  const ASKED = { ...SHORT, stemMd: "Berapakah $22 : 3$? Bulatkan sampai satu desimal." };
+  const MESSAGE =
+    "Soal meminta pembulatan sampai 1 desimal, tetapi aturan jawabannya sampai 2 desimal.";
+
+  it("is a finding, for both types", async () => {
+    for (const content of [
+      { ...ASKED, answerDisplayMd: "7,33" },
+      { ...ESSAY, stemMd: ASKED.stemMd },
+    ]) {
+      const id = await seed(content);
+      await save(id, { ...content, answerRules: round(2) });
+      const run = await runOf(id);
+      expect(run.status).toBe("ketidaksesuaian");
+      expect(JSON.stringify(run.checks)).toContain(MESSAGE);
+    }
+  });
+
+  it("is none when both ask for the same", async () => {
+    const content = { ...ASKED, answerDisplayMd: "7,3" };
+    const id = await seed(content);
+    await save(id, { ...content, answerRules: round(1) });
+    expect((await runOf(id)).status).not.toBe("ketidaksesuaian");
+  });
+});
+
 describe("a changed rule judges the stored second solve again", () => {
   const SENTENCE = "Aplikasi mendapat 7,4, kunci Anda 22/3.";
   const disagreed = {
@@ -410,6 +461,13 @@ describe("a changed rule judges the stored second solve again", () => {
     const id = await seed(SHORT, { crossCheck: cut });
     await save(id, { ...SHORT, answerRules: round(0) });
     expect((await runOf(id)).crossCheck).toEqual(cut);
+  });
+
+  it("drops an agreement that only rounding gave when its value was cut short", async () => {
+    const cut = { ...disagreed, verdict: "agree", machine: `7.4${"0".repeat(97)}` };
+    const id = await seed(SHORT, { rules: round(0), crossCheck: cut });
+    await save(id, { ...SHORT, answerRules: EXACT });
+    expect((await runOf(id)).crossCheck).toEqual({ ...cut, verdict: "unknown" });
   });
 
   it("leaves a run that has no value", async () => {

@@ -1275,6 +1275,8 @@
   "answerRules": {
     "title": "Answer rule",
     "notSet": "Not set",
+    "default": "Your default:",
+    "amountMissing": "The difference is not filled in",
     "fromDefault": "This is your default rule. If you do not change it, the app fits it to the answer you write.",
     "defaultUnknown": "Your default rule cannot be loaded right now. If you do not choose one here, the app applies it when the question is saved.",
     "exactness": "Answer precision",
@@ -1353,7 +1355,7 @@
     "answers": {
       "heading": "Answer rules",
       "description": "The starting rule for new short answer and essay questions. Existing questions do not change.",
-      "note": "A question that states its own rounding, or whose answer is a fraction, a root, or π, uses its own rule.",
+      "note": "This rule is fitted to each question. An answer that comes out even, a fraction, a root, or π must still be exact, and a question that states its own rounding uses that rounding.",
       "submit": "Save rules",
       "saved": "Answer rules saved.",
       "saveFailed": "The answer rules were not saved. Try again.",

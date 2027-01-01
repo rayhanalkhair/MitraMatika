@@ -45,7 +45,7 @@ describe("a teacher's answer under its rule", () => {
     ]);
   });
 
-  it("allows an accepted form within the tolerance and compares the key as today", () => {
+  it("allows an accepted form within the tolerance, and a key that is the value or its rounding", () => {
     const tolerance: AnswerRules = {
       exactness: { kind: "tolerance", amount: "0.5" },
       unit: "required",
@@ -53,6 +53,7 @@ describe("a teacher's answer under its rule", () => {
     const drafted = draft("7,4", "7.4", ["7"]);
     expect(check(drafted).status).toBe("ketidaksesuaian");
     expect(check(drafted, tolerance).contradictions).toEqual([]);
-    expect(check(draft("7", "7.4"), tolerance).status).toBe("ketidaksesuaian");
+    expect(check(draft("7", "7.4"), tolerance).contradictions).toEqual([]);
+    expect(check(draft("7,8", "7.4"), tolerance).status).toBe("ketidaksesuaian");
   });
 });

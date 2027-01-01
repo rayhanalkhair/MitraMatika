@@ -67,6 +67,7 @@ export {
   isEvaluable,
   keyWithinRules,
   machineValueOf,
+  roundsAlike,
   roundValue,
 } from "./short-answer-value";
 export { statedResults } from "./stated-results";

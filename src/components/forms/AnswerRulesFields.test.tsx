@@ -139,6 +139,14 @@ describe("AnswerRulesFields", () => {
     ]);
   });
 
+  it("leaves the paper's line out when the question asks for a rounding itself", async () => {
+    show({ texts: ["Berapa rata-ratanya? Bulatkan sampai satu desimal."] });
+    await userEvent.click(radio("Dibulatkan"));
+    expect(example()).toEqual([
+      "Contoh di kunci jawaban: Dibulatkan sampai 2 desimal. Satuan wajib ditulis: cm.",
+    ]);
+  });
+
   it("shows no example while the amount is not valid", async () => {
     show();
     await userEvent.click(radio("Boleh selisih"));

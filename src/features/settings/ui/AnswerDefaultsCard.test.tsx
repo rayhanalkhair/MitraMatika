@@ -48,7 +48,7 @@ describe("AnswerDefaultsCard", () => {
     ).toBeTruthy();
     expect(
       card.getByText(
-        "Soal yang menyebut pembulatannya sendiri, atau yang jawabannya pecahan, akar, atau π, memakai aturannya sendiri.",
+        "Aturan ini disesuaikan dengan tiap soal. Jawaban yang pas, pecahan, akar, atau π tetap harus tepat, dan soal yang menyebut pembulatannya sendiri memakai pembulatan itu.",
       ),
     ).toBeTruthy();
     expect(radio("Boleh selisih").checked).toBe(true);
