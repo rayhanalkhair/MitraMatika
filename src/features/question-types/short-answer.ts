@@ -1,12 +1,18 @@
 // Isian singkat: no options, one value as the answer. With `hitungan` the student shows the working.
 import { z } from "zod";
+import { precision, type AnswerRules } from "@/lib/answer-rules";
 import { ENABLED_QUESTION_TYPES } from "@/lib/question-types";
 import { LENGTH_LIMITS, type StructuralFinding } from "./mc-checks";
 import {
   shortAnswerQuestionSchema,
   type ShortAnswerQuestion,
 } from "./short-answer-schema";
-import { compareValues, isEvaluable } from "./short-answer-value";
+import {
+  compareValues,
+  isEvaluable,
+  keyWithinRules,
+  withinRules,
+} from "./short-answer-value";
 import type { QuestionTypeDef, StoredVersion } from "./types";
 
 export const SHORT_ANSWER_LIMITS = {
@@ -78,25 +84,44 @@ const outOfBounds = (message: string): StructuralFinding => ({
 });
 
 // What any content must pass, a teacher's edit included: only what is proven wrong.
-function contentChecks(question: ShortAnswerQuestion): StructuralFinding[] {
+function contentChecks(
+  question: ShortAnswerQuestion,
+  { rules }: { rules?: AnswerRules | null } = {},
+): StructuralFinding[] {
   const findings: StructuralFinding[] = [];
   const { display_md: display, machine, unit } = question.answer;
 
   const against = { b: "machine", unit } as const;
 
-  if (compareValues(display, machine, against) === "different") {
+  // Only under rounding can a value be right and still be written wrong.
+  const rounding =
+    rules?.exactness.kind === "round" ? precision(rules.exactness.places) : "";
+  const rightValue = (form: string) =>
+    rounding !== "" && compareValues(form, machine, against) !== "different";
+
+  if (keyWithinRules(display, machine, rules, against) === "different") {
     findings.push({
       code: "key_not_final_answer",
-      message: "Jawaban yang ditampilkan tidak sama dengan jawaban akhir.",
+      message: rightValue(display)
+        ? `Kunci jawaban tidak dibulatkan sesuai aturan jawaban (${rounding}).`
+        : "Jawaban yang ditampilkan tidak sama dengan jawaban akhir.",
     });
   }
-  const unequal = question.accepted.filter(
-    (form) => compareValues(form, machine, against) === "different",
+  const refused = question.accepted.filter(
+    (form) => withinRules(form, machine, rules, against) === "different",
   );
+  const unequal = refused.filter((form) => !rightValue(form));
   if (unequal.length > 0) {
     findings.push({
       code: "accepted_not_equal",
       message: `Bentuk jawaban lain tidak sama nilainya: ${unequal.join("; ")}.`,
+    });
+  }
+  const unrounded = refused.filter(rightValue);
+  if (unrounded.length > 0) {
+    findings.push({
+      code: "accepted_not_equal",
+      message: `Bentuk jawaban lain tidak sesuai aturan jawaban: ${unrounded.join("; ")}.`,
     });
   }
 
@@ -132,8 +157,11 @@ function contentChecks(question: ShortAnswerQuestion): StructuralFinding[] {
 
 // The rules for a freshly generated question: also that the machine can work out the answer.
 // An accepted form it cannot read was already dropped by the batch parser.
-function structuralChecks(question: ShortAnswerQuestion): StructuralFinding[] {
-  const findings = contentChecks(question);
+function structuralChecks(
+  question: ShortAnswerQuestion,
+  options: { rules?: AnswerRules | null } = {},
+): StructuralFinding[] {
+  const findings = contentChecks(question, options);
   const { machine } = question.answer;
   if (!isEvaluable(machine)) {
     findings.push({

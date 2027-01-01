@@ -35,6 +35,7 @@ import {
   type CrossCheckVerdict,
   type QuestionStatus,
 } from "@/features/verification";
+import type { AnswerRules } from "@/lib/answer-rules";
 import type {
   ComplexChoiceEditInput,
   EditInput,
@@ -436,12 +437,13 @@ export function checkDraft(
     // A question of a set may state the value of pi in its stimulus.
     stimulusMd?: string;
     crossVerdict: CrossCheckVerdict;
+    rules?: AnswerRules | null;
   },
 ) {
   const { question, claims, machine } = draft;
   // The figure is checked again whatever changed: the text around it may have.
   const findings = [
-    ...typeDef(type).contentChecks(question),
+    ...typeDef(type).contentChecks(question, { rules: input.rules }),
     ...(input.figure
       ? figureFindings({ ...question, figure: { spec: input.figure } })
       : []),

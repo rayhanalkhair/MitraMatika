@@ -6,6 +6,7 @@ import {
   missingFigureFindings,
   type AiFigure,
 } from "./figure-field";
+import type { AnswerRules } from "@/lib/answer-rules";
 import type { QuestionType } from "@/lib/question-types";
 import type { EssayQuestion } from "./essay-schema";
 import type { ComplexChoiceQuestion } from "./complex-choice-schema";
@@ -29,8 +30,11 @@ function withFigure<
 >(def: QuestionTypeDef<Id, Ai, Body, Finding>) {
   return {
     ...def,
-    structuralChecks: (ai: Ai, { inSet }: { inSet?: boolean } = {}) => [
-      ...def.structuralChecks(ai),
+    structuralChecks: (
+      ai: Ai,
+      { inSet, rules }: { inSet?: boolean; rules?: AnswerRules | null } = {},
+    ) => [
+      ...def.structuralChecks(ai, { rules }),
       ...figureFindings(ai),
       // A set's stimulus may hold the picture its question points at.
       ...(inSet ? [] : missingFigureFindings(ai)),

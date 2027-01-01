@@ -69,7 +69,8 @@ export function statedPlaces(...texts: (string | null | undefined)[]): Places | 
   return found.length === 1 ? (found[0] as Places) : null;
 }
 
-const precision = (places: number) =>
+/** How far an answer is rounded, in words. */
+export const precision = (places: number) =>
   places === 0 ? "ke satuan terdekat" : `sampai ${String(places)} desimal`;
 
 function exactnessSentence(exactness: Exactness): string {
